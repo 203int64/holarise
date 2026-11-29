@@ -860,6 +860,7 @@
     $("#admin-shell").hidden = true;
     $("#auth-screen").hidden = false;
     $("#auth-signin-box").hidden = true;
+    if ($("#auth-handoff-box")) $("#auth-handoff-box").hidden = true;
     $("#auth-forbidden-box").hidden = true;
     $("#bootstrap-form").hidden = true;
     const box = $("#auth-invite-box");
@@ -898,10 +899,6 @@
           });
           history.replaceState(null, "", "/admin/");
           toast("Đã kích hoạt tài khoản thành công!", "success");
-          if (res.canAccessManager === false && res.canAccessMedia) {
-            window.location.replace("/media/");
-            return;
-          }
           onSuccess?.(res);
         } catch (err) {
           alertEl.textContent = err.message;
@@ -1063,12 +1060,66 @@
         btn.disabled = false;
       }
     });
+    const ROLE_DEFAULT_DEPT = {
+      event_ops: "Ban Sự Kiện",
+      content_editor: "Ban Nội Dung",
+      content_ctv: "Ban Nội Dung",
+      media_manager: "Ban Hình Ảnh",
+      media_ctv: "Ban Hình Ảnh",
+    };
+    const bindRoleDeptSync = (roleSelId, deptSelId) => {
+      $(roleSelId)?.addEventListener("change", (e) => {
+        const def = ROLE_DEFAULT_DEPT[e.target.value];
+        const deptEl = $(deptSelId);
+        if (def && deptEl) deptEl.value = def;
+      });
+    };
+    bindRoleDeptSync("#inv-role", "#inv-department");
+    bindRoleDeptSync("#u-role", "#u-department");
+    bindRoleDeptSync("#es-role", "#es-department");
+
+    $("#edit-staff-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = $("#es-id")?.value?.trim();
+      const alertEl = $("#es-alert");
+      if (alertEl) alertEl.hidden = true;
+      if (!id) return;
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        await api(`/api/admin/users/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: {
+            role: $("#es-role").value,
+            department: $("#es-department").value,
+          },
+        });
+        $("#edit-staff-dialog")?.close();
+        toast("Đã cập nhật Ban & Vai trò.", "success");
+        loadTeamAndAudit();
+      } catch (err) {
+        if (alertEl) {
+          alertEl.textContent = err.message;
+          alertEl.hidden = false;
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
     $("#btn-copy-invite-url")?.addEventListener("click", async () => {
       const val = $("#invite-result-url")?.value || "";
       if (!val) return;
+      const invName = $("#inv-name")?.value?.trim() || "bạn";
+      const invDept = $("#inv-department")?.value || "HolaRise";
+      const msg = [
+        `Chào ${invName}, mời bạn kích hoạt tài khoản ${invDept} trên HolaRise Manager (link dùng 1 lần, hiệu lực 48h):`,
+        val,
+        "Mở link → Tự đặt mật khẩu → Tick xác nhận bảo mật là vào làm việc ngay.",
+      ].join("\n");
       try {
-        await navigator.clipboard.writeText(val);
-        toast("Đã sao chép link mời — dán thẳng vào Zalo!", "success");
+        await navigator.clipboard.writeText(msg);
+        toast("Đã copy tin nhắn mời kèm link — dán thẳng vào Zalo!", "success");
       } catch {
         toast("Hãy bôi đen ô link để sao chép.", "info");
       }
@@ -1311,25 +1362,15 @@
         const id = editStaffBtn.getAttribute("data-mgr-edit-staff");
         const u = state.users.find((x) => x.id === id);
         if (!u) return;
-        const nextRole = window.prompt(
-          `Chọn vai mới cho ${u.name} (event_ops / content_editor / content_ctv / media_manager / media_ctv):`,
-          u.canonicalRole || u.role
-        );
-        if (!nextRole) return;
-        const nextDept = window.prompt(
-          `Ban công tác (${state.departments.join(" / ")}):`,
-          u.department || ""
-        );
-        try {
-          await api(`/api/admin/users/${encodeURIComponent(id)}`, {
-            method: "PATCH",
-            body: { role: nextRole.trim(), department: (nextDept || "").trim() },
-          });
-          toast("Đã cập nhật Ban & Vai trò.", "success");
-          loadTeamAndAudit();
-        } catch (err) {
-          toast(err.message, "error");
-        }
+        const dlg = $("#edit-staff-dialog");
+        if (!dlg) return;
+        $("#es-id").value = u.id;
+        $("#es-meta").textContent = `${u.name} (${u.email}) — Chọn vai trò và ban công tác mới:`;
+        $("#es-role").value = u.canonicalRole || u.role || "event_ops";
+        $("#es-department").value = u.department || "Ban Sự Kiện";
+        const alertEl = $("#es-alert");
+        if (alertEl) alertEl.hidden = true;
+        dlg.showModal();
       }
     });
   }

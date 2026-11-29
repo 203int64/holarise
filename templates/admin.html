@@ -338,10 +338,13 @@
       </nav>
 
       <div class="sidebar-footer">
-        <div class="user-pill">
-          <div class="user-name" id="sidebar-user-name">—</div>
-          <div class="user-meta" id="sidebar-user-meta">—</div>
-        </div>
+        <button class="user-pill user-pill--btn" type="button" id="btn-open-account-security" aria-label="Mở cài đặt Tài khoản và Bảo mật cá nhân">
+          <div class="user-pill-info">
+            <div class="user-name" id="sidebar-user-name">—</div>
+            <div class="user-meta" id="sidebar-user-meta">—</div>
+          </div>
+          <span class="user-pill-badge" aria-hidden="true">Bảo mật</span>
+        </button>
         <div class="sidebar-footer-actions">
           <button class="btn btn--outline btn--sm" type="button" data-pwa-install hidden>Cài app</button>
           <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">Xem web ↗</a>
@@ -1835,6 +1838,47 @@
     </div>
   </dialog>
 
+  <!-- DIALOG 4A2: EDIT STAFF ROLE & DEPARTMENT (REPLACES window.prompt) -->
+  <dialog class="cms-dialog" id="edit-staff-dialog" closedby="any" aria-labelledby="edit-staff-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="edit-staff-dialog-title">Đổi Ban &amp; Vai trò nhân sự</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <form class="admin-form dialog-body" id="edit-staff-form" novalidate>
+        <input type="hidden" id="es-id">
+        <p class="field-hint" id="es-meta" style="margin:0;">Cập nhật vai trò và ban công tác — quyền truy cập áp dụng ngay lập tức.</p>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="es-role">Vai trò hệ thống <span aria-hidden="true">*</span></label>
+            <select id="es-role" name="role">
+              <option value="event_ops">Điều phối Sự kiện (Ban Sự Kiện)</option>
+              <option value="content_editor">Trưởng ban Nội dung (duyệt &amp; đăng bài)</option>
+              <option value="content_ctv">CTV Nội dung (soạn &amp; gửi duyệt)</option>
+              <option value="media_manager">Trưởng ban Hình ảnh (duyệt Safeguarding)</option>
+              <option value="media_ctv">CTV Hình ảnh (chỉ Cổng /media/)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="es-department">Ban công tác</label>
+            <select id="es-department" name="department">
+              <option value="Ban Sự Kiện">Ban Sự Kiện</option>
+              <option value="Ban Nội Dung">Ban Nội Dung</option>
+              <option value="Ban Hình Ảnh">Ban Hình Ảnh</option>
+              <option value="Ban Đối Ngoại">Ban Đối Ngoại</option>
+              <option value="Ban Điều Hành">Ban Điều Hành</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-alert" id="es-alert" role="alert" hidden></div>
+        <div class="dialog-foot">
+          <button class="btn btn--ghost" type="button" data-close-dialog>Hủy</button>
+          <button class="btn btn--primary" type="submit">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <!-- DIALOG 4B: CREATE / EDIT OPS TASK -->
   <dialog class="cms-dialog" id="task-dialog" closedby="any" aria-labelledby="task-dialog-title">
     <div class="dialog-shell">
@@ -2341,6 +2385,7 @@
       <div class="dialog-body">
         <div class="subtab-bar" role="tablist" aria-label="Mục con Điều hành sự kiện">
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-attendees" aria-selected="true" data-evcmd-tab="attendees">Khách &amp; Check-in</button>
+          <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-crew" aria-selected="false" data-evcmd-tab="crew">Đội hình &amp; Phân vai</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-lifecycle" aria-selected="false" data-evcmd-tab="lifecycle">Vòng đời &amp; Khóa giữ chỗ</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-media" aria-selected="false" data-evcmd-tab="media">Kho ảnh &amp; Quyền xem</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-feedbacks" aria-selected="false" data-evcmd-tab="feedbacks">Góp ý sau buổi</button>
@@ -2381,6 +2426,57 @@
       </div>
     </div>
   </dialog>
+  <!-- DIALOG 13: SELF-SERVICE ACCOUNT & SECURITY (ALL STAFF ROLES) -->
+  <dialog class="cms-dialog" id="account-security-dialog" closedby="any" aria-labelledby="acct-sec-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <div>
+          <h2 id="acct-sec-title">Tài khoản &amp; Bảo mật cá nhân</h2>
+          <p class="dialog-sub">Tự kích hoạt Face ID / Passkey và đổi mật khẩu riêng của bạn.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <div class="dialog-body acct-sec-body">
+        <div class="acct-sec-profile" id="acct-sec-profile"></div>
+
+        <section class="acct-sec-card">
+          <div class="acct-sec-card-head">
+            <div>
+              <h3>Đăng nhập nhanh bằng Face ID / Passkey</h3>
+              <p id="acct-passkey-hint">Bật sinh trắc học trên thiết bị này để vào <code>/admin/</code> trong 1 chạm không cần nhập mật khẩu.</p>
+            </div>
+            <button class="btn btn--primary btn--sm" type="button" id="btn-acct-setup-passkey">Kích hoạt Passkey</button>
+          </div>
+          <div class="form-alert" id="acct-passkey-alert" role="status" hidden></div>
+        </section>
+
+        <section class="acct-sec-card">
+          <h3>Đổi mật khẩu đăng nhập</h3>
+          <p class="acct-sec-note">Dùng mật khẩu tối thiểu 8 ký tự, khác mật khẩu email cá nhân. Sau khi đổi, các phiên cũ trên thiết bị khác sẽ tự đăng xuất.</p>
+          <form class="admin-form" id="acct-change-pw-form" novalidate>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="acct-cp-current">Mật khẩu hiện tại <span aria-hidden="true">*</span></label>
+                <input id="acct-cp-current" name="currentPassword" type="password" autocomplete="current-password" required enterkeyhint="next">
+              </div>
+              <div class="field">
+                <label for="acct-cp-new">Mật khẩu mới <span aria-hidden="true">*</span></label>
+                <div class="password-wrap">
+                  <input id="acct-cp-new" name="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Tối thiểu 8 ký tự" enterkeyhint="done">
+                  <button type="button" class="pw-toggle" data-pw-toggle="acct-cp-new" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-alert" id="acct-cp-alert" role="status" hidden></div>
+            <div class="btn-row">
+              <button class="btn btn--outline" type="submit">Cập nhật mật khẩu</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
   <!-- DIALOG 14: COMMAND PALETTE (Cmd/Ctrl + K) -->
   <dialog class="cms-dialog cmdk-dialog" id="cmdk-dialog" closedby="any" aria-label="Tìm nhanh lệnh và điều hướng">
     <div class="cmdk-shell">

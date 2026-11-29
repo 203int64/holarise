@@ -367,10 +367,9 @@ code {
 }
 
 /* ==========================================================================
-   Auth Screen & Boot Skeleton
+   Boot Skeleton & Fallback Card
    ========================================================================== */
 
-.auth-screen,
 .boot-loader {
   min-height: 100dvh;
   display: grid;
@@ -388,34 +387,6 @@ code {
   padding: 28px 24px;
 }
 
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.auth-brand img {
-  border-radius: 10px;
-}
-.auth-kicker {
-  display: block;
-  font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.auth-brand h1 {
-  margin: 2px 0 0;
-  font-size: 1.32rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.auth-lead {
-  margin: 0 0 20px;
-  font-size: 0.9rem;
-  color: var(--ink-secondary);
-}
 .setup-banner {
   padding: 12px 14px;
   border-radius: var(--radius-sm);
@@ -423,16 +394,6 @@ code {
   border: 1px solid #b7e1d1;
   font-size: 0.85rem;
   color: var(--ink);
-}
-.auth-footer {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  font-size: 0.86rem;
-  color: var(--ink-secondary);
-}
-.auth-footer a:hover {
-  color: var(--accent);
 }
 
 /* ==========================================================================
@@ -685,6 +646,39 @@ dialog.cmdk-dialog {
 }
 .user-pill {
   padding: 0 8px 10px;
+}
+.user-pill--btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.user-pill--btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.user-pill-info {
+  min-width: 0;
+  flex: 1;
+}
+.user-pill-badge {
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--bg);
+  border: 1px solid rgba(20, 90, 64, 0.22);
+  padding: 3px 8px;
+  border-radius: 999px;
 }
 .user-name {
   font-size: 0.88rem;
@@ -1781,6 +1775,187 @@ dialog.cms-dialog::backdrop {
   border-radius: 50%;
   background: #e49b76;
   flex: none;
+}
+
+.vault-role-list {
+  list-style: none;
+  margin: 0;
+  padding: 20px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: grid;
+  gap: 12px;
+}
+
+.vault-role-list li {
+  display: grid;
+  gap: 2px;
+  padding-left: 14px;
+  border-left: 2px solid rgba(228, 155, 118, 0.55);
+}
+
+.vault-role-list strong {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.vault-role-list span {
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: rgba(244, 247, 245, 0.72);
+}
+
+.vault-passkey-wrap {
+  margin-top: 4px;
+}
+
+.vault-help {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 10px 14px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.vault-help summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--ink);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vault-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.vault-help summary::after {
+  content: "+";
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  flex: none;
+}
+
+.vault-help[open] summary::after {
+  content: "−";
+}
+
+.vault-help-list {
+  margin: 12px 0 2px;
+  padding-left: 16px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.vault-help-list a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.vault-consent-check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  cursor: pointer;
+  color: var(--ink-secondary);
+}
+
+.vault-consent-check input {
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.vault-handoff-actions {
+  display: grid;
+  gap: 10px;
+}
+
+/* Self-Service Account & Security Dialog */
+.acct-sec-body {
+  display: grid;
+  gap: 16px;
+}
+
+.acct-sec-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.acct-sec-profile strong {
+  display: block;
+  font-size: 0.98rem;
+  color: var(--ink);
+}
+
+.acct-sec-profile span {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.acct-sec-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(20, 90, 64, 0.22);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.acct-sec-card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  display: grid;
+  gap: 12px;
+}
+
+.acct-sec-card h3 {
+  margin: 0 0 4px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.acct-sec-card p,
+.acct-sec-note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.acct-sec-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .vault-panel {

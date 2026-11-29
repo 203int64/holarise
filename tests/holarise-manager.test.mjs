@@ -8,6 +8,11 @@ import { onRequest as edgeMiddleware } from "../functions/_middleware.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
 import { onRequestPost as authLogin } from "../functions/api/auth/login.js";
 import { onRequestGet as authStatus } from "../functions/api/auth/status.js";
+import { onRequestPost as authChangePw } from "../functions/api/auth/change-password.js";
+import { onRequestPost as pkRegOpts } from "../functions/api/auth/passkey/register-options.js";
+import { onRequestPost as pkRegVerify } from "../functions/api/auth/passkey/register-verify.js";
+import { onRequestPost as pkLoginOpts } from "../functions/api/auth/passkey/login-options.js";
+import { onRequestPost as pkLoginVerify } from "../functions/api/auth/passkey/login-verify.js";
 import { onRequestGet as usersGet, onRequestPost as usersPost } from "../functions/api/admin/users/index.js";
 import { onRequestPatch as userPatch } from "../functions/api/admin/users/[id].js";
 import { onRequestGet as overviewGet } from "../functions/api/admin/overview.js";
@@ -561,4 +566,234 @@ test("HolaRise Manager: 6-Role RBAC matrix, Maker-Checker posts & media, Tasks/P
   assert.ok(adminHtml.includes('id="subtab-work-timeline"'), "unified work panel must expose timeline view");
   assert.ok(adminHtml.includes('id="subtab-team"'), "settings hub must expose single-place team & roles subtab");
   assert.ok(adminHtml.includes('id="cmdk-dialog"'), "native Cmd+K command palette dialog must be present");
+});
+
+function toBase64Url(buf) {
+  return Buffer.from(buf).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function derToRawEcdsa(derBytes) {
+  // Convert ASN.1 DER signature from Node WebCrypto / or pass raw IEEE P1363 directly
+  if (derBytes.length === 64) return derBytes;
+  let offset = 2;
+  const rLen = derBytes[offset + 1];
+  offset += 2;
+  const r = derBytes.slice(offset, offset + rLen);
+  offset += rLen;
+  const sLen = derBytes[offset + 1];
+  offset += 2;
+  const s = derBytes.slice(offset, offset + sLen);
+  const out = new Uint8Array(64);
+  out.set(r.length > 32 ? r.slice(r.length - 32) : r, 32 - Math.min(32, r.length));
+  out.set(s.length > 32 ? s.slice(s.length - 32) : s, 64 - Math.min(32, s.length));
+  return out;
+}
+
+test("Multi-role Login Screen, Self-Service Password/Passkey for ALL roles & Full RBAC Passkey Payload", async () => {
+  const d1 = createMockD1();
+  const env = { DB: d1 };
+
+  const boot = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      body: { email: "203int64@holarise.org", name: "Chủ nhiệm Hola", password: "SuperPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(boot.status, 201);
+  const superCookie = extractCookie(boot, "holarise_session");
+
+  // Create event_ops and content_ctv (previously blocked with 403 on change-password & passkey register!)
+  for (const spec of [
+    { email: "ops@holarise.org", name: "Minh Ops", role: "event_ops", department: "Ban Sự Kiện" },
+    { email: "cctv@holarise.org", name: "Huy Content CTV", role: "content_ctv", department: "Ban Nội Dung" },
+  ]) {
+    const cr = await usersPost({
+      request: makeReq("/api/admin/users", {
+        method: "POST",
+        cookie: superCookie,
+        body: { ...spec, password: "InitPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(cr.status, 201);
+  }
+
+  const opsLogin = await authLogin({
+    request: makeReq("/api/auth/login", {
+      method: "POST",
+      ip: "10.0.1.1",
+      body: { email: "ops@holarise.org", password: "InitPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(opsLogin.status, 200);
+  const opsCookie = extractCookie(opsLogin, "holarise_session");
+
+  const cctvLogin = await authLogin({
+    request: makeReq("/api/auth/login", {
+      method: "POST",
+      ip: "10.0.1.2",
+      body: { email: "cctv@holarise.org", password: "InitPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(cctvLogin.status, 200);
+  const cctvCookie = extractCookie(cctvLogin, "holarise_session");
+
+  // 1. Both event_ops and content_ctv can change their own password
+  const opsChg = await authChangePw({
+    request: makeReq("/api/auth/change-password", {
+      method: "POST",
+      cookie: opsCookie,
+      body: { currentPassword: "InitPassword123!", newPassword: "NewOpsPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(opsChg.status, 200);
+
+  const cctvChg = await authChangePw({
+    request: makeReq("/api/auth/change-password", {
+      method: "POST",
+      cookie: cctvCookie,
+      body: { currentPassword: "InitPassword123!", newPassword: "NewCctvPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(cctvChg.status, 200);
+
+  // 2. content_ctv can request Passkey registration options (no longer 403!)
+  const cctvPkOpt = await pkRegOpts({
+    request: makeReq("/api/auth/passkey/register-options", { method: "POST", cookie: cctvCookie }),
+    env,
+  });
+  assert.equal(cctvPkOpt.status, 200);
+
+  // 3. Full Passkey register + login flow for event_ops returns complete RBAC payload & audit entry
+  const regOptRes = await pkRegOpts({
+    request: makeReq("/api/auth/passkey/register-options", { method: "POST", cookie: opsCookie }),
+    env,
+  });
+  assert.equal(regOptRes.status, 200);
+  const { options: regOpts } = await regOptRes.json();
+
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const spki = await crypto.subtle.exportKey("spki", kp.publicKey);
+  const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("holarise.org")));
+  const authData = new Uint8Array(37);
+  authData.set(rpIdHash, 0);
+  authData[32] = 0x05; // UP + UV flags
+  authData[36] = 1; // signCount = 1
+
+  const regClientData = JSON.stringify({
+    type: "webauthn.create",
+    challenge: regOpts.challenge,
+    origin: "https://holarise.org",
+  });
+  const credentialId = "cred-ops-multi-role-01";
+  const regVerRes = await pkRegVerify({
+    request: makeReq("/api/auth/passkey/register-verify", {
+      method: "POST",
+      cookie: opsCookie,
+      body: {
+        credentialId,
+        publicKeySpki: toBase64Url(spki),
+        algorithm: -7,
+        clientDataJSON: toBase64Url(new TextEncoder().encode(regClientData)),
+        authenticatorData: toBase64Url(authData),
+        challenge: regOpts.challenge,
+        deviceLabel: "MacBook Ops",
+      },
+    }),
+    env,
+  });
+  assert.equal(regVerRes.status, 201);
+
+  // Unknown credential returns HTTP 404 for WebAuthn Signal API cleanup
+  const unknownOptRes = await pkLoginOpts({
+    request: makeReq("/api/auth/passkey/login-options", { method: "POST", ip: "10.0.1.3" }),
+    env,
+  });
+  const { options: unknownOpts } = await unknownOptRes.json();
+  const unknownRes = await pkLoginVerify({
+    request: makeReq("/api/auth/passkey/login-verify", {
+      method: "POST",
+      ip: "10.0.1.3",
+      body: {
+        credentialId: "does-not-exist-cred",
+        clientDataJSON: toBase64Url(new TextEncoder().encode("{}")),
+        authenticatorData: toBase64Url(authData),
+        signature: toBase64Url(new Uint8Array(64)),
+        challenge: unknownOpts.challenge,
+      },
+    }),
+    env,
+  });
+  assert.equal(unknownRes.status, 404);
+
+  // Valid Passkey login for event_ops
+  const loginOptRes = await pkLoginOpts({
+    request: makeReq("/api/auth/passkey/login-options", { method: "POST", ip: "10.0.1.4" }),
+    env,
+  });
+  const { options: loginOpts } = await loginOptRes.json();
+  const loginClientDataBytes = new TextEncoder().encode(
+    JSON.stringify({
+      type: "webauthn.get",
+      challenge: loginOpts.challenge,
+      origin: "https://holarise.org",
+    })
+  );
+  const loginAuthData = new Uint8Array(authData);
+  loginAuthData[36] = 2; // incremented signCount
+  const clientDataHash = new Uint8Array(await crypto.subtle.digest("SHA-256", loginClientDataBytes));
+  const signedPayload = new Uint8Array(loginAuthData.length + clientDataHash.length);
+  signedPayload.set(loginAuthData, 0);
+  signedPayload.set(clientDataHash, loginAuthData.length);
+  const rawSig = new Uint8Array(
+    await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, kp.privateKey, signedPayload)
+  );
+
+  const pkLoginRes = await pkLoginVerify({
+    request: makeReq("/api/auth/passkey/login-verify", {
+      method: "POST",
+      ip: "10.0.1.4",
+      body: {
+        credentialId,
+        clientDataJSON: toBase64Url(loginClientDataBytes),
+        authenticatorData: toBase64Url(loginAuthData),
+        signature: toBase64Url(derToRawEcdsa(rawSig)),
+        challenge: loginOpts.challenge,
+      },
+    }),
+    env,
+  });
+  assert.equal(pkLoginRes.status, 200);
+  const pkBody = await pkLoginRes.json();
+  assert.equal(pkBody.isSoleAdmin, false);
+  assert.equal(pkBody.canAccessManager, true);
+  assert.equal(pkBody.canAccessMedia, true);
+  assert.ok(Array.isArray(pkBody.permissions) && pkBody.permissions.includes("events.write"));
+  assert.equal(pkBody.user.canonicalRole, "event_ops");
+  assert.equal(pkBody.user.roleShortLabel, "Ban Sự Kiện");
+
+  // Audit log recorded passkey_login, passkey_register, and change_password
+  const auditRes = await auditGet({
+    request: makeReq("/api/admin/audit?limit=20", { cookie: superCookie }),
+    env,
+  });
+  const auditJson = await auditRes.json();
+  const actions = new Set((auditJson.items || []).map((l) => l.action));
+  assert.ok(actions.has("auth.passkey_login"), "audit log must capture auth.passkey_login");
+  assert.ok(actions.has("auth.passkey_register"), "audit log must capture auth.passkey_register");
+  assert.ok(actions.has("auth.change_password"), "audit log must capture auth.change_password");
+
+  // 4. Built /admin/ HTML assertions (no sole-admin leak, unified multi-role UI, self-service security dialog)
+  const adminHtml = fs.readFileSync(path.join(ROOT, "dist/admin/index.html"), "utf8");
+  assert.ok(!adminHtml.includes("203int64"), "dist/admin/index.html must NEVER leak sole-admin prefix");
+  assert.ok(adminHtml.includes('autocomplete="username webauthn"'), "email input must enable WebAuthn Conditional UI autofill");
+  assert.ok(adminHtml.includes('id="auth-handoff-box"'), "smart handoff view for media_ctv must exist");
+  assert.ok(adminHtml.includes('id="account-security-dialog"'), "self-service security dialog for all roles must exist");
+  assert.ok(adminHtml.includes('id="btn-open-account-security"'), "sidebar trigger for self-service security must exist");
+  assert.ok(adminHtml.includes('class="vault-help"'), "native <details> login help & portal guide must exist");
 });
