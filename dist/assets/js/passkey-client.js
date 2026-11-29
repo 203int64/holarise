@@ -39,7 +39,10 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error?.message || `Lỗi xác thực sinh trắc học (HTTP ${res.status}).`);
+      const err = new Error(data?.error?.message || `Lỗi xác thực sinh trắc học (HTTP ${res.status}).`);
+      err.status = res.status;
+      err.code = data?.error?.code || "";
+      throw err;
     }
     return data;
   }
@@ -62,7 +65,17 @@
       })),
     };
 
-    const cred = await navigator.credentials.create({ publicKey });
+    let cred;
+    try {
+      cred = await navigator.credentials.create({ publicKey });
+    } catch (err) {
+      if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) {
+        const cancelErr = new Error("Bạn đã hủy thao tác kích hoạt sinh trắc học.");
+        cancelErr.cancelled = true;
+        throw cancelErr;
+      }
+      throw err;
+    }
     if (!cred || !cred.response) {
       throw new Error("Đã hủy kích hoạt sinh trắc học.");
     }
@@ -101,18 +114,44 @@
       })),
     };
 
-    const assertion = await navigator.credentials.get({ publicKey });
+    let assertion;
+    try {
+      assertion = await navigator.credentials.get({ publicKey });
+    } catch (err) {
+      if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) {
+        const cancelErr = new Error("Đã hủy xác thực sinh trắc học.");
+        cancelErr.cancelled = true;
+        throw cancelErr;
+      }
+      throw err;
+    }
     if (!assertion || !assertion.response) {
-      throw new Error("Đã hủy đăng nhập sinh trắc học.");
+      const cancelErr = new Error("Đã hủy đăng nhập sinh trắc học.");
+      cancelErr.cancelled = true;
+      throw cancelErr;
     }
 
-    return postJson("/api/auth/passkey/login-verify", {
-      credentialId: assertion.id,
-      clientDataJSON: bytesToBase64Url(assertion.response.clientDataJSON),
-      authenticatorData: bytesToBase64Url(assertion.response.authenticatorData),
-      signature: bytesToBase64Url(assertion.response.signature),
-      challenge: options.challenge,
-    });
+    try {
+      return await postJson("/api/auth/passkey/login-verify", {
+        credentialId: assertion.id,
+        clientDataJSON: bytesToBase64Url(assertion.response.clientDataJSON),
+        authenticatorData: bytesToBase64Url(assertion.response.authenticatorData),
+        signature: bytesToBase64Url(assertion.response.signature),
+        challenge: options.challenge,
+      });
+    } catch (err) {
+      if (
+        err?.status === 404 &&
+        options.rpId &&
+        typeof window.PublicKeyCredential?.signalUnknownCredential === "function"
+      ) {
+        window.PublicKeyCredential.signalUnknownCredential({
+          rpId: options.rpId,
+          credentialId: assertion.id,
+        }).catch(() => {});
+      }
+      throw err;
+    }
   }
 
   window.HolaPasskey = { isSupported, registerPasskey, loginWithPasskey };

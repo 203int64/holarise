@@ -860,6 +860,7 @@
     $("#admin-shell").hidden = true;
     $("#auth-screen").hidden = false;
     $("#auth-signin-box").hidden = true;
+    if ($("#auth-handoff-box")) $("#auth-handoff-box").hidden = true;
     $("#auth-forbidden-box").hidden = true;
     $("#bootstrap-form").hidden = true;
     const box = $("#auth-invite-box");
@@ -898,10 +899,6 @@
           });
           history.replaceState(null, "", "/admin/");
           toast("Đã kích hoạt tài khoản thành công!", "success");
-          if (res.canAccessManager === false && res.canAccessMedia) {
-            window.location.replace("/media/");
-            return;
-          }
           onSuccess?.(res);
         } catch (err) {
           alertEl.textContent = err.message;

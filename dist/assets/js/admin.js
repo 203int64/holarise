@@ -848,32 +848,62 @@
   }
 
   /* =========================================================================
-     Auth Flow & Sole-Admin Shell Entry
+     Auth Flow & Multi-Role Shell Entry
      ========================================================================= */
-  function showAuthScreen({ initialized = true, forbiddenMsg = "" } = {}) {
+  let handoffRedirectTimer = null;
+
+  function clearHandoffTimer() {
+    if (handoffRedirectTimer) {
+      clearTimeout(handoffRedirectTimer);
+      handoffRedirectTimer = null;
+    }
+  }
+
+  function showAuthScreen({ initialized = true, forbiddenMsg = "", handoffUser = null } = {}) {
+    clearHandoffTimer();
     $$("dialog[open]").forEach((d) => d.close());
     $("#boot-loader").hidden = true;
     $("#admin-shell").hidden = true;
     $("#auth-screen").hidden = false;
 
     const signinBox = $("#auth-signin-box");
+    const inviteBox = $("#auth-invite-box");
+    const handoffBox = $("#auth-handoff-box");
     const forbiddenBox = $("#auth-forbidden-box");
     const bootForm = $("#bootstrap-form");
 
-    signinBox.hidden = true;
-    forbiddenBox.hidden = true;
-    bootForm.hidden = true;
+    if (signinBox) signinBox.hidden = true;
+    if (inviteBox) inviteBox.hidden = true;
+    if (handoffBox) handoffBox.hidden = true;
+    if (forbiddenBox) forbiddenBox.hidden = true;
+    if (bootForm) bootForm.hidden = true;
 
-    if (forbiddenMsg) {
-      forbiddenBox.hidden = false;
-      $("#auth-forbidden-msg").textContent = forbiddenMsg;
+    if (handoffUser) {
+      if (handoffBox) handoffBox.hidden = false;
+      const roleName = handoffUser.roleLabel || handoffUser.roleShortLabel || "CTV Hình ảnh";
+      if ($("#auth-handoff-badge")) $("#auth-handoff-badge").textContent = roleName;
+      if ($("#auth-handoff-title")) {
+        $("#auth-handoff-title").textContent = `Xin chào ${handoffUser.name || "bạn"}`;
+      }
+      if ($("#auth-handoff-msg")) {
+        $("#auth-handoff-msg").textContent = `Tài khoản ${handoffUser.email} thuộc vai trò ${roleName}. Không gian làm việc của bạn nằm tại Cổng Ban Hình Ảnh (/media/) — đang tự chuyển trong giây lát...`;
+      }
+      handoffRedirectTimer = setTimeout(() => {
+        window.location.replace("/media/");
+      }, 1500);
+    } else if (forbiddenMsg) {
+      if (forbiddenBox) forbiddenBox.hidden = false;
+      if ($("#auth-forbidden-msg")) $("#auth-forbidden-msg").textContent = forbiddenMsg;
     } else if (initialized) {
-      signinBox.hidden = false;
-      if (!window.HolaPasskey?.isSupported?.() && $("#btn-passkey-login")) {
+      if (signinBox) signinBox.hidden = false;
+      const pkSupported = Boolean(window.HolaPasskey?.isSupported?.());
+      if ($("#auth-passkey-wrap")) {
+        $("#auth-passkey-wrap").hidden = !pkSupported;
+      } else if (!pkSupported && $("#btn-passkey-login")) {
         $("#btn-passkey-login").hidden = true;
       }
     } else {
-      bootForm.hidden = false;
+      if (bootForm) bootForm.hidden = false;
     }
   }
 
@@ -888,15 +918,20 @@
       Boolean(statusPayload.canAccessManager) ||
       Boolean(user.canAccessManager) ||
       ["event_ops", "content_editor", "content_ctv", "media_manager", "editor"].includes(canonicalRole);
+    const canAccessMedia =
+      Boolean(statusPayload.canAccessMedia) ||
+      Boolean(user.canAccessMedia) ||
+      canonicalRole === "media" ||
+      canonicalRole === "media_ctv";
 
-    if (!canAccessManager && (canonicalRole === "media" || canonicalRole === "media_ctv")) {
-      window.location.replace("/media/");
+    if (!canAccessManager && canAccessMedia) {
+      showAuthScreen({ initialized: true, handoffUser: user });
       return;
     }
     if (!canAccessManager) {
       showAuthScreen({
         initialized: true,
-        forbiddenMsg: `Tài khoản ${user.email} chưa được cấp quyền truy cập HolaRise Manager. Liên hệ Chủ nhiệm để kiểm tra vai trò.`,
+        forbiddenMsg: `Tài khoản ${user.email} chưa được cấp vai trò trong HolaRise Manager. Hãy liên hệ Chủ nhiệm để kiểm tra phân quyền.`,
       });
       return;
     }
@@ -908,6 +943,41 @@
           ? ["*"]
           : [];
     enterAdminShell(user, Boolean(isSoleAdmin), perms, statusPayload);
+  }
+
+  function openAccountSecurityDialog() {
+    const dialog = $("#account-security-dialog");
+    if (!dialog || !state.user) return;
+    const u = state.user;
+    const roleLabel = u.roleLabel || u.roleShortLabel || (state.isSoleAdmin ? "Chủ nhiệm · Quản trị chính" : u.role || "Thành viên Ban");
+    const profileEl = $("#acct-sec-profile");
+    if (profileEl) {
+      profileEl.innerHTML = `
+        <div>
+          <strong>${esc(u.name || "Thành viên Ban")}</strong>
+          <span>${esc(u.email || "")}${u.department ? ` · ${esc(u.department)}` : ""}</span>
+        </div>
+        <span class="acct-sec-role-pill">${esc(roleLabel)}</span>
+      `;
+    }
+    const pkBtn = $("#btn-acct-setup-passkey");
+    const pkHint = $("#acct-passkey-hint");
+    const pkSupported = Boolean(window.HolaPasskey?.isSupported?.());
+    if (pkBtn) {
+      pkBtn.disabled = !pkSupported;
+      pkBtn.textContent = u.hasPasskey ? "Thêm thiết bị Passkey" : "Kích hoạt Passkey";
+    }
+    if (pkHint) {
+      pkHint.textContent = !pkSupported
+        ? "Trình duyệt hoặc WebView hiện tại chưa hỗ trợ Passkey. Hãy mở /admin/ bằng Safari hoặc Chrome để kích hoạt."
+        : u.hasPasskey
+          ? "Tài khoản của bạn đã có Passkey. Bạn có thể đăng ký thêm trên thiết bị này để vào nhanh bằng 1 chạm."
+          : "Bật Face ID, Touch ID hoặc Windows Hello trên thiết bị này để mở /admin/ trong 1 chạm không cần gõ mật khẩu.";
+    }
+    showAlert($("#acct-passkey-alert"), "");
+    showAlert($("#acct-cp-alert"), "");
+    $("#acct-change-pw-form")?.reset();
+    if (!dialog.open) dialog.showModal();
   }
 
   function enterAdminShell(user, isSoleAdmin = false, permissions = [], statusPayload = {}) {
@@ -2892,6 +2962,14 @@
         });
       }
 
+      out.push({
+        group: "Tài khoản",
+        label: "Tài khoản & Bảo mật cá nhân",
+        hint: "Đổi mật khẩu · Face ID / Passkey",
+        search: normText("tai khoan bao mat doi mat khau passkey face id touch id"),
+        run: () => openAccountSecurityDialog(),
+      });
+
       if (canPerm("events.write")) {
         out.push({
           group: "Thao tác nhanh",
@@ -3191,6 +3269,15 @@
     $("#btn-logout")?.addEventListener("click", handleLogout);
     $("#btn-logout-mobile")?.addEventListener("click", handleLogout);
     $("#btn-forbidden-logout")?.addEventListener("click", handleLogout);
+    $("#btn-handoff-logout")?.addEventListener("click", handleLogout);
+    $("#btn-invite-back-login")?.addEventListener("click", () => {
+      history.replaceState(null, "", "/admin/");
+      showAuthScreen({ initialized: true });
+    });
+    $("#btn-open-account-security")?.addEventListener("click", () => {
+      window.__holariseManager?.closeMobileDrawer?.();
+      openAccountSecurityDialog();
+    });
 
     // Auth: Passkey Login
     $("#btn-passkey-login")?.addEventListener("click", async (e) => {
@@ -3198,7 +3285,7 @@
       const alertEl = $("#passkey-alert");
       showAlert(alertEl, "");
       if (!window.HolaPasskey?.isSupported?.()) {
-        showAlert(alertEl, "Thiết bị này chưa hỗ trợ sinh trắc học. Vui lòng đăng nhập bằng Email & Mật khẩu bên dưới.");
+        showAlert(alertEl, "Thiết bị này chưa hỗ trợ sinh trắc học. Vui lòng đăng nhập bằng Email và Mật khẩu ở trên.");
         return;
       }
       const span = btn.querySelector("span") || btn;
@@ -3210,7 +3297,9 @@
         toast(`Chào mừng trở lại, ${res.user.name}!`, "success");
         handleAuthenticatedUser(res.user, Boolean(res.isSoleAdmin), res);
       } catch (err) {
-        showAlert(alertEl, err?.message || "Đăng nhập sinh trắc học không thành công.");
+        if (!err?.cancelled) {
+          showAlert(alertEl, err?.message || "Đăng nhập sinh trắc học không thành công.");
+        }
       } finally {
         btn.disabled = false;
         span.textContent = prev;
@@ -3245,7 +3334,7 @@
         showAlert(alertEl, formatApiError(err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "Đăng nhập bằng Email";
+        btn.textContent = "Đăng nhập";
       }
     });
 
@@ -4309,54 +4398,74 @@
       }
     });
 
-    // Settings: Passkey setup
-    $("#btn-setup-passkey")?.addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
-      const alertEl = $("#passkey-setup-alert");
+    // Shared Passkey setup & Self-service password change (Settings + Account Security Dialog)
+    async function runPasskeySetup(btn, alertEl) {
       showAlert(alertEl, "");
       if (!window.HolaPasskey?.isSupported?.()) {
         showAlert(alertEl, "Trình duyệt hoặc thiết bị này chưa hỗ trợ WebAuthn Passkey.");
         return;
       }
+      const prevLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = "Đang kích hoạt...";
       try {
         await window.HolaPasskey.registerPasskey();
-        showAlert(alertEl, "Đã kích hoạt Face ID / Touch ID cho thiết bị này thành công!", true);
+        if (state.user) state.user.hasPasskey = true;
+        showAlert(alertEl, "Đã kích hoạt Face ID / Passkey cho thiết bị này thành công!", true);
         toast("Đã bật đăng nhập sinh trắc học!", "success");
       } catch (err) {
-        showAlert(alertEl, err?.message || "Không thể kích hoạt sinh trắc học.");
+        if (!err?.cancelled) {
+          showAlert(alertEl, err?.message || "Không thể kích hoạt sinh trắc học.");
+        }
       } finally {
         btn.disabled = false;
-        btn.textContent = "Kích hoạt Face ID / Passkey";
+        btn.textContent = prevLabel;
       }
-    });
+    }
 
-    // Settings: Change own password
-    $("#change-pw-form")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const form = e.currentTarget;
+    async function runChangeOwnPassword(form, currentInput, newInput, alertEl) {
       const btn = form.querySelector('button[type="submit"]');
-      const alertEl = $("#cp-alert");
       showAlert(alertEl, "");
+      if (!form.checkValidity()) {
+        form.querySelector(":invalid")?.focus();
+        showAlert(alertEl, "Vui lòng nhập mật khẩu hiện tại và mật khẩu mới (tối thiểu 8 ký tự).");
+        return;
+      }
       btn.disabled = true;
       btn.textContent = "Đang cập nhật...";
       try {
         const res = await api("/api/auth/change-password", {
           method: "POST",
           body: {
-            currentPassword: $("#cp-current").value,
-            newPassword: $("#cp-new").value,
+            currentPassword: currentInput.value,
+            newPassword: newInput.value,
           },
         });
         form.reset();
         showAlert(alertEl, res.message, true);
+        toast("Đã cập nhật mật khẩu thành công!", "success");
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
         btn.disabled = false;
         btn.textContent = "Cập nhật mật khẩu";
       }
+    }
+
+    $("#btn-setup-passkey")?.addEventListener("click", (e) => {
+      runPasskeySetup(e.currentTarget, $("#passkey-setup-alert"));
+    });
+    $("#btn-acct-setup-passkey")?.addEventListener("click", (e) => {
+      runPasskeySetup(e.currentTarget, $("#acct-passkey-alert"));
+    });
+
+    $("#change-pw-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      runChangeOwnPassword(e.currentTarget, $("#cp-current"), $("#cp-new"), $("#cp-alert"));
+    });
+    $("#acct-change-pw-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      runChangeOwnPassword(e.currentTarget, $("#acct-cp-current"), $("#acct-cp-new"), $("#acct-cp-alert"));
     });
 
     // Settings: Create media-only user
