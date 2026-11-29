@@ -1,7 +1,7 @@
 import { ensureEventCrewSchema } from "../../../_lib/event-crew.js";
 import { ensureDeepControlSchema, getMemberGrantedAlbumIds } from "../../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../../_lib/media-approval-schema.js";
-import { DEPARTMENTS, ensureManagerSchema, getRoleMeta, listRolesCatalog, normalizeRole } from "../../../_lib/rbac.js";
+import { DEPARTMENTS, ensureManagerSchema, getRoleMeta, listRolesCatalog, normalizeRole, parseExtraRoles } from "../../../_lib/rbac.js";
 import {
   ensureReflectionsSchema,
   errorResponse,
@@ -150,21 +150,29 @@ export async function onRequestGet(context) {
       .catch(() => ({ results: [] })),
     email
       ? db
-          .prepare("SELECT id, email, name, role, department, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+          .prepare("SELECT id, email, name, role, department, extra_roles, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
           .bind(email)
           .first()
           .catch(() =>
             db
-              .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+              .prepare("SELECT id, email, name, role, department, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
               .bind(email)
               .first()
-              .catch(() => null)
+              .catch(() =>
+                db
+                  .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+                  .bind(email)
+                  .first()
+                  .catch(() => null)
+              )
           )
       : Promise.resolve(null),
   ]);
 
   const member = serializeAdminMember(row);
   const linkedMgrRole = linkedStaff && Number(linkedStaff.is_active || 0) === 1 ? normalizeRole(linkedStaff.role) || linkedStaff.role : "";
+  const linkedExtraRoles = linkedMgrRole ? parseExtraRoles(linkedStaff?.extra_roles || "").filter((r) => r !== linkedMgrRole) : [];
+  const linkedMgrRoles = linkedMgrRole ? [linkedMgrRole, ...linkedExtraRoles] : [];
   const linkedMgrMeta = linkedMgrRole ? getRoleMeta(linkedMgrRole) : null;
   return jsonResponse({
     ok: true,
@@ -177,7 +185,8 @@ export async function onRequestGet(context) {
       ngvUpgradedAt: member.ngvUpgradedAt,
       ngvUpgradedBy: member.ngvUpgradedBy,
       managerRole: linkedMgrRole,
-      managerRoleLabel: linkedMgrMeta ? linkedMgrMeta.label : "",
+      managerRoles: linkedMgrRoles,
+      managerRoleLabel: linkedMgrRoles.length ? linkedMgrRoles.map((r) => getRoleMeta(r).label).join(" · ") : linkedMgrMeta ? linkedMgrMeta.label : "",
       managerDepartment: linkedStaff?.department || "",
       canManageManagerRole: Boolean(auth.isSoleAdmin),
       departments: [...DEPARTMENTS, "Ban Hậu Cần", "Ban Lễ Tân & Đón Khách"],

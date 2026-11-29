@@ -5,6 +5,7 @@ ALTER TABLE members ADD COLUMN is_ngv INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE members ADD COLUMN ngv_department TEXT NOT NULL DEFAULT '';
 ALTER TABLE members ADD COLUMN ngv_upgraded_at TEXT NOT NULL DEFAULT '';
 ALTER TABLE members ADD COLUMN ngv_upgraded_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE admin_users ADD COLUMN extra_roles TEXT NOT NULL DEFAULT '';
 
 -- Backfill existing NGV Media accounts so they retain seamless NGV status
 UPDATE members

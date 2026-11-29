@@ -42,17 +42,19 @@ export async function onRequestGet({ request, env }) {
       };
     isSole = isSoleAdminAccount(rawProfile, env);
     const canonicalRole = normalizeRole(rawProfile.role) || rawProfile.role;
+    const extraRoles = sessionUser.extra_roles || "";
     const roleMeta = getRoleMeta(canonicalRole);
-    permissions = getRolePermissions(canonicalRole, isSole);
+    permissions = getRolePermissions(canonicalRole, isSole, extraRoles);
     profile = {
       ...rawProfile,
       canonicalRole,
+      extraRoles,
       roleLabel: roleMeta.label,
       roleShortLabel: roleMeta.shortLabel,
       department: rawProfile.department || getDefaultDepartmentForRole(canonicalRole),
       permissions,
-      canAccessManager: canAccessManagerShell(canonicalRole, isSole),
-      canAccessMedia: canAccessMediaPortalRole(canonicalRole, isSole),
+      canAccessManager: canAccessManagerShell(canonicalRole, isSole, extraRoles),
+      canAccessMedia: canAccessMediaPortalRole(canonicalRole, isSole, extraRoles),
     };
   }
   let mediaContributor = null;

@@ -6160,3 +6160,127 @@ body[data-role-theme="media_manager"] { --role-accent: #0f766e; }
     justify-content: flex-end;
   }
 }
+
+
+.ngv-perm-footer-left {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 280px;
+}
+
+.ngv-email-preview {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.ngv-ep-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: var(--obsidian);
+  border-bottom: 3px solid var(--accent);
+  color: #fff;
+}
+
+.ngv-ep-head img {
+  border-radius: 6px;
+}
+
+.ngv-ep-kicker {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: #86c5a9;
+  font-weight: 700;
+}
+
+.ngv-ep-sub {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.ngv-ep-body {
+  padding: 18px 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.ngv-ep-body h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
+.ngv-ep-body p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.ngv-ep-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: #faf8f4;
+  border: 1px solid #d9e5de;
+  border-left: 4px solid var(--accent);
+}
+
+.ngv-ep-card-kicker {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.ngv-ep-card-name {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 3px 0 2px;
+}
+
+.ngv-ep-card-role {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--sunrise);
+  margin-bottom: 8px;
+}
+
+.ngv-ep-card-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ngv-ep-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.ngv-ep-cta {
+  display: inline-flex;
+  width: fit-content;
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.ngv-ep-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.8rem !important;
+}

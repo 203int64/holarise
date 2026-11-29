@@ -143,11 +143,16 @@
     const banPills = [];
     const seenBans = new Set();
     if (state.user?.ngvDepartment) {
-      seenBans.add(state.user.ngvDepartment.toLowerCase());
-      banPills.push({
-        label: state.user.roleTitle ? `${state.user.ngvDepartment} · ${state.user.roleTitle}` : state.user.ngvDepartment,
-        isLead: String(state.user.roleTitle || "").toLowerCase().includes("trưởng ban"),
-      });
+      const isLeadTitle = String(state.user.roleTitle || "").toLowerCase().includes("trưởng ban");
+      String(state.user.ngvDepartment)
+        .split(/[,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((dp) => {
+          if (seenBans.has(dp.toLowerCase())) return;
+          seenBans.add(dp.toLowerCase());
+          banPills.push({ label: dp, isLead: isLeadTitle });
+        });
     }
     for (const sh of state.shifts) {
       const label = sh.roleTitle || "";

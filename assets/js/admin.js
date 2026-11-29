@@ -2086,8 +2086,14 @@
       if (state.memberFilter === "team" && !m.isPublicTeam) return false;
       if (state.memberFilter === "media" && !m.canAccessMediaPortal) return false;
       if (state.memberFilter === "inactive" && m.isActive) return false;
-      if (state.memberDeptFilter && String(m.ngvDepartment || "").toLowerCase() !== state.memberDeptFilter.toLowerCase()) {
-        return false;
+      if (state.memberDeptFilter) {
+        const deptTokens = String(m.ngvDepartment || "")
+          .split(/[,;]+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+        if (!deptTokens.includes(state.memberDeptFilter.toLowerCase())) {
+          return false;
+        }
       }
       return true;
     });
@@ -2125,6 +2131,12 @@
           m.albumGrantCount ? `${m.albumGrantCount} album` : "",
         ].filter(Boolean);
 
+        const deptBadges = String(m.ngvDepartment || "")
+          .split(/[,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((dp) => `<span class="mbr-pill mbr-pill--ngv">${esc(dp)}</span>`)
+          .join("");
         return `<article class="mbr-dir-row${m.isNgv ? " is-ngv" : ""}${!m.isActive ? " is-inactive" : ""}">
           <div class="mbr-avatar${m.isNgv ? " is-ngv" : ""}" aria-hidden="true">
             ${avatarHtml}
@@ -2134,7 +2146,7 @@
             <div class="mbr-dir-head">
               <strong class="mbr-dir-name">${esc(m.name)}</strong>
               <code class="mbr-code">${esc(m.memberCode)}</code>
-              ${m.isNgv ? `<span class="mbr-pill mbr-pill--ngv">★ NGV${m.ngvDepartment ? ` · ${esc(m.ngvDepartment)}` : ""}</span>` : `<span class="mbr-pill">Thành viên</span>`}
+              ${m.isNgv ? `<span class="mbr-pill mbr-pill--ngv">★ NGV</span>${deptBadges}` : `<span class="mbr-pill">Thành viên</span>`}
               ${m.roleTitle ? `<span class="mbr-pill mbr-pill--role">${esc(m.roleTitle)}</span>` : ""}
               ${m.managerRoleLabel ? `<span class="mbr-pill mbr-pill--mgr">Quản trị: ${esc(m.managerRoleLabel)}</span>` : ""}
               ${m.canAccessMediaPortal ? `<span class="mbr-pill mbr-pill--media">Kho /media/</span>` : ""}
@@ -2476,8 +2488,25 @@
       const albums = ma.albums || [];
       const isNgv = Boolean(ngv.isNgv ?? m.isNgv);
       const deptVal = ngv.ngvDepartment || m.ngvDepartment || "";
+      const selectedDepts = new Set(
+        deptVal
+          .split(/[,;]+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      );
       const roleVal = ngv.roleTitle ?? m.roleTitle ?? "";
-      const mgrRole = ngv.managerRole || "";
+      const selectedRoles = new Set(
+        roleVal
+          .split(/[,·;]+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      );
+      const mgrRoles = Array.isArray(ngv.managerRoles)
+        ? ngv.managerRoles
+        : ngv.managerRole
+          ? [ngv.managerRole]
+          : [];
+      const mgrRoleSet = new Set(mgrRoles);
       const canManageMgr = Boolean(ngv.canManageManagerRole);
       const depts = Array.isArray(ngv.departments) && ngv.departments.length
         ? ngv.departments
@@ -2494,25 +2523,18 @@
       const crewShifts = Array.isArray(ngv.crewShifts) ? ngv.crewShifts : [];
       const hasEmail = Boolean(m.email);
 
-      const mgrRadioCards = canManageMgr
+      const mgrCheckCards = canManageMgr
         ? `<div class="ngv-perm-group">
             <div class="ngv-perm-group-head">
-              <h4>Cấp quyền chuyên môn trên <code>/admin/</code> <span class="ngv-perm-tag">Chỉ Chủ nhiệm</span></h4>
-              <p>Mặc định mọi NGV đều vào được <strong>Không gian NGV cá nhân</strong>. Chỉ nâng cấp thêm vai quản trị Ban bên dưới nếu người này cần quản lý nội dung, sự kiện hoặc ảnh quanh năm.</p>
+              <h4>Cấp quyền chuyên môn trên <code>/admin/</code> <span class="ngv-perm-tag">Chọn nhiều · Chỉ Chủ nhiệm</span></h4>
+              <p>Không tick mục nào = chỉ mở <strong>Không gian NGV cá nhân</strong>. Tick 1 hoặc nhiều Ban bên dưới để gộp quyền điều hành tương ứng trên <code>/admin/</code>.</p>
             </div>
             ${!hasEmail ? `<div class="form-alert" style="margin-bottom:8px;">Thành viên này chưa có Email. Hãy bấm <strong>Sửa thông tin</strong> thêm Email trước khi cấp vai quản trị Ban.</div>` : ""}
             <div class="ngv-role-radio-grid">
-              <label class="ngv-role-radio${!mgrRole ? " is-selected" : ""}">
-                <input type="radio" name="managerRole" value="" ${!mgrRole ? "checked" : ""}>
-                <div>
-                  <strong>Không gian NGV (Mặc định · Khuyến nghị)</strong>
-                  <span>Vào <code>/admin/</code> thấy lời chào, Ban đóng góp, sự kiện tham gia, đồng đội &amp; đầu việc. Ẩn toàn bộ SĐT đăng ký và Cài đặt.</span>
-                </div>
-              </label>
               ${rolesCatalog
                 .map(
-                  (r) => `<label class="ngv-role-radio${mgrRole === r.code ? " is-selected" : ""}${!hasEmail ? " is-disabled" : ""}">
-                    <input type="radio" name="managerRole" value="${esc(r.code)}" ${mgrRole === r.code ? "checked" : ""} ${!hasEmail ? "disabled" : ""}>
+                  (r) => `<label class="ngv-role-radio${mgrRoleSet.has(r.code) ? " is-selected" : ""}${!hasEmail ? " is-disabled" : ""}">
+                    <input type="checkbox" name="managerRoles" value="${esc(r.code)}" ${mgrRoleSet.has(r.code) ? "checked" : ""} ${!hasEmail ? "disabled" : ""}>
                     <div>
                       <strong>${esc(r.label)} <span class="mbr-pill">${esc(r.department)}</span></strong>
                       <span>${esc(r.summary)}</span>
@@ -2565,37 +2587,37 @@
 
         <div id="m360-ngv-config-body" class="ngv-perm-config" ${isNgv ? "" : "hidden"}>
           <div class="deep-card">
-            <h3>Ban đóng góp &amp; Vai trò</h3>
+            <h3>Ban đóng góp &amp; Vai trò <span class="cell-sub" style="font-weight:500;">(chạm để chọn nhiều)</span></h3>
             <div class="ngv-field-stack">
               <div class="field">
-                <label for="m360-ngv-dept">Chọn Ban đóng góp chính</label>
-                <div class="ngv-chip-row" role="group" aria-label="Chọn nhanh Ban đóng góp">
+                <label for="m360-ngv-dept">Chọn 1 hoặc nhiều Ban đóng góp</label>
+                <div class="ngv-chip-row" role="group" aria-label="Chọn nhiều Ban đóng góp">
                   ${depts
                     .map(
                       (dp) =>
-                        `<button type="button" class="ngv-chip${deptVal.toLowerCase() === dp.toLowerCase() ? " is-selected" : ""}" data-ngv-dept-chip="${esc(dp)}">${esc(dp)}</button>`
+                        `<button type="button" class="ngv-chip${selectedDepts.has(dp.toLowerCase()) ? " is-selected" : ""}" data-ngv-dept-chip="${esc(dp)}">${selectedDepts.has(dp.toLowerCase()) ? "✓ " : ""}${esc(dp)}</button>`
                     )
                     .join("")}
                 </div>
-                <input id="m360-ngv-dept" name="ngvDepartment" type="text" value="${esc(deptVal)}" placeholder="Hoặc gõ tên Ban khác..." maxlength="80">
+                <input id="m360-ngv-dept" name="ngvDepartment" type="text" value="${esc(deptVal)}" placeholder="VD: Ban Sự Kiện, Ban Hình Ảnh..." maxlength="240">
               </div>
 
               <div class="field">
-                <label for="m360-role-title">Vai trò / Vị trí hiển thị</label>
-                <div class="ngv-chip-row" role="group" aria-label="Chọn nhanh vai trò">
+                <label for="m360-role-title">Chọn 1 hoặc nhiều Vai trò hiển thị</label>
+                <div class="ngv-chip-row" role="group" aria-label="Chọn nhiều vai trò">
                   ${rolePresets
                     .map(
                       (rp) =>
-                        `<button type="button" class="ngv-chip${roleVal.toLowerCase() === rp.toLowerCase() ? " is-selected" : ""}" data-ngv-role-chip="${esc(rp)}">${esc(rp)}</button>`
+                        `<button type="button" class="ngv-chip${selectedRoles.has(rp.toLowerCase()) ? " is-selected" : ""}" data-ngv-role-chip="${esc(rp)}">${selectedRoles.has(rp.toLowerCase()) ? "✓ " : ""}${esc(rp)}</button>`
                     )
                     .join("")}
                 </div>
-                <input id="m360-role-title" name="roleTitle" type="text" value="${esc(roleVal)}" placeholder="VD: Trưởng ban Lễ tân, Điều phối viên..." maxlength="120">
+                <input id="m360-role-title" name="roleTitle" type="text" value="${esc(roleVal)}" placeholder="VD: Điều phối viên · CTV Hình ảnh..." maxlength="180">
               </div>
             </div>
           </div>
 
-          ${mgrRadioCards}
+          ${mgrCheckCards}
         </div>
 
         <div class="deep-card">
@@ -2647,16 +2669,20 @@
         ${shiftsHtml}
 
         <div class="ngv-perm-footer">
-          <label class="ngv-send-mail-check">
-            <input type="checkbox" id="m360-send-email" ${hasEmail ? "checked" : "disabled"}>
-            <span>${
-              hasEmail
-                ? `Gửi thư thông báo nâng cấp / phân quyền NGV kèm hướng dẫn vào <code>/admin/</code> tới <strong>${esc(m.email)}</strong>`
-                : "Thành viên chưa có Email — sẽ chỉ lưu quyền trên hệ thống (không gửi thư)."
-            }</span>
-          </label>
+          <div class="ngv-perm-footer-left">
+            <label class="ngv-send-mail-check">
+              <input type="checkbox" id="m360-send-email" ${hasEmail ? "checked" : "disabled"}>
+              <span>${
+                hasEmail
+                  ? `Gửi thư thông báo Thẻ NGV kèm hướng dẫn vào <code>/admin/</code> tới <strong>${esc(m.email)}</strong>`
+                  : "Thành viên chưa có Email — sẽ chỉ lưu quyền trên hệ thống (không gửi thư)."
+              }</span>
+            </label>
+            ${hasEmail ? `<button type="button" class="btn btn--ghost btn--sm" id="btn-m360-preview-email">Xem trước mẫu thư sẽ gửi</button>` : ""}
+          </div>
           <button class="btn btn--primary" type="submit">Lưu &amp; Áp dụng phân quyền</button>
         </div>
+        <div id="m360-email-preview-box" class="ngv-email-preview" hidden></div>
       </form>`;
       return;
     }
@@ -4551,11 +4577,9 @@
           if (swTxt) swTxt.textContent = checked ? "Đang là NGV" : "Gán thẻ NGV";
         }
       }
-      if (e.target && e.target.name === "managerRole") {
-        $$(".ngv-role-radio", $("#member-360-dialog")).forEach((lbl) => {
-          const inp = lbl.querySelector('input[name="managerRole"]');
-          lbl.classList.toggle("is-selected", Boolean(inp?.checked));
-        });
+      if (e.target && e.target.name === "managerRoles") {
+        const lbl = e.target.closest(".ngv-role-radio");
+        if (lbl) lbl.classList.toggle("is-selected", Boolean(e.target.checked));
       }
     });
     $("#member-360-dialog")?.addEventListener("click", (e) => {
@@ -4563,9 +4587,20 @@
       if (deptChip) {
         const val = deptChip.getAttribute("data-ngv-dept-chip") || "";
         const inp = $("#m360-ngv-dept");
-        if (inp) inp.value = val;
+        const list = (inp?.value || "")
+          .split(/[,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const idx = list.findIndex((x) => x.toLowerCase() === val.toLowerCase());
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(val);
+        if (inp) inp.value = list.join(", ");
+        const activeSet = new Set(list.map((x) => x.toLowerCase()));
         $$("[data-ngv-dept-chip]", $("#member-360-dialog")).forEach((c) => {
-          c.classList.toggle("is-selected", c === deptChip);
+          const label = c.getAttribute("data-ngv-dept-chip") || "";
+          const on = activeSet.has(label.toLowerCase());
+          c.classList.toggle("is-selected", on);
+          c.textContent = `${on ? "✓ " : ""}${label}`;
         });
         return;
       }
@@ -4573,10 +4608,76 @@
       if (roleChip) {
         const val = roleChip.getAttribute("data-ngv-role-chip") || "";
         const inp = $("#m360-role-title");
-        if (inp) inp.value = val;
+        const list = (inp?.value || "")
+          .split(/[,·;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const idx = list.findIndex((x) => x.toLowerCase() === val.toLowerCase());
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(val);
+        if (inp) inp.value = list.join(" · ");
+        const activeSet = new Set(list.map((x) => x.toLowerCase()));
         $$("[data-ngv-role-chip]", $("#member-360-dialog")).forEach((c) => {
-          c.classList.toggle("is-selected", c === roleChip);
+          const label = c.getAttribute("data-ngv-role-chip") || "";
+          const on = activeSet.has(label.toLowerCase());
+          c.classList.toggle("is-selected", on);
+          c.textContent = `${on ? "✓ " : ""}${label}`;
         });
+        return;
+      }
+      const prevBtn = e.target.closest("#btn-m360-preview-email");
+      if (prevBtn) {
+        const box = $("#m360-email-preview-box");
+        const m = state.m360.data?.member;
+        if (!box || !m) return;
+        if (!box.hidden) {
+          box.hidden = true;
+          prevBtn.textContent = "Xem trước mẫu thư sẽ gửi";
+          return;
+        }
+        const depts = ($("#m360-ngv-dept")?.value || "")
+          .split(/[,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const roleTxt = ($("#m360-role-title")?.value || "").trim();
+        const mgrLabels = $$('input[name="managerRoles"]:checked', $("#member-360-dialog"))
+          .map((cb) => cb.closest("label")?.querySelector("strong")?.childNodes?.[0]?.textContent?.trim() || cb.value)
+          .filter(Boolean);
+        const mediaOn = Boolean($("#m360-media-portal")?.checked);
+        const viewAllOn = Boolean($("#m360-view-all-media")?.checked);
+        const banPills = (depts.length ? depts : ["Đội ngũ Người Giúp Việc"])
+          .map((b) => `<span class="mbr-pill mbr-pill--ngv">★ ${esc(b)}</span>`)
+          .join(" ");
+        const perks = [
+          `<strong>Không gian NGV cá nhân tại holarise.org/admin/</strong> — lời chào, Ban đóng góp, sự kiện &amp; đầu việc sắp tới`,
+          ...(mgrLabels.length ? [`<strong>Quyền điều hành chuyên môn:</strong> ${esc(mgrLabels.join(" · "))}`] : []),
+          ...(mediaOn ? [`<strong>Cổng Kho Tư Liệu /media/</strong> — tải ảnh/video vào hàng chờ duyệt`] : []),
+          ...(viewAllOn ? [`<strong>Xem toàn bộ Album nội bộ</strong>`] : []),
+        ];
+        box.innerHTML = `
+          <div class="ngv-ep-head">
+            <img src="/assets/images/favicon-96.png" width="28" height="28" alt="HolaRise">
+            <div>
+              <div class="ngv-ep-kicker">HOLARISE · CỘNG ĐỒNG THANH NIÊN HÒA LẠC</div>
+              <div class="ngv-ep-sub">Tiêu đề: [HolaRise] Trao Thẻ Người Giúp Việc (NGV) · ${esc((depts.length ? depts : ["NGV"]).join(" · "))}</div>
+            </div>
+          </div>
+          <div class="ngv-ep-body">
+            <h4>Chào ${esc(m.name)}, cảm ơn bạn đã cùng HolaRise giữ nhịp</h4>
+            <p><strong>${esc(state.user?.name || "Ban Điều Hành HolaRise")}</strong> vừa chính thức trao Thẻ Người Giúp Việc (NGV) cho tài khoản của bạn.</p>
+            <div class="ngv-ep-card">
+              <div class="ngv-ep-card-kicker">THẺ NGƯỜI GIÚP VIỆC · ${esc(m.memberCode)}</div>
+              <div class="ngv-ep-card-name">${esc(m.name)}</div>
+              ${roleTxt ? `<div class="ngv-ep-card-role">${esc(roleTxt)}</div>` : ""}
+              <div class="ngv-ep-card-pills">${banPills}</div>
+            </div>
+            <ul class="ngv-ep-list">${perks.map((p) => `<li>✓ ${p}</li>`).join("")}</ul>
+            <div class="ngv-ep-cta">Vào Không gian NGV trên /admin/ →</div>
+            <p class="ngv-ep-note">Đăng nhập bằng đúng email <strong>${esc(m.email)}</strong> qua Google (Chrome/Safari) hoặc Email/SĐT + Mật khẩu trong Zalo.</p>
+          </div>
+        `;
+        box.hidden = false;
+        prevBtn.textContent = "Ẩn xem trước thư";
       }
     });
     $("#btn-refresh-feedbacks")?.addEventListener("click", () => loadAdminFeedbacks({ silent: true }));
@@ -4724,7 +4825,7 @@
         const canAccessMediaPortal = Boolean($("#m360-media-portal")?.checked);
         const sendEmail = Boolean($("#m360-send-email")?.checked);
         const albumIds = $$('input[name="albumIds"]:checked', form).map((cb) => cb.value);
-        const checkedMgrRadio = form.querySelector('input[name="managerRole"]:checked');
+        const mgrCheckboxes = $$('input[name="managerRoles"]', form);
         const payload = {
           action: "set_ngv_access",
           isNgv,
@@ -4736,8 +4837,8 @@
           albumIds,
           sendEmail,
         };
-        if (checkedMgrRadio) {
-          payload.managerRole = checkedMgrRadio.value || "";
+        if (mgrCheckboxes.length > 0) {
+          payload.managerRoles = mgrCheckboxes.filter((cb) => cb.checked).map((cb) => cb.value);
         }
         if (btn) {
           btn.disabled = true;

@@ -238,17 +238,28 @@ export async function getSessionUser(db, request) {
   if (!row) return null;
   let department = "";
   let phone = "";
+  let extra_roles = "";
   try {
     const ext = await db
-      .prepare("SELECT department, phone FROM admin_users WHERE id = ?")
+      .prepare("SELECT department, phone, extra_roles FROM admin_users WHERE id = ?")
       .bind(row.id)
       .first();
     department = ext?.department || "";
     phone = ext?.phone || "";
+    extra_roles = ext?.extra_roles || "";
   } catch {
-    // Legacy schema before 0010 may not have department/phone
+    try {
+      const ext = await db
+        .prepare("SELECT department, phone FROM admin_users WHERE id = ?")
+        .bind(row.id)
+        .first();
+      department = ext?.department || "";
+      phone = ext?.phone || "";
+    } catch {
+      // Legacy schema before 0010 may not have department/phone
+    }
   }
-  return { ...row, department, phone, canonicalRole: normalizeRole(row.role) || row.role };
+  return { ...row, department, phone, extra_roles, canonicalRole: normalizeRole(row.role) || row.role };
 }
 
 export function getSoleAdminPrefix(env) {
@@ -314,7 +325,8 @@ export async function requireAdmin(
     };
   }
 
-  const permissions = getRolePermissions(canonicalRole, soleAdmin);
+  const extraRoles = user.extra_roles || "";
+  const permissions = getRolePermissions(canonicalRole, soleAdmin, extraRoles);
 
   if (superAdminOnly) {
     if (!soleAdmin) {
@@ -331,7 +343,7 @@ export async function requireAdmin(
   }
 
   if (permission) {
-    if (!soleAdmin && !roleHasPermission(canonicalRole, permission, soleAdmin)) {
+    if (!soleAdmin && !roleHasPermission(canonicalRole, permission, soleAdmin, extraRoles)) {
       return {
         ok: false,
         response: errorResponse(
@@ -345,7 +357,7 @@ export async function requireAdmin(
   }
 
   if (Array.isArray(anyPermissions) && anyPermissions.length > 0) {
-    const allowed = soleAdmin || anyPermissions.some((p) => roleHasPermission(canonicalRole, p, soleAdmin));
+    const allowed = soleAdmin || anyPermissions.some((p) => roleHasPermission(canonicalRole, p, soleAdmin, extraRoles));
     if (!allowed) {
       return {
         ok: false,

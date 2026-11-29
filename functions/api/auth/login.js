@@ -84,12 +84,19 @@ export async function onRequestPost({ request, env }) {
       const isSole = isSoleAdminAccount(user, env);
       const canonicalRole = normalizeRole(user.role) || user.role;
       const roleMeta = getRoleMeta(canonicalRole);
-      const permissions = getRolePermissions(canonicalRole, isSole);
       let department = "";
+      let extraRoles = "";
       try {
-        const ext = await env.DB.prepare("SELECT department FROM admin_users WHERE id = ?").bind(user.id).first();
+        const ext = await env.DB.prepare("SELECT department, extra_roles FROM admin_users WHERE id = ?").bind(user.id).first();
         department = ext?.department || "";
-      } catch {}
+        extraRoles = ext?.extra_roles || "";
+      } catch {
+        try {
+          const ext = await env.DB.prepare("SELECT department FROM admin_users WHERE id = ?").bind(user.id).first();
+          department = ext?.department || "";
+        } catch {}
+      }
+      const permissions = getRolePermissions(canonicalRole, isSole, extraRoles);
       await logAudit(env.DB, user, {
         action: "auth.login",
         targetType: "admin_user",
@@ -101,8 +108,8 @@ export async function onRequestPost({ request, env }) {
         {
           ok: true,
           isSoleAdmin: isSole,
-          canAccessManager: canAccessManagerShell(canonicalRole, isSole),
-          canAccessMedia: canAccessMediaPortalRole(canonicalRole, isSole),
+          canAccessManager: canAccessManagerShell(canonicalRole, isSole, extraRoles),
+          canAccessMedia: canAccessMediaPortalRole(canonicalRole, isSole, extraRoles),
           permissions,
           user: {
             id: user.id,
@@ -110,6 +117,7 @@ export async function onRequestPost({ request, env }) {
             name: user.name,
             role: user.role,
             canonicalRole,
+            extraRoles,
             roleLabel: roleMeta.label,
             roleShortLabel: roleMeta.shortLabel,
             department: department || getDefaultDepartmentForRole(canonicalRole),

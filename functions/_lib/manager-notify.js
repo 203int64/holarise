@@ -286,72 +286,144 @@ export async function notifyCrewAssigned(
 
 
 /**
+ * Renders the studio-grade editorial HTML email for NGV (Người Giúp Việc) Card & Permissions.
+ */
+export function renderNgvUpgradeEmailHtml({
+  recipientEmail = "",
+  recipientName = "bạn",
+  memberCode = "",
+  department = "",
+  roleTitle = "",
+  managerRoleLabel = "",
+  canAccessMediaPortal = false,
+  canViewAllMedia = false,
+  actorName = "Ban Điều Hành HolaRise",
+  isUpdate = false,
+} = {}) {
+  const portalUrl = `${ORIGIN}/admin/`;
+  const logoUrl = `${ORIGIN}/assets/images/favicon-96.png`;
+  const banList = String(department || "")
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const banDisplay = banList.length ? banList.join(" · ") : "Đội ngũ Người Giúp Việc";
+  const banPillsHtml = (banList.length ? banList : ["Đội ngũ Người Giúp Việc"])
+    .map(
+      (b) =>
+        `<span style="display:inline-block;padding:4px 11px;margin:0 6px 6px 0;border-radius:999px;background:#eef6f2;border:1px solid #b9dac9;color:#145a40;font-size:12px;font-weight:700;">★ ${escapeHtml(b)}</span>`
+    )
+    .join("");
+
+  const unlocked = [
+    `<strong>Không gian NGV cá nhân tại holarise.org/admin/</strong> — theo dõi lời chào, Ban đóng góp, sự kiện tham gia, đồng đội cùng ban &amp; đầu việc sắp tới`,
+    ...(managerRoleLabel
+      ? [`<strong>Quyền điều hành chuyên môn trên /admin/:</strong> ${escapeHtml(managerRoleLabel)}`]
+      : []),
+    ...(canAccessMediaPortal
+      ? [`<strong>Cổng Kho Tư Liệu /media/</strong> — tải ảnh, video gốc vào hàng chờ duyệt Safeguarding`]
+      : []),
+    ...(canViewAllMedia ? [`<strong>Xem toàn bộ Album ảnh nội bộ</strong> của cộng đồng HolaRise`] : []),
+  ];
+
+  const subject = isUpdate
+    ? `[HolaRise] Cập nhật Thẻ NGV & Phân quyền · ${banDisplay}`
+    : `[HolaRise] Trao Thẻ Người Giúp Việc (NGV) · ${banDisplay}`;
+
+  const html = `<!DOCTYPE html>
+<html lang="vi">
+<body style="margin:0;padding:28px 16px;background:#f3f4f1;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Be Vietnam Pro',sans-serif;color:#0e1512;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #e4e7e4;border-radius:18px;overflow:hidden;box-shadow:0 8px 28px rgba(11,17,15,0.06);">
+    <tr>
+      <td style="background:#0b110f;padding:22px 28px;border-bottom:3px solid #145a40;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          <tr>
+            <td style="width:42px;vertical-align:middle;">
+              <img src="${escapeHtml(logoUrl)}" width="34" height="34" alt="HolaRise" style="display:block;border-radius:8px;">
+            </td>
+            <td style="vertical-align:middle;padding-left:10px;">
+              <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#86c5a9;font-weight:700;">HOLARISE · CỘNG ĐỒNG THANH NIÊN HÒA LẠC</div>
+              <div style="font-size:15px;color:#ffffff;font-weight:600;margin-top:2px;">Thẻ Người Giúp Việc (NGV)</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px 28px 22px;">
+        <p style="margin:0 0 8px;font-size:13px;color:#145a40;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;">${isUpdate ? "Cập nhật phân quyền" : "Chào mừng đồng hành"}</p>
+        <h1 style="margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.3;color:#0b110f;font-weight:600;">Chào ${escapeHtml(recipientName || "bạn")}, cảm ơn bạn đã cùng HolaRise giữ nhịp</h1>
+        <p style="margin:0 0 18px;font-size:14.5px;line-height:1.65;color:#33413c;">
+          <strong>${escapeHtml(actorName)}</strong> vừa ${isUpdate ? "cập nhật phân quyền trên Thẻ Người Giúp Việc (NGV)" : "chính thức trao Thẻ Người Giúp Việc (NGV)"} cho tài khoản của bạn. Từ lúc này, bạn đã có không gian làm việc riêng trên cổng điều hành <strong>HolaRise Manager</strong>.
+        </p>
+
+        <!-- Embedded Digital NGV Card -->
+        <div style="margin:0 0 20px;padding:18px 20px;border-radius:14px;background:#faf8f4;border:1px solid #d9e5de;border-left:4px solid #145a40;">
+          <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#66736d;font-weight:700;">THẺ NGƯỜI GIÚP VIỆC${memberCode ? ` · ${escapeHtml(memberCode)}` : ""}</div>
+          <div style="font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;color:#0b110f;margin:5px 0 4px;">${escapeHtml(recipientName || "Thành viên HolaRise")}</div>
+          ${roleTitle ? `<div style="font-size:13.5px;color:#b85d3b;font-weight:600;margin-bottom:10px;">${escapeHtml(roleTitle)}</div>` : `<div style="height:8px;"></div>`}
+          <div>${banPillsHtml}</div>
+        </div>
+
+        <p style="margin:0 0 10px;font-size:14px;font-weight:700;color:#0b110f;">Quyền truy cập đã được mở cho bạn:</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px;">
+          ${unlocked
+            .map(
+              (line) => `<tr>
+                <td style="width:22px;vertical-align:top;padding:4px 0;color:#145a40;font-weight:700;font-size:14px;">✓</td>
+                <td style="padding:4px 0;font-size:13.5px;line-height:1.55;color:#273530;">${line}</td>
+              </tr>`
+            )
+            .join("")}
+        </table>
+
+        <div style="margin:0 0 22px;">
+          <a href="${escapeHtml(portalUrl)}" style="display:inline-block;padding:13px 22px;border-radius:10px;background:#145a40;color:#ffffff;text-decoration:none;font-weight:700;font-size:14.5px;letter-spacing:0.01em;">Vào Không gian NGV trên /admin/ →</a>
+        </div>
+
+        <div style="padding:14px 16px;border-radius:10px;background:#f7f7f5;border:1px solid #e4e7e4;font-size:13px;line-height:1.6;color:#47534e;">
+          <strong style="color:#0e1512;">Hướng dẫn đăng nhập nhanh:</strong><br>
+          • <strong>Trên Chrome / Safari:</strong> Mở <strong>holarise.org/admin/</strong> → bấm <em>Tiếp tục với Google</em> bằng đúng email <strong>${escapeHtml(recipientEmail)}</strong>.<br>
+          • <strong>Khi mở trong Zalo:</strong> Nhập <em>Email/SĐT</em> và <em>Mật khẩu</em> tài khoản Thành viên của bạn ngay tại màn đăng nhập <code>/admin/</code>.
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 28px 22px;border-top:1px solid #eceee9;font-size:12px;line-height:1.55;color:#66736d;">
+        Trân trọng,<br>
+        <strong style="color:#0e1512;">Ban Điều Hành HolaRise</strong> · Hòa Lạc · <a href="${ORIGIN}" style="color:#145a40;text-decoration:none;">holarise.org</a>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    `Chào ${recipientName || "bạn"}, bạn vừa được ${isUpdate ? "cập nhật Thẻ" : "trao Thẻ"} Người Giúp Việc (NGV) tại HolaRise.`,
+    `Ban đóng góp: ${banDisplay}${roleTitle ? ` · Vai trò: ${roleTitle}` : ""}`,
+    managerRoleLabel ? `Quyền chuyên môn /admin/: ${managerRoleLabel}` : "",
+    `Đăng nhập bằng đúng email ${recipientEmail} tại: ${portalUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return { subject, html, text };
+}
+
+/**
  * Sends a dignified NGV (Người Giúp Việc) Card & Permissions welcome email
  * whenever an Admin upgrades a Member to NGV or updates their Ban / Role permissions.
  */
-export async function notifyNgvUpgraded(
-  env,
-  {
-    recipientEmail,
-    recipientName,
-    memberCode = "",
-    department = "",
-    roleTitle = "",
-    managerRoleLabel = "",
-    canAccessMediaPortal = false,
-    canViewAllMedia = false,
-    actorName = "Ban Điều Hành HolaRise",
-    isUpdate = false,
-    fetchImpl = fetch,
-  }
-) {
-  if (!recipientEmail) return { ok: false, status: "skipped" };
+export async function notifyNgvUpgraded(env, opts = {}) {
+  if (!opts?.recipientEmail) return { ok: false, status: "skipped" };
   try {
-    const portalUrl = `${ORIGIN}/admin/`;
-    const banDisplay = department || "Đội ngũ Người Giúp Việc";
-    const subject = isUpdate
-      ? `[HolaRise] Cập nhật phân quyền NGV · ${banDisplay}`
-      : `[HolaRise] Chào mừng Người Giúp Việc (NGV) · ${banDisplay}`;
-
-    const unlocked = [
-      `Không gian Người Giúp Việc tại <strong>holarise.org/admin/</strong> (lời chào, Ban đóng góp, sự kiện tham gia &amp; đầu việc sắp tới)`,
-      ...(managerRoleLabel ? [`Quyền điều hành chuyên môn trên /admin/: <strong>${escapeHtml(managerRoleLabel)}</strong>`] : []),
-      ...(canAccessMediaPortal ? [`Cổng Kho Tư Liệu <strong>/media/</strong> (tải ảnh/video vào hàng chờ duyệt)`] : []),
-      ...(canViewAllMedia ? [`Quyền xem toàn bộ Album ảnh nội bộ`] : []),
-    ];
-
-    const bodyHtml = `
-      <p>Chào <strong>${escapeHtml(recipientName || "bạn")}</strong>,</p>
-      <p><strong>${escapeHtml(actorName)}</strong> vừa ${isUpdate ? "cập nhật phân quyền Thẻ Người Giúp Việc (NGV)" : "trao Thẻ Người Giúp Việc (NGV)"} cho tài khoản của bạn${memberCode ? ` (<code>${escapeHtml(memberCode)}</code>)` : ""}.</p>
-      <ul style="padding-left:18px;margin:12px 0;">
-        <li><strong>Ban đóng góp:</strong> ${escapeHtml(banDisplay)}</li>
-        ${roleTitle ? `<li><strong>Vai trò:</strong> ${escapeHtml(roleTitle)}</li>` : ""}
-      </ul>
-      <p style="margin:12px 0 6px;"><strong>Quyền truy cập đã được mở cho bạn:</strong></p>
-      <ul style="padding-left:18px;margin:0 0 14px;">
-        ${unlocked.map((line) => `<li>${line}</li>`).join("")}
-      </ul>
-      <p style="margin:12px 0 0;font-size:13px;color:#475569;"><strong>Cách đăng nhập:</strong> Bấm nút bên dưới để vào <strong>holarise.org/admin/</strong> bằng đúng email <strong>${escapeHtml(recipientEmail)}</strong> (nút <em>Tiếp tục với Google</em>, hoặc dùng <em>Email/SĐT + Mật khẩu</em> khi mở trong Zalo).</p>
-    `;
-
-    const html = wrapCard({
-      kicker: "HolaRise · Thẻ Người Giúp Việc (NGV)",
-      heading: isUpdate ? `Phân quyền NGV · ${banDisplay}` : `Chào mừng ${recipientName || "bạn"} đồng hành cùng ${banDisplay}`,
-      bodyHtml,
-      ctaUrl: portalUrl,
-      ctaLabel: "Vào Không gian NGV trên /admin/ →",
+    const { subject, html, text } = renderNgvUpgradeEmailHtml(opts);
+    return await sendTransactionalEmail(env, {
+      to: opts.recipientEmail,
+      subject,
+      html,
+      text,
+      fetchImpl: opts.fetchImpl || fetch,
     });
-
-    const text = [
-      `Chào ${recipientName || "bạn"}, bạn đã được ${isUpdate ? "cập nhật phân quyền" : "trao Thẻ"} Người Giúp Việc (NGV) tại HolaRise.`,
-      `Ban đóng góp: ${banDisplay}${roleTitle ? ` · Vai trò: ${roleTitle}` : ""}`,
-      managerRoleLabel ? `Quyền chuyên môn /admin/: ${managerRoleLabel}` : "",
-      `Đăng nhập bằng email ${recipientEmail} tại: ${portalUrl}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    return await sendTransactionalEmail(env, { to: recipientEmail, subject, html, text, fetchImpl });
   } catch (err) {
     return { ok: false, status: "failed", error: String(err?.message || err) };
   }

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { renderNgvUpgradeEmailHtml } from "../functions/_lib/manager-notify.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
 import { onRequestGet as authGoogleStart } from "../functions/api/auth/google.js";
 import { onRequestGet as authInviteGet } from "../functions/api/auth/invite.js";
@@ -909,7 +910,7 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
     assert.equal(detailJson.ngvAccess.isNgv, true);
     assert.equal(detailJson.ngvAccess.canManageManagerRole, true);
 
-    // Sole Admin can promote NGV to Ban Manager role (`event_ops`) right inside Members tab & later downgrade cleanly
+    // Sole Admin can promote NGV to MULTIPLE Ban Manager roles (`event_ops` + `media_manager`) & union their permissions
     const promoteRes = await adminMemberActions({
       params: { id: plainMember.id },
       request: makeReq(`/api/admin/members/${plainMember.id}/actions`, {
@@ -918,15 +919,18 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
         body: {
           action: "set_ngv_access",
           isNgv: true,
-          ngvDepartment: "Ban Sự Kiện",
-          roleTitle: "Trưởng ban Sự Kiện",
-          managerRole: "event_ops",
+          ngvDepartment: "Ban Sự Kiện, Ban Hình Ảnh",
+          roleTitle: "Điều phối viên · CTV Hình ảnh",
+          managerRoles: ["event_ops", "media_manager"],
+          canAccessMediaPortal: true,
           sendEmail: false,
         },
       }),
       env,
     });
     assert.equal(promoteRes.status, 200);
+    const promoteJson = await promoteRes.json();
+    assert.deepEqual(promoteJson.managerRoles, ["event_ops", "media_manager"]);
     const mgrLogin = await authLogin({
       request: makeReq("/api/auth/login", {
         method: "POST",
@@ -937,6 +941,24 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
     assert.equal(mgrLogin.status, 200);
     const mgrLoginJson = await mgrLogin.json();
     assert.equal(mgrLoginJson.user?.canonicalRole, "event_ops");
+    assert.equal(mgrLoginJson.permissions.includes("events.write"), true);
+    assert.equal(mgrLoginJson.permissions.includes("media.approve"), true);
+
+    // Verify editorial NGV upgrade email template renders digital card + multi-Ban pills + /admin/ CTA
+    const mailPreview = renderNgvUpgradeEmailHtml({
+      recipientEmail: "guest.plain@gmail.com",
+      recipientName: "Khách Thường",
+      memberCode: plainMember.memberCode,
+      department: "Ban Sự Kiện, Ban Hình Ảnh",
+      roleTitle: "Điều phối viên · CTV Hình ảnh",
+      managerRoleLabel: "Điều phối Sự kiện · Trưởng ban Hình ảnh",
+      canAccessMediaPortal: true,
+    });
+    assert.match(mailPreview.subject, /Ban Sự Kiện · Ban Hình Ảnh/);
+    assert.match(mailPreview.html, /THẺ NGƯỜI GIÚP VIỆC/);
+    assert.match(mailPreview.html, /★ Ban Sự Kiện/);
+    assert.match(mailPreview.html, /★ Ban Hình Ảnh/);
+    assert.match(mailPreview.html, /https:\/\/holarise\.org\/admin\//);
 
     // Revoking NGV Card disables both NGV workspace & linked Ban Manager account
     const revokeRes = await adminMemberActions({

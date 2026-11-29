@@ -247,17 +247,41 @@ export function getDefaultDepartmentForRole(rawRole) {
   return getRoleMeta(rawRole).department || "Ban Sự Kiện";
 }
 
-export function getRolePermissions(rawRole, isSoleAdmin = false) {
+export function parseExtraRoles(rawExtraRoles) {
+  const parts = Array.isArray(rawExtraRoles)
+    ? rawExtraRoles
+    : String(rawExtraRoles || "")
+        .split(",")
+        .map((s) => s.trim());
+  const out = [];
+  const seen = new Set();
+  for (const raw of parts) {
+    const canon = normalizeRole(raw);
+    if (!canon || canon === "super_admin" || !DELEGATABLE_ROLES.has(canon)) continue;
+    if (seen.has(canon)) continue;
+    seen.add(canon);
+    out.push(canon);
+  }
+  return out;
+}
+
+export function getRolePermissions(rawRole, isSoleAdmin = false, extraRoles = "") {
   const canonical = normalizeRole(rawRole);
   if (!canonical) return [];
   if (canonical === "super_admin") {
     return isSoleAdmin ? ["*"] : [];
   }
-  return ROLE_PERMISSIONS[canonical] ? [...ROLE_PERMISSIONS[canonical]] : [];
+  const set = new Set(ROLE_PERMISSIONS[canonical] || []);
+  for (const er of parseExtraRoles(extraRoles)) {
+    for (const p of ROLE_PERMISSIONS[er] || []) {
+      set.add(p);
+    }
+  }
+  return Array.from(set);
 }
 
-export function roleHasPermission(rawRole, permission, isSoleAdmin = false) {
-  const perms = getRolePermissions(rawRole, isSoleAdmin);
+export function roleHasPermission(rawRole, permission, isSoleAdmin = false, extraRoles = "") {
+  const perms = getRolePermissions(rawRole, isSoleAdmin, extraRoles);
   if (perms.includes("*")) return true;
   if (!permission) return false;
   if (Array.isArray(permission)) {
@@ -266,12 +290,12 @@ export function roleHasPermission(rawRole, permission, isSoleAdmin = false) {
   return perms.includes(permission);
 }
 
-export function canAccessManagerShell(rawRole, isSoleAdmin = false) {
-  return roleHasPermission(rawRole, "manager.access", isSoleAdmin);
+export function canAccessManagerShell(rawRole, isSoleAdmin = false, extraRoles = "") {
+  return roleHasPermission(rawRole, "manager.access", isSoleAdmin, extraRoles);
 }
 
-export function canAccessMediaPortalRole(rawRole, isSoleAdmin = false) {
-  return roleHasPermission(rawRole, "media.read", isSoleAdmin);
+export function canAccessMediaPortalRole(rawRole, isSoleAdmin = false, extraRoles = "") {
+  return roleHasPermission(rawRole, "media.read", isSoleAdmin, extraRoles);
 }
 
 export function listRolesCatalog() {
@@ -432,6 +456,9 @@ export async function ensureManagerSchema(db) {
     const uColNames = new Set((userCols.results || []).map((c) => c.name));
     if (uColNames.size > 0 && !uColNames.has("pillar_scope")) {
       await db.prepare("ALTER TABLE admin_users ADD COLUMN pillar_scope TEXT NOT NULL DEFAULT 'all'").run().catch(() => {});
+    }
+    if (uColNames.size > 0 && !uColNames.has("extra_roles")) {
+      await db.prepare("ALTER TABLE admin_users ADD COLUMN extra_roles TEXT NOT NULL DEFAULT ''").run().catch(() => {});
     }
   } catch {
     // Non-fatal on minimal DB mocks

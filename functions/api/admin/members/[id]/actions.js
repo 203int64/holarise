@@ -7,6 +7,7 @@ import {
   getRoleMeta,
   logAudit,
   normalizeRole,
+  parseExtraRoles,
   roleHasPermission,
 } from "../../../../_lib/rbac.js";
 import { errorResponse, hashPassword, isSoleAdminAccount, jsonResponse, readJsonBody, requireAdmin } from "../../../../_lib/security.js";
@@ -170,8 +171,8 @@ export async function onRequestPost(context) {
 
     const wasNgv = Number(member.is_ngv || 0) === 1 || Number(member.can_access_media_portal || 0) === 1;
     const isNgv = d.isNgv !== undefined ? Boolean(d.isNgv) : wasNgv;
-    const ngvDepartment = cleanStr(d.ngvDepartment ?? d.department ?? member.ngv_department, 80);
-    const roleTitle = d.roleTitle !== undefined ? cleanStr(d.roleTitle, 120) : member.role_title || "";
+    const ngvDepartment = cleanStr(d.ngvDepartment ?? d.department ?? member.ngv_department, 240);
+    const roleTitle = d.roleTitle !== undefined ? cleanStr(d.roleTitle, 180) : member.role_title || "";
     const isPublicTeam =
       d.isPublicTeam !== undefined ? (Boolean(d.isPublicTeam) ? 1 : 0) : Number(member.is_public_team || 0);
     const canViewAllMedia =
@@ -226,13 +227,19 @@ export async function onRequestPost(context) {
 
     await db.batch(stmts);
 
-    // Optional: Sole Admin can also grant/update/revoke a Ban Manager role on `admin_users` right from this single panel
+    // Optional: Sole Admin can grant/update/revoke ONE OR MULTIPLE Ban Manager roles on `admin_users`
     let appliedManagerRole = "";
+    let appliedManagerRoles = [];
     let appliedManagerRoleLabel = "";
-    const requestedMgrRole = cleanStr(d.managerRole, 32).toLowerCase();
+    const hasMgrRoleField = d.managerRoles !== undefined || d.managerRole !== undefined;
+    const requestedRolesList = Array.isArray(d.managerRoles)
+      ? parseExtraRoles(d.managerRoles)
+      : d.managerRole !== undefined
+        ? parseExtraRoles([d.managerRole])
+        : [];
     const memberEmail = String(member.email || "").trim().toLowerCase();
-    if (d.managerRole !== undefined) {
-      if (!auth.isSoleAdmin && requestedMgrRole) {
+    if (hasMgrRoleField) {
+      if (!auth.isSoleAdmin && requestedRolesList.length > 0) {
         return errorResponse(403, "FORBIDDEN", "Chỉ Chủ nhiệm mới có quyền cấp vai Ban Điều hành trên /admin/.");
       }
       if (auth.isSoleAdmin && memberEmail) {
@@ -243,22 +250,32 @@ export async function onRequestPost(context) {
           .catch(() => null);
         const targetIsSole = existingStaff ? isSoleAdminAccount(existingStaff, context.env) : false;
 
-        if (!isNgv || !requestedMgrRole || requestedMgrRole === "ngv") {
+        if (!isNgv || requestedRolesList.length === 0) {
           if (existingStaff && !targetIsSole && Number(existingStaff.is_active || 0) === 1) {
-            await db.prepare("UPDATE admin_users SET is_active = 0 WHERE id = ?").bind(existingStaff.id).run();
+            await db.prepare("UPDATE admin_users SET is_active = 0, extra_roles = '' WHERE id = ?").bind(existingStaff.id).run().catch(() =>
+              db.prepare("UPDATE admin_users SET is_active = 0 WHERE id = ?").bind(existingStaff.id).run()
+            );
             await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(existingStaff.id).run().catch(() => {});
           }
-        } else if (DELEGATABLE_ROLES.has(requestedMgrRole)) {
-          const canon = normalizeRole(requestedMgrRole) || requestedMgrRole;
-          const dept = ngvDepartment || getDefaultDepartmentForRole(canon);
-          appliedManagerRole = canon;
-          appliedManagerRoleLabel = getRoleMeta(canon).label;
+        } else {
+          const primaryRole = requestedRolesList[0];
+          const extraRolesStr = requestedRolesList.slice(1).join(",");
+          const dept = ngvDepartment || getDefaultDepartmentForRole(primaryRole);
+          appliedManagerRole = primaryRole;
+          appliedManagerRoles = [...requestedRolesList];
+          appliedManagerRoleLabel = requestedRolesList.map((r) => getRoleMeta(r).label).join(" · ");
 
           if (existingStaff && !targetIsSole) {
             await db
-              .prepare("UPDATE admin_users SET role = ?, department = ?, name = ?, is_active = 1 WHERE id = ?")
-              .bind(requestedMgrRole, dept, member.name, existingStaff.id)
-              .run();
+              .prepare("UPDATE admin_users SET role = ?, department = ?, extra_roles = ?, name = ?, is_active = 1 WHERE id = ?")
+              .bind(primaryRole, dept, extraRolesStr, member.name, existingStaff.id)
+              .run()
+              .catch(() =>
+                db
+                  .prepare("UPDATE admin_users SET role = ?, department = ?, name = ?, is_active = 1 WHERE id = ?")
+                  .bind(primaryRole, dept, member.name, existingStaff.id)
+                  .run()
+              );
           } else if (!existingStaff) {
             const staffId = crypto.randomUUID();
             let pwHash = member.password_hash || "";
@@ -272,10 +289,10 @@ export async function onRequestPost(context) {
               await db
                 .prepare(
                   `INSERT INTO admin_users
-                   (id, email, name, role, department, phone, password_hash, password_salt, is_active, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+                   (id, email, name, role, department, extra_roles, phone, password_hash, password_salt, is_active, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
                 )
-                .bind(staffId, memberEmail, member.name, requestedMgrRole, dept, member.phone_display || "", pwHash, pwSalt, now)
+                .bind(staffId, memberEmail, member.name, primaryRole, dept, extraRolesStr, member.phone_display || "", pwHash, pwSalt, now)
                 .run();
             } catch {
               await db
@@ -284,7 +301,7 @@ export async function onRequestPost(context) {
                    (id, email, name, role, password_hash, password_salt, is_active, created_at)
                    VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
                 )
-                .bind(staffId, memberEmail, member.name, requestedMgrRole, pwHash, pwSalt, now)
+                .bind(staffId, memberEmail, member.name, primaryRole, pwHash, pwSalt, now)
                 .run();
             }
           }
@@ -338,6 +355,7 @@ export async function onRequestPost(context) {
       canViewAllMedia: canViewAllMedia === 1,
       canAccessMediaPortal: isNgv && canAccessMediaPortal === 1,
       managerRole: appliedManagerRole,
+      managerRoles: appliedManagerRoles,
       managerRoleLabel: appliedManagerRoleLabel,
       emailStatus,
       message: isNgv
