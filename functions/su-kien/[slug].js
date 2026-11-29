@@ -129,7 +129,7 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     albumId && canViewGallery
       ? env.DB.prepare(
           `SELECT id, COALESCE(NULLIF(web_url, ''), url) AS url,
-                  CASE WHEN COALESCE(web_media_key, '') LIKE 'ai-%' THEN COALESCE(NULLIF(web_url, ''), url) ELSE url END AS full_url,
+                  CASE WHEN web_media_key LIKE 'ai-%' OR web_media_key LIKE 'edit-%' THEN COALESCE(NULLIF(web_url, ''), url) ELSE url END AS full_url,
                   caption, alt, photographer,
                   COALESCE(NULLIF(media_type, ''), 'image') AS media_type
            FROM media_photos

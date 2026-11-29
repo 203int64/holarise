@@ -2,7 +2,7 @@
  * POST /api/admin/photos/[id]/ai-retouch
  * 1-click Authentic AI Photo Retouch Studio for /media/ & /admin/:
  * - action: "generate" -> generates 3 documentary film-style retouched variants in parallel via Gemini API
- * - action: "apply"    -> validates chosen variant bytes, stores in MEDIA_KV, updates web_url while preserving original Drive photo
+ * - action: "apply"    -> stores a web copy in MEDIA_KV while preserving the original
  */
 
 import {
@@ -17,10 +17,12 @@ import {
   buildEventFolderName,
   extractDriveFolderId,
   fetchDriveImage,
+  fetchDriveThumbnail,
   isDriveConfigured,
   uploadImageToDrive,
 } from "../../../../_lib/drive.js";
 import { ensureMediaApprovalSchema } from "../../../../_lib/media-approval-schema.js";
+import { savePhotoWebVariant } from "../../../../_lib/photo-web-variant.js";
 import {
   checkRateLimit,
   errorResponse,
@@ -29,38 +31,74 @@ import {
   requireAdmin,
   sniffImageMime,
 } from "../../../../_lib/security.js";
-import { serializePhotoRow } from "../../albums/[id]/index.js";
-
 const ALLOWED_ROLES = ["super_admin", "editor", "media"];
 const MAX_SOURCE_BYTES = 3 * 1024 * 1024; // 3 MB max for AI retouch input
 const MAX_APPLY_BYTES = 2.5 * 1024 * 1024; // 2.5 MB max for KV web display copy
 const MAX_DRIVE_4K_BYTES = 18 * 1024 * 1024; // 18 MB max for optional 4K Drive export
 
+async function readDriveSource(fetched) {
+  if (!fetched.ok || !fetched.body) return null;
+  const range = /^bytes 0-(\d+)\/(\d+)$/.exec(fetched.contentRange || "");
+  const total = Number(range?.[2] || fetched.contentLength);
+  if (total > MAX_SOURCE_BYTES) {
+    await fetched.body.cancel().catch(() => {});
+    return { tooLarge: true };
+  }
+  if (fetched.status === 206 && (!range || Number(range[1]) + 1 !== total)) {
+    await fetched.body.cancel().catch(() => {});
+    return null;
+  }
+
+  let size = 0;
+  const bounded = fetched.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > MAX_SOURCE_BYTES) throw new RangeError("AI source exceeds the size limit");
+      controller.enqueue(chunk);
+    },
+  }));
+  const buffer = await new Response(bounded).arrayBuffer().catch(() => null);
+  if (size > MAX_SOURCE_BYTES) return { tooLarge: true };
+  if (!buffer) return null;
+  const bytes = new Uint8Array(buffer);
+  const sniffed = sniffImageMime(bytes);
+  return sniffed ? { bytes, mime: sniffed.mime } : null;
+}
+
 async function loadPhotoBytesFromStorage(env, photo, fetchImpl = fetch) {
-  // 1. Prefer existing KV web copy (fast, <= 1280px)
-  const kvCandidate = photo.web_media_key || (photo.media_key && !photo.media_key.startsWith("drive:") ? photo.media_key : "");
-  if (kvCandidate && env?.MEDIA_KV) {
-    const { value } = await env.MEDIA_KV.getWithMetadata(`media:${kvCandidate}`, {
-      type: "arrayBuffer",
-    });
-    if (value) {
+  const sourceKey = String(photo.media_key || "");
+  const webKey = String(photo.web_media_key || "");
+  const driveOriginal = sourceKey.startsWith("drive:");
+  // Use a KV original where available, or a web copy that has not been edited.
+  const uneditedWebKey = /^(ai|edit)-/.test(webKey) ? "" : webKey;
+  const candidates = new Set([driveOriginal ? "" : sourceKey, uneditedWebKey]);
+  let tooLarge = false;
+  if (env?.MEDIA_KV) {
+    for (const key of candidates) {
+      if (!key) continue;
+      const { value } = await env.MEDIA_KV.getWithMetadata(`media:${key}`, { type: "arrayBuffer" });
+      if (!value) continue;
+      if (value.byteLength > MAX_SOURCE_BYTES) {
+        tooLarge = true;
+        continue;
+      }
       const bytes = new Uint8Array(value);
       const sniffed = sniffImageMime(bytes);
       if (sniffed) return { bytes, mime: sniffed.mime };
     }
   }
-  // 2. Fallback to Google Drive original
-  if (photo.media_key && photo.media_key.startsWith("drive:") && isDriveConfigured(env)) {
-    const fileId = photo.media_key.slice(6);
-    const fetched = await fetchDriveImage(env, fileId, fetchImpl);
-    if (fetched.ok && fetched.body) {
-      const buf = await new Response(fetched.body).arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      const sniffed = sniffImageMime(bytes);
-      if (sniffed) return { bytes, mime: sniffed.mime };
-    }
+  if (driveOriginal && isDriveConfigured(env)) {
+    const fileId = sourceKey.slice(6);
+    const raw = await fetchDriveImage(env, fileId, fetchImpl, {
+      range: `bytes=0-${MAX_SOURCE_BYTES}`,
+    }).then(readDriveSource).catch(() => null);
+    if (raw?.bytes) return raw;
+    const thumb = await fetchDriveThumbnail(env, fileId, fetchImpl, {
+      width: 1280,
+    }).then(readDriveSource).catch(() => null);
+    if (thumb || raw) return thumb || raw;
   }
-  return null;
+  return tooLarge ? { tooLarge: true } : null;
 }
 
 export async function onRequestGet(context) {
@@ -78,6 +116,7 @@ export async function onRequestGet(context) {
     defaultSlogan: runtime.defaultSlogan,
     keyCount: runtime.keyPool.length,
     slots: runtime.slots,
+    canApply: auth.isSoleAdmin || auth.permissions.includes("media.approve"),
   });
 }
 
@@ -149,7 +188,7 @@ export async function onRequestPost(context) {
       if (!loaded) {
         return errorResponse(404, "SOURCE_UNAVAILABLE", "Không đọc được dữ liệu ảnh gốc để xử lý AI.");
       }
-      if (loaded.bytes.byteLength > MAX_SOURCE_BYTES) {
+      if (loaded.tooLarge) {
         return errorResponse(
           413,
           "SOURCE_TOO_LARGE",
@@ -188,11 +227,14 @@ export async function onRequestPost(context) {
         );
       }
 
+      const firstSize = variants[0].imageSize;
+      const outputSize = variants.every((variant) => variant.imageSize === firstSize) ? firstSize : imageSize;
       return jsonResponse({
         ok: true,
         photoId: id,
         model,
-        imageSize,
+        imageSize: outputSize,
+        requestedImageSize: imageSize,
         aspectRatio,
         keyCount: runtime.keyPool.length,
         slots: runtime.slots,
@@ -209,6 +251,9 @@ export async function onRequestPost(context) {
   }
 
   if (action === "apply") {
+    if (!auth.isSoleAdmin && !auth.permissions.includes("media.approve")) {
+      return errorResponse(403, "FORBIDDEN", "Tài khoản của bạn chưa có quyền lưu bản chỉnh màu.");
+    }
     if (!env?.MEDIA_KV) {
       return errorResponse(503, "KV_UNAVAILABLE", "Kho lưu ảnh MEDIA_KV chưa được kết nối.");
     }
@@ -224,56 +269,23 @@ export async function onRequestPost(context) {
       return errorResponse(415, "UNSUPPORTED_IMAGE", "Dữ liệu ảnh không hợp lệ (chỉ nhận JPEG/PNG/WebP).");
     }
 
-    const now = new Date().toISOString();
-    const newKey = `ai-${crypto.randomUUID().slice(0, 12)}.${sniffed.ext}`;
-    const newUrl = `/api/media/${newKey}`;
     const presetId = String(parsed.data?.presetId || "ai-retouch").slice(0, 40);
-
-    await env.MEDIA_KV.put(`media:${newKey}`, decoded.bytes.buffer, {
-      metadata: {
-        contentType: sniffed.mime,
-        size: decoded.bytes.byteLength,
-        sourcePhotoId: id,
-        aiPreset: presetId,
-        appliedBy: auth.user.email,
-        appliedAt: now,
-      },
-    });
-
-    const prevWebKey = existing.web_media_key || "";
     const isDriveOriginal = String(existing.media_key || "").startsWith("drive:");
-    const nextUrl = isDriveOriginal ? existing.url : newUrl;
-    const nextMediaKey = isDriveOriginal ? existing.media_key : newKey;
-
-    await env.DB.prepare(
-      `UPDATE media_photos
-       SET url = ?, media_key = ?, web_url = ?, web_media_key = ?, updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(nextUrl, nextMediaKey, newUrl, newKey, now, id)
-      .run();
-
-    // Keep album cover synced if this photo was the cover
-    const album = await env.DB.prepare("SELECT id, cover_url FROM media_albums WHERE id = ?")
-      .bind(existing.album_id)
-      .first();
-    if (
-      album &&
-      (album.cover_url === existing.url || (existing.web_url && album.cover_url === existing.web_url))
-    ) {
-      await env.DB.prepare("UPDATE media_albums SET cover_url = ?, updated_at = ? WHERE id = ?")
-        .bind(newUrl, now, existing.album_id)
-        .run();
-    }
-
-    // Clean up replaced KV keys (never touches Google Drive original!)
-    const keysToDelete = new Set();
-    if (prevWebKey && prevWebKey !== newKey) keysToDelete.add(prevWebKey);
-    if (!isDriveOriginal && existing.media_key && existing.media_key !== newKey) {
-      keysToDelete.add(existing.media_key);
-    }
-    for (const k of keysToDelete) {
-      await env.MEDIA_KV.delete(`media:${k}`).catch(() => {});
+    let item;
+    try {
+      ({ item } = await savePhotoWebVariant(context, {
+        photo: existing,
+        bytes: decoded.bytes,
+        detected: sniffed,
+        authUser: auth.user,
+        kind: "ai",
+        metadata: { aiPreset: presetId },
+      }));
+    } catch (err) {
+      if (err?.code === "PHOTO_EDIT_STALE") {
+        return errorResponse(409, err.code, "Ảnh vừa được cập nhật. Mở lại ảnh rồi thử lưu.");
+      }
+      return errorResponse(503, "PHOTO_EDIT_FAILED", "Chưa lưu được bản chỉnh màu. Vui lòng thử lại.");
     }
 
     // Optional: archive full-res 4K branded copy to Google Drive inside ai-4k/ subfolder
@@ -300,7 +312,7 @@ export async function onRequestPost(context) {
               category: "album",
               parentFolderId,
               subfolder: parentFolderId ? ["ai-4k"] : [eventFolderName, "ai-4k"],
-              description: `HolaRise AI Studio 4K (${presetId}) · Áp dụng bởi ${auth.user.email} · Lúc ${now}`,
+              description: `HolaRise AI Studio 4K (${presetId}) · Áp dụng bởi ${auth.user.email} · Lúc ${item.updatedAt}`,
               fetchImpl,
             });
             driveExportUrl = uploaded4k.driveUrl || uploaded4k.url || "";
@@ -311,10 +323,9 @@ export async function onRequestPost(context) {
       }
     }
 
-    const updated = await env.DB.prepare("SELECT * FROM media_photos WHERE id = ?").bind(id).first();
     return jsonResponse({
       ok: true,
-      item: serializePhotoRow(updated),
+      item,
       appliedPreset: presetId,
       preservedDriveOriginal: isDriveOriginal,
       driveExportUrl: driveExportUrl || undefined,

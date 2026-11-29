@@ -125,20 +125,21 @@ export async function onRequestPost(context) {
 
   const nextStatus = action === "approve" ? "approved" : action === "reject" ? "rejected" : "pending";
 
-  // If hiding/rejecting, clean up compressed KV copy while keeping original Drive file intact
+  // A return to the internal album keeps the selected rendition available for review.
   let webUrl = existing.web_url || "";
   let webMediaKey = existing.web_media_key || "";
-  if (nextStatus !== "approved" && webMediaKey && context.env?.MEDIA_KV) {
-    await context.env.MEDIA_KV.delete(`media:${webMediaKey}`).catch(() => {});
+  const keepEdit = nextStatus === "pending" && /^(edit|ai)-/.test(webMediaKey);
+  const discardKey = nextStatus !== "approved" && !keepEdit && context.env?.MEDIA_KV ? webMediaKey : "";
+  if (discardKey) {
     webUrl = "";
     webMediaKey = "";
   }
 
-  await context.env.DB.prepare(
+  const transition = await context.env.DB.prepare(
     `UPDATE media_photos
      SET approval_status = ?, web_url = ?, web_media_key = ?,
          approved_by = ?, approved_at = ?, updated_at = ?
-     WHERE id = ?`
+     WHERE id = ? AND updated_at = ? AND COALESCE(web_media_key, '') = ?`
   )
     .bind(
       nextStatus,
@@ -147,9 +148,17 @@ export async function onRequestPost(context) {
       nextStatus === "approved" ? auth.user.email : "",
       nextStatus === "approved" ? now : "",
       now,
-      id
+      id,
+      existing.updated_at,
+      existing.web_media_key || ""
     )
     .run();
+  if (!Number(transition?.meta?.changes || 0)) {
+    return errorResponse(409, "PHOTO_CHANGED", "Ảnh vừa được cập nhật. Mở lại ảnh trước khi duyệt.");
+  }
+  if (discardKey && discardKey !== existing.media_key) {
+    await context.env.MEDIA_KV.delete(`media:${discardKey}`).catch(() => {});
+  }
 
   if (nextStatus === "approved" && String(existing.media_type || "image") !== "video") {
     const album = await context.env.DB.prepare("SELECT id, cover_url FROM media_albums WHERE id = ?")

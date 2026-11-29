@@ -34,8 +34,9 @@ export async function onRequestGet(context) {
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const reqOrigin = new URL(request.url).origin;
+  const edited = /^(edit|ai)-/.test(id);
   const cacheRequest =
-    cache && !access.restricted && !isRanged
+    cache && !edited && !access.restricted && !isRanged
       ? new Request(`${reqOrigin}/api/media/${encodeURIComponent(id)}`, { method: "GET" })
       : null;
   if (cache && cacheRequest) {
@@ -54,7 +55,8 @@ export async function onRequestGet(context) {
   const contentType = metadata?.contentType || "image/jpeg";
   const baseHeaders = {
     "Content-Type": contentType,
-    "Cache-Control": access.restricted ? "private, no-store" : "public, max-age=31536000, immutable",
+    "Cache-Control": access.restricted ? "private, no-store" :
+      edited ? "public, max-age=0, must-revalidate" : "public, max-age=31536000, immutable",
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
   };

@@ -30,7 +30,6 @@
     uploadQueue: [],
     uploading: false,
     batchBusy: false,
-    mediaStorage: null,
   };
 
   /* =========================================================================
@@ -185,18 +184,16 @@
   }
 
   async function resolveMediaStorage() {
-    if (state.mediaStorage) return state.mediaStorage;
+    let info;
     try {
-      const info = await apiFetch("/api/admin/media", { method: "GET" });
-      state.mediaStorage = {
-        driveConfigured: Boolean(info?.driveConfigured),
-        resumableSupported: Boolean(info?.resumableSupported ?? info?.driveConfigured),
-        storage: info?.storage || "media_kv",
-      };
+      info = await apiFetch("/api/admin/media", { method: "GET" });
     } catch {
-      state.mediaStorage = { driveConfigured: false, resumableSupported: false, storage: "media_kv" };
+      throw new Error("Chưa kết nối được kho tư liệu. Hãy thử tải lên lại.");
     }
-    return state.mediaStorage;
+    if (typeof info?.driveConfigured !== "boolean") {
+      throw new Error("Chưa xác định được kho tư liệu. Hãy thử tải lên lại.");
+    }
+    return info;
   }
 
   /* =========================================================================
@@ -224,15 +221,19 @@
     return photo.displayUrl || photo.url || "";
   }
 
+  function getOriginalImageUrl(photo) {
+    const url = photo?.url || "";
+    return isDriveImageUrl(url) ? `${url.split("?")[0]}?raw=1` : url;
+  }
+
+  function hasEditedRendition(photo) {
+    return /^(ai|edit)-/.test(photo?.webMediaKey || "");
+  }
+
   function getFullDetailUrl(photo) {
-    if (!photo) return "";
-    if (String(photo.webMediaKey || "").startsWith("ai-") && photo.webUrl) {
-      return photo.webUrl;
-    }
-    if (isDriveImageUrl(photo.url)) {
-      return `${String(photo.url).split("?")[0]}?raw=1`;
-    }
-    return photo.displayUrl || photo.url || "";
+    if (hasEditedRendition(photo) && photo.webUrl) return photo.webUrl;
+    if (isDriveImageUrl(photo?.url)) return getOriginalImageUrl(photo);
+    return photo?.displayUrl || photo?.url || "";
   }
 
   function compressImageFile(file, maxDim = 1280, quality = 0.82) {
@@ -256,6 +257,7 @@
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext("2d");
+          ctx.imageSmoothingQuality = "high";
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
@@ -663,12 +665,15 @@
           String(p.mediaType || "image").toLowerCase() === "video" ||
           /[?&]kind=video\b|\.(mp4|mov|webm)(?:[?#]|$)/i.test(String(p.displayUrl || p.url || ""));
         const mediaSrc = isVideo ? p.displayUrl || p.url : getFastGridUrl(p, 480);
+        const gridSrcSet = !isVideo && !p.webUrl && isDriveImageUrl(p.url)
+          ? ` srcset="${esc(mediaSrc)} 1x, ${esc(getFastGridUrl(p, 960))} 2x, ${esc(getFastGridUrl(p, 1280))} 3x"`
+          : "";
         if (isVideo) {
           markers.push('<span class="tile-pill tile-pill--video">Video</span>');
         }
         const mediaMarkup = isVideo
           ? `<video src="${esc(mediaSrc)}#t=0.1" muted playsinline preload="metadata"></video>`
-          : `<img src="${esc(mediaSrc)}" alt="${esc(p.alt || p.caption || a.title)}" loading="lazy" decoding="async" onerror="this.parentElement&&this.parentElement.classList.add('is-broken')">`;
+          : `<img src="${esc(mediaSrc)}"${gridSrcSet} alt="${esc(p.alt || p.caption || a.title)}" loading="lazy" decoding="async" onerror="this.parentElement&&this.parentElement.classList.add('is-broken')">`;
 
         return `<article class="photo-tile ${isSelected ? "is-selected" : ""}" data-photo-id="${esc(p.id)}">
           ${mediaMarkup}
@@ -896,7 +901,9 @@
     if (dlBtn) {
       const rawUrl = String(photo.url || photo.displayUrl || "").trim();
       const basePath = rawUrl.split("?")[0];
-      dlBtn.href = basePath.startsWith("/api/media/drive/") ? `${basePath}?download=1` : rawUrl || "#";
+      const fromDrive = basePath.startsWith("/api/media/drive/");
+      dlBtn.href = fromDrive ? `${basePath}?download=1` : rawUrl || "#";
+      dlBtn.textContent = fromDrive ? "↓ Tải bản gốc" : "↓ Tải ảnh nguồn";
       dlBtn.hidden = !rawUrl;
     }
 
@@ -971,6 +978,8 @@
 
     const editBtn = $("#lb-btn-edit");
     if (editBtn) editBtn.hidden = !canManageMedia();
+    const adjustBtn = $("#lb-btn-adjust");
+    if (adjustBtn) adjustBtn.hidden = isVideo || !canManageMedia();
     const delBtn = $("#lb-btn-delete");
     if (delBtn) delBtn.hidden = !canManageMedia();
 
@@ -982,6 +991,215 @@
     }
   }
 
+  let photoAdjustState = null;
+  let photoAdjustFrame = 0;
+
+  function canSavePhotoEdit() {
+    const { role, canonicalRole, extraRoles, permissions } = state.user || {};
+    if (Array.isArray(permissions)) return permissions.includes("media.approve") || permissions.includes("*");
+    return [canonicalRole || role, ...String(extraRoles || "").split(",")].some(
+      (roleCode) => roleCode === "super_admin" || roleCode === "media_manager"
+    );
+  }
+
+  async function loadCanvasImage(url) {
+    const response = await fetch(url, { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Không tải được dữ liệu ảnh.");
+    const objectUrl = URL.createObjectURL(await response.blob());
+    try {
+      return await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Không đọc được định dạng ảnh này."));
+        img.src = objectUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function loadPhotoSource(photo) {
+    const originalUrl = getOriginalImageUrl(photo);
+    try {
+      return await loadCanvasImage(originalUrl);
+    } catch (error) {
+      if (!isDriveImageUrl(photo.url)) throw error;
+      return loadCanvasImage(`${photo.url.split("?")[0]}?w=1280`);
+    }
+  }
+
+  function drawAdjustedPhoto(canvas, img, options, maxDimension) {
+    const { rotation = 0, ratio = 0, zoom = 1, cropX = 0.5, cropY = 0.5,
+      brightness = 0, contrast = 0, saturation = 0 } = options;
+    const { naturalWidth, naturalHeight } = img;
+    const swapped = rotation % 180 !== 0;
+    const width = swapped ? naturalHeight : naturalWidth;
+    const height = swapped ? naturalWidth : naturalHeight;
+    const cropWidth = (ratio ? Math.min(width, height * ratio) : width) / zoom;
+    const cropHeight = (ratio ? Math.min(height, width / ratio) : height) / zoom;
+    const scale = Math.min(1, maxDimension / Math.max(cropWidth, cropHeight));
+    canvas.width = Math.max(1, Math.round(cropWidth * scale));
+    canvas.height = Math.max(1, Math.round(cropHeight * scale));
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Trình duyệt này chưa mở được công cụ chỉnh ảnh.");
+    ctx.save();
+    ctx.scale(canvas.width / cropWidth, canvas.height / cropHeight);
+    ctx.translate(width / 2 - (width - cropWidth) * cropX, height / 2 - (height - cropHeight) * cropY);
+    ctx.rotate(rotation * Math.PI / 180);
+    ctx.drawImage(img, -naturalWidth / 2, -naturalHeight / 2);
+    ctx.restore();
+
+    if (brightness === 0 && contrast === 0 && saturation === 0) return;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const gain = (1 + brightness / 100) * (1 + contrast / 100);
+    const offset = -128 * contrast / 100;
+    const color = 1 + saturation / 100;
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const red = pixels.data[i];
+      const green = pixels.data[i + 1];
+      const blue = pixels.data[i + 2];
+      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      pixels.data[i] = gain * (luma + color * (red - luma)) + offset;
+      pixels.data[i + 1] = gain * (luma + color * (green - luma)) + offset;
+      pixels.data[i + 2] = gain * (luma + color * (blue - luma)) + offset;
+    }
+    ctx.putImageData(pixels, 0, 0);
+  }
+
+  function getPhotoAdjustOptions(edit) {
+    const fields = $("#photo-adjust-form").elements;
+    return {
+      rotation: edit.rotation,
+      ratio: Number(fields.ratio.value) || 0,
+      zoom: Number(fields.zoom.value) / 100,
+      cropX: Number(fields.cropX.value) / 100,
+      cropY: Number(fields.cropY.value) / 100,
+      brightness: Number(fields.brightness.value),
+      contrast: Number(fields.contrast.value),
+      saturation: Number(fields.saturation.value),
+    };
+  }
+
+  function refreshPhotoAdjustPreview() {
+    cancelAnimationFrame(photoAdjustFrame);
+    photoAdjustFrame = requestAnimationFrame(() => {
+      const edit = photoAdjustState;
+      if (!edit?.img) return;
+      const canvas = $("#photo-adjust-preview");
+      const compare = $("#photo-adjust-compare");
+      compare.setAttribute("aria-pressed", String(edit.compare));
+      compare.textContent = edit.compare ? "Xem bản chỉnh" : "So với ảnh gốc";
+      const options = getPhotoAdjustOptions(edit);
+      drawAdjustedPhoto(canvas, edit.img, edit.compare ? {} : options, 820);
+      const movable = options.zoom > 1 || options.ratio > 0;
+      const fields = $("#photo-adjust-form").elements;
+      fields.cropX.disabled = !movable;
+      fields.cropY.disabled = !movable;
+    });
+  }
+
+  async function openPhotoAdjust(photo) {
+    const dialog = $("#photo-adjust-dialog");
+    const edit = { photo, img: null, rotation: 0, compare: false, saving: false };
+    photoAdjustState = edit;
+    $("#photo-adjust-form").reset();
+    $("#photo-adjust-preview").hidden = true;
+    $("#photo-adjust-loading").hidden = false;
+    $("#photo-adjust-loading").textContent = "Đang mở ảnh…";
+    $("#photo-adjust-controls").disabled = true;
+    $("#photo-adjust-download").disabled = true;
+    const save = $("#photo-adjust-save");
+    save.hidden = !canSavePhotoEdit();
+    save.disabled = true;
+    save.textContent = photo.approvalStatus === "approved" && state.activeAlbum?.visibility === "public"
+      ? "Cập nhật ảnh công khai"
+      : "Lưu bản chỉnh";
+    const restore = $("#photo-adjust-restore");
+    restore.hidden = !canSavePhotoEdit() || !hasEditedRendition(photo);
+    restore.disabled = false;
+    showAlert($("#photo-adjust-alert"), "");
+    if (!dialog.open) dialog.showModal();
+
+    try {
+      edit.img = await loadPhotoSource(photo);
+    } catch (error) {
+      if (photoAdjustState !== edit) return;
+      $("#photo-adjust-loading").textContent = error.message;
+      return;
+    }
+    if (photoAdjustState !== edit) return;
+    $("#photo-adjust-loading").hidden = true;
+    $("#photo-adjust-preview").hidden = false;
+    $("#photo-adjust-controls").disabled = false;
+    $("#photo-adjust-download").disabled = false;
+    save.disabled = false;
+    refreshPhotoAdjustPreview();
+  }
+
+  async function exportAdjustedPhoto(edit) {
+    const canvas = document.createElement("canvas");
+    drawAdjustedPhoto(canvas, edit.img, getPhotoAdjustOptions(edit), 1280);
+    let blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.92));
+    if (!blob?.size || blob.size > 1.5 * 1024 * 1024) {
+      const ctx = canvas.getContext("2d");
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.90));
+    }
+    if (!blob?.size) throw new Error("Không thể xuất bản chỉnh.");
+    const extension = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg" }[blob.type];
+    return new File([blob], `holarise-anh-da-chinh.${extension || "jpg"}`, { type: blob.type });
+  }
+
+  async function savePhotoAdjustment(action) {
+    const edit = photoAdjustState;
+    if (!edit || edit.saving || !canSavePhotoEdit() || (action === "save" && !edit.img)) return;
+    edit.saving = true;
+    const dialog = $("#photo-adjust-dialog");
+    const save = $("#photo-adjust-save");
+    const restore = $("#photo-adjust-restore");
+    const alertEl = $("#photo-adjust-alert");
+    save.disabled = true;
+    $("#photo-adjust-controls").disabled = true;
+    restore.disabled = true;
+    showAlert(alertEl, "");
+
+    try {
+      const form = new FormData();
+      form.set("action", action);
+      form.set("expectedUpdatedAt", edit.photo.updatedAt);
+      if (action === "save") form.set("file", await exportAdjustedPhoto(edit));
+      const result = await apiFetch(`/api/admin/photos/${encodeURIComponent(edit.photo.id)}/edit`, {
+        method: "POST",
+        body: form,
+      });
+      const index = state.photos.findIndex((p) => p.id === edit.photo.id);
+      if (index !== -1) {
+        state.photos[index] = result.item;
+        if (result.albumCoverUpdated && state.activeAlbum) {
+          state.activeAlbum.coverUrl = result.item.webUrl || result.item.url;
+          renderWorkspaceHeader();
+        }
+        renderPhotosGrid();
+        if ($("#lightbox-dialog")?.open) renderLightbox();
+      }
+      if (photoAdjustState === edit) await closeDialogSmooth(dialog);
+      loadAlbums(true).catch(() => {});
+      toast(action === "reset" ? "Đã đưa ảnh gốc về album." : "Đã lưu bản chỉnh vào album.", "success");
+    } catch (error) {
+      if (photoAdjustState === edit) showAlert(alertEl, error.message);
+    } finally {
+      edit.saving = false;
+      if (photoAdjustState === edit) {
+        save.disabled = !edit.img;
+        $("#photo-adjust-controls").disabled = !edit.img;
+        restore.disabled = false;
+      }
+    }
+  }
+
   /* =========================================================================
      1-Click AI Photo Retouch Studio (3 Authentic Film Variants -> 1-Click Replace)
      ========================================================================= */
@@ -990,6 +1208,8 @@
     originalUrl: "",
     busy: false,
     variants: [],
+    failures: new Map(),
+    pending: new Set(),
     imageSize: "2K",
     aspectRatio: "auto",
   };
@@ -1104,11 +1324,6 @@
     }
   }
 
-  async function compressImageUrlToDataUrl(url, maxDim = 1280, quality = 0.88) {
-    const out = await composeBrandedImage(url, { showLogo: false, slogan: "", maxDim, quality });
-    return out.dataUrl;
-  }
-
   async function refreshAiBrandedPreviews() {
     if (!aiRetouchState.variants.length) return;
     const { showLogo, slogan } = getAiBrandOptions();
@@ -1140,27 +1355,7 @@
     { id: "cinematic_deep", title: "Mẫu 3 · Điện ảnh trầm sâu", sub: "Classic Chrome · Đang tạo chiều sâu vùng tối..." },
   ];
 
-  function renderAiRetouchSkeleton(presetIds = null) {
-    const grid = $("#ai-retouch-grid");
-    if (!grid) return;
-    const targets = Array.isArray(presetIds) && presetIds.length
-      ? AI_PRESET_SPECS.filter((p) => presetIds.includes(p.id))
-      : AI_PRESET_SPECS;
-    grid.innerHTML = targets
-      .map(
-        (p) => `
-        <article class="ai-variant-card ai-variant-card--loading" data-ai-slot-id="${esc(p.id)}">
-          <div class="ai-variant-frame"><div class="ai-variant-shimmer"></div></div>
-          <div class="ai-variant-info">
-            <strong>${esc(p.title)}</strong>
-            <span>${esc(p.sub)}</span>
-          </div>
-        </article>`
-      )
-      .join("");
-  }
-
-  function renderSingleVariantCardHtml(v, idx) {
+  function renderSingleVariantCardHtml(v, idx, number, retryAction) {
     const is4k = String(v.imageSize || aiRetouchState.imageSize).toUpperCase() === "4K";
     const sizeTag = v.imageSize || aiRetouchState.imageSize || "2K";
     const ratioTag = v.aspectRatio && v.aspectRatio !== "auto" ? ` · ${v.aspectRatio}` : "";
@@ -1168,17 +1363,18 @@
       <article class="ai-variant-card" data-ai-variant-idx="${idx}" data-ai-slot-id="${esc(v.id)}">
         <div class="ai-variant-frame">
           <img src="${esc(v.previewUrl || v.dataUrl)}" alt="${esc(v.label)}" data-ai-preview-img="${idx}">
-          <span class="ai-variant-badge" data-ai-badge="${idx}">Mẫu ${idx + 1} · ${esc(sizeTag)}${esc(ratioTag)}</span>
+          <span class="ai-variant-badge" data-ai-badge="${idx}">Mẫu ${number} · ${esc(sizeTag)}${esc(ratioTag)}</span>
         </div>
         <div class="ai-variant-info">
           <strong>${esc(v.label)}</strong>
           <span>${esc(v.subtitle || "")}</span>
         </div>
         <div class="ai-variant-actions">
-          <button class="btn btn--outline btn--sm" type="button" data-ai-compare="${idx}">So ảnh gốc</button>
+          <button class="btn btn--outline btn--sm" type="button" data-ai-compare="${idx}" data-ai-badge-text="Mẫu ${number} · ${esc(sizeTag)}${esc(ratioTag)}">So ảnh gốc</button>
           <button class="btn btn--outline btn--sm" type="button" data-ai-download="${idx}">Tải ${esc(sizeTag)}</button>
-          ${!is4k ? `<button class="btn btn--outline btn--sm" type="button" data-ai-upscale4k="${idx}">✦ Xuất 4K</button>` : ""}
-          <button class="btn btn--primary btn--sm" type="button" data-ai-apply="${idx}">Chọn thay thế</button>
+          ${!is4k ? `<button class="btn btn--outline btn--sm" type="button" data-ai-upscale4k="${idx}" ${aiRetouchState.busy ? "disabled" : ""}>Xuất 4K</button>` : ""}
+          ${aiCanApply ? `<button class="btn btn--primary btn--sm" type="button" data-ai-apply="${idx}" ${aiRetouchState.busy ? "disabled" : ""}>${aiRetouchState.publicImage ? "Cập nhật ảnh công khai" : "Lưu bản chỉnh"}</button>` : ""}
+          ${retryAction}
         </div>
       </article>`;
   }
@@ -1186,19 +1382,38 @@
   function renderAiRetouchVariants() {
     const grid = $("#ai-retouch-grid");
     if (!grid) return;
-    grid.innerHTML = aiRetouchState.variants
-      .map((v, idx) => renderSingleVariantCardHtml(v, idx))
-      .join("");
+    grid.innerHTML = AI_PRESET_SPECS.map((preset, number) => {
+      const { variants, failures, pending } = aiRetouchState;
+      const idx = variants.findIndex((variant) => variant.id === preset.id);
+      const loading = pending.has(preset.id);
+      const failed = failures.has(preset.id);
+      const retryAction = failed
+        ? `<button class="btn btn--outline btn--sm" type="button" data-ai-retry="${esc(preset.id)}" ${aiRetouchState.busy ? "disabled" : ""}>Thử lại mẫu này</button>`
+        : "";
+      if (idx !== -1) return renderSingleVariantCardHtml(variants[idx], idx, number + 1, retryAction);
+      if (!loading && !failed) return "";
+      return `
+        <article class="ai-variant-card" data-ai-slot-id="${esc(preset.id)}">
+          ${loading ? '<div class="ai-variant-frame"><div class="ai-variant-shimmer"></div></div>' : ""}
+          <div class="ai-variant-info">
+            <strong>${esc(preset.title)}</strong>
+            <span>${loading ? "Đang tạo mẫu…" : "Chưa tạo được mẫu này."}</span>
+          </div>
+          ${retryAction ? `<div class="ai-variant-actions">${retryAction}</div>` : ""}
+        </article>`;
+    }).join("");
     refreshAiBrandedPreviews();
   }
 
   let aiDefaultsSynced = false;
   let aiServerKeyCount = 1;
+  let aiCanApply = false;
 
   async function syncAiDefaultsFromServer(photoId) {
     if (aiDefaultsSynced || !photoId) return;
     try {
       const cfg = await apiFetch(`/api/admin/photos/${encodeURIComponent(photoId)}/ai-retouch`);
+      aiCanApply = cfg.canApply ?? canSavePhotoEdit();
       if (Array.isArray(cfg.slots)) populateAiKeySlots(cfg.slots);
       if (Number(cfg.keyCount) > 0) aiServerKeyCount = Number(cfg.keyCount);
       if (cfg.defaultImageSize && $("#ai-opt-size")) $("#ai-opt-size").value = cfg.defaultImageSize;
@@ -1210,8 +1425,10 @@
     }
   }
 
-  async function runAiRetouchGenerate(photo, { presetId = "", forceSize = "" } = {}) {
+  async function runAiRetouchGenerate(photo, { presetId = "", forceSize = "", retryFailed = false } = {}) {
     if (!photo || aiRetouchState.busy) return;
+    aiRetouchState.busy = true;
+    aiCanApply = aiDefaultsSynced ? aiCanApply : canSavePhotoEdit();
     await syncAiDefaultsFromServer(photo.id);
     const dlg = $("#ai-retouch-dialog");
     const alertEl = $("#ai-retouch-alert");
@@ -1221,36 +1438,45 @@
     const opts = getAiBrandOptions();
     const imageSize = forceSize || opts.imageSize || "2K";
     const aspectRatio = opts.aspectRatio || "auto";
-    const targetPresetIds = presetId
-      ? [presetId]
-      : imageSize === "4K"
-        ? [AI_PRESET_SPECS[0].id]
-        : AI_PRESET_SPECS.map((p) => p.id);
-
-    aiRetouchState = {
-      photoId: photo.id,
-      originalUrl: photo.displayUrl || photo.url,
-      busy: true,
-      variants: [],
-      imageSize,
-      aspectRatio,
-    };
+    if (!dlg.open || aiRetouchState.photoId !== photo.id) {
+      aiRetouchState = {
+        photoId: photo.id,
+        originalUrl: getOriginalImageUrl(photo),
+        busy: true,
+        variants: [],
+        failures: new Map(),
+        pending: new Set(),
+        imageSize,
+        aspectRatio,
+        publicImage: photo.approvalStatus === "approved" && state.activeAlbum?.visibility === "public",
+        sourceDataUrl: "",
+      };
+    }
+    const retryIds = retryFailed && aiRetouchState.imageSize === imageSize && aiRetouchState.aspectRatio === aspectRatio
+      ? [...aiRetouchState.failures.keys()]
+      : [];
+    const targetPresetIds = presetId ? [presetId] : retryIds.length ? retryIds
+      : imageSize === "4K" ? [AI_PRESET_SPECS[0].id] : AI_PRESET_SPECS.map((p) => p.id);
+    aiRetouchState.imageSize = imageSize;
+    aiRetouchState.aspectRatio = aspectRatio;
+    aiRetouchState.pending = new Set(targetPresetIds);
+    targetPresetIds.forEach((id) => aiRetouchState.failures.delete(id));
     if (origImg) origImg.src = aiRetouchState.originalUrl;
     if (alertEl) showAlert(alertEl, "");
-    if (statusEl) {
-      statusEl.textContent =
-        imageSize === "4K"
-          ? `Đang xuất bản sắc nét 4K (${aspectRatio === "auto" ? "giữ tỉ lệ gốc" : aspectRatio}) — mất khoảng 15–35 giây...`
-          : `Đang tạo từng mẫu màu phim ${imageSize} (0/${targetPresetIds.length})...`;
-    }
+    if (statusEl) statusEl.textContent = `Đang tạo ${targetPresetIds.length} mẫu ${imageSize}…`;
     if (regenBtn) regenBtn.disabled = true;
-    renderAiRetouchSkeleton(targetPresetIds);
+    renderAiRetouchVariants();
     if (dlg && !dlg.open) dlg.showModal();
 
     try {
-      const sourceDataUrl = await compressImageUrlToDataUrl(aiRetouchState.originalUrl, 1024, 0.85);
-      const errors = [];
-      let latestKeyCount = aiServerKeyCount;
+      if (!aiRetouchState.sourceDataUrl) {
+        const canvas = document.createElement("canvas");
+        drawAdjustedPhoto(canvas, await loadPhotoSource(photo), {}, 1024);
+        aiRetouchState.sourceDataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      }
+      if (origImg) origImg.src = aiRetouchState.sourceDataUrl;
+      let completed = 0;
+      let smaller = false;
 
       const generateOnePreset = async (pid) => {
         try {
@@ -1258,7 +1484,7 @@
             method: "POST",
             json: {
               action: "generate",
-              imageDataUrl: sourceDataUrl,
+              imageDataUrl: aiRetouchState.sourceDataUrl,
               imageSize,
               aspectRatio,
               presetId: pid,
@@ -1266,37 +1492,24 @@
             },
           });
           if (Array.isArray(res.slots)) populateAiKeySlots(res.slots);
-          if (Number(res.keyCount) > 0) {
-            latestKeyCount = Number(res.keyCount);
-            aiServerKeyCount = latestKeyCount;
-          }
+          if (Number(res.keyCount) > 0) aiServerKeyCount = Number(res.keyCount);
           const v = Array.isArray(res.variants) ? res.variants[0] : null;
           if (!v) throw new Error("Gemini không trả về ảnh cho mẫu này.");
-          const idx = aiRetouchState.variants.push(v) - 1;
-          aiRetouchState.imageSize = res.imageSize || imageSize;
-          aiRetouchState.aspectRatio = res.aspectRatio || aspectRatio;
-
-          const slotEl = document.querySelector(`#ai-retouch-grid [data-ai-slot-id="${CSS.escape(pid)}"]`);
-          if (slotEl) {
-            const temp = document.createElement("div");
-            temp.innerHTML = renderSingleVariantCardHtml(v, idx).trim();
-            if (temp.firstElementChild) slotEl.replaceWith(temp.firstElementChild);
-            refreshAiBrandedPreviews();
-          }
-          if (statusEl && targetPresetIds.length > 1) {
-            statusEl.textContent = `Đã xong ${aiRetouchState.variants.length}/${targetPresetIds.length} mẫu (${aiRetouchState.imageSize})...`;
-          }
+          const idx = aiRetouchState.variants.findIndex((variant) => variant.id === pid);
+          if (idx === -1) aiRetouchState.variants.push(v);
+          else aiRetouchState.variants[idx] = v;
+          completed += 1;
+          smaller ||= Boolean(v.imageSize && v.imageSize !== imageSize);
         } catch (err) {
-          const msg = err?.message || "Lỗi kết nối Gemini";
-          errors.push(msg);
-          const slotEl = document.querySelector(`#ai-retouch-grid [data-ai-slot-id="${CSS.escape(pid)}"]`);
-          if (slotEl) slotEl.remove();
+          aiRetouchState.failures.set(pid, err?.message || "Lỗi kết nối Gemini");
+        } finally {
+          aiRetouchState.pending.delete(pid);
+          if (statusEl) statusEl.textContent = `Đã tạo ${completed}/${targetPresetIds.length} mẫu…`;
+          renderAiRetouchVariants();
         }
       };
 
-      // Run 1 preset per Worker invocation (prevents 128 MB Cloudflare Worker OOM on 2K/4K images).
-      // Run sequentially on 1-key pools to avoid RPM burst 429s; parallel when 2+ keys are available.
-      if (latestKeyCount >= 2 && targetPresetIds.length > 1) {
+      if (opts.providerSlot === "auto" && aiServerKeyCount >= targetPresetIds.length) {
         await Promise.all(targetPresetIds.map((pid) => generateOnePreset(pid)));
       } else {
         for (const pid of targetPresetIds) {
@@ -1304,25 +1517,24 @@
         }
       }
 
-      if (aiRetouchState.variants.length === 0) {
-        throw new Error(errors[0] || "Không thể kết nối Gemini AI Retouch.");
-      }
-
       if (statusEl) {
-        const keyNote = latestKeyCount > 1 ? ` · Pool ${latestKeyCount} key` : "";
-        statusEl.textContent = `Đã tạo xong ${aiRetouchState.variants.length} mẫu (${aiRetouchState.imageSize}${keyNote}). Bật/tắt Logo & Slogan bên dưới để xem trực tiếp không tốn API.`;
+        statusEl.textContent = completed ? `Đã tạo ${completed}/${targetPresetIds.length} mẫu.` : "Chưa tạo được mẫu mới.";
+        if (smaller) statusEl.textContent += " Có mẫu được trả về ở độ phân giải thấp hơn.";
       }
-      if (errors.length > 0 && alertEl) {
-        showAlert(alertEl, `Một số mẫu chưa tạo được: ${errors[0]}`);
-      }
+      const firstError = aiRetouchState.failures.values().next().value;
+      if (firstError) showAlert(alertEl, firstError);
     } catch (err) {
-      if (statusEl) statusEl.textContent = "Chưa tạo được mẫu AI.";
+      if (statusEl) statusEl.textContent = "Chưa mở được ảnh để chỉnh màu.";
       if (alertEl) showAlert(alertEl, err.message || "Không thể kết nối Gemini AI Retouch.");
-      const grid = $("#ai-retouch-grid");
-      if (grid) grid.innerHTML = "";
+      targetPresetIds.forEach((id) => aiRetouchState.failures.set(id, err.message));
     } finally {
       aiRetouchState.busy = false;
-      if (regenBtn) regenBtn.disabled = false;
+      aiRetouchState.pending.clear();
+      if (regenBtn) {
+        regenBtn.disabled = false;
+        regenBtn.textContent = aiRetouchState.failures.size ? "Tạo lại mẫu lỗi" : "Tạo lại";
+      }
+      renderAiRetouchVariants();
     }
   }
 
@@ -1342,9 +1554,12 @@
 
   async function applyAiRetouchVariant(idx) {
     const variant = aiRetouchState.variants[idx];
-    if (!variant || aiRetouchState.busy) return;
+    if (!variant || aiRetouchState.busy || !aiCanApply) return;
     const photoId = aiRetouchState.photoId;
+    const photo = state.photos.find((item) => item.id === photoId);
+    if (!photo) return;
     const btn = document.querySelector(`[data-ai-apply="${idx}"]`);
+    const buttonLabel = btn?.textContent;
     const statusEl = $("#ai-retouch-status");
     const alertEl = $("#ai-retouch-alert");
     const { showLogo, slogan } = getAiBrandOptions();
@@ -1364,6 +1579,7 @@
         action: "apply",
         presetId: variant.id,
         imageDataUrl: webOut.dataUrl,
+        expectedUpdatedAt: photo.updatedAt,
       };
       if (is4k) {
         const hiOut = await composeBrandedImage(variant.dataUrl, { showLogo, slogan, maxDim: 0, quality: 0.92 });
@@ -1375,23 +1591,20 @@
       });
       const pIdx = state.photos.findIndex((p) => p.id === photoId);
       if (pIdx !== -1 && res.item) state.photos[pIdx] = res.item;
-      if (
-        state.activeAlbum &&
-        res.item?.webUrl &&
-        (state.activeAlbum.coverUrl === aiRetouchState.originalUrl)
-      ) {
+      if (state.activeAlbum && res.item?.webUrl && res.albumCoverUpdated) {
         state.activeAlbum.coverUrl = res.item.webUrl;
+        renderWorkspaceHeader();
       }
       renderPhotosGrid();
       if ($("#lightbox-dialog")?.open) renderLightbox();
-      await loadAlbums(true);
       await closeDialogSmooth($("#ai-retouch-dialog"));
+      loadAlbums(true).catch(() => {});
       toast(
         res.driveExportUrl
           ? `Đã thay ảnh "${variant.label}" & lưu bản 4K lên Google Drive.`
           : res.preservedDriveOriginal
-            ? `Đã thay ảnh bằng "${variant.label}" (bản gốc Google Drive vẫn giữ nguyên).`
-            : `Đã thay ảnh bằng "${variant.label}".`,
+            ? `Đã lưu mẫu "${variant.label}". Bạn vẫn có thể tải ảnh gốc từ Drive.`
+            : `Đã lưu mẫu "${variant.label}".`,
         "success"
       );
     } catch (err) {
@@ -1399,7 +1612,7 @@
       if (statusEl) statusEl.textContent = "Lưu ảnh thất bại, vui lòng thử lại.";
       if (btn) {
         btn.disabled = false;
-        btn.textContent = "Chọn thay thế";
+        btn.textContent = buttonLabel;
       }
     } finally {
       aiRetouchState.busy = false;
@@ -1420,13 +1633,15 @@
      Unlimited Multi-Image & Large Video Upload Queue (Concurrency = 2 + Drive Resumable)
      ========================================================================= */
   function enqueueFiles(fileList) {
-    if (!state.activeAlbum) return;
+    const album = state.activeAlbum;
+    if (!state.user || !album) return 0;
     const files = Array.from(fileList || []).filter((f) => f && f.size > 0);
-    if (files.length === 0) return;
+    if (files.length === 0) return 0;
 
     const items = files.map((file, idx) => ({
       uid: `q-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       file,
+      album,
       name: file.name || (isVideoFile(file) ? `video-${idx + 1}.mp4` : `anh-${idx + 1}.jpg`),
       status: "pending",
       progress: 0,
@@ -1436,6 +1651,7 @@
     state.uploadQueue = [...state.uploadQueue.filter((i) => i.status !== "done"), ...items];
     renderUploadQueue();
     runUploadQueue();
+    return items.length;
   }
 
   function renderUploadQueue() {
@@ -1469,7 +1685,7 @@
 
     const statusText = {
       pending: "Chờ...",
-      compressing: "Đang xử lý...",
+      preparing: "Đang xử lý...",
       uploading: "Đang tải...",
       done: "Xong ✓",
       error: "Lỗi",
@@ -1477,12 +1693,10 @@
 
     list.innerHTML = state.uploadQueue
       .map((item) => {
-        const label =
-          item.status === "error"
-            ? item.error || "Lỗi"
-            : item.status === "uploading" && item.progress > 0
-              ? `Đang tải ${item.progress}%`
-              : statusText[item.status];
+        let label = statusText[item.status];
+        if (item.status === "error" && item.error) label = item.error;
+        if (item.status === "done" && item.webOnly) label = "Đã lưu bản web";
+        if (item.status === "uploading" && item.progress > 0) label = `Đang tải ${item.progress}%`;
         return `<div class="queue-item queue-item--${esc(item.status)}">
           <span class="queue-item-name" title="${esc(item.name)}">${esc(item.name)}</span>
           <span class="queue-item-status">${esc(label)}</span>
@@ -1597,32 +1811,30 @@
     });
   }
 
-  async function processSingleQueueItem(item) {
-    if (!state.activeAlbum) return;
-    const albumId = state.activeAlbum.id;
+  async function processSingleQueueItem(item, storageInfoPromise) {
+    const { album } = item;
+    const albumId = album.id;
+    item.status = "preparing";
+    renderUploadQueue();
     const photographer = ($("#default-photographer")?.value || "").trim();
-    if (photographer) {
-      localStorage.setItem("holarise_media_photographer", photographer);
-    }
 
     try {
-      const storageInfo = await resolveMediaStorage();
+      const storageInfo = await storageInfoPromise;
+      if (photographer) localStorage.setItem("holarise_media_photographer", photographer);
       const isVid = isVideoFile(item.file);
       let uploadPayload = item.file;
       let uploadFilename = item.name || (isVid ? "video.mp4" : "photo.jpg");
       let webPreview = null;
+      item.webOnly = !isVid && !storageInfo.driveConfigured;
 
       if (!isVid) {
-        item.status = "compressing";
-        item.error = "";
-        renderUploadQueue();
-        if (!storageInfo.driveConfigured) {
-          const compressed = await compressImageFile(item.file, 1280, 0.82);
+        if (item.webOnly) {
+          const compressed = await compressImageFile(item.file);
           uploadPayload = compressed.blob;
           uploadFilename = item.name.replace(/\.[^.]+$/, "") + `.${compressed.ext}`;
         } else {
           try {
-            const compressed = await compressImageFile(item.file, 1280, 0.82);
+            const compressed = await compressImageFile(item.file, 1280, 0.88);
             if (compressed?.blob && compressed.blob.size > 0 && compressed.blob.size <= 1.45 * 1024 * 1024) {
               webPreview = compressed;
             }
@@ -1637,20 +1849,20 @@
       item.error = "";
       renderUploadQueue();
 
-      const dateMatch = String(state.activeAlbum.eventDate || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
-      const cleanTitle = String(state.activeAlbum.title || "")
+      const dateMatch = String(album.eventDate || "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      const cleanTitle = String(album.title || "")
         .replace(/[\\/:*?"<>|\r\n]+/g, "-")
         .replace(/\s+/g, " ")
         .trim();
       const folderName =
         dateMatch && cleanTitle
           ? `${dateMatch[1]} - ${cleanTitle}`.slice(0, 120)
-          : (cleanTitle || state.activeAlbum.slug || "").slice(0, 120);
+          : (cleanTitle || album.slug || "").slice(0, 120);
 
       let uploaded = null;
       const shouldUseDirectResumable =
         storageInfo.driveConfigured &&
-        storageInfo.resumableSupported &&
+        (storageInfo.resumableSupported ?? storageInfo.driveConfigured) &&
         (isVid || item.file.size > DIRECT_RESUMABLE_IMAGE_THRESHOLD);
 
       if (shouldUseDirectResumable) {
@@ -1687,7 +1899,7 @@
           webMediaKey: uploaded.webMediaKey || "",
           mediaType: uploaded.mediaType || (isVid ? "video" : "image"),
           caption: "",
-          alt: state.activeAlbum.title,
+          alt: album.title,
           photographer,
           isFeaturedHome: false,
           approvalStatus: "pending",
@@ -1696,7 +1908,7 @@
 
       item.status = "done";
       item.progress = 100;
-      if (Array.isArray(attached.items) && attached.items.length > 0) {
+      if (state.activeAlbum?.id === albumId && Array.isArray(attached.items) && attached.items.length > 0) {
         state.photos = [...attached.items, ...state.photos];
         if (!state.activeAlbum.coverUrl && attached.coverUrl) {
           state.activeAlbum.coverUrl = attached.coverUrl;
@@ -1713,15 +1925,16 @@
   }
 
   async function runUploadQueue() {
-    if (state.uploading) return;
+    if (state.uploading || !state.uploadQueue.some((item) => item.status === "pending")) return;
     state.uploading = true;
     renderUploadQueue();
+    const storageInfoPromise = resolveMediaStorage();
 
     const worker = async () => {
       while (true) {
         const next = state.uploadQueue.find((i) => i.status === "pending");
         if (!next) break;
-        await processSingleQueueItem(next);
+        await processSingleQueueItem(next, storageInfoPromise);
       }
     };
 
@@ -1731,16 +1944,20 @@
     renderUploadQueue();
     await loadAlbums(true);
     const failed = state.uploadQueue.filter((i) => i.status === "error").length;
-    if (failed === 0) {
-      toast("Đã tải ảnh lên Album thành công.", "success");
+    if (failed === 0 && state.uploadQueue.length > 0) {
+      const webOnly = state.uploadQueue.some((item) => item.status === "done" && item.webOnly);
+      toast(
+        webOnly ? "Đã lưu ảnh ở kích thước dành cho web. Kho hiện chưa lưu ảnh gốc." : "Đã tải tệp lên album.",
+        "success"
+      );
       window.setTimeout(() => {
         if (!state.uploading && state.uploadQueue.every((i) => i.status === "done")) {
           state.uploadQueue = [];
           renderUploadQueue();
         }
       }, 2400);
-    } else {
-      toast(`Có ${failed} ảnh bị lỗi. Bạn có thể bấm "Thử lại ảnh lỗi".`, "error");
+    } else if (failed > 0) {
+      toast(`Có ${failed} tệp chưa tải lên được. Bạn có thể thử lại.`, "error");
     }
   }
 
@@ -1809,7 +2026,7 @@
         closeAllMenus();
       }
       const lb = $("#lightbox-dialog");
-      if (lb && lb.open && !$("#photo-dialog")?.open && !$("#ai-retouch-dialog")?.open) {
+      if (lb && lb.open && !$("#photo-dialog")?.open && !$("#photo-adjust-dialog")?.open && !$("#ai-retouch-dialog")?.open) {
         const tag = (document.activeElement?.tagName || "").toLowerCase();
         const isTyping = tag === "input" || tag === "textarea" || tag === "select";
         if (e.key === "ArrowLeft") {
@@ -2010,7 +2227,8 @@
         // ignore
       }
       state.user = null;
-      state.mediaStorage = null;
+      aiDefaultsSynced = false;
+      aiCanApply = false;
       showAuthScreen();
       toast("Đã đăng xuất.", "info");
     });
@@ -2181,29 +2399,61 @@
       }
     });
 
-    // Clipboard Image Paste (Ctrl+V / Cmd+V) directly into open Album Workspace
+    const canPasteIntoAlbum = () => Boolean(state.user && state.activeAlbum && !$('dialog[open]'));
+    const isClipboardImage = (file) => file?.size > 0 && /^image\//i.test(file.type || "");
+    const queuePastedImages = (files) => {
+      const count = enqueueFiles(files);
+      if (count) {
+        toast(`Đã đưa ${count} ảnh vào hàng đợi tải lên.`, "info");
+      } else {
+        toast("Chưa có ảnh để dán. Hãy sao chép ảnh hoặc chọn tệp để tải lên.", "info");
+      }
+    };
+
+    const pasteButton = $("#btn-paste-image");
+    pasteButton?.addEventListener("click", async () => {
+      if (!canPasteIntoAlbum()) return;
+      const user = state.user;
+      const album = state.activeAlbum;
+      const showPasteHelp = () => toast("Hãy dùng Ctrl+V hoặc ⌘V để dán ảnh, hoặc chọn tệp để tải lên.", "info");
+      if (typeof navigator.clipboard?.read !== "function") {
+        showPasteHelp();
+        return;
+      }
+      pasteButton.disabled = true;
+      try {
+        const clipboardItems = await navigator.clipboard.read();
+        const files = [];
+        for (const item of clipboardItems) {
+          const type = item.types.find((value) => /^image\//i.test(value));
+          if (!type) continue;
+          const blob = await item.getType(type);
+          if (!blob.size) continue;
+          const ext = type === "image/jpeg" ? "jpg" : type.split("/")[1];
+          files.push(new File([blob], `anh-da-dan-${files.length + 1}.${ext}`, { type }));
+        }
+        if (state.user === user && state.activeAlbum === album && canPasteIntoAlbum()) {
+          queuePastedImages(files);
+        }
+      } catch {
+        if (state.user === user && state.activeAlbum === album && canPasteIntoAlbum()) showPasteHelp();
+      } finally {
+        pasteButton.disabled = false;
+      }
+    });
+
     window.addEventListener("paste", (e) => {
-      if (!state.activeAlbum) return;
-      const openDialog = document.querySelector("dialog[open]");
-      if (openDialog) return;
+      if (e.defaultPrevented || !canPasteIntoAlbum()) return;
+      if (e.target?.isContentEditable || e.target?.closest?.("input, textarea, [role=textbox]")) return;
       const cb = e.clipboardData;
       if (!cb) return;
-      const pasted = [];
-      for (const item of Array.from(cb.items || [])) {
-        if (item.kind === "file" && /^image\//i.test(item.type || "")) {
-          const f = item.getAsFile();
-          if (f) pasted.push(f);
-        }
-      }
-      if (!pasted.length) {
-        for (const f of Array.from(cb.files || [])) {
-          if (/^image\//i.test(f.type || "")) pasted.push(f);
-        }
-      }
-      if (!pasted.length) return;
-      e.preventDefault();
-      enqueueFiles(pasted);
-      toast(`Đã dán ${pasted.length} ảnh vào hàng đợi tải lên.`, "info");
+      const pasted = Array.from(cb.items || [])
+        .filter((item) => item.kind === "file")
+        .map((item) => item.getAsFile())
+        .filter(isClipboardImage);
+      const files = pasted.length ? pasted : Array.from(cb.files || []).filter(isClipboardImage);
+      if (files.length) e.preventDefault();
+      queuePastedImages(files);
     });
 
     $("#btn-retry-failed")?.addEventListener("click", () => {
@@ -2414,6 +2664,61 @@
       if (photo) openPhotoDialog(photo);
     });
 
+    $("#lb-btn-adjust")?.addEventListener("click", () => {
+      const photo = state.photos.find((p) => p.id === state.lightboxPhotoId);
+      if (photo && canManageMedia()) openPhotoAdjust(photo);
+    });
+
+    const adjustForm = $("#photo-adjust-form");
+    $("#photo-adjust-dialog")?.addEventListener("close", () => {
+      photoAdjustState = null;
+      cancelAnimationFrame(photoAdjustFrame);
+    });
+    adjustForm?.addEventListener("input", () => {
+      if (!photoAdjustState?.img) return;
+      photoAdjustState.compare = false;
+      refreshPhotoAdjustPreview();
+    });
+    adjustForm?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      savePhotoAdjustment("save");
+    });
+    $("#photo-adjust-rotate")?.addEventListener("click", () => {
+      if (!photoAdjustState?.img) return;
+      photoAdjustState.rotation = (photoAdjustState.rotation + 90) % 360;
+      photoAdjustState.compare = false;
+      refreshPhotoAdjustPreview();
+    });
+    $("#photo-adjust-compare")?.addEventListener("click", () => {
+      if (!photoAdjustState?.img) return;
+      photoAdjustState.compare = !photoAdjustState.compare;
+      refreshPhotoAdjustPreview();
+    });
+    $("#photo-adjust-reset")?.addEventListener("click", () => {
+      if (!photoAdjustState?.img) return;
+      adjustForm.reset();
+      photoAdjustState.rotation = 0;
+      photoAdjustState.compare = false;
+      refreshPhotoAdjustPreview();
+    });
+    $("#photo-adjust-restore")?.addEventListener("click", () => savePhotoAdjustment("reset"));
+    $("#photo-adjust-download")?.addEventListener("click", async () => {
+      if (!photoAdjustState?.img) return;
+      try {
+        const file = await exportAdjustedPhoto(photoAdjustState);
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = file.name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } catch (error) {
+        showAlert($("#photo-adjust-alert"), error.message);
+      }
+    });
+
     $("#lb-btn-ai-retouch")?.addEventListener("click", () => {
       const photo = state.photos.find((p) => p.id === state.lightboxPhotoId);
       if (photo) runAiRetouchGenerate(photo);
@@ -2421,7 +2726,7 @@
 
     $("#ai-retouch-regen")?.addEventListener("click", () => {
       const photo = state.photos.find((p) => p.id === aiRetouchState.photoId);
-      if (photo) runAiRetouchGenerate(photo);
+      if (photo) runAiRetouchGenerate(photo, { retryFailed: true });
     });
 
     let aiSloganTimer = null;
@@ -2434,6 +2739,12 @@
     });
 
     $("#ai-retouch-grid")?.addEventListener("click", (e) => {
+      const retryBtn = e.target.closest("[data-ai-retry]");
+      if (retryBtn) {
+        const photo = state.photos.find((p) => p.id === aiRetouchState.photoId);
+        if (photo) runAiRetouchGenerate(photo, { presetId: retryBtn.dataset.aiRetry });
+        return;
+      }
       const compareBtn = e.target.closest("[data-ai-compare]");
       if (compareBtn) {
         const idx = Number(compareBtn.getAttribute("data-ai-compare"));
@@ -2446,9 +2757,9 @@
           img.src = variant.previewUrl || variant.dataUrl;
           compareBtn.setAttribute("data-showing-orig", "0");
           compareBtn.textContent = "So ảnh gốc";
-          if (badge) badge.textContent = `Mẫu ${idx + 1} · ${variant.imageSize || aiRetouchState.imageSize}`;
+          if (badge) badge.textContent = compareBtn.dataset.aiBadgeText;
         } else {
-          img.src = aiRetouchState.originalUrl;
+          img.src = aiRetouchState.sourceDataUrl || aiRetouchState.originalUrl;
           compareBtn.setAttribute("data-showing-orig", "1");
           compareBtn.textContent = "Xem lại AI";
           if (badge) badge.textContent = "Ảnh gốc";
@@ -2458,7 +2769,7 @@
       const dlBtn = e.target.closest("[data-ai-download]");
       if (dlBtn) {
         const idx = Number(dlBtn.getAttribute("data-ai-download"));
-        downloadAiRetouchVariant(idx);
+        downloadAiRetouchVariant(idx).catch((error) => showAlert($("#ai-retouch-alert"), error.message));
         return;
       }
       const upBtn = e.target.closest("[data-ai-upscale4k]");
@@ -2485,6 +2796,7 @@
         $("#lightbox-dialog")?.open &&
         !$("#ai-retouch-dialog")?.open &&
         !$("#photo-dialog")?.open &&
+        !$("#photo-adjust-dialog")?.open &&
         (e.key === "r" || e.key === "R") &&
         !e.metaKey &&
         !e.ctrlKey &&

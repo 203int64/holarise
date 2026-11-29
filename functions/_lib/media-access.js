@@ -285,7 +285,9 @@ export async function canActorViewAlbum(db, album, actor) {
  * Returns { restricted: false, allowed: true } for public/unlinked media so Edge cache works at full speed.
  */
 export async function checkMediaAssetAccess(env, request, { driveFileId = "", kvMediaKey = "" } = {}) {
-  if (!env?.DB) return { restricted: false, allowed: true };
+  // Edited versions are private until linked to their source photo and album.
+  const protectedVariant = /^(edit|ai)-/.test(kvMediaKey);
+  if (!env?.DB) return { restricted: protectedVariant, allowed: !protectedVariant };
   await ensureDeepControlSchema(env.DB);
 
   let album = null;
@@ -323,7 +325,7 @@ export async function checkMediaAssetAccess(env, request, { driveFileId = "", kv
   }
 
   if (!album) {
-    return { restricted: false, allowed: true };
+    return { restricted: protectedVariant, allowed: !protectedVariant };
   }
 
   // Safeguarding & moderation lock: unapproved/rejected photos or draft albums

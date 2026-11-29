@@ -1667,7 +1667,8 @@ test("EN Post-Event Memory Stage: /en/schedule/ links finished events to /en/eve
   assert.match(fbJson.message, /Thank you for your anonymous note/i);
 });
 
-test("Hero Living Table SSR: injects live upcoming pill & approved reflections, hides pending/rejected & escapes XSS", async () => {
+test("Hero Living Table SSR: injects live upcoming pill & approved reflections, hides pending/rejected & escapes XSS", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-28T06:00:00Z") });
   const { onRequestGet: ssrHome } = await import("../functions/index.js");
   const { onRequestGet: ssrEnHome } = await import("../functions/en/index.js");
 

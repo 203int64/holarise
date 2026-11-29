@@ -1263,6 +1263,90 @@ a.lb-action-btn {
   color: #ffffff;
 }
 
+dialog.photo-adjust-dialog {
+  width: min(960px, calc(100vw - 24px));
+  max-width: 960px;
+}
+
+.photo-adjust-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 290px);
+  gap: 16px;
+}
+
+.photo-adjust-stage {
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #16211b;
+  color: #f4f6f2;
+}
+
+.photo-adjust-stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(52vh, 520px);
+  object-fit: contain;
+}
+
+.photo-adjust-stage canvas[hidden] {
+  display: none;
+}
+
+.photo-adjust-controls {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.photo-adjust-controls .field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.photo-adjust-controls input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: #165841;
+}
+
+.photo-adjust-actions,
+.photo-adjust-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo-adjust-footer {
+  padding: 12px 20px;
+}
+
+.photo-adjust-body .form-alert {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .photo-adjust-body {
+    grid-template-columns: 1fr;
+  }
+
+  .photo-adjust-stage {
+    min-height: 140px;
+  }
+
+  .photo-adjust-stage canvas {
+    max-height: 34vh;
+  }
+}
+
 /* 1-Click AI Photo Retouch Studio (3 Authentic Documentary Variants) */
 .lb-action-btn--ai {
   background: rgba(217, 119, 6, 0.22);

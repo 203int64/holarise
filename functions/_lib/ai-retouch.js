@@ -326,14 +326,13 @@ export async function runGeminiImageEdit({
   const normRatio = normalizeAspectRatio(aspectRatio);
   const responseFormat = {
     type: "image",
-    mime_type: "image/jpeg",
     image_size: normSize,
   };
   if (normRatio !== "auto") {
     responseFormat.aspect_ratio = normRatio;
   }
 
-  const callGemini = async (includeFormat) => {
+  const callGemini = (format) => {
     const reqBody = {
       model,
       store: false,
@@ -345,10 +344,8 @@ export async function runGeminiImageEdit({
           data: imageBase64,
         },
       ],
+      response_format: format,
     };
-    if (includeFormat) {
-      reqBody.response_format = responseFormat;
-    }
     return fetchImpl(GEMINI_INTERACTIONS_URL, {
       method: "POST",
       headers: {
@@ -361,21 +358,16 @@ export async function runGeminiImageEdit({
     });
   };
 
-  let res = await callGemini(true);
+  let res = await callGemini({ ...responseFormat, mime_type: "image/jpeg" });
   if (!res.ok && res.status === 400) {
     const errText = await res.text().catch(() => "");
-    if (/response_format|image_size|mime_type|aspect_ratio/i.test(errText)) {
-      res = await callGemini(false);
-    } else {
-      const err = new Error(`Gemini HTTP ${res.status}: ${errText.slice(0, 180)}`);
-      err.httpStatus = res.status;
-      throw err;
+    if (/mime_type/i.test(errText)) {
+      res = await callGemini(responseFormat);
     }
   }
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    const err = new Error(`Gemini HTTP ${res.status}: ${errText.slice(0, 180)}`);
+    const err = new Error(`Gemini HTTP ${res.status}`);
     err.httpStatus = res.status;
     throw err;
   }
@@ -421,37 +413,49 @@ export async function runGeminiImageEditWithFallback({
     ordered = [...keyPool.slice(offset), ...keyPool.slice(0, offset)];
   }
 
-  const modelsToTry = [model];
-  const fb = String(fallbackModel || "").trim();
-  if (fb && !modelsToTry.includes(fb)) modelsToTry.push(fb);
-  if (BUILTIN_FALLBACK_IMAGE_MODEL && !modelsToTry.includes(BUILTIN_FALLBACK_IMAGE_MODEL)) {
-    modelsToTry.push(BUILTIN_FALLBACK_IMAGE_MODEL);
-  }
+  const requestedSize = normalizeImageSize(imageSize);
+  const modelIds = new Set([model, String(fallbackModel || "").trim(), BUILTIN_FALLBACK_IMAGE_MODEL]);
+  modelIds.delete("");
+  const modelAttempts = [...modelIds].map((modelId) => ({
+    model: modelId,
+    imageSize: modelId === BUILTIN_FALLBACK_IMAGE_MODEL ? "1K" : requestedSize,
+  }));
+  // Attempt the requested resolution before falling back to a smaller output.
+  const orderedModels = [
+    ...modelAttempts.filter((attempt) => attempt.imageSize === requestedSize),
+    ...modelAttempts.filter((attempt) => attempt.imageSize !== requestedSize),
+  ];
 
   const attemptErrors = [];
-  for (const activeModel of modelsToTry) {
+  for (const attempt of orderedModels) {
     for (const slot of ordered) {
       try {
         const img = await runGeminiImageEdit({
           apiKey: slot.key,
-          model: activeModel,
+          model: attempt.model,
           imageBase64,
           mimeType,
           prompt,
-          imageSize,
+          imageSize: attempt.imageSize,
           aspectRatio,
           fetchImpl,
         });
-        return { ...img, usedSlotId: slot.id, usedSlotLabel: slot.label, usedModel: activeModel };
+        return {
+          ...img,
+          imageSize: attempt.imageSize,
+          usedSlotId: slot.id,
+          usedSlotLabel: slot.label,
+          usedModel: attempt.model,
+        };
       } catch (err) {
         const status = Number(err?.httpStatus || 0);
         const msg = err?.message || "failed";
-        attemptErrors.push(`${slot.id}/${activeModel}: ${msg}`);
+        attemptErrors.push(`${slot.id}/${attempt.model}: ${msg}`);
         if (status === 404) {
           // Model unavailable on this key/tier -> skip remaining keys and try fallback model
           break;
         }
-        if (!isRetryableGeminiError(status, msg) && ordered.length === 1 && modelsToTry.length === 1) {
+        if (!isRetryableGeminiError(status, msg) && ordered.length === 1 && orderedModels.length === 1) {
           throw err;
         }
       }
@@ -493,10 +497,10 @@ export async function generateThreeRetouchVariants({
   }
 
   const settled = await Promise.allSettled(
-    targetPresets.map(async (preset, idx) => {
+    targetPresets.map(async (preset) => {
       const out = await runGeminiImageEditWithFallback({
         keyPool: pool,
-        startIndex: idx,
+        startIndex: AI_RETOUCH_PRESETS.indexOf(preset),
         preferredSlotId,
         model,
         fallbackModel,
@@ -511,7 +515,7 @@ export async function generateThreeRetouchVariants({
         id: preset.id,
         label: preset.label,
         subtitle: preset.subtitle,
-        imageSize: normSize,
+        imageSize: out.imageSize,
         aspectRatio: normRatio,
         usedSlotId: out.usedSlotId,
         usedSlotLabel: out.usedSlotLabel,

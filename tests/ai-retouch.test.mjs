@@ -4,7 +4,13 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
-import { AI_RETOUCH_PRESETS, bytesToBase64 } from "../functions/_lib/ai-retouch.js";
+import {
+  AI_RETOUCH_PRESETS,
+  BUILTIN_FALLBACK_IMAGE_MODEL,
+  bytesToBase64,
+  DEFAULT_GEMINI_IMAGE_MODEL,
+} from "../functions/_lib/ai-retouch.js";
+import { createSession } from "../functions/_lib/security.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
 import {
   onRequestGet as aiConfigGet,
@@ -52,6 +58,18 @@ function createMockD1() {
   return {
     rawDb: db,
     prepare: (sql) => new Stmt(sql),
+    async batch(stmts) {
+      const results = [];
+      db.exec("BEGIN");
+      try {
+        for (const stmt of stmts) results.push(await stmt.run());
+        db.exec("COMMIT");
+        return results;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
   };
 }
 
@@ -238,6 +256,23 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   });
   assert.equal(badApply.status, 415);
 
+  DB.rawDb
+    .prepare(
+      `INSERT INTO admin_users (id, email, name, role, password_hash, password_salt, created_at)
+       VALUES ('media-ctv', 'media-ctv@example.org', 'CTV Hình ảnh', 'media', 'mock', 'mock', ?)`
+    )
+    .run(now);
+  const contributor = await createSession(DB, "media-ctv");
+  const rejectedApply = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: `holarise_session=${contributor.rawToken}`,
+      body: { action: "apply", imageDataUrl: VALID_JPEG_DATA_URL },
+    }),
+    params: { id: "pho-1" },
+    env,
+  });
+  assert.equal(rejectedApply.status, 403);
+
   // 5. Apply valid retouched variant -> writes to MEDIA_KV, deletes old-web.jpg, preserves Drive original, updates album cover
   const applyRes = await aiRetouchPost({
     request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
@@ -262,6 +297,42 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   const albAfter = DB.rawDb.prepare("SELECT cover_url FROM media_albums WHERE id = 'alb-ai'").get();
   assert.equal(albAfter.cover_url, applyData.item.webUrl);
 
+  DB.rawDb
+    .prepare(
+      `INSERT INTO media_photos (id, album_id, media_key, url, web_media_key, web_url, approval_status, created_at, updated_at)
+       VALUES ('pho-kv', 'alb-ai', 'source.jpg', '/api/media/source.jpg', 'source.jpg', '/api/media/source.jpg', 'pending', ?, ?)`
+    )
+    .run(now, now);
+  await MEDIA_KV.put("media:source.jpg", VALID_JPEG_BYTES.buffer, { metadata: { contentType: "image/jpeg" } });
+  const editedBytes = new Uint8Array([...VALID_JPEG_BYTES, 0xff]);
+  const editedDataUrl = `data:image/jpeg;base64,${bytesToBase64(editedBytes)}`;
+  const kvApplyRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-kv/ai-retouch", {
+      cookie: adminCookie,
+      body: { action: "apply", imageDataUrl: editedDataUrl },
+    }),
+    params: { id: "pho-kv" },
+    env,
+  });
+  assert.equal(kvApplyRes.status, 200);
+  const kvApplyData = await kvApplyRes.json();
+  assert.equal(kvApplyData.item.mediaKey, "source.jpg");
+  assert.equal(kvApplyData.item.url, "/api/media/source.jpg");
+  assert.equal(kvApplyData.item.approvalStatus, "pending");
+  assert.equal(MEDIA_KV.store.has("media:source.jpg"), true);
+
+  const fromStorageRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-kv/ai-retouch", {
+      cookie: adminCookie,
+      body: { action: "generate", presetId: "warm_film" },
+    }),
+    params: { id: "pho-kv" },
+    env,
+    fetchImpl: mockGeminiFetch,
+  });
+  assert.equal(fromStorageRes.status, 200);
+  assert.equal(seenCalls.at(-1).body.input[1].data, bytesToBase64(VALID_JPEG_BYTES));
+
   // 6. Multi-key rotation + automatic 429 fallback + safe GET slots (never exposes raw keys)
   const multiEnv = {
     DB,
@@ -281,7 +352,24 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   const statusData = await statusRes.json();
   assert.equal(statusData.keyCount, 3);
   assert.equal(statusData.slots.length, 3);
+  assert.equal(statusData.canApply, true);
   assert.equal(JSON.stringify(statusData).includes("key-alpha-1111"), false);
+
+  const rotatedSlots = await Promise.all(AI_RETOUCH_PRESETS.map(async (preset) => {
+    const res = await aiRetouchPost({
+      request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+        cookie: adminCookie,
+        body: { action: "generate", imageDataUrl: VALID_JPEG_DATA_URL, presetId: preset.id },
+      }),
+      params: { id: "pho-1" },
+      env: multiEnv,
+      fetchImpl: mockGeminiFetch,
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    return body.variants[0].usedSlotId;
+  }));
+  assert.deepEqual(rotatedSlots, ["key-1", "key-2", "key-3"]);
 
   const triedKeys = [];
   const fallbackFetch = async (_url, init) => {
@@ -317,6 +405,40 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   const fbData = await fbRes.json();
   assert.deepEqual(triedKeys, ["key-alpha-1111", "key-beta-2222"]);
   assert.equal(fbData.variants[0].usedSlotId, "key-2");
+
+  const formatAttempts = [];
+  const liteRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: adminCookie,
+      body: {
+        action: "generate",
+        imageDataUrl: VALID_JPEG_DATA_URL,
+        imageSize: "4K",
+        aspectRatio: "4:5",
+        presetId: "warm_film",
+      },
+    }),
+    params: { id: "pho-1" },
+    env,
+    fetchImpl: async (url, init) => {
+      const { model, response_format: format } = JSON.parse(init.body);
+      formatAttempts.push([model, format]);
+      if (model === DEFAULT_GEMINI_IMAGE_MODEL) return new Response("unavailable", { status: 503 });
+      if (format.mime_type) return new Response("invalid response_format.mime_type", { status: 400 });
+      return mockGeminiFetch(url, init);
+    },
+  });
+  assert.equal(liteRes.status, 200);
+  const liteData = await liteRes.json();
+  assert.deepEqual(formatAttempts, [
+    [DEFAULT_GEMINI_IMAGE_MODEL, { type: "image", image_size: "4K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
+    [BUILTIN_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "1K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
+    [BUILTIN_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "1K", aspect_ratio: "4:5" }],
+  ]);
+  assert.equal(liteData.requestedImageSize, "4K");
+  assert.equal(liteData.imageSize, "1K");
+  assert.equal(liteData.variants[0].imageSize, "1K");
+  assert.equal(liteData.variants[0].usedModel, BUILTIN_FALLBACK_IMAGE_MODEL);
 
   // 7. Admin D1 AI Config: add keys, never leak raw key, save defaults, retouch uses D1 key without env secret, remove key
   const noEnv = { DB, MEDIA_KV };

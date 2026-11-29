@@ -33,6 +33,8 @@ import {
   onRequestPatch as photoPatch,
   onRequestDelete as photoDelete,
 } from "../functions/api/admin/photos/[id].js";
+import { onRequestPost as photoEdit } from "../functions/api/admin/photos/[id]/edit.js";
+import { onRequestGet as kvPhoto } from "../functions/api/media/[id].js";
 import { onRequestGet as ssrJourney } from "../functions/hanh-trinh/index.js";
 import { onRequestGet as ssrHome } from "../functions/index.js";
 
@@ -361,6 +363,12 @@ test("RBAC + Full Media Portal CRUD + KV cleanup on delete + SSR /hoat-dong/ & /
     env,
   });
   assert.equal(ctvApproveBlocked.status, 403);
+  const ctvEditBlocked = await photoEdit({
+    request: makeReq(`/api/admin/photos/${attached.items[0].id}/edit`, { method: "POST", cookie: mediaCookie }),
+    params: { id: attached.items[0].id },
+    env,
+  });
+  assert.equal(ctvEditBlocked.status, 403);
 
   // Admin approves photo 1 with compressed file (stored in MEDIA_KV as web_url) and photo 2 via JSON
   const fd = new FormData();
@@ -481,4 +489,122 @@ test("RBAC + Full Media Portal CRUD + KV cleanup on delete + SSR /hoat-dong/ & /
   const listBody = await listRes.json();
   assert.ok(listBody.items.some((a) => a.id === draftAlbum.id));
   assert.ok(listBody.items.some((a) => a.id === "album-khoanh-khac-hoa-lac"));
+});
+
+test("Manual photo revisions keep a KV-only source and remain private until the photo is approved", async () => {
+  const DB = createMockD1();
+  const MEDIA_KV = createMockKV();
+  const env = { DB, MEDIA_KV };
+  const boot = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      json: { name: "Admin Chính", email: "203int64@holarise.org", password: "SuperPassword123!" },
+    }),
+    env,
+  });
+  const cookie = extractCookie(boot);
+  const created = await albumsCreate({
+    request: makeReq("/api/admin/albums", {
+      method: "POST", cookie, json: { title: "Ảnh sáng ở Hòa Lạc", status: "published" },
+    }),
+    env,
+  });
+  assert.equal(created.status, 201);
+  const album = (await created.json()).item;
+
+  const sourceBytes = fakeJpegBytes();
+  const sourceUpload = await mediaUpload({
+    request: makeReq("/api/admin/media", { method: "POST", cookie, body: sourceBytes }), env,
+  });
+  const source = await sourceUpload.json();
+  const attach = await albumAddPhotos({
+    request: makeReq(`/api/admin/albums/${album.id}/photos`, {
+      method: "POST", cookie, json: { url: source.url, mediaKey: source.id, approvalStatus: "pending" },
+    }),
+    params: { id: album.id }, env,
+  });
+  assert.equal(attach.status, 201);
+  const [photo] = (await attach.json()).items;
+  DB.raw.prepare("UPDATE media_albums SET cover_url = ? WHERE id = ?").run(source.url, album.id);
+
+  const path = `/api/admin/photos/${photo.id}/edit`;
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0ioAAAAASUVORK5CYII=", "base64");
+  const postEdit = (version, { action = "save", file = png, requestCookie = cookie } = {}) => {
+    const body = new FormData();
+    body.set("action", action);
+    body.set("expectedUpdatedAt", version);
+    if (action === "save") body.set("file", new Blob([file], { type: "image/png" }), "edit.png");
+    return photoEdit({ request: makeReq(path, { method: "POST", cookie: requestCookie, body }), params: { id: photo.id }, env });
+  };
+  const getRendition = (key, requestCookie = "") => kvPhoto({
+    request: makeReq(`/api/media/${key}`, { cookie: requestCookie }), params: { id: key }, env,
+  });
+
+  const large = Buffer.from(png);
+  large.writeUInt32BE(1281, 16);
+  assert.equal((await postEdit(photo.updatedAt, { file: large })).status, 422);
+  assert.equal((await postEdit(photo.updatedAt, { requestCookie: "" })).status, 401);
+
+  const put = MEDIA_KV.put;
+  MEDIA_KV.put = async (key, ...args) => {
+    await put(key, ...args);
+    if (key.startsWith("media:edit-")) assert.equal((await getRendition(key.slice(6))).status, 403);
+  };
+  const saveResponse = await postEdit(photo.updatedAt);
+  assert.equal(saveResponse.status, 200);
+  const { item: edited, albumCoverUpdated } = await saveResponse.json();
+  assert.equal(edited.url, source.url);
+  assert.equal(edited.mediaKey, source.id);
+  assert.match(edited.webMediaKey, /^edit-/);
+  assert.equal(edited.approvalStatus, "pending");
+  assert.equal(albumCoverUpdated, true);
+  assert.equal(DB.raw.prepare("SELECT cover_url FROM media_albums WHERE id = ?").get(album.id).cover_url, edited.webUrl);
+  assert.equal((await getRendition(edited.webMediaKey)).status, 403);
+  assert.equal((await getRendition(edited.webMediaKey, cookie)).status, 200);
+  assert.equal((await postEdit(photo.updatedAt)).status, 409);
+
+  const resetResponse = await postEdit(edited.updatedAt, { action: "reset" });
+  assert.equal(resetResponse.status, 200);
+  const reset = (await resetResponse.json()).item;
+  assert.equal(reset.webUrl, "");
+  assert.equal(reset.displayUrl, source.url);
+  assert.equal(reset.approvalStatus, "pending");
+  assert.equal(DB.raw.prepare("SELECT cover_url FROM media_albums WHERE id = ?").get(album.id).cover_url, source.url);
+  assert.equal(MEDIA_KV.store.has(`media:${edited.webMediaKey}`), false);
+  assert.deepEqual(new Uint8Array(MEDIA_KV.store.get(`media:${source.id}`).value), sourceBytes);
+
+  const verifyPrivatePut = MEDIA_KV.put;
+  const concurrentVersion = new Date(Date.parse(reset.updatedAt) + 1).toISOString();
+  MEDIA_KV.put = async (key, ...args) => {
+    await verifyPrivatePut(key, ...args);
+    DB.raw.prepare("UPDATE media_photos SET updated_at = ? WHERE id = ?").run(concurrentVersion, photo.id);
+  };
+  assert.equal((await postEdit(reset.updatedAt)).status, 409);
+  assert.equal(MEDIA_KV.store.size, 1);
+  MEDIA_KV.put = verifyPrivatePut;
+
+  const readyResponse = await postEdit(concurrentVersion);
+  assert.equal(readyResponse.status, 200);
+  const ready = (await readyResponse.json()).item;
+  const { onRequestPost: approvePhoto } = await import("../functions/api/admin/photos/[id]/approve.js");
+  const publicResponse = await approvePhoto({
+    request: makeReq(`/api/admin/photos/${photo.id}/approve`, {
+      method: "POST", cookie, json: { action: "approve" },
+    }),
+    params: { id: photo.id }, env,
+  });
+  assert.equal(publicResponse.status, 200);
+  assert.equal((await publicResponse.json()).item.webMediaKey, ready.webMediaKey);
+  assert.equal((await getRendition(ready.webMediaKey)).status, 200);
+
+  const internalResponse = await approvePhoto({
+    request: makeReq(`/api/admin/photos/${photo.id}/approve`, {
+      method: "POST", cookie, json: { action: "pending" },
+    }),
+    params: { id: photo.id }, env,
+  });
+  assert.equal(internalResponse.status, 200);
+  assert.equal((await internalResponse.json()).item.webMediaKey, ready.webMediaKey);
+  assert.equal((await getRendition(ready.webMediaKey)).status, 403);
+  assert.equal((await getRendition(ready.webMediaKey, cookie)).status, 200);
 });
