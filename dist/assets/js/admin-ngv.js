@@ -1,9 +1,10 @@
 /**
- * HolaRise NGV (Người Giúp Việc) Personal Workspace inside /admin/
- * - Warm editorial greeting, active Ban/Station identity & service impact counters
- * - Event Shift Cards (live door count, teammates + ★ Trưởng ban, Run-of-Show brief, 1-tap checklist)
- * - Scoped Zero-PII Coordinator Overview & Privacy-Masked On-site Check-in + QR + Walk-in
- * - Upcoming Service Tasks (/api/member/tasks) with 1-tap status updates
+ * HolaRise NGV (Người Giúp Việc) Personal Sanctuary inside /admin/
+ * - Editorial Deep Forest Hero + Live Next-Event Countdown + Digital NGV Card
+ * - Full Visual Timeline: Upcoming HolaRise Events Roadmap + Live Run-of-Show Vertical Nodes
+ * - Active Shift Cards (1-tap arrival, teammates + ★ Trưởng ban, checklist, Coordinator Zero-PII Desk)
+ * - Privacy-Masked On-site Check-in + QR Camera + Walk-in Drawer (Nghị định 13/2023)
+ * - Abundant Service & Milestones Board (Progress bar, phase-grouped tasks, completed record)
  * - Visibility-aware 15s live sync + sessionStorage 4G cache
  */
 (function () {
@@ -11,19 +12,32 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
-  const CACHE_KEY = "holarise_ngv_workspace_v1";
+  const CACHE_KEY = "holarise_ngv_workspace_v2";
   const TASK_STATUS_LABEL = {
     todo: "Cần làm",
     in_progress: "Đang làm",
     review: "Chờ duyệt",
     done: "Đã xong",
   };
+  const PHASE_LABEL = {
+    before: "Trước buổi gặp",
+    during: "Trong buổi gặp",
+    after: "Sau buổi gặp",
+    general: "Đồng hành chung",
+  };
+  const PHASE_ORDER = ["before", "during", "after", "general"];
+  const PRIORITY_LABEL = {
+    urgent: "Ưu tiên gấp",
+    high: "Quan trọng",
+  };
 
   const state = {
     user: null,
     shifts: [],
+    upcomingEvents: [],
     tasks: [],
     serviceRecord: { completedTasks: 0, openTasks: 0, eventsServed: 0 },
+    view: "all", // all | shifts | timeline | tasks
     loading: false,
     syncTimer: null,
     active: false,
@@ -78,6 +92,19 @@
     return "Chào buổi tối";
   }
 
+  function formatTodayVn() {
+    try {
+      return new Date().toLocaleDateString("vi-VN", {
+        weekday: "long",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    } catch {
+      return "";
+    }
+  }
+
   function formatDueDate(iso) {
     if (!iso) return "";
     const s = String(iso).slice(0, 10);
@@ -86,6 +113,71 @@
       return `${d}/${m}/${y}`;
     }
     return s;
+  }
+
+  function parseDateBadge(isoDate) {
+    const s = String(isoDate || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const [, m, d] = s.split("-");
+      return { day: d, month: `TH${Number(m)}` };
+    }
+    return { day: "••", month: "HOLA" };
+  }
+
+  function computeCountdownText(ev) {
+    if (!ev?.date) return "";
+    const datePart = String(ev.date).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return "";
+    const m = String(ev.time || "").match(/(\d{1,2}):(\d{2})/);
+    const hh = m ? String(m[1]).padStart(2, "0") : "19";
+    const mm = m ? String(m[2]).padStart(2, "0") : "00";
+    const target = new Date(`${datePart}T${hh}:${mm}:00+07:00`);
+    if (Number.isNaN(target.getTime())) return "";
+    const diffMs = target.getTime() - Date.now();
+    if (diffMs < -3 * 3600 * 1000) return "Đã diễn ra";
+    if (diffMs <= 0) return "Đang diễn ra";
+    const mins = Math.round(diffMs / 60000);
+    if (mins < 60) return `Còn ${mins} phút nữa`;
+    const hours = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    if (hours < 24) return remMins > 0 ? `Còn ${hours} giờ ${remMins} phút` : `Còn ${hours} giờ nữa`;
+    const days = Math.ceil(hours / 24);
+    return `Còn ${days} ngày nữa`;
+  }
+
+  function parseRunOfShowLines(outline) {
+    const rawLines = String(outline || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!rawLines.length) return [];
+
+    const nowVn = new Date(Date.now() + 7 * 3600 * 1000);
+    const nowMin = nowVn.getUTCHours() * 60 + nowVn.getUTCMinutes();
+
+    return rawLines.map((line) => {
+      const match = line.match(/^(\d{1,2}:\d{2})(?:\s*[–\-]\s*(\d{1,2}:\d{2}))?\s*[·•:\-–]?\s*(.*)$/);
+      if (!match) {
+        return { timeLabel: "Mốc", text: line, state: "upcoming" };
+      }
+      const start = match[1];
+      const end = match[2] || "";
+      const text = match[3] || line;
+      const toMin = (t) => {
+        const [h, m] = t.split(":").map(Number);
+        return h * 60 + m;
+      };
+      const sMin = toMin(start);
+      const eMin = end ? toMin(end) : sMin + 30;
+      let slotState = "upcoming";
+      if (nowMin >= sMin && nowMin <= eMin) slotState = "now";
+      else if (nowMin > eMin) slotState = "passed";
+      return {
+        timeLabel: end ? `${start} – ${end}` : start,
+        text,
+        state: slotState,
+      };
+    });
   }
 
   function updateNgvBadge() {
@@ -104,6 +196,7 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed?.shifts)) state.shifts = parsed.shifts;
+      if (Array.isArray(parsed?.upcomingEvents)) state.upcomingEvents = parsed.upcomingEvents;
       if (Array.isArray(parsed?.tasks)) state.tasks = parsed.tasks;
       if (parsed?.serviceRecord) state.serviceRecord = parsed.serviceRecord;
     } catch {}
@@ -115,6 +208,7 @@
         CACHE_KEY,
         JSON.stringify({
           shifts: state.shifts,
+          upcomingEvents: state.upcomingEvents,
           tasks: state.tasks,
           serviceRecord: state.serviceRecord,
           savedAt: Date.now(),
@@ -138,8 +232,10 @@
     const firstName = displayName.trim().split(/\s+/).slice(-2).join(" ");
     const memberCode = state.user?.memberCode || "";
     const greeting = getGreetingByHour();
+    const todayLabel = formatTodayVn();
+    const initial = displayName.trim().slice(0, 1).toUpperCase() || "H";
 
-    // Collect distinct stations/bans this NGV contributes to
+    // Collect distinct Bans this NGV contributes to
     const banPills = [];
     const seenBans = new Set();
     if (state.user?.ngvDepartment) {
@@ -158,7 +254,7 @@
       const label = sh.roleTitle || "";
       if (!label) continue;
       const key = `${sh.isLead ? "lead:" : ""}${label.toLowerCase()}`;
-      if (seenBans.has(key)) continue;
+      if (seenBans.has(key) || seenBans.has(label.toLowerCase())) continue;
       seenBans.add(key);
       banPills.push({ label, isLead: Boolean(sh.isLead) });
     }
@@ -172,61 +268,117 @@
       banPills.push({ label: state.user.department, isLead: false });
     }
 
-    const openChecklistItems = state.shifts.reduce(
-      (sum, sh) => sum + Math.max(0, Number(sh.checklistTotal || 0) - Number(sh.checklistDone || 0)),
-      0
+    const totalChecklistItems = state.shifts.reduce((s, sh) => s + Number(sh.checklistTotal || 0), 0);
+    const doneChecklistItems = state.shifts.reduce((s, sh) => s + Number(sh.checklistDone || 0), 0);
+    const openChecklistItems = Math.max(0, totalChecklistItems - doneChecklistItems);
+
+    const openTasks = state.tasks.filter((t) => t.status !== "done");
+    const doneTasks = state.tasks.filter((t) => t.status === "done");
+    const totalAllWork = totalChecklistItems + state.tasks.length;
+    const doneAllWork = doneChecklistItems + doneTasks.length;
+    const openAllWork = openChecklistItems + openTasks.length;
+    const progressPct = totalAllWork > 0 ? Math.round((doneAllWork / totalAllWork) * 100) : 0;
+
+    const upcomingOnly = state.upcomingEvents.filter((e) => e.kind === "upcoming");
+    const pastEvents = state.upcomingEvents.filter((e) => e.kind !== "upcoming");
+    const nextEvent = (state.shifts[0]?.event && state.shifts[0].event.title ? state.shifts[0].event : null) || upcomingOnly[0] || null;
+    const nextEventCountdown = nextEvent ? computeCountdownText(nextEvent) : "";
+    const eventsServed = Math.max(
+      Number(state.serviceRecord?.eventsServed || 0),
+      new Set(state.shifts.map((s) => s.eventId)).size
     );
-    const openTasksCount = state.tasks.filter((t) => t.status !== "done").length;
-    const upcomingWorkCount = openChecklistItems + openTasksCount;
-    const eventsServed = Math.max(Number(state.serviceRecord?.eventsServed || 0), new Set(state.shifts.map((s) => s.eventId)).size);
 
-    const subtitle = state.shifts.length
-      ? "Cảm ơn bạn đã góp sức giữ nhịp cho buổi gặp sắp tới cùng HolaRise."
-      : "Cảm ơn bạn luôn đồng hành cùng HolaRise — mọi đầu việc và dấu ấn góp sức của bạn đều nằm gọn tại đây.";
+    const subtitle = nextEvent
+      ? `Cảm ơn bạn đã góp một phần nhịp đập cho hành trình sắp tới — mọi mốc giờ, đồng đội và phần việc của bạn đều hội tụ gọn gàng tại đây.`
+      : `Cảm ơn bạn luôn đồng hành cùng HolaRise — lịch trình sự kiện, Ban đóng góp và những đầu việc sắp tới đều được giữ sẵn cho bạn.`;
 
+    const avatarHtml = state.user?.avatarUrl
+      ? `<img src="${esc(state.user.avatarUrl)}" alt="" class="ngv-id-avatar-img">`
+      : `<span class="ngv-id-avatar-fallback">${esc(initial)}</span>`;
+
+    // 1. EDITORIAL SANCTUARY HERO
     const heroHtml = `
-      <header class="ngv-hero">
-        <div class="ngv-hero-top">
-          <div>
-            <p class="ngv-kicker">Không gian Người Giúp Việc (NGV)${memberCode ? ` · ${esc(memberCode)}` : ""}</p>
-            <h1 class="ngv-greeting">${esc(greeting)}, ${esc(firstName)}</h1>
-            <p class="ngv-subtitle">${esc(subtitle)}</p>
+      <header class="ngv-sanctuary">
+        <div class="ngv-sanctuary-grid">
+          <div class="ngv-sanctuary-left">
+            <div class="ngv-sanctuary-kicker">
+              <span>Không gian Người Giúp Việc</span>
+              ${todayLabel ? `<span class="ngv-dot" aria-hidden="true">·</span><span>${esc(todayLabel)}</span>` : ""}
+            </div>
+            <h1 class="ngv-sanctuary-title">${esc(greeting)}, ${esc(firstName)}</h1>
+            <p class="ngv-sanctuary-sub">${esc(subtitle)}</p>
+
+            ${
+              nextEvent
+                ? `<div class="ngv-next-pulse">
+                    <span class="ngv-pulse-dot" aria-hidden="true"></span>
+                    <div class="ngv-next-pulse-body">
+                      <strong>${esc(nextEvent.title)}</strong>
+                      <span>${esc([nextEvent.dateDisplay || nextEvent.date, nextEvent.time, nextEvent.location].filter(Boolean).join(" · "))}</span>
+                    </div>
+                    ${nextEventCountdown ? `<span class="ngv-countdown-pill">${esc(nextEventCountdown)}</span>` : ""}
+                  </div>`
+                : ""
+            }
           </div>
-          <div class="ngv-hero-actions">
-            <button type="button" class="btn btn--outline btn--sm" id="btn-ngv-refresh">Làm mới</button>
-          </div>
+
+          <aside class="ngv-id-card" aria-label="Thẻ Người Giúp Việc của bạn">
+            <div class="ngv-id-top">
+              <div class="ngv-id-avatar">${avatarHtml}</div>
+              <div class="ngv-id-meta">
+                <span class="ngv-id-kicker">★ THẺ NGV${memberCode ? ` · ${esc(memberCode)}` : ""}</span>
+                <strong>${esc(displayName)}</strong>
+                ${state.user?.roleTitle ? `<span class="ngv-id-role">${esc(state.user.roleTitle)}</span>` : ""}
+              </div>
+            </div>
+            <div class="ngv-id-bans">
+              ${banPills
+                .map(
+                  (b) =>
+                    `<span class="ngv-id-pill${b.isLead ? " is-lead" : ""}">${b.isLead ? "★ Trưởng ban · " : ""}${esc(b.label)}</span>`
+                )
+                .join("")}
+            </div>
+            <div class="ngv-id-foot">
+              <button type="button" class="ngv-id-refresh" id="btn-ngv-refresh">Làm mới dữ liệu</button>
+              <a href="/tham-gia/" class="ngv-id-link">Thẻ Thành Viên ↗</a>
+            </div>
+          </aside>
         </div>
-        ${
-          banPills.length
-            ? `<div class="ngv-ban-strip" aria-label="Ban bạn đang đóng góp">
-                <span class="ngv-ban-label">Ban đang đóng góp:</span>
-                ${banPills
-                  .map(
-                    (b) =>
-                      `<span class="ngv-ban-pill${b.isLead ? " is-lead" : ""}">${b.isLead ? "★ Trưởng ban · " : ""}${esc(b.label)}</span>`
-                  )
-                  .join("")}
-              </div>`
-            : ""
-        }
-        <div class="ngv-metrics">
-          <div class="ngv-metric-card">
-            <span class="ngv-metric-label">Sự kiện đang góp sức</span>
-            <strong class="ngv-metric-val">${state.shifts.length}</strong>
+
+        <div class="ngv-metrics-ribbon">
+          <div class="ngv-metric-tile">
+            <span class="ngv-metric-label">Sự kiện sắp tới</span>
+            <strong class="ngv-metric-val">${Math.max(upcomingOnly.length, state.shifts.length)}</strong>
+            <span class="ngv-metric-hint">${state.shifts.length ? `${state.shifts.length} ca bạn trực` : "Đang mở lịch"}</span>
           </div>
-          <div class="ngv-metric-card">
-            <span class="ngv-metric-label">Đầu việc sắp tới</span>
-            <strong class="ngv-metric-val">${upcomingWorkCount}</strong>
+          <div class="ngv-metric-tile">
+            <span class="ngv-metric-label">Phần việc đang mở</span>
+            <strong class="ngv-metric-val">${openAllWork}</strong>
+            <span class="ngv-metric-hint">${openChecklistItems} ca trực · ${openTasks.length} việc Ban</span>
           </div>
-          <div class="ngv-metric-card">
+          <div class="ngv-metric-tile">
+            <span class="ngv-metric-label">Việc đã hoàn thành</span>
+            <strong class="ngv-metric-val">${doneAllWork}</strong>
+            <span class="ngv-metric-hint">${totalAllWork ? `${progressPct}% lộ trình` : "Sẵn sàng khởi động"}</span>
+          </div>
+          <div class="ngv-metric-tile">
             <span class="ngv-metric-label">Dấu ấn đồng hành</span>
             <strong class="ngv-metric-val">${eventsServed} buổi</strong>
+            <span class="ngv-metric-hint">Cùng cộng đồng HolaRise</span>
           </div>
         </div>
       </header>
+
+      <nav class="ngv-view-tabs" aria-label="Chuyển góc nhìn Không gian NGV">
+        <button type="button" class="ngv-view-tab${state.view === "all" ? " is-active" : ""}" data-ngv-view="all">Tất cả không gian</button>
+        <button type="button" class="ngv-view-tab${state.view === "shifts" ? " is-active" : ""}" data-ngv-view="shifts">Ca trực &amp; Đồng đội (${state.shifts.length})</button>
+        <button type="button" class="ngv-view-tab${state.view === "timeline" ? " is-active" : ""}" data-ngv-view="timeline">Timeline đầy đủ (${upcomingOnly.length})</button>
+        <button type="button" class="ngv-view-tab${state.view === "tasks" ? " is-active" : ""}" data-ngv-view="tasks">Đầu việc &amp; Dấu ấn (${totalAllWork})</button>
+      </nav>
     `;
 
-    // Section 1: Event Shifts
+    // 2. ACTIVE SHIFTS SECTION
     const shiftsHtml = state.shifts.length
       ? state.shifts
           .map((sh) => {
@@ -241,6 +393,7 @@
                   ? "Đã có mặt"
                   : "Chưa điểm danh có mặt";
             const stClass = sh.status === "checked_in" || sh.status === "done" ? "is-ok" : "is-pending";
+            const chkPct = sh.checklistTotal ? Math.round((Number(sh.checklistDone || 0) / Number(sh.checklistTotal)) * 100) : 0;
 
             const teammates = sh.teammates || [];
             const coordinators = sh.coordinators || [];
@@ -286,23 +439,13 @@
                   </div>`
                 : "";
 
-            const briefOpen = Object.prototype.hasOwnProperty.call(prevDetails, sh.id) ? prevDetails[sh.id] : true;
-            const briefHtml =
-              brief.programOutline || brief.speakerNotes || brief.meetingPoint
-                ? `<details class="ngv-brief" data-ngv-brief-id="${esc(sh.id)}"${briefOpen ? " open" : ""}>
-                    <summary>Nội dung &amp; Kịch bản buổi gặp</summary>
-                    ${brief.meetingPoint ? `<p class="ngv-brief-meta"><strong>Điểm tập trung:</strong> ${esc(brief.meetingPoint)}</p>` : ""}
-                    ${brief.programOutline ? `<div class="ngv-brief-body">${esc(brief.programOutline).replace(/\n/g, "<br>")}</div>` : ""}
-                    ${brief.speakerNotes ? `<p class="ngv-brief-note"><strong>Lưu ý nội dung &amp; an toàn:</strong> ${esc(brief.speakerNotes)}</p>` : ""}
-                  </details>`
-                : "";
-
             const checklistHtml = (sh.checklist || []).length
               ? `<div class="ngv-block">
                   <div class="ngv-block-head">
-                    <span>Phần việc của bạn trong buổi gặp</span>
-                    <strong>${Number(sh.checklistDone || 0)}/${Number(sh.checklistTotal || 0)}</strong>
+                    <span>Phần việc của bạn trong ca trực</span>
+                    <strong>${Number(sh.checklistDone || 0)}/${Number(sh.checklistTotal || 0)} (${chkPct}%)</strong>
                   </div>
+                  <div class="ngv-progress-bar" aria-hidden="true"><span style="width:${chkPct}%"></span></div>
                   <div class="ngv-checklist">
                     ${sh.checklist
                       .map(
@@ -372,6 +515,17 @@
               </div>`;
             }
 
+            const briefOpen = Object.prototype.hasOwnProperty.call(prevDetails, sh.id) ? prevDetails[sh.id] : false;
+            const briefHtml =
+              brief.programOutline || brief.speakerNotes || brief.meetingPoint
+                ? `<details class="ngv-brief" data-ngv-brief-id="${esc(sh.id)}"${briefOpen ? " open" : ""}>
+                    <summary>Kịch bản &amp; Lưu ý nội dung buổi gặp</summary>
+                    ${brief.meetingPoint ? `<p class="ngv-brief-meta"><strong>Điểm tập trung:</strong> ${esc(brief.meetingPoint)}</p>` : ""}
+                    ${brief.programOutline ? `<div class="ngv-brief-body">${esc(brief.programOutline).replace(/\n/g, "<br>")}</div>` : ""}
+                    ${brief.speakerNotes ? `<p class="ngv-brief-note"><strong>Lưu ý an toàn &amp; tinh thần đồng đẳng:</strong> ${esc(brief.speakerNotes)}</p>` : ""}
+                  </details>`
+                : "";
+
             return `<article class="ngv-shift-card">
               <div class="ngv-shift-badges">
                 ${sh.isLead ? '<span class="ngv-pill is-lead">★ Trưởng ban</span>' : ""}
@@ -379,7 +533,7 @@
                 ${timeRange ? `<span class="ngv-pill">Giờ trực: ${esc(timeRange)}</span>` : ""}
                 <span class="ngv-pill">Sĩ số cửa: <strong>${Number(hc.attended || 0)}/${Number(hc.total || 0)}</strong></span>
               </div>
-              <h2 class="ngv-shift-title">${esc(sh.roleTitle)}</h2>
+              <h3 class="ngv-shift-title">${esc(sh.roleTitle)}</h3>
               <p class="ngv-shift-event">
                 <strong>${esc(ev.title || "")}</strong>
                 ${ev.dateDisplay || ev.date ? ` · ${esc(ev.dateDisplay || ev.date)}` : ""}
@@ -402,30 +556,139 @@
                 }
               </div>
               ${teammatesHtml}
-              ${briefHtml}
               ${checklistHtml}
+              ${briefHtml}
               ${coordinatorHtml}
             </article>`;
           })
           .join("")
       : `<div class="ngv-empty-card">
-          <h3>Chưa có ca trực sự kiện nào sắp tới</h3>
-          <p>Khi Ban Điều Hành xếp lịch sự kiện tiếp theo, vị trí, đồng đội cùng ban và kịch bản sẽ tự động xuất hiện ngay tại đây.</p>
+          <h3>Bạn đã sẵn sàng cho chặng tiếp theo</h3>
+          <p>Thẻ NGV của bạn đã được kích hoạt. Ngay khi Ban Điều Hành xếp vị trí trực cho sự kiện kế tiếp, thẻ ca trực và đồng đội cùng ban sẽ hiện tại đây.</p>
         </div>`;
 
-    // Section 2: Upcoming Service Tasks (/api/member/tasks)
-    const openTasks = state.tasks.filter((t) => t.status !== "done");
-    const doneTasks = state.tasks.filter((t) => t.status === "done");
+    // 3. FULL VISUAL TIMELINE SECTION (Upcoming Roadmap + Live Run-of-Show Vertical Rail)
+    const primaryBriefEvent =
+      state.shifts.find((s) => s.brief?.programOutline || s.brief?.meetingPoint) ||
+      upcomingOnly.find((e) => e.brief?.programOutline || e.brief?.meetingPoint) ||
+      upcomingOnly[0] ||
+      null;
+    const rosEvent = primaryBriefEvent?.event || primaryBriefEvent;
+    const rosBrief = primaryBriefEvent?.brief || {};
+    const rosNodes = parseRunOfShowLines(rosBrief.programOutline || "");
+    const fallbackNodes =
+      !rosNodes.length && rosEvent
+        ? [
+            { timeLabel: "Trước giờ G 45'", text: "Đội ngũ NGV tập trung tại điểm hẹn, sắp xếp không gian & kiểm tra bàn đón tiếp", state: "upcoming" },
+            { timeLabel: rosEvent.time || "Giờ G", text: `Khai mạc ${rosEvent.title} — đón khách và giữ nhịp lắng nghe đồng đẳng`, state: "upcoming" },
+            { timeLabel: "Sau buổi gặp", text: "Thu dọn không gian sạch đẹp, mời viết Lưu bút & gửi ảnh chọn lọc lên Kho /media/", state: "upcoming" },
+          ]
+        : [];
+    const activeNodes = rosNodes.length ? rosNodes : fallbackNodes;
 
+    const timelineRoadmapHtml = upcomingOnly.length
+      ? `<div class="ngv-roadmap-list">
+          ${upcomingOnly
+            .map((ev) => {
+              const badge = parseDateBadge(ev.date);
+              const cd = computeCountdownText(ev);
+              const hc = ev.headcount || { total: 0, attended: 0 };
+              const booked = Math.max(Number(hc.total || 0), Number(hc.total || 0) + Number(ev.externalBooked || 0));
+              const myShiftTags = (ev.myShifts || [])
+                .map(
+                  (ms) =>
+                    `<span class="ngv-pill is-ok">${ms.isLead ? "★ " : ""}${esc(ms.roleTitle)}${ms.callTime ? ` (${esc(ms.callTime)})` : ""}</span>`
+                )
+                .join("");
+              return `<article class="ngv-roadmap-item${(ev.myShifts || []).length ? " is-assigned" : ""}">
+                <div class="ngv-date-box" aria-hidden="true">
+                  <strong>${esc(badge.day)}</strong>
+                  <span>${esc(badge.month)}</span>
+                </div>
+                <div class="ngv-roadmap-body">
+                  <div class="ngv-roadmap-head">
+                    <h3>${esc(ev.title)}</h3>
+                    ${cd ? `<span class="ngv-pill is-pending">${esc(cd)}</span>` : ""}
+                  </div>
+                  <p class="ngv-roadmap-meta">${esc([ev.dateDisplay || ev.date, ev.time, ev.location].filter(Boolean).join(" · "))}</p>
+                  <div class="ngv-roadmap-tags">
+                    ${myShiftTags || '<span class="ngv-pill">Lịch cộng đồng HolaRise</span>'}
+                    <span class="ngv-pill">Đăng ký: <strong>${booked}${ev.seatCapacity > 0 ? `/${ev.seatCapacity}` : ""}</strong></span>
+                  </div>
+                </div>
+                <div class="ngv-roadmap-actions">
+                  ${ev.zaloGroupUrl ? `<a class="btn btn--outline btn--sm" href="${esc(ev.zaloGroupUrl)}" target="_blank" rel="noopener">Zalo ↗</a>` : ""}
+                  <a class="btn btn--ghost btn--sm" href="/su-kien/${encodeURIComponent(ev.slug)}/" target="_blank" rel="noopener">Thư mời ↗</a>
+                </div>
+              </article>`;
+            })
+            .join("")}
+        </div>`
+      : `<div class="ngv-empty-card ngv-empty-card--compact"><p>Chưa có sự kiện sắp diễn ra nào được công bố.</p></div>`;
+
+    const verticalRosHtml = activeNodes.length
+      ? `<div class="ngv-ros-card">
+          <div class="ngv-ros-head">
+            <div>
+              <span class="ngv-kicker">Mạch thời gian chi tiết</span>
+              <h3>${esc(rosEvent?.title || "Lộ trình buổi gặp")}</h3>
+            </div>
+            ${rosBrief.meetingPoint ? `<span class="ngv-pill is-ok">Tập trung: ${esc(rosBrief.meetingPoint)}</span>` : ""}
+          </div>
+          <ol class="ngv-vtl">
+            ${activeNodes
+              .map(
+                (n) => `<li class="ngv-vtl-node is-${esc(n.state)}">
+                  <span class="ngv-vtl-dot" aria-hidden="true"></span>
+                  <div class="ngv-vtl-time">${esc(n.timeLabel)}${n.state === "now" ? ' <span class="ngv-now-tag">Đang diễn ra</span>' : ""}</div>
+                  <div class="ngv-vtl-text">${esc(n.text)}</div>
+                </li>`
+              )
+              .join("")}
+          </ol>
+          ${
+            rosBrief.speakerNotes
+              ? `<p class="ngv-ros-safety"><strong>Nguyên tắc đồng hành &amp; Safeguarding:</strong> ${esc(rosBrief.speakerNotes)}</p>`
+              : ""
+          }
+        </div>`
+      : "";
+
+    const pastFoldHtml = pastEvents.length
+      ? `<details class="ngv-done-fold" style="margin-top:12px;">
+          <summary>Các chặng hành trình đã diễn ra (${pastEvents.length} sự kiện)</summary>
+          <div class="ngv-roadmap-list" style="margin-top:10px;">
+            ${pastEvents
+              .slice(0, 6)
+              .map((ev) => {
+                const badge = parseDateBadge(ev.date);
+                return `<div class="ngv-roadmap-item is-past">
+                  <div class="ngv-date-box"><strong>${esc(badge.day)}</strong><span>${esc(badge.month)}</span></div>
+                  <div class="ngv-roadmap-body">
+                    <div class="ngv-roadmap-head"><h3>${esc(ev.title)}</h3></div>
+                    <p class="ngv-roadmap-meta">${esc([ev.dateDisplay || ev.date, ev.location].filter(Boolean).join(" · "))}</p>
+                  </div>
+                  <div class="ngv-roadmap-actions">
+                    <a class="btn btn--ghost btn--sm" href="/su-kien/${encodeURIComponent(ev.slug)}/" target="_blank" rel="noopener">Ký ức ↗</a>
+                  </div>
+                </div>`;
+              })
+              .join("")}
+          </div>
+        </details>`
+      : "";
+
+    // 4. ABUNDANT SERVICE & MILESTONES BOARD (Phước lành / Đầu việc theo chặng)
     const renderTaskRow = (tk) => {
       const isDone = tk.status === "done";
       const nextStatus = isDone ? "in_progress" : tk.status === "todo" ? "in_progress" : "done";
-      const nextLabel = isDone ? "Mở lại" : tk.status === "todo" ? "Bắt đầu làm →" : "Hoàn thành ✓";
+      const nextLabel = isDone ? "Mở lại" : tk.status === "todo" ? "Bắt đầu →" : "Hoàn thành ✓";
       return `<article class="ngv-task-row${isDone ? " is-done" : ""}">
         <div class="ngv-task-main">
           <div class="ngv-task-tags">
             <span class="ngv-pill ${isDone ? "is-ok" : "is-pending"}">${esc(TASK_STATUS_LABEL[tk.status] || tk.status)}</span>
             ${tk.department ? `<span class="ngv-pill">${esc(tk.department)}</span>` : ""}
+            ${tk.priority && PRIORITY_LABEL[tk.priority] ? `<span class="ngv-pill is-lead">${esc(PRIORITY_LABEL[tk.priority])}</span>` : ""}
             ${tk.dueAt ? `<span class="ngv-pill">Hạn: ${esc(formatDueDate(tk.dueAt))}</span>` : ""}
           </div>
           <h4>${esc(tk.title)}</h4>
@@ -438,40 +701,104 @@
       </article>`;
     };
 
-    const tasksSectionHtml = `
-      <section class="ngv-section" aria-labelledby="ngv-tasks-heading">
-        <div class="ngv-section-head">
-          <h2 id="ngv-tasks-heading">Đầu việc sắp tới của bạn</h2>
-          <span class="ngv-muted">${openTasks.length} việc đang mở${doneTasks.length ? ` · ${doneTasks.length} đã hoàn thành` : ""}</span>
+    const groupedOpenPhases = PHASE_ORDER.map((ph) => ({
+      phase: ph,
+      label: PHASE_LABEL[ph] || ph,
+      items: openTasks.filter((t) => (t.phase || "general") === ph),
+    })).filter((g) => g.items.length > 0);
+
+    const blessingsBoardHtml = `
+      <div class="ngv-blessings-progress">
+        <div>
+          <span class="ngv-kicker">Nhịp phụng sự của bạn</span>
+          <h3>${doneAllWork}/${totalAllWork} phần việc đã hoàn thiện${totalAllWork ? ` (${progressPct}%)` : ""}</h3>
+          <p class="ngv-muted">${
+            openAllWork > 0
+              ? `Còn ${openAllWork} đầu việc đang chờ bạn chung tay — mỗi bước nhỏ đều làm buổi gặp thêm trọn vẹn.`
+              : "Mọi đầu việc hiện tại đều đã gọn gàng. Cảm ơn tinh thần bền bỉ của bạn."
+          }</p>
         </div>
-        ${
-          openTasks.length
-            ? `<div class="ngv-task-list">${openTasks.map(renderTaskRow).join("")}</div>`
-            : `<div class="ngv-empty-card ngv-empty-card--compact">
-                <p>Hiện không còn đầu việc tồn đọng nào ngoài danh sách phần việc trong ca trực phía trên.</p>
-              </div>`
-        }
-        ${
-          doneTasks.length
-            ? `<details class="ngv-done-fold">
-                <summary>Đã hoàn thành (${doneTasks.length} đầu việc)</summary>
-                <div class="ngv-task-list" style="margin-top:10px;">${doneTasks.map(renderTaskRow).join("")}</div>
-              </details>`
-            : ""
-        }
-      </section>
+        <div class="ngv-progress-bar ngv-progress-bar--lg" aria-hidden="true"><span style="width:${totalAllWork ? progressPct : 100}%"></span></div>
+      </div>
+
+      ${
+        groupedOpenPhases.length
+          ? groupedOpenPhases
+              .map(
+                (grp) => `<div class="ngv-phase-group">
+                  <div class="ngv-phase-head">
+                    <span>${esc(grp.label)}</span>
+                    <strong>${grp.items.length} đầu việc</strong>
+                  </div>
+                  <div class="ngv-task-list">${grp.items.map(renderTaskRow).join("")}</div>
+                </div>`
+              )
+              .join("")
+          : `<div class="ngv-empty-card ngv-empty-card--compact">
+              <p>Hiện chưa có đầu việc riêng ngoài danh sách phần việc trong ca trực sự kiện. Ban Điều Hành sẽ tự động gửi việc mới theo từng chặng vào đây.</p>
+            </div>`
+      }
+
+      ${
+        doneTasks.length
+          ? `<details class="ngv-done-fold" open>
+              <summary>Dấu ấn đã hoàn thành (${doneTasks.length} đầu việc)</summary>
+              <div class="ngv-task-list" style="margin-top:10px;">${doneTasks.map(renderTaskRow).join("")}</div>
+            </details>`
+          : ""
+      }
     `;
+
+    const showShifts = state.view === "all" || state.view === "shifts";
+    const showTimeline = state.view === "all" || state.view === "timeline";
+    const showTasks = state.view === "all" || state.view === "tasks";
 
     root.innerHTML = `
       ${heroHtml}
-      <section class="ngv-section" aria-labelledby="ngv-shifts-heading">
-        <div class="ngv-section-head">
-          <h2 id="ngv-shifts-heading">Sự kiện &amp; Vị trí bạn đang đồng hành</h2>
-          <span class="ngv-muted">${state.shifts.length} ca trực</span>
-        </div>
-        <div class="ngv-shifts-grid">${shiftsHtml}</div>
-      </section>
-      ${tasksSectionHtml}
+
+      ${
+        showShifts
+          ? `<section class="ngv-section" id="ngv-sec-shifts" aria-labelledby="ngv-shifts-heading">
+              <div class="ngv-section-head">
+                <h2 id="ngv-shifts-heading">Ca trực &amp; Đồng đội cùng ban</h2>
+                <span class="ngv-muted">${state.shifts.length} vị trí đang đảm nhận</span>
+              </div>
+              <div class="ngv-shifts-grid">${shiftsHtml}</div>
+            </section>`
+          : ""
+      }
+
+      ${
+        showTimeline
+          ? `<section class="ngv-section" id="ngv-sec-timeline" aria-labelledby="ngv-timeline-heading">
+              <div class="ngv-section-head">
+                <h2 id="ngv-timeline-heading">Timeline đầy đủ · Lịch sự kiện &amp; Mạch buổi gặp</h2>
+                <span class="ngv-muted">${upcomingOnly.length} sự kiện sắp tới</span>
+              </div>
+              <div class="ngv-timeline-layout">
+                <div class="ngv-timeline-col">
+                  ${timelineRoadmapHtml}
+                  ${pastFoldHtml}
+                </div>
+                <div class="ngv-timeline-col">
+                  ${verticalRosHtml}
+                </div>
+              </div>
+            </section>`
+          : ""
+      }
+
+      ${
+        showTasks
+          ? `<section class="ngv-section" id="ngv-sec-tasks" aria-labelledby="ngv-tasks-heading">
+              <div class="ngv-section-head">
+                <h2 id="ngv-tasks-heading">Đầu việc sắp tới &amp; Dấu ấn đồng hành</h2>
+                <span class="ngv-muted">${openTasks.length} việc mở · ${doneTasks.length} đã xong</span>
+              </div>
+              ${blessingsBoardHtml}
+            </section>`
+          : ""
+      }
     `;
 
     if (hadContent) {
@@ -624,6 +951,9 @@
       const [crewRes, tasksRes] = await Promise.allSettled([api("/api/member/crew"), api("/api/member/tasks")]);
       if (crewRes.status === "fulfilled") {
         state.shifts = crewRes.value.items || [];
+        if (Array.isArray(crewRes.value.upcomingEvents)) {
+          state.upcomingEvents = crewRes.value.upcomingEvents;
+        }
       }
       if (tasksRes.status === "fulfilled") {
         state.tasks = tasksRes.value.items || [];
@@ -644,8 +974,14 @@
     panel.dataset.ngvBound = "1";
 
     panel.addEventListener("click", async (e) => {
-      const refreshBtn = e.target.closest("#btn-ngv-refresh");
-      if (refreshBtn) {
+      const viewBtn = e.target.closest("[data-ngv-view]");
+      if (viewBtn) {
+        state.view = viewBtn.getAttribute("data-ngv-view") || "all";
+        renderWorkspace();
+        return;
+      }
+
+      if (e.target.closest("#btn-ngv-refresh")) {
         loadAll({ silent: false });
         return;
       }
@@ -881,10 +1217,10 @@
       state.active = true;
       bindEvents();
       hydrateFromCache();
-      if (state.shifts.length || state.tasks.length) {
+      if (state.shifts.length || state.upcomingEvents.length || state.tasks.length) {
         renderWorkspace();
       }
-      loadAll({ silent: state.shifts.length > 0 || state.tasks.length > 0 });
+      loadAll({ silent: state.shifts.length > 0 || state.upcomingEvents.length > 0 || state.tasks.length > 0 });
       startSync();
     },
     pause() {
@@ -899,6 +1235,7 @@
       try {
         const res = await api("/api/member/crew");
         state.shifts = res.items || [];
+        if (Array.isArray(res.upcomingEvents)) state.upcomingEvents = res.upcomingEvents;
         updateNgvBadge();
         return state.shifts.length > 0;
       } catch {

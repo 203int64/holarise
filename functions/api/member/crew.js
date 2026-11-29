@@ -91,86 +91,137 @@ export async function onRequestGet(context) {
   const whereClauses = actor.identities.map(() => "(c.assignee_type = ? AND c.assignee_id = ?)").join(" OR ");
   const bindParams = actor.identities.flatMap((idn) => [idn.type, idn.id]);
 
-  const shiftsRes = await env.DB.prepare(
-    `SELECT c.*,
-            e.title AS ev_title,
-            e.date AS ev_date,
-            e.date_display AS ev_date_display,
-            e.time AS ev_time,
-            e.location AS ev_location,
-            e.zalo_group_url AS ev_zalo_url,
-            e.summary AS ev_summary
-     FROM event_crew_assignments c
-     LEFT JOIN events e ON e.id = c.event_id
-     WHERE ${whereClauses}
-     ORDER BY COALESCE(e.date, '9999-12-31') DESC, c.call_time ASC, c.created_at DESC
-     LIMIT 30`
-  )
-    .bind(...bindParams)
-    .all()
-    .catch(() => ({ results: [] }));
+  const [shiftsRes, eventsRes] = await Promise.all([
+    env.DB.prepare(
+      `SELECT c.*,
+              e.title AS ev_title,
+              e.date AS ev_date,
+              e.date_display AS ev_date_display,
+              e.time AS ev_time,
+              e.location AS ev_location,
+              e.zalo_group_url AS ev_zalo_url,
+              e.summary AS ev_summary
+       FROM event_crew_assignments c
+       LEFT JOIN events e ON e.id = c.event_id
+       WHERE ${whereClauses}
+       ORDER BY COALESCE(e.date, '9999-12-31') DESC, c.call_time ASC, c.created_at DESC
+       LIMIT 30`
+    )
+      .bind(...bindParams)
+      .all()
+      .catch(() => ({ results: [] })),
+    env.DB.prepare(
+      `SELECT id, title, date, date_display, time, location, kind, status, summary, zalo_group_url, seat_capacity, external_booked
+       FROM events
+       WHERE status = 'published'
+       ORDER BY CASE WHEN kind = 'upcoming' THEN 0 ELSE 1 END ASC, date ASC
+       LIMIT 16`
+    )
+      .all()
+      .catch(() => ({ results: [] })),
+  ]);
 
   const rows = shiftsRes.results || [];
-  if (!rows.length) {
-    return jsonResponse({ ok: true, items: [] });
-  }
+  const allPublicEvents = eventsRes.results || [];
 
-  // Gather unique event IDs to hydrate briefs, headcount, and coordinator overview in batch
-  const eventIds = Array.from(new Set(rows.map((r) => r.event_id).filter(Boolean)));
+  // Hydrate Zero-PII timeline briefs & live headcount for public upcoming events
+  const upcomingIds = allPublicEvents.filter((e) => e.kind === "upcoming").map((e) => e.id);
+  const allHydrateIds = Array.from(new Set([...rows.map((r) => r.event_id).filter(Boolean), ...upcomingIds]));
   const briefMap = new Map();
   const profileMap = new Map();
   const rosterMap = new Map();
 
   await Promise.all(
-    eventIds.map(async (evId) => {
+    allHydrateIds.map(async (evId) => {
       const sampleRow = rows.find((r) => r.event_id === evId);
+      const evObj = allPublicEvents.find((e) => e.id === evId);
+      const hasShift = Boolean(sampleRow);
       const [briefRow, profile, teamRes] = await Promise.all([
         env.DB.prepare("SELECT * FROM event_briefs WHERE event_id = ?").bind(evId).first().catch(() => null),
-        buildEventAudienceProfile(env.DB, evId, sampleRow?.ev_title || ""),
-        env.DB.prepare(
-          `SELECT id, assignee_type, assignee_id, assignee_name, assignee_code,
-                  role_template, role_title, call_time, end_time,
-                  checklist_json, status, arrived_at,
-                  can_checkin, can_companion, can_overview, can_media, is_lead
-           FROM event_crew_assignments
-           WHERE event_id = ?
-           ORDER BY is_lead DESC, CASE WHEN call_time = '' THEN 1 ELSE 0 END ASC, call_time ASC, created_at ASC`
-        )
-          .bind(evId)
-          .all()
-          .catch(() => ({ results: [] })),
+        buildEventAudienceProfile(env.DB, evId, sampleRow?.ev_title || evObj?.title || ""),
+        hasShift
+          ? env.DB.prepare(
+              `SELECT id, assignee_type, assignee_id, assignee_name, assignee_code,
+                      role_template, role_title, call_time, end_time,
+                      checklist_json, status, arrived_at,
+                      can_checkin, can_companion, can_overview, can_media, is_lead
+               FROM event_crew_assignments
+               WHERE event_id = ?
+               ORDER BY is_lead DESC, CASE WHEN call_time = '' THEN 1 ELSE 0 END ASC, call_time ASC, created_at ASC`
+            )
+              .bind(evId)
+              .all()
+              .catch(() => ({ results: [] }))
+          : Promise.resolve({ results: [] }),
       ]);
 
       briefMap.set(evId, serializeBriefRow(briefRow, evId));
       profileMap.set(evId, profile);
-      rosterMap.set(
-        evId,
-        (teamRes.results || []).map((t) => {
-          const chk = normalizeChecklist(t.checklist_json || "[]");
-          return {
-            id: t.id,
-            assigneeType: t.assignee_type || "member",
-            assigneeId: t.assignee_id || "",
-            assigneeName: t.assignee_name || "",
-            assigneeCode: t.assignee_code || "",
-            roleTemplate: t.role_template || "custom",
-            roleTitle: t.role_title || "",
-            callTime: t.call_time || "",
-            endTime: t.end_time || "",
-            status: t.status || "assigned",
-            arrivedAt: t.arrived_at || "",
-            isLead: Number(t.is_lead || 0) === 1,
-            checklistDone: chk.filter((x) => x.done).length,
-            checklistTotal: chk.length,
-            canCheckin: Number(t.can_checkin || 0) === 1,
-            canCompanion: Number(t.can_companion || 0) === 1,
-            canOverview: Number(t.can_overview || 0) === 1,
-            canMedia: Number(t.can_media || 0) === 1,
-          };
-        })
-      );
+      if (hasShift) {
+        rosterMap.set(
+          evId,
+          (teamRes.results || []).map((t) => {
+            const chk = normalizeChecklist(t.checklist_json || "[]");
+            return {
+              id: t.id,
+              assigneeType: t.assignee_type || "member",
+              assigneeId: t.assignee_id || "",
+              assigneeName: t.assignee_name || "",
+              assigneeCode: t.assignee_code || "",
+              roleTemplate: t.role_template || "custom",
+              roleTitle: t.role_title || "",
+              callTime: t.call_time || "",
+              endTime: t.end_time || "",
+              status: t.status || "assigned",
+              arrivedAt: t.arrived_at || "",
+              isLead: Number(t.is_lead || 0) === 1,
+              checklistDone: chk.filter((x) => x.done).length,
+              checklistTotal: chk.length,
+              canCheckin: Number(t.can_checkin || 0) === 1,
+              canCompanion: Number(t.can_companion || 0) === 1,
+              canOverview: Number(t.can_overview || 0) === 1,
+              canMedia: Number(t.can_media || 0) === 1,
+            };
+          })
+        );
+      }
     })
   );
+
+  const upcomingEvents = allPublicEvents.map((ev) => {
+    const prof = profileMap.get(ev.id) || { stats: { total: 0, attended: 0, remaining: 0 } };
+    const myShiftsForEv = rows
+      .filter((r) => r.event_id === ev.id)
+      .map((r) => ({
+        id: r.id,
+        roleTitle: r.role_title || "",
+        callTime: r.call_time || "",
+        endTime: r.end_time || "",
+        isLead: Number(r.is_lead || 0) === 1,
+        status: r.status || "assigned",
+      }));
+    return {
+      id: ev.id,
+      slug: resolveEventSlug(ev),
+      title: ev.title || ev.id,
+      date: ev.date || "",
+      dateDisplay: ev.date_display || "",
+      time: ev.time || "",
+      location: ev.location || "",
+      kind: ev.kind || "upcoming",
+      summary: ev.summary || "",
+      zaloGroupUrl: ev.zalo_group_url || "",
+      seatCapacity: Number(ev.seat_capacity || 0),
+      externalBooked: Number(ev.external_booked || 0),
+      headcount: prof.stats,
+      brief: briefMap.get(ev.id) || serializeBriefRow(null, ev.id),
+      myShifts: myShiftsForEv,
+    };
+  });
+
+  if (!rows.length) {
+    return jsonResponse({ ok: true, items: [], upcomingEvents });
+  }
 
   const items = rows.map((row) => {
     const base = serializeCrewRow(row);
@@ -249,7 +300,7 @@ export async function onRequestGet(context) {
     return out;
   });
 
-  return jsonResponse({ ok: true, items });
+  return jsonResponse({ ok: true, items, upcomingEvents });
 }
 
 export async function onRequestPost(context) {
