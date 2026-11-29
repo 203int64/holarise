@@ -220,25 +220,9 @@ export async function onRequestPost(context) {
 
   const v = validated.value;
 
-  // Enforce manual Admin RSVP close switch (rsvp_closed = 1)
-  if (v.event_id && !v.is_feedback) {
-    const evLock = await env.DB.prepare("SELECT rsvp_closed, title FROM events WHERE id = ?")
-      .bind(v.event_id)
-      .first()
-      .catch(() => null);
-    if (evLock && Number(evLock.rsvp_closed || 0) === 1) {
-      return errorResponse(
-        409,
-        "RSVP_CLOSED",
-        isEn
-          ? "Seat reservation for this gathering is currently closed. Please join our Zalo community for upcoming sessions."
-          : "Ban Điều Phối đã tạm khóa nhận giữ chỗ cho buổi gặp này. Mời bạn theo dõi lịch hoạt động tiếp theo của HolaRise."
-      );
-    }
-  }
-
   // Idempotent 1-tap duplicate protection for logged-in members on the same event
-  if (sessionMember && v.event_id) {
+  // (checked BEFORE capacity lock so an already-booked member always sees their confirmed seat)
+  if (sessionMember && v.event_id && !v.is_feedback) {
     const existing = await env.DB.prepare(
       `SELECT id FROM registrations WHERE member_id = ? AND event_id = ? AND status != 'cancelled' LIMIT 1`
     )
@@ -260,6 +244,51 @@ export async function onRequestPost(context) {
         },
         200
       );
+    }
+  }
+
+  // Enforce manual Admin RSVP close switch (rsvp_closed = 1) & seat capacity cap (seat_capacity > 0)
+  if (v.event_id && !v.is_feedback) {
+    let evLock = await env.DB.prepare(
+      "SELECT rsvp_closed, seat_capacity, external_booked, title FROM events WHERE id = ?"
+    )
+      .bind(v.event_id)
+      .first()
+      .catch(() => null);
+    if (!evLock) {
+      evLock = await env.DB.prepare("SELECT rsvp_closed, title FROM events WHERE id = ?")
+        .bind(v.event_id)
+        .first()
+        .catch(() => null);
+    }
+    if (evLock && Number(evLock.rsvp_closed || 0) === 1) {
+      return errorResponse(
+        409,
+        "RSVP_CLOSED",
+        isEn
+          ? "Seat reservation for this gathering is currently closed. Please join our Zalo community for upcoming sessions."
+          : "Ban Điều Phối đã tạm khóa nhận giữ chỗ cho buổi gặp này. Mời bạn theo dõi lịch hoạt động tiếp theo của HolaRise."
+      );
+    }
+    const seatCap = Math.max(0, Number(evLock?.seat_capacity || 0));
+    if (evLock && seatCap > 0) {
+      const extBooked = Math.max(0, Number(evLock.external_booked || 0));
+      const countRow = await env.DB.prepare(
+        "SELECT COUNT(*) AS cnt FROM registrations WHERE event_id = ? AND status != 'cancelled'"
+      )
+        .bind(v.event_id)
+        .first()
+        .catch(() => null);
+      const webBooked = Math.max(0, Number(countRow?.cnt || 0));
+      if (webBooked + extBooked >= seatCap) {
+        return errorResponse(
+          409,
+          "EVENT_FULL",
+          isEn
+            ? `All ${seatCap} seats for this gathering are filled. Join our Zalo community for early notice on upcoming sessions.`
+            : `Buổi gặp này đã nhận đủ ${seatCap} chỗ tham dự. Mời bạn vào Nhóm Zalo HolaRise để nhận tin sớm buổi tiếp theo.`
+        );
+      }
     }
   }
 

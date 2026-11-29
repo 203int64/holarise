@@ -40,6 +40,8 @@ export function renderBioNextEventHtml(upcoming, bookedMap, isEn = false) {
   const rsvpHref = `${baseHref}${isEn ? "#rsvp" : "#dang-ky"}`;
   const booked = (bookedMap?.get(ev.id) || 0) + Number(ev.externalBooked || 0);
   const cap = Number(ev.seatCapacity || 0);
+  const isFull = cap > 0 && booked >= cap;
+  const canBook = !ev.rsvpClosed && !isFull;
   let seatPill = "";
   if (ev.rsvpClosed) {
     seatPill = isEn ? "RSVP Closed" : "Đã đóng đăng ký";
@@ -48,14 +50,19 @@ export function renderBioNextEventHtml(upcoming, bookedMap, isEn = false) {
     seatPill =
       left === 0
         ? isEn
-          ? "Full · Waitlist open"
-          : "Đã đủ chỗ · Nhận danh sách chờ"
+          ? "All seats filled"
+          : "Đã đủ chỗ tham dự"
         : isEn
           ? `${left}/${cap} seats left`
           : `Còn ${left}/${cap} chỗ`;
   } else {
     seatPill = isEn ? "Free entry · 15s RSVP" : "Miễn phí · Giữ chỗ 15 giây";
   }
+
+  const actionsHtml = canBook
+    ? `<a class="btn btn--primary btn--sm" href="${escHtml(rsvpHref)}">${isEn ? "Reserve a seat" : "Giữ chỗ ngay"}</a>
+            <a class="btn btn--outline btn--sm" href="${escHtml(baseHref)}">${isEn ? "Details" : "Xem thư mời"}</a>`
+    : `<a class="btn btn--outline btn--sm" href="${escHtml(baseHref)}">${isEn ? "View details" : "Xem chi tiết"}</a>`;
 
   return `<article class="bio-card bio-card--featured">
         <img ${imageAttrs(ev.image || "/assets/images/activity-workshop.jpg", "(max-width: 720px) 92vw, 320px")} alt="${escHtml(ev.imageAlt || title)}" width="640" height="420" loading="eager" decoding="async" class="bio-featured-img">
@@ -72,8 +79,7 @@ export function renderBioNextEventHtml(upcoming, bookedMap, isEn = false) {
           <p class="bio-card-desc">${escHtml(summary)}</p>
           <p class="bio-card-facts">${escHtml(ev.dateDisplay || ev.date)}${ev.time ? ` · ${escHtml(ev.time)}` : ""} · ${escHtml(ev.location || (isEn ? "Hoa Lac, Hanoi" : "Hòa Lạc, Hà Nội"))}</p>
           <footer class="bio-featured-actions">
-            <a class="btn btn--primary btn--sm" href="${escHtml(rsvpHref)}">${isEn ? "Reserve a seat" : "Giữ chỗ ngay"}</a>
-            <a class="btn btn--outline btn--sm" href="${escHtml(baseHref)}">${isEn ? "Details" : "Xem thư mời"}</a>
+            ${actionsHtml}
           </footer>
         </div>
       </article>`;

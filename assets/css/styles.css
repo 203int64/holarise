@@ -373,6 +373,20 @@ textarea {
   background-color: var(--surface);
 }
 
+.btn--disabled {
+  background-color: var(--surface);
+  color: var(--ink-muted, #4c5853);
+  border-color: var(--line-strong);
+  cursor: not-allowed;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.invite-rsvp-lead--closed {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .btn--light {
   background-color: #ffffff;
   color: var(--ink);

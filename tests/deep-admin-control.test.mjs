@@ -40,6 +40,7 @@ import { onRequestGet as ssrEnHome } from "../functions/en/index.js";
 import { onRequestGet as ssrJourney } from "../functions/hanh-trinh/index.js";
 import { onRequestGet as ssrEnJourney } from "../functions/en/journey/index.js";
 import { onRequestGet as ssrEventPage } from "../functions/su-kien/[slug].js";
+import { onRequestGet as ssrEnEventPage } from "../functions/en/events/[slug].js";
 
 const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 
@@ -834,4 +835,125 @@ test("Event Command PATCH auto-heals missing event columns even when PRAGMA tabl
   assert.equal(errData.ok, false);
   assert.equal(errData.error.code, "EVENT_UPDATE_FAILED");
   assert.match(errData.error.message, /SQLITE_BUSY simulated/);
+});
+
+test("Full or closed event hides RSVP buttons on VN & EN invitation pages and blocks new bookings with 409 EVENT_FULL", async () => {
+  const { env, d1, adminCookie, m1, m1Cookie } = await setupEnvAndActors();
+  const eventId = "holaheart-cuoc-doi-cua-cha-2026-11-29";
+  const slug = "cuoc-doi-cua-cha";
+
+  // Keep event in future so it stays in invitation stage, with capacity = 2 and 1 external booking
+  await d1.prepare("UPDATE events SET date = '2099-11-29', kind = 'upcoming' WHERE id = ?").bind(eventId).run();
+  const cfgRes = await adminEventCmdPatch({
+    request: makeReq(`/api/admin/events/${eventId}/command`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: {
+        stageOverride: "invite",
+        rsvpClosed: false,
+        seatCapacity: 2,
+        externalBooked: 1,
+        showSeatBar: true,
+      },
+    }),
+    params: { id: eventId },
+    env,
+  });
+  assert.equal(cfgRes.status, 200);
+
+  // While 1 seat remains, VN invitation still renders RSVP CTA
+  const openHtml = await (
+    await ssrEventPage({ request: makeReq(`/su-kien/${slug}/`), params: { slug }, env })
+  ).text();
+  assert.match(openHtml, /id="ws-open-rsvp-btn"/);
+  assert.match(openHtml, /Còn 1 \/ 2 chỗ/);
+
+  // Member m1 books the final seat -> succeeds (201)
+  const bookLastRes = await regCreate({
+    request: makeReq("/api/registrations", {
+      method: "POST",
+      cookie: m1Cookie,
+      body: {
+        source: "event_modal",
+        eventId,
+        activityTitle: 'Workshop "Cuộc Đời Của Cha"',
+        fullName: m1.name,
+        phone: "0911222333",
+      },
+    }),
+    env,
+  });
+  assert.equal(bookLastRes.status, 201);
+
+  // Now event is FULL (1 external + 1 web = 2 / 2):
+  // 1) VN & EN invitation pages must NOT expose any data-register-event or ws-open-rsvp-btn button
+  const fullVnHtml = await (
+    await ssrEventPage({ request: makeReq(`/su-kien/${slug}/`), params: { slug }, env })
+  ).text();
+  assert.ok(!fullVnHtml.includes('id="ws-open-rsvp-btn"'), "VN full event must hide ws-open-rsvp-btn");
+  assert.ok(!fullVnHtml.includes("data-register-event="), "VN full event must remove all data-register-event triggers");
+  assert.match(fullVnHtml, /Đã đủ chỗ tham dự/);
+  assert.match(fullVnHtml, /Buổi gặp đã nhận đủ 2 chỗ ngồi/);
+
+  const fullEnHtml = await (
+    await ssrEnEventPage({ request: makeReq(`/en/events/${slug}/`), params: { slug }, env })
+  ).text();
+  assert.ok(!fullEnHtml.includes('id="ws-open-rsvp-btn"'), "EN full event must hide ws-open-rsvp-btn");
+  assert.ok(!fullEnHtml.includes("data-register-event="), "EN full event must remove all data-register-event triggers");
+  assert.match(fullEnHtml, /All seats filled/);
+  assert.match(fullEnHtml, /reached its 2-seat capacity/);
+
+  // 2) New guest RSVP must be blocked server-side with 409 EVENT_FULL
+  const guestBlockedRes = await regCreate({
+    request: makeReq("/api/registrations", {
+      method: "POST",
+      body: {
+        source: "event_modal",
+        eventId,
+        activityTitle: 'Workshop "Cuộc Đời Của Cha"',
+        fullName: "Khách Đến Sau",
+        phone: "0988111222",
+      },
+    }),
+    env,
+  });
+  assert.equal(guestBlockedRes.status, 409);
+  const guestBlockedJson = await guestBlockedRes.json();
+  assert.equal(guestBlockedJson.error.code, "EVENT_FULL");
+
+  // 3) Already-booked member m1 still receives idempotent 200 duplicate confirmation
+  const dupMemberRes = await regCreate({
+    request: makeReq("/api/registrations", {
+      method: "POST",
+      cookie: m1Cookie,
+      body: {
+        source: "event_modal",
+        eventId,
+        activityTitle: 'Workshop "Cuộc Đời Của Cha"',
+        fullName: m1.name,
+        phone: "0911222333",
+      },
+    }),
+    env,
+  });
+  assert.equal(dupMemberRes.status, 200);
+  const dupMemberJson = await dupMemberRes.json();
+  assert.equal(dupMemberJson.duplicate, true);
+
+  // 4) Manual rsvpClosed = true (even with plenty of seats) also hides RSVP buttons on SSR
+  await adminEventCmdPatch({
+    request: makeReq(`/api/admin/events/${eventId}/command`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { rsvpClosed: true, seatCapacity: 50, externalBooked: 0 },
+    }),
+    params: { id: eventId },
+    env,
+  });
+  const closedVnHtml = await (
+    await ssrEventPage({ request: makeReq(`/su-kien/${slug}/`), params: { slug }, env })
+  ).text();
+  assert.ok(!closedVnHtml.includes('id="ws-open-rsvp-btn"'));
+  assert.ok(!closedVnHtml.includes("data-register-event="));
+  assert.match(closedVnHtml, /Đã đóng giữ chỗ/);
 });

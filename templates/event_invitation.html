@@ -45,7 +45,7 @@
         <span>{{INVITE_VENUE_HTML}}</span>
       </div>
       <div class="invite-meta-links invite-meta-cta-row">
-        <button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Giữ chỗ tham dự</button>
+        <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Giữ chỗ tham dự</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
         <button class="btn btn--outline btn--sm" type="button" data-open-invite-share>Gửi thiệp cho bạn</button>
       </div>
     </div>
@@ -101,12 +101,12 @@
         <span>{{INVITE_VENUE_HTML}}</span>
       </div>
 
-      <p class="invite-rsvp-lead">Chỉ cần tên gọi và số Zalo để chúng mình giữ chỗ và gửi định vị trước giờ gặp. Đi một mình luôn có người đón, không ép phát biểu.</p>
+      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Chỉ cần tên gọi và số Zalo để chúng mình giữ chỗ và gửi định vị trước giờ gặp. Đi một mình luôn có người đón, không ép phát biểu.</p>
 
       <div class="invite-rsvp-actions">
         <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="giu-cho" data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Xác nhận tham dự</button>
         <button class="btn btn--outline" type="button" data-open-invite-share>Gửi thiệp cho bạn</button>
-      </div>
+      </div><!-- CMS:EVENT_RSVP_BLOCK:END -->
 
       <!-- CMS:EVENT_COMPANIONS:START -->{{EVENT_COMPANIONS_HTML}}<!-- CMS:EVENT_COMPANIONS:END -->
 

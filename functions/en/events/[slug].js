@@ -8,8 +8,11 @@ import {
   buildEventsJsonLd,
   escHtml,
   fullImageUrl,
+  getEventBookingState,
   imageAttrs,
   isEventFinished,
+  renderClosedHeroRsvpBtnHtml,
+  renderClosedRsvpBlockHtml,
   renderEventCompanionsHtml,
   renderSeatBarHtml,
   replaceMarker,
@@ -363,12 +366,18 @@ export async function onRequestGet({ request, env, params }) {
         html = injectPersonalizedTitleTags(html, recipientParam);
       }
       if (matchedEvent && env?.DB) {
+        const needsCount = Boolean(matchedEvent.showSeatBar || Number(matchedEvent.seatCapacity || 0) > 0);
         const [webBooked, companions] = await Promise.all([
-          matchedEvent.showSeatBar ? countWebRegistrations(env.DB, matchedEvent.id) : Promise.resolve(0),
+          needsCount ? countWebRegistrations(env.DB, matchedEvent.id) : Promise.resolve(0),
           listEventCompanions(env.DB, matchedEvent.id).catch(() => []),
         ]);
+        const booking = getEventBookingState(matchedEvent, webBooked);
         html = replaceMarker(html, "EVENT_SEAT_BAR", renderSeatBarHtml(matchedEvent, webBooked, "en"));
         html = replaceMarker(html, "EVENT_COMPANIONS", renderEventCompanionsHtml(matchedEvent, companions, "en"));
+        if (!booking.canBook) {
+          html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, "en"));
+          html = replaceMarker(html, "EVENT_RSVP_BLOCK", renderClosedRsvpBlockHtml(matchedEvent, booking, "en", DEFAULT_ZALO_GROUP));
+        }
         if (matchedEvent.zaloGroupUrl) {
           html = html.replaceAll(DEFAULT_ZALO_GROUP, escHtml(matchedEvent.zaloGroupUrl));
         }
@@ -427,10 +436,12 @@ export async function onRequestGet({ request, env, params }) {
     `<p class="invite-closing">Reserve your seat below so our coordinators can prepare seating and share location pins in the session group. Note: regular gatherings in Hoa Lac are primarily conducted in Vietnamese, and English-speaking coordinators warmly welcome international guests.</p>`
   );
 
+  const needsCount = Boolean(matched.showSeatBar || Number(matched.seatCapacity || 0) > 0);
   const [webBooked, companions] = await Promise.all([
-    matched.showSeatBar ? countWebRegistrations(env.DB, matched.id) : Promise.resolve(0),
+    needsCount ? countWebRegistrations(env.DB, matched.id) : Promise.resolve(0),
     listEventCompanions(env.DB, matched.id).catch(() => []),
   ]);
+  const booking = getEventBookingState(matched, webBooked);
   const seatBarHtml = renderSeatBarHtml(matched, webBooked, "en");
   const companionsHtml = renderEventCompanionsHtml(matched, companions, "en");
   const pillarMeta = derivePillarMeta(matched);
@@ -472,9 +483,13 @@ export async function onRequestGet({ request, env, params }) {
     __SSR_GOOGLE_CAL_URL__: escHtml(gcalUrl),
   };
 
-  const html = (await shellRes.text()).replace(/__SSR_[A-Z0-9_]+__/g, (token) =>
+  let html = (await shellRes.text()).replace(/__SSR_[A-Z0-9_]+__/g, (token) =>
     Object.prototype.hasOwnProperty.call(replacements, token) ? replacements[token] : token
   );
+  if (!booking.canBook) {
+    html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, "en"));
+    html = replaceMarker(html, "EVENT_RSVP_BLOCK", renderClosedRsvpBlockHtml(matched, booking, "en", DEFAULT_ZALO_GROUP));
+  }
 
   return new Response(html, {
     status: 200,

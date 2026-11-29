@@ -373,6 +373,71 @@ function compactSeatsLabel(seatsStr, lang = "vi") {
   return raw.slice(0, 16);
 }
 
+export function getEventBookingState(ev, webBookedCount = 0) {
+  const cap = Math.max(0, Number(ev?.seatCapacity || 0));
+  const ext = Math.max(0, Number(ev?.externalBooked || 0));
+  const web = Math.max(0, Number(webBookedCount || 0));
+  const totalBooked = web + ext;
+  const remaining = cap > 0 ? Math.max(0, cap - totalBooked) : null;
+  const isClosed = Boolean(ev?.rsvpClosed);
+  const isFull = cap > 0 && remaining === 0;
+  return {
+    cap,
+    ext,
+    web,
+    totalBooked,
+    remaining,
+    isClosed,
+    isFull,
+    canBook: !isClosed && !isFull,
+  };
+}
+
+export function renderClosedHeroRsvpBtnHtml(booking, lang = "vi") {
+  const isEn = lang === "en";
+  const label = booking?.isClosed
+    ? isEn
+      ? "RSVP closed"
+      : "Đã đóng giữ chỗ"
+    : isEn
+      ? "All seats filled"
+      : "Đã đủ chỗ tham dự";
+  return `<span class="btn btn--disabled btn--sm" aria-disabled="true">${escHtml(label)}</span>`;
+}
+
+export function renderClosedRsvpBlockHtml(ev, booking, lang = "vi", defaultZalo = "https://zalo.me/g/7fock88aizzrdkmr9ggf") {
+  const isEn = lang === "en";
+  const zaloUrl = escHtml(ev?.zaloGroupUrl || defaultZalo);
+  const scheduleHref = isEn ? "/en/schedule/" : "/lich-hoat-dong/";
+  if (booking?.isClosed) {
+    const lead = isEn
+      ? "Seat reservation for this gathering is currently closed. Please follow our schedule for upcoming HolaRise sessions."
+      : "Ban Điều Phối đã tạm đóng nhận giữ chỗ cho buổi gặp này. Mời bạn theo dõi lịch hoạt động tiếp theo của HolaRise.";
+    const primaryLabel = isEn ? "View upcoming schedule" : "Xem lịch hoạt động tiếp theo";
+    const secondaryLabel = isEn ? "Join Zalo Community ↗" : "Vào Nhóm Zalo cộng đồng ↗";
+    return `<p class="invite-rsvp-lead invite-rsvp-lead--closed">${escHtml(lead)}</p>
+      <div class="invite-rsvp-actions">
+        <a class="btn btn--primary" href="${scheduleHref}">${escHtml(primaryLabel)}</a>
+        <a class="btn btn--outline" href="${zaloUrl}" target="_blank" rel="noopener noreferrer">${escHtml(secondaryLabel)}</a>
+      </div>`;
+  }
+  const capText = booking?.cap ? `${booking.cap}` : "";
+  const lead = isEn
+    ? capText
+      ? `This gathering has reached its ${capText}-seat capacity. Join our Zalo community for early notice on the next session or last-minute openings.`
+      : "All seats for this gathering are filled. Join our Zalo community for early notice on the next session."
+    : capText
+      ? `Buổi gặp đã nhận đủ ${capText} chỗ ngồi. Mời bạn vào Nhóm Zalo cộng đồng để nhận tin sớm buổi tiếp theo hoặc khi có chỗ trống phát sinh.`
+      : "Buổi gặp đã nhận đủ chỗ tham dự. Mời bạn vào Nhóm Zalo cộng đồng để nhận tin sớm cho buổi tiếp theo.";
+  const primaryLabel = isEn ? "Join Zalo for next session ↗" : "Vào Nhóm Zalo đón buổi sau ↗";
+  const secondaryLabel = isEn ? "View upcoming schedule" : "Xem lịch hoạt động khác";
+  return `<p class="invite-rsvp-lead invite-rsvp-lead--closed">${escHtml(lead)}</p>
+      <div class="invite-rsvp-actions">
+        <a class="btn btn--primary" href="${zaloUrl}" target="_blank" rel="noopener noreferrer">${escHtml(primaryLabel)}</a>
+        <a class="btn btn--outline" href="${scheduleHref}">${escHtml(secondaryLabel)}</a>
+      </div>`;
+}
+
 export function renderSeatBarHtml(ev, webBookedCount = 0, lang = "vi") {
   if (!ev || !ev.showSeatBar) return "";
   const isEn = lang === "en";
