@@ -28,8 +28,10 @@
     postSearch: "",
     reflections: [],
     refStatus: "pending",
+    pendingRefsCount: 0,
+    newFeedbacksCount: 0,
     feedbacks: [],
-    fbFilter: { status: "new", sourceKind: "", eventId: "", category: "" },
+    fbFilter: { status: "", sourceKind: "", eventId: "", category: "" },
     members: [],
     memberSearch: "",
     partners: [],
@@ -972,6 +974,14 @@
     });
   }
 
+  function syncCommunityBadges() {
+    setBadgeCount(
+      ["badge-pending-refs", "badge-pending-refs-mobile"],
+      Number(state.pendingRefsCount || 0) + Number(state.newFeedbacksCount || 0)
+    );
+    setBadgeCount(["badge-new-feedbacks"], Number(state.newFeedbacksCount || 0));
+  }
+
   function switchTab(tab, updateUrl = true) {
     if (window.__holariseManager && !window.__holariseManager.canAccessTab(tab)) {
       tab = window.__holariseManager.getFirstAllowedTab("overview");
@@ -1027,11 +1037,9 @@
       state.overview = data;
 
       setBadgeCount(["badge-new-regs", "badge-new-regs-mobile"], data.registrations?.new || 0);
-      setBadgeCount(
-        ["badge-pending-refs", "badge-pending-refs-mobile"],
-        Number(data.reflections?.pending || 0) + Number(data.feedbacks?.new || 0)
-      );
-      setBadgeCount(["badge-new-feedbacks"], data.feedbacks?.new || 0);
+      state.pendingRefsCount = Number(data.reflections?.pending || 0);
+      state.newFeedbacksCount = Number(data.feedbacks?.new || 0);
+      syncCommunityBadges();
       setBadgeCount(["badge-pending-photos"], data.media?.pendingPhotoCount || 0);
       setBadgeCount(["badge-unread-chat"], data.chat?.unreadThreads || 0);
       setBadgeCount(["badge-open-tasks", "badge-open-tasks-mobile"], data.tasks?.open || 0);
@@ -1694,7 +1702,8 @@
       const data = await api(`/api/admin/reflections?${qs.toString()}`);
       state.reflections = data.items || [];
       if (data.counts && typeof data.counts.pending !== "undefined") {
-        setBadgeCount(["badge-pending-refs", "badge-pending-refs-mobile"], data.counts.pending);
+        state.pendingRefsCount = Number(data.counts.pending || 0);
+        syncCommunityBadges();
       }
 
       if (!state.reflections.length) {
@@ -1934,7 +1943,8 @@
       const data = await api(`/api/admin/event-feedback?${qs.toString()}`);
       state.feedbacks = data.items || [];
       if (data.counts && typeof data.counts.new !== "undefined") {
-        setBadgeCount(["badge-new-feedbacks"], data.counts.new);
+        state.newFeedbacksCount = Number(data.counts.new || 0);
+        syncCommunityBadges();
       }
 
       const evSel = $("#fb-event-filter");
@@ -4367,6 +4377,10 @@
           $$("[data-reg-status]").forEach((c) =>
             c.classList.toggle("is-active", (c.getAttribute("data-reg-status") || "") === state.regFilter.status)
           );
+        }
+        if (btn.dataset.goTab === "community" && btn.dataset.goSubtab) {
+          state.commSubtab = btn.dataset.goSubtab;
+          switchSubtab("data-comm-subtab", "data-comm-panel", state.commSubtab);
         }
         switchTab(btn.dataset.goTab);
         return;

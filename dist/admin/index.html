@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=cadcb611d2">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=2fcb25b78d">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Manager">
@@ -454,6 +454,7 @@
             <p class="page-sub">Chỉ hiển thị đăng ký sự kiện &amp; tham gia cộng đồng — xử lý trạng thái 1 chạm, liên hệ Zalo và lưu thành viên.</p>
           </div>
           <div class="page-actions">
+            <button class="btn btn--outline" type="button" data-go-tab="community" data-go-subtab="feedbacks">Hộp thư Góp ý →</button>
             <button class="btn btn--outline" type="button" id="btn-refresh-regs">Làm mới</button>
             <button class="btn btn--primary" type="button" id="btn-export-csv">Xuất CSV (Excel)</button>
           </div>
@@ -751,10 +752,10 @@
                   <option value="khac">Khác</option>
                 </select>
                 <div class="pill-group" role="group" aria-label="Lọc trạng thái góp ý">
-                  <button class="pill-btn is-active" type="button" data-fb-status="new">Mới</button>
+                  <button class="pill-btn is-active" type="button" data-fb-status="">Tất cả</button>
+                  <button class="pill-btn" type="button" data-fb-status="new">Mới</button>
                   <button class="pill-btn" type="button" data-fb-status="read">Đã đọc</button>
                   <button class="pill-btn" type="button" data-fb-status="resolved">Đã xử lý</button>
-                  <button class="pill-btn" type="button" data-fb-status="">Tất cả</button>
                 </div>
               </div>
             </div>
@@ -2307,11 +2308,11 @@
   </dialog>
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=cadcb611d2" defer></script>
-  <script src="/assets/js/admin-manager.js?v=cadcb611d2" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=cadcb611d2" defer></script>
-  <script src="/assets/js/admin.js?v=cadcb611d2" defer></script>
-  <script src="/assets/js/admin-desk.js?v=cadcb611d2" defer></script>
-  <script src="/assets/js/pwa.js?v=cadcb611d2" defer></script>
+  <script src="/assets/js/passkey-client.js?v=2fcb25b78d" defer></script>
+  <script src="/assets/js/admin-manager.js?v=2fcb25b78d" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=2fcb25b78d" defer></script>
+  <script src="/assets/js/admin.js?v=2fcb25b78d" defer></script>
+  <script src="/assets/js/admin-desk.js?v=2fcb25b78d" defer></script>
+  <script src="/assets/js/pwa.js?v=2fcb25b78d" defer></script>
 </body>
 </html>

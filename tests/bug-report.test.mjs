@@ -8,7 +8,12 @@ import { onRequestPost as feedbackPost } from "../functions/api/event-feedback/i
 import { onRequestPost as registrationsPost } from "../functions/api/registrations.js";
 import { onRequestGet as bugScreenshotGet } from "../functions/api/admin/bug-screenshot/[id].js";
 import { notifyAdminNewFeedback } from "../functions/_lib/manager-notify.js";
-import { randomTokenHex, SESSION_COOKIE_NAME, sha256Hex } from "../functions/_lib/security.js";
+import {
+  ensureEventFeedbackSchema,
+  randomTokenHex,
+  SESSION_COOKIE_NAME,
+  sha256Hex,
+} from "../functions/_lib/security.js";
 
 const TINY_JPEG = new Uint8Array([
   0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01,
@@ -296,4 +301,59 @@ test("Migration 0028 moves legacy feedback rows out of registrations into event_
   assert.equal(ideaRow.is_anonymous, 1);
   assert.equal(ideaRow.author_name, "Ẩn danh");
   assert.equal(ideaRow.status, "new");
+});
+
+test("ensureEventFeedbackSchema auto-migrates legacy registrations feedback rows without manual migration 0028", async () => {
+  const rawDb = new DatabaseSync(":memory:");
+  for (const mig of [
+    "migrations/0001_init.sql",
+    "migrations/0003_media_portal.sql",
+    "migrations/0006_member_auth_and_reflections.sql",
+    "migrations/0016_media_approval_workflow.sql",
+    "migrations/0019_event_memory_stage.sql",
+  ]) {
+    rawDb.exec(fs.readFileSync(mig, "utf8"));
+  }
+
+  const now = "2026-11-28T15:00:00.000Z";
+  rawDb
+    .prepare(
+      `INSERT INTO registrations (id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, sync_error, ip_hash, created_at, updated_at)
+       VALUES ('REG-LEG-1', '', 'join_page', '', 'Đóng góp · Đề xuất ý tưởng / hoạt động', 'Space Music', 'musicspace@gmail.com', 'musicspace@gmail.com', 'Đề xuất ý tưởng / hoạt động', '/', 'Thêm buổi giao lưu nhạc', 'new', '', 'skipped', '', 'ip', ?, ?)`
+    )
+    .run(now, now);
+
+  const d1 = {
+    prepare(sql) {
+      const stmt = rawDb.prepare(sql);
+      return {
+        _binds: [],
+        bind(...args) {
+          this._binds = args;
+          return this;
+        },
+        async first() {
+          return stmt.get(...this._binds) || null;
+        },
+        async all() {
+          return { results: stmt.all(...this._binds) };
+        },
+        async run() {
+          const info = stmt.run(...this._binds);
+          return { success: true, meta: { changes: Number(info.changes || 0) } };
+        },
+      };
+    },
+  };
+
+  await ensureEventFeedbackSchema(d1);
+
+  const regsLeft = rawDb.prepare("SELECT COUNT(*) AS cnt FROM registrations").get().cnt;
+  assert.equal(regsLeft, 0);
+  const fbs = rawDb.prepare("SELECT * FROM event_feedbacks").all();
+  assert.equal(fbs.length, 1);
+  assert.equal(fbs[0].author_name, "Space Music");
+  assert.equal(fbs[0].source_kind, "site");
+  assert.equal(fbs[0].category, "de-xuat");
+  assert.equal(fbs[0].content, "Thêm buổi giao lưu nhạc");
 });

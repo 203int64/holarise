@@ -5,7 +5,7 @@ import { getMediaAccessPin } from "../../_lib/gate-token.js";
 import { ensureMediaApprovalSchema } from "../../_lib/media-approval-schema.js";
 import { ensureManagerSchema, roleHasPermission } from "../../_lib/rbac.js";
 import { serializeEventRow, splitEventsByDate } from "../../_lib/render.js";
-import { jsonResponse, requireAdmin } from "../../_lib/security.js";
+import { ensureEventFeedbackSchema, jsonResponse, requireAdmin } from "../../_lib/security.js";
 import { PURE_REGISTRATION_SQL } from "./registrations/index.js";
 
 export async function onRequestGet(context) {
@@ -17,6 +17,7 @@ export async function onRequestGet(context) {
     ensureMediaApprovalSchema(db).catch(() => null),
     ensureChatAndCapabilitySchema(db).catch(() => null),
     ensureManagerSchema(db).catch(() => null),
+    ensureEventFeedbackSchema(db).catch(() => null),
   ]);
   const canReadRegs = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "registrations.read", auth.isSoleAdmin);
 
