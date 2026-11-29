@@ -18408,6 +18408,157 @@ body.is-memory-stage.is-header-light .site-header {
   align-items: flex-end;
 }
 
+.chat-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.chat-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(25, 58, 43, 0.2);
+  background: #ffffff;
+  color: #1f4a33;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.chat-tool-btn:hover,
+.chat-tool-btn:focus-visible {
+  background: #edf4ef;
+  border-color: #1f4a33;
+  color: #133524;
+}
+
+.chat-tool-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.chat-tool-btn.is-active {
+  background: #1f4a33;
+  border-color: #1f4a33;
+  color: #ffffff;
+}
+
+.chat-pending-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.chat-pending-bar[hidden] {
+  display: none;
+}
+
+.chat-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(25, 58, 43, 0.18);
+  background: #f4f7f2;
+  color: #1b2620;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  max-width: 100%;
+}
+
+.chat-pending-thumb {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+
+.chat-pending-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(25, 58, 43, 0.12);
+  color: #1b2620;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chat-pending-remove:hover {
+  background: rgba(180, 35, 24, 0.16);
+  color: #9f1239;
+}
+
+.chat-att-link {
+  display: block;
+  margin-top: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  max-width: 240px;
+}
+
+.chat-att-img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.chat-loc-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  text-decoration: none;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  border: 1px solid rgba(25, 58, 43, 0.16);
+  background: rgba(25, 58, 43, 0.06);
+  color: #163726;
+}
+
+.chat-loc-card strong {
+  display: block;
+  font-size: 0.83rem;
+}
+
+.chat-loc-card span {
+  display: block;
+  font-size: 0.74rem;
+  opacity: 0.82;
+}
+
+.evchat-bubble.is-mine .chat-loc-card,
+.desk-msg.is-mine .chat-loc-card {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.evchat-status-link {
+  color: #1f4a33;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 /* Member Desk Tab (Capabilities + Privacy Check-in + Chat) */
 .member-tab-badge {
   display: inline-flex;

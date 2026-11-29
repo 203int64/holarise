@@ -4,8 +4,11 @@ import {
 } from "../../_lib/capabilities.js";
 import {
   canActorAccessThread,
+  claimChatAttachmentForThread,
   insertChatMessage,
   maybeSendOfflineChatEmail,
+  normalizeChatLocation,
+  normalizeChatPerspective,
   resolveChatActor,
   serializeMessageRow,
   serializeThreadForActor,
@@ -31,6 +34,7 @@ export async function onRequestGet(context) {
   const threadId = cleanStr(url.searchParams.get("threadId") || "", 80);
   const since = cleanStr(url.searchParams.get("since") || "", 40);
   const peek = url.searchParams.get("peek") === "1";
+  const perspective = normalizeChatPerspective(url.searchParams.get("perspective") || "auto");
 
   if (!threadId) {
     return errorResponse(400, "MISSING_THREAD_ID", "Thiếu mã hộp thoại.");
@@ -56,7 +60,7 @@ export async function onRequestGet(context) {
   }
 
   const actor = await resolveChatActor(env.DB, request);
-  const access = await canActorAccessThread(env.DB, actor, thread);
+  const access = await canActorAccessThread(env.DB, actor, thread, { perspective });
   if (!access.allowed) {
     return errorResponse(403, "FORBIDDEN", "Bạn không có quyền xem hộp thoại này.");
   }
@@ -150,8 +154,16 @@ export async function onRequestPost(context) {
 
   const threadId = cleanStr(d.threadId || "", 80);
   const body = cleanStr(d.body || "", 2000);
+  const perspective = normalizeChatPerspective(d.perspective || "auto");
+  const attachmentId = cleanStr(d.attachmentId || "", 64);
+  const location = d.location ? normalizeChatLocation(d.location) : null;
+  if (d.location && !location) {
+    return errorResponse(400, "INVALID_LOCATION", "Tọa độ vị trí không hợp lệ.");
+  }
   if (!threadId) return errorResponse(400, "MISSING_THREAD_ID", "Thiếu mã hộp thoại.");
-  if (!body) return errorResponse(400, "EMPTY_MESSAGE", "Vui lòng nhập nội dung tin nhắn.");
+  if (!body && !attachmentId && !location) {
+    return errorResponse(400, "EMPTY_MESSAGE", "Vui lòng nhập nội dung, chọn ảnh hoặc gắn vị trí.");
+  }
 
   const thread = await env.DB.prepare(
     `SELECT t.*,
@@ -171,9 +183,21 @@ export async function onRequestPost(context) {
   }
 
   const actor = await resolveChatActor(env.DB, request);
-  const access = await canActorAccessThread(env.DB, actor, thread);
+  const access = await canActorAccessThread(env.DB, actor, thread, { perspective });
   if (!access.allowed) {
     return errorResponse(403, "FORBIDDEN", "Bạn không có quyền gửi tin nhắn vào hộp thoại này.");
+  }
+
+  const payload = {};
+  if (attachmentId) {
+    const claimed = await claimChatAttachmentForThread(env, attachmentId, { threadId, actor });
+    if (!claimed.ok) {
+      return errorResponse(claimed.status || 400, claimed.code || "INVALID_ATTACHMENT", claimed.message);
+    }
+    if (claimed.attachment) payload.attachment = claimed.attachment;
+  }
+  if (location) {
+    payload.location = location;
   }
 
   // Rate limit per actor
@@ -218,6 +242,7 @@ export async function onRequestPost(context) {
     senderName,
     msgKind: "text",
     body,
+    payload,
     isInternal,
     now,
   });
@@ -230,6 +255,16 @@ export async function onRequestPost(context) {
       .catch(() => {});
   }
 
+  const emailPreview =
+    body ||
+    (payload.attachment && payload.location
+      ? "[Ảnh & Vị trí]"
+      : payload.attachment
+        ? "[Ảnh đính kèm]"
+        : payload.location
+          ? "[Vị trí đang đứng]"
+          : "");
+
   // Offline email escalation (respecting 6h anti-spam cooldown)
   if (!isInternal) {
     if ((access.role === "admin" || access.role === "companion") && thread.member_email) {
@@ -239,7 +274,7 @@ export async function onRequestPost(context) {
         recipientEmail: thread.member_email,
         recipientName: thread.member_name || thread.guest_name,
         senderName,
-        preview: body,
+        preview: emailPreview,
         actionUrl: "https://holarise.org/tham-gia/#hop-thoai",
       }).catch(() => {});
     } else if (access.role === "member" || access.role === "guest") {
@@ -251,7 +286,7 @@ export async function onRequestPost(context) {
           recipientEmail: alertEmail,
           recipientName: "Ban Điều phối",
           senderName,
-          preview: body,
+          preview: emailPreview,
           actionUrl: "https://holarise.org/admin/#inbox",
         }).catch(() => {});
       }

@@ -26,6 +26,10 @@
   var inputEl = document.getElementById("member-desk-input");
   var sendBtn = document.getElementById("member-desk-send-btn");
   var statusEl = document.getElementById("member-desk-status");
+  var photoBtn = document.getElementById("member-desk-photo-btn");
+  var photoInput = document.getElementById("member-desk-photo-input");
+  var locBtn = document.getElementById("member-desk-loc-btn");
+  var pendingBar = document.getElementById("member-desk-pending");
 
   var checkinSection = document.getElementById("member-checkin-section");
   var checkinTitleEl = document.getElementById("member-checkin-title");
@@ -57,12 +61,146 @@
     crewShifts: [],
     assignedTasks: [],
     activeThreadId: "",
+    activeViewerRole: "member",
     activeMessages: [],
     lastCreatedAt: "",
     pollTimer: null,
     checkinEventId: "",
     checkinAttendees: [],
+    uploadingPhoto: false,
+    locating: false,
+    pendingAttachment: null,
+    pendingLocation: null,
   };
+
+  function compressChatImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return reject(new Error("NO_FILE"));
+      var objUrl = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var maxDim = 1200;
+          var w = img.naturalWidth || img.width || 0;
+          var h = img.naturalHeight || img.height || 0;
+          if (!w || !h) {
+            URL.revokeObjectURL(objUrl);
+            return resolve({ blob: file, width: 0, height: 0 });
+          }
+          var scale = Math.min(1, maxDim / Math.max(w, h));
+          var tw = Math.max(1, Math.round(w * scale));
+          var th = Math.max(1, Math.round(h * scale));
+          var canvas = document.createElement("canvas");
+          canvas.width = tw;
+          canvas.height = th;
+          var ctx = canvas.getContext("2d");
+          if (!ctx) {
+            URL.revokeObjectURL(objUrl);
+            return resolve({ blob: file, width: w, height: h });
+          }
+          ctx.drawImage(img, 0, 0, tw, th);
+          URL.revokeObjectURL(objUrl);
+          canvas.toBlob(
+            function (blob) {
+              resolve({ blob: blob && blob.size > 0 ? blob : file, width: tw, height: th });
+            },
+            "image/jpeg",
+            0.82
+          );
+        } catch {
+          URL.revokeObjectURL(objUrl);
+          resolve({ blob: file, width: 0, height: 0 });
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error("DECODE_FAILED"));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  function renderRichPayload(m) {
+    var p = (m && m.payload) || {};
+    var html = "";
+    if (p.attachment && p.attachment.url && String(p.attachment.url).indexOf("/api/chat/attachment/") === 0) {
+      var safeUrl = esc(p.attachment.url);
+      html +=
+        '<a class="chat-att-link" href="' +
+        safeUrl +
+        '" target="_blank" rel="noopener noreferrer">' +
+        '<img class="chat-att-img" src="' +
+        safeUrl +
+        '" alt="' +
+        esc(t("Ảnh đính kèm", "Photo attachment")) +
+        '" loading="lazy"></a>';
+    }
+    if (p.location && Number.isFinite(Number(p.location.lat)) && Number.isFinite(Number(p.location.lng))) {
+      var latStr = Number(p.location.lat).toFixed(6);
+      var lngStr = Number(p.location.lng).toFixed(6);
+      var acc = Number(p.location.accuracy || 0);
+      var mapUrl = "https://www.google.com/maps?q=" + encodeURIComponent(latStr + "," + lngStr);
+      html +=
+        '<a class="chat-loc-card" href="' +
+        esc(mapUrl) +
+        '" target="_blank" rel="noopener noreferrer">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' +
+        "<div><strong>" +
+        esc(t("Vị trí đang đứng · Mở Google Maps ↗", "Shared location · Open Google Maps ↗")) +
+        "</strong><span>" +
+        esc(latStr + ", " + lngStr + (acc > 0 ? " (~" + acc + "m)" : "")) +
+        "</span></div></a>";
+    }
+    return html;
+  }
+
+  function renderPendingBar() {
+    if (!pendingBar) return;
+    var chips = [];
+    if (state.pendingAttachment) {
+      var thumb = state.pendingAttachment.previewUrl || state.pendingAttachment.url;
+      chips.push(
+        '<span class="chat-pending-chip">' +
+          '<img class="chat-pending-thumb" src="' +
+          esc(thumb) +
+          '" alt="">' +
+          "<span>" +
+          esc(t("Ảnh đã sẵn sàng", "Photo ready")) +
+          "</span>" +
+          '<button type="button" class="chat-pending-remove" data-desk-clear="photo" aria-label="' +
+          esc(t("Gỡ ảnh", "Remove photo")) +
+          '">×</button></span>'
+      );
+    }
+    if (state.pendingLocation) {
+      var acc = Number(state.pendingLocation.accuracy || 0);
+      chips.push(
+        '<span class="chat-pending-chip">' +
+          "<span>" +
+          esc(t("Vị trí đã gắn" + (acc > 0 ? " (~" + acc + "m)" : ""), "Location attached" + (acc > 0 ? " (~" + acc + "m)" : ""))) +
+          "</span>" +
+          '<button type="button" class="chat-pending-remove" data-desk-clear="location" aria-label="' +
+          esc(t("Gỡ vị trí", "Remove location")) +
+          '">×</button></span>'
+      );
+    }
+    pendingBar.innerHTML = chips.join("");
+    pendingBar.hidden = chips.length === 0;
+    if (photoBtn) photoBtn.classList.toggle("is-active", Boolean(state.pendingAttachment));
+    if (locBtn) locBtn.classList.toggle("is-active", Boolean(state.pendingLocation));
+  }
+
+  function clearPending() {
+    if (state.pendingAttachment && state.pendingAttachment.previewUrl) {
+      try {
+        URL.revokeObjectURL(state.pendingAttachment.previewUrl);
+      } catch {}
+    }
+    state.pendingAttachment = null;
+    state.pendingLocation = null;
+    if (photoInput) photoInput.value = "";
+    renderPendingBar();
+  }
 
   function esc(str) {
     return String(str || "")
@@ -871,7 +1009,10 @@
     msgsEl.innerHTML = state.activeMessages
       .map(function (m) {
         var isSys = m.senderType === "system";
-        var isMine = m.senderType === "member" || m.senderType === "companion";
+        var isMine =
+          state.activeViewerRole === "companion"
+            ? m.senderType === "companion" || m.senderType === "admin"
+            : m.senderType === "member" || m.senderType === "guest";
         var cls = isSys ? "desk-msg is-system" : isMine ? "desk-msg is-mine" : "desk-msg is-other";
         var cardHtml = "";
 
@@ -919,15 +1060,18 @@
             "</div>";
         }
 
+        var richHtml = renderRichPayload(m);
+        var bodyHtml = m.body ? '<div class="desk-msg-body">' + esc(m.body).replace(/\n/g, "<br>") + "</div>" : "";
+
         return (
           '<div class="' +
           cls +
           '">' +
           (isSys ? "" : '<div class="desk-msg-meta">' + esc(m.senderName || "") + " · " + esc(formatDateTime(m.createdAt)) + "</div>") +
           cardHtml +
-          '<div class="desk-msg-body">' +
-          esc(m.body).replace(/\n/g, "<br>") +
-          "</div></div>"
+          bodyHtml +
+          richHtml +
+          "</div>"
         );
       })
       .join("");
@@ -936,7 +1080,7 @@
 
   function loadMessages(threadId, incremental) {
     if (!threadId) return;
-    var url = "/api/chat/messages?threadId=" + encodeURIComponent(threadId);
+    var url = "/api/chat/messages?perspective=member&threadId=" + encodeURIComponent(threadId);
     if (incremental && state.lastCreatedAt) {
       url += "&since=" + encodeURIComponent(state.lastCreatedAt);
     }
@@ -946,6 +1090,9 @@
       })
       .then(function (data) {
         if (!data || !data.ok) return;
+        if (data.viewerRole) {
+          state.activeViewerRole = data.viewerRole;
+        }
         if (!incremental) {
           state.activeMessages = data.messages || [];
           if (convTitleEl && data.thread) {
@@ -1119,6 +1266,7 @@
     if (threadBtn) {
       state.activeThreadId = threadBtn.getAttribute("data-desk-thread") || "";
       state.lastCreatedAt = "";
+      clearPending();
       renderThreadsList();
       loadMessages(state.activeThreadId, false);
       return;
@@ -1481,11 +1629,120 @@
     });
   }
 
+  if (pendingBar) {
+    pendingBar.addEventListener("click", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("[data-desk-clear]") : null;
+      if (!btn) return;
+      if (btn.getAttribute("data-desk-clear") === "photo") {
+        if (state.pendingAttachment && state.pendingAttachment.previewUrl) {
+          try {
+            URL.revokeObjectURL(state.pendingAttachment.previewUrl);
+          } catch {}
+        }
+        state.pendingAttachment = null;
+        if (photoInput) photoInput.value = "";
+      } else {
+        state.pendingLocation = null;
+      }
+      renderPendingBar();
+    });
+  }
+
+  if (photoBtn && photoInput) {
+    photoBtn.addEventListener("click", function () {
+      if (!state.activeThreadId || state.uploadingPhoto) return;
+      photoInput.click();
+    });
+    photoInput.addEventListener("change", function () {
+      var file = photoInput.files && photoInput.files[0];
+      if (!file || !state.activeThreadId) return;
+      state.uploadingPhoto = true;
+      photoBtn.disabled = true;
+      if (statusEl) statusEl.textContent = t("Đang nén và tải ảnh...", "Uploading photo...");
+      compressChatImage(file)
+        .then(function (packed) {
+          var fd = new FormData();
+          fd.append("file", packed.blob, "chat-photo.jpg");
+          fd.append("threadId", state.activeThreadId);
+          fd.append("perspective", "member");
+          if (packed.width) fd.append("width", String(packed.width));
+          if (packed.height) fd.append("height", String(packed.height));
+          var previewUrl = URL.createObjectURL(packed.blob);
+          return fetch("/api/chat/attachment", { method: "POST", credentials: "same-origin", body: fd })
+            .then(function (r) {
+              return r.json().then(function (d) {
+                return { ok: r.ok, data: d, previewUrl: previewUrl };
+              });
+            })
+            .then(function (res) {
+              if (!res.ok || !res.data || !res.data.ok || !res.data.attachment) {
+                try {
+                  URL.revokeObjectURL(res.previewUrl);
+                } catch {}
+                if (statusEl) statusEl.textContent = (res.data && res.data.message) || t("Không tải được ảnh.", "Upload failed.");
+                return;
+              }
+              if (state.pendingAttachment && state.pendingAttachment.previewUrl) {
+                try {
+                  URL.revokeObjectURL(state.pendingAttachment.previewUrl);
+                } catch {}
+              }
+              state.pendingAttachment = Object.assign({}, res.data.attachment, { previewUrl: res.previewUrl });
+              renderPendingBar();
+              if (statusEl) statusEl.textContent = t("Đã gắn ảnh — bấm Gửi.", "Photo ready.");
+            });
+        })
+        .catch(function () {
+          if (statusEl) statusEl.textContent = t("Không đọc được tệp ảnh.", "Invalid image file.");
+        })
+        .finally(function () {
+          state.uploadingPhoto = false;
+          photoBtn.disabled = false;
+          photoInput.value = "";
+        });
+    });
+  }
+
+  if (locBtn) {
+    locBtn.addEventListener("click", function () {
+      if (!state.activeThreadId || state.locating) return;
+      if (!navigator.geolocation) {
+        if (statusEl) statusEl.textContent = t("Trình duyệt không hỗ trợ định vị.", "Geolocation unavailable.");
+        return;
+      }
+      state.locating = true;
+      locBtn.disabled = true;
+      if (statusEl) statusEl.textContent = t("Đang lấy vị trí...", "Getting location...");
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          state.locating = false;
+          locBtn.disabled = false;
+          state.pendingLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: Math.round(pos.coords.accuracy || 0),
+          };
+          renderPendingBar();
+          if (statusEl) statusEl.textContent = t("Đã gắn vị trí — bấm Gửi.", "Location attached.");
+        },
+        function () {
+          state.locating = false;
+          locBtn.disabled = false;
+          if (statusEl) statusEl.textContent = t("Không lấy được vị trí (chưa cấp quyền hoặc yếu sóng GPS).", "Could not access location.");
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+      );
+    });
+  }
+
   if (formEl) {
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (state.uploadingPhoto) return;
       var body = String((inputEl && inputEl.value) || "").trim();
-      if (!state.activeThreadId || !body) return;
+      var attachmentId = state.pendingAttachment ? state.pendingAttachment.id : "";
+      var location = state.pendingLocation || null;
+      if (!state.activeThreadId || (!body && !attachmentId && !location)) return;
       if (sendBtn) sendBtn.disabled = true;
       if (statusEl) statusEl.textContent = t("Đang gửi...", "Sending...");
 
@@ -1493,7 +1750,13 @@
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ threadId: state.activeThreadId, body: body }),
+        body: JSON.stringify({
+          threadId: state.activeThreadId,
+          perspective: "member",
+          body: body,
+          attachmentId: attachmentId || undefined,
+          location: location || undefined,
+        }),
       })
         .then(function (r) {
           return r.json();
@@ -1504,6 +1767,7 @@
             return;
           }
           if (inputEl) inputEl.value = "";
+          clearPending();
           if (statusEl) statusEl.textContent = "";
           if (data.message) {
             state.activeMessages.push(data.message);

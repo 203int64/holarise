@@ -5,13 +5,16 @@ import {
 } from "../../_lib/capabilities.js";
 import {
   buildGuestChatCookie,
+  claimChatAttachmentForThread,
   createGuestChatToken,
   getOrCreateMemberDirectThread,
   insertChatMessage,
   maybeSendOfflineChatEmail,
   mergeGuestThreadsToMember,
+  normalizeChatLocation,
   normalizeGuestContact,
   resolveChatActor,
+  serializeMessageRow,
   serializeThreadForActor,
 } from "../../_lib/chat.js";
 import {
@@ -428,8 +431,13 @@ export async function onRequestPost(context) {
     return errorResponse(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện này.");
   }
 
-  if (!body || body.length < 2) {
-    return errorResponse(400, "EMPTY_MESSAGE", "Vui lòng nhập câu hỏi ngắn cho người đón bạn.");
+  const attachmentId = cleanStr(d.attachmentId || "", 64);
+  const location = d.location ? normalizeChatLocation(d.location) : null;
+  if (d.location && !location) {
+    return errorResponse(400, "INVALID_LOCATION", "Tọa độ vị trí không hợp lệ.");
+  }
+  if ((!body || body.length < 2) && !attachmentId && !location) {
+    return errorResponse(400, "EMPTY_MESSAGE", "Vui lòng nhập câu hỏi ngắn, gửi ảnh hoặc gắn vị trí cho người đón bạn.");
   }
 
   const extraHeaders = {};
@@ -562,6 +570,18 @@ export async function onRequestPost(context) {
     }
   }
 
+  const payload = {};
+  if (attachmentId) {
+    const claimed = await claimChatAttachmentForThread(env, attachmentId, { threadId: thread.id, actor });
+    if (!claimed.ok) {
+      return errorResponse(claimed.status || 400, claimed.code || "INVALID_ATTACHMENT", claimed.message);
+    }
+    if (claimed.attachment) payload.attachment = claimed.attachment;
+  }
+  if (location) {
+    payload.location = location;
+  }
+
   const msg = await insertChatMessage(env.DB, {
     threadId: thread.id,
     senderType,
@@ -569,8 +589,19 @@ export async function onRequestPost(context) {
     senderName,
     msgKind: "text",
     body,
+    payload,
     now,
   });
+
+  const emailPreview =
+    body ||
+    (payload.attachment && payload.location
+      ? "[Ảnh & Vị trí]"
+      : payload.attachment
+        ? "[Ảnh đính kèm]"
+        : payload.location
+          ? "[Vị trí đang đứng]"
+          : "");
 
   // Notify configured admin alert email (or first super_admin email) with 6h cooldown
   const alertEmail =
@@ -589,7 +620,7 @@ export async function onRequestPost(context) {
       recipientEmail: alertEmail,
       recipientName: "Ban Điều phối",
       senderName: `${senderName} (${ev.title})`,
-      preview: body,
+      preview: emailPreview,
       actionUrl: "https://holarise.org/admin/#inbox",
     }).catch(() => {});
   }
@@ -599,15 +630,7 @@ export async function onRequestPost(context) {
     {
       ok: true,
       thread: serializeThreadForActor(refreshed || thread, actor.member ? "member" : "guest"),
-      message: {
-        id: msg.id,
-        threadId: msg.thread_id,
-        senderType: msg.sender_type,
-        senderName: msg.sender_name,
-        msgKind: msg.msg_kind,
-        body: msg.body,
-        createdAt: msg.created_at,
-      },
+      message: serializeMessageRow(msg, false),
     },
     201,
     extraHeaders

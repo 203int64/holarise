@@ -19,6 +19,8 @@ import {
   onRequestGet as chatMessagesGet,
   onRequestPost as chatMessagesPost,
 } from "../functions/api/chat/messages.js";
+import { onRequestPost as chatAttachmentPost } from "../functions/api/chat/attachment/index.js";
+import { onRequestGet as chatAttachmentGet } from "../functions/api/chat/attachment/[id].js";
 import {
   onRequestGet as chatCapsGet,
   onRequestPost as chatCapsPost,
@@ -572,4 +574,228 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
   });
   assert.equal(capsListRes.status, 200);
   assert.ok((await capsListRes.json()).capabilities.length >= 3);
+});
+
+function createMockKv() {
+  const store = new Map();
+  return {
+    store,
+    async put(key, value, opts = {}) {
+      const buf = value instanceof ArrayBuffer ? value : value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
+      store.set(key, { value: buf, metadata: opts.metadata || {}, expirationTtl: opts.expirationTtl || 0 });
+    },
+    async getWithMetadata(key) {
+      const entry = store.get(key);
+      if (!entry) return { value: null, metadata: null };
+      return { value: entry.value, metadata: entry.metadata };
+    },
+    async delete(key) {
+      store.delete(key);
+    },
+  };
+}
+
+test("Dual-session perspective isolation, private 14-day photo attachment RBAC & location messages", async () => {
+  const DB = createMockD1();
+  const MEDIA_KV = createMockKv();
+  const env = { DB, MEDIA_KV, ASSETS: createMockAssets() };
+  const nowIso = new Date().toISOString();
+
+  await DB.prepare(
+    `INSERT INTO events (id, title, title_en, type, kind, date, date_display, time, location, summary, summary_en, fee, seats, image, image_alt, status, sort_order, created_at, updated_at)
+     VALUES ('ev-chat-media-1', 'Workshop Cuộc Đời Của Cha', 'Father Workshop', 'HolaHeart', 'upcoming', '2027-06-15', '15/06/2027', '14:00 – 17:00', 'Hòa Lạc', 'Buổi gặp chiều.', 'Afternoon circle.', 'Miễn phí', '40 chỗ', '/assets/images/og-cover.jpg', 'HolaHeart', 'published', 1, ?, ?)`
+  )
+    .bind(nowIso, nowIso)
+    .run();
+
+  // Bootstrap Admin ("Harmony") + Register 2 Members ("Space Music" & unrelated "Người Lạ")
+  const bootRes = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      body: { name: "Harmony", email: "harmony@holarise.org", password: "StrongPassword!2026" },
+    }),
+    env,
+  });
+  assert.equal(bootRes.status, 201);
+  const adminCookie = extractCookie(bootRes, "holarise_session");
+
+  const regSpace = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      body: { name: "Space Music", identifier: "0988777666", password: "MemberPass!2026", pillarChoice: "holaheart" },
+    }),
+    env,
+  });
+  assert.equal(regSpace.status, 201);
+  const spaceCookie = extractCookie(regSpace, "holarise_member_session");
+
+  const regStranger = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      body: { name: "Người Lạ", identifier: "0988555444", password: "MemberPass!2026", pillarChoice: "holagreen" },
+    }),
+    env,
+  });
+  assert.equal(regStranger.status, 201);
+  const strangerCookie = extractCookie(regStranger, "holarise_member_session");
+
+  // Browser holds BOTH admin cookie AND member cookie simultaneously!
+  const dualCookie = `${adminCookie}; ${spaceCookie}`;
+
+  // 1. First message from event modal -> POST /api/chat/threads
+  const t1Res = await chatThreadsPost({
+    request: makeReq("/api/chat/threads", {
+      method: "POST",
+      cookie: dualCookie,
+      body: { kind: "event_support", eventId: "ev-chat-media-1", body: "hello" },
+    }),
+    env,
+  });
+  assert.equal(t1Res.status, 201);
+  const t1 = await t1Res.json();
+  assert.equal(t1.message.senderType, "member");
+  assert.equal(t1.message.senderName, "Space Music");
+
+  // 2. Second message from event modal (perspective=client) -> MUST STAY member ("Space Music"), NEVER flip to admin ("Harmony")!
+  const m2Res = await chatMessagesPost({
+    request: makeReq("/api/chat/messages", {
+      method: "POST",
+      cookie: dualCookie,
+      body: { threadId: t1.thread.id, perspective: "client", body: "em không biết gặp ai" },
+    }),
+    env,
+  });
+  assert.equal(m2Res.status, 201);
+  const m2 = await m2Res.json();
+  assert.equal(m2.message.senderType, "member");
+  assert.equal(m2.message.senderName, "Space Music");
+
+  // Reading with perspective=client must report viewerRole="member" and NOT clear unread_admin
+  const readClient = await chatMessagesGet({
+    request: makeReq(`/api/chat/messages?perspective=client&threadId=${t1.thread.id}`, { cookie: dualCookie }),
+    env,
+  });
+  assert.equal(readClient.status, 200);
+  const readClientData = await readClient.json();
+  assert.equal(readClientData.viewerRole, "member");
+  assert.equal(readClientData.thread.unreadAdmin, 2, "Client view must not clear admin unread counter");
+
+  // 3. Replying from /admin/#inbox (perspective=admin) MUST post as admin ("Harmony")
+  const admReplyRes = await chatMessagesPost({
+    request: makeReq("/api/chat/messages", {
+      method: "POST",
+      cookie: dualCookie,
+      body: { threadId: t1.thread.id, perspective: "admin", body: "Mình đang đứng ngay cổng gỗ nhé." },
+    }),
+    env,
+  });
+  assert.equal(admReplyRes.status, 201);
+  const admReply = await admReplyRes.json();
+  assert.equal(admReply.message.senderType, "admin");
+  assert.equal(admReply.message.senderName, "Harmony");
+
+  // 4. Reject non-image upload (magic bytes validation)
+  const fakeForm = new FormData();
+  fakeForm.append("file", new Blob(["<script>alert(1)</script>".repeat(4)], { type: "image/jpeg" }), "evil.jpg");
+  fakeForm.append("threadId", t1.thread.id);
+  fakeForm.append("perspective", "client");
+  const badUpload = await chatAttachmentPost({
+    request: new Request("https://holarise.org/api/chat/attachment", {
+      method: "POST",
+      headers: { Cookie: spaceCookie, Origin: "https://holarise.org" },
+      body: fakeForm,
+    }),
+    env,
+  });
+  assert.equal(badUpload.status, 415);
+
+  // 5. Upload valid JPEG -> stored privately in MEDIA_KV with 14-day TTL
+  const jpegBytes = new Uint8Array(64);
+  jpegBytes[0] = 0xff;
+  jpegBytes[1] = 0xd8;
+  jpegBytes[2] = 0xff;
+  jpegBytes[3] = 0xe0;
+  const okForm = new FormData();
+  okForm.append("file", new Blob([jpegBytes], { type: "image/jpeg" }), "street.jpg");
+  okForm.append("threadId", t1.thread.id);
+  okForm.append("perspective", "client");
+  okForm.append("width", "800");
+  okForm.append("height", "600");
+  const okUpload = await chatAttachmentPost({
+    request: new Request("https://holarise.org/api/chat/attachment", {
+      method: "POST",
+      headers: { Cookie: spaceCookie, Origin: "https://holarise.org" },
+      body: okForm,
+    }),
+    env,
+  });
+  assert.equal(okUpload.status, 201);
+  const uploadData = await okUpload.json();
+  assert.match(uploadData.attachment.id, /^ca_[a-f0-9]+$/);
+  const kvRec = MEDIA_KV.store.get(`chatatt:${uploadData.attachment.id}`);
+  assert.equal(kvRec.expirationTtl, 14 * 24 * 60 * 60, "Chat photo must auto-expire after 14 days");
+
+  // 6. Send photo + GPS location with empty body
+  const richMsgRes = await chatMessagesPost({
+    request: makeReq("/api/chat/messages", {
+      method: "POST",
+      cookie: dualCookie,
+      body: {
+        threadId: t1.thread.id,
+        perspective: "client",
+        body: "",
+        attachmentId: uploadData.attachment.id,
+        location: { lat: 21.013245, lng: 105.525612, accuracy: 18 },
+      },
+    }),
+    env,
+  });
+  assert.equal(richMsgRes.status, 201);
+  const richMsg = await richMsgRes.json();
+  assert.equal(richMsg.message.senderType, "member");
+  assert.equal(richMsg.message.payload.attachment.url, `/api/chat/attachment/${uploadData.attachment.id}`);
+  assert.equal(richMsg.message.payload.location.lat, 21.013245);
+  assert.equal(richMsg.message.payload.location.accuracy, 18);
+
+  // Invalid GPS coordinates rejected
+  const badLocRes = await chatMessagesPost({
+    request: makeReq("/api/chat/messages", {
+      method: "POST",
+      cookie: spaceCookie,
+      body: { threadId: t1.thread.id, perspective: "client", location: { lat: 999, lng: 105 } },
+    }),
+    env,
+  });
+  assert.equal(badLocRes.status, 400);
+
+  // 7. Private photo RBAC: owner & admin allowed (200), unrelated member & anonymous blocked (403)
+  const ownerRead = await chatAttachmentGet({
+    request: makeReq(`/api/chat/attachment/${uploadData.attachment.id}`, { cookie: spaceCookie }),
+    env,
+    params: { id: uploadData.attachment.id },
+  });
+  assert.equal(ownerRead.status, 200);
+  assert.equal(ownerRead.headers.get("Content-Type"), "image/jpeg");
+  assert.match(ownerRead.headers.get("Cache-Control") || "", /private/);
+
+  const adminRead = await chatAttachmentGet({
+    request: makeReq(`/api/chat/attachment/${uploadData.attachment.id}`, { cookie: adminCookie }),
+    env,
+    params: { id: uploadData.attachment.id },
+  });
+  assert.equal(adminRead.status, 200);
+
+  const strangerRead = await chatAttachmentGet({
+    request: makeReq(`/api/chat/attachment/${uploadData.attachment.id}`, { cookie: strangerCookie }),
+    env,
+    params: { id: uploadData.attachment.id },
+  });
+  assert.equal(strangerRead.status, 403, "Unrelated member must NEVER view another thread's private photo");
+
+  const anonRead = await chatAttachmentGet({
+    request: makeReq(`/api/chat/attachment/${uploadData.attachment.id}`),
+    env,
+    params: { id: uploadData.attachment.id },
+  });
+  assert.equal(anonRead.status, 403, "Anonymous visitor must NEVER view private chat photo");
 });

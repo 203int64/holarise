@@ -3267,6 +3267,133 @@ dialog.cms-dialog::backdrop {
   flex-wrap: wrap;
 }
 
+.admin-inbox-tools-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-inbox-composer .chat-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-inbox-composer .chat-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #1b2620);
+  cursor: pointer;
+}
+
+.admin-inbox-composer .chat-tool-btn:hover {
+  border-color: #1f4a33;
+  background: #edf4ef;
+  color: #1f4a33;
+}
+
+.admin-inbox-composer .chat-tool-btn.is-active {
+  background: #1f4a33;
+  border-color: #1f4a33;
+  color: #ffffff;
+}
+
+.admin-inbox-composer .chat-pending-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-inbox-composer .chat-pending-bar[hidden] {
+  display: none;
+}
+
+.admin-inbox-composer .chat-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: #f4f7f2;
+  font-size: 0.8rem;
+}
+
+.admin-inbox-composer .chat-pending-thumb {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+}
+
+.admin-inbox-composer .chat-pending-remove {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(25, 58, 43, 0.12);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.admin-msg .chat-att-link {
+  display: block;
+  margin-top: 6px;
+  max-width: 240px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.admin-msg .chat-att-img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.admin-msg .chat-loc-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  border: 1px solid rgba(25, 58, 43, 0.18);
+  background: rgba(25, 58, 43, 0.06);
+  color: inherit;
+}
+
+.admin-msg .chat-loc-card strong {
+  display: block;
+  font-size: 0.83rem;
+}
+
+.admin-msg .chat-loc-card span {
+  display: block;
+  font-size: 0.74rem;
+  opacity: 0.82;
+}
+
+.admin-msg.is-staff .chat-loc-card {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
 .admin-whisper-toggle {
   display: inline-flex;
   align-items: center;
