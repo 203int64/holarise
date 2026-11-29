@@ -256,42 +256,13 @@
 
   function renderWorkspaceBanner() {
     const el = $("#mgr-workspace-banner");
-    if (!el || !state.user) return;
+    if (el) {
+      el.hidden = true;
+      el.innerHTML = "";
+    }
+    if (!state.user) return;
     const effRole = getEffectiveRole();
-    const meta = ROLE_WORKSPACE_META[effRole] || ROLE_WORKSPACE_META.super_admin;
     document.body.setAttribute("data-role-theme", effRole);
-    el.hidden = false;
-
-    const isPreviewing = state.isSoleAdmin && state.previewRole && state.previewRole !== "super_admin";
-    const switcherHtml = state.isSoleAdmin
-      ? `<div class="mgr-slim-right">
-          <label class="mgr-slim-select-wrap">
-            <span>Góc nhìn</span>
-            <select id="mgr-role-preview-select" aria-label="Xem thử giao diện theo vai trò">
-              ${Object.values(ROLE_WORKSPACE_META)
-                .map((r) => `<option value="${esc(r.code)}" ${effRole === r.code ? "selected" : ""}>${esc(r.short)}</option>`)
-                .join("")}
-            </select>
-          </label>
-          ${isPreviewing ? '<button type="button" class="btn btn--ghost btn--sm" data-mgr-preview-role="super_admin">Thoát xem thử</button>' : ""}
-        </div>`
-      : "";
-
-    el.innerHTML = `
-      <div class="mgr-slim-bar ${isPreviewing ? "is-preview" : ""}">
-        <div class="mgr-slim-left">
-          <span class="mgr-role-dot"></span>
-          <strong>${esc(meta.short)}</strong>
-          <span class="mgr-slim-sep" aria-hidden="true">·</span>
-          <span class="mgr-slim-dept">${esc(state.user.department || "Ban Điều Hành")}</span>
-        </div>
-        ${switcherHtml}
-      </div>
-    `;
-
-    $("#mgr-role-preview-select")?.addEventListener("change", (e) => {
-      setPreviewRole(e.target.value || "super_admin");
-    });
   }
 
   function applyRoleVisuals() {

@@ -960,6 +960,35 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
     assert.match(mailPreview.html, /★ Ban Hình Ảnh/);
     assert.match(mailPreview.html, /https:\/\/holarise\.org\/admin\//);
 
+    // Downgrading Ban Manager role (`managerRoles: []`) while KEEPING NGV Card (`isNgv: true`):
+    // Google OAuth MUST still log them into /admin/ NGV workspace instead of bouncing with `account_disabled`!
+    const downgradeToNgvOnly = await adminMemberActions({
+      params: { id: plainMember.id },
+      request: makeReq(`/api/admin/members/${plainMember.id}/actions`, {
+        method: "POST",
+        cookie: adminCookie,
+        body: {
+          action: "set_ngv_access",
+          isNgv: true,
+          ngvDepartment: "Ban Sự Kiện",
+          roleTitle: "Thành viên Ban",
+          managerRoles: [],
+          sendEmail: false,
+        },
+      }),
+      env,
+    });
+    assert.equal(downgradeToNgvOnly.status, 200);
+    mockEmail = "guest.plain@gmail.com";
+    const ngvAfterDowngradeGoogle = await googleOAuthCallback({
+      request: makeReq(`/api/member/auth/google/callback?code=c4&state=${encodeURIComponent(stateParam)}`, {
+        cookie: stateCookie,
+      }),
+      env,
+    });
+    assert.equal(ngvAfterDowngradeGoogle.status, 302);
+    assert.equal(ngvAfterDowngradeGoogle.headers.get("Location"), "https://holarise.org/admin/");
+
     // Revoking NGV Card disables both NGV workspace & linked Ban Manager account
     const revokeRes = await adminMemberActions({
       params: { id: plainMember.id },

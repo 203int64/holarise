@@ -124,20 +124,37 @@ export async function ensureDeepControlSchema(db, { force = false } = {}) {
 
 export async function getMemberPermissions(db, memberId) {
   if (!db || !memberId) {
-    return { canViewAllMedia: false, canAccessMediaPortal: false, isNgv: false, ngvDepartment: "" };
+    return { canViewAllMedia: false, canAccessMediaPortal: false, isNgv: false, ngvDepartment: "", roleTitle: "" };
   }
   await ensureDeepControlSchema(db);
-  const row = await db
-    .prepare("SELECT can_view_all_media, can_access_media_portal, is_ngv, ngv_department FROM members WHERE id = ? AND is_active = 1")
-    .bind(memberId)
-    .first()
-    .catch(() => null);
+  let row = null;
+  try {
+    row = await db
+      .prepare("SELECT can_view_all_media, can_access_media_portal, is_ngv, ngv_department, role_title FROM members WHERE id = ? AND is_active = 1")
+      .bind(memberId)
+      .first();
+  } catch {
+    await ensureDeepControlSchema(db, { force: true });
+    try {
+      row = await db
+        .prepare("SELECT can_view_all_media, can_access_media_portal, is_ngv, ngv_department FROM members WHERE id = ? AND is_active = 1")
+        .bind(memberId)
+        .first();
+    } catch {
+      row = await db
+        .prepare("SELECT can_view_all_media, can_access_media_portal FROM members WHERE id = ? AND is_active = 1")
+        .bind(memberId)
+        .first()
+        .catch(() => null);
+    }
+  }
   const canAccessMediaPortal = Number(row?.can_access_media_portal || 0) === 1;
   return {
     canViewAllMedia: Number(row?.can_view_all_media || 0) === 1,
     canAccessMediaPortal,
     isNgv: Number(row?.is_ngv || 0) === 1 || canAccessMediaPortal,
     ngvDepartment: String(row?.ngv_department || "").trim(),
+    roleTitle: String(row?.role_title || "").trim(),
   };
 }
 

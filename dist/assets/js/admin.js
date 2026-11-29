@@ -1004,7 +1004,17 @@
       canonicalRole === "media_ctv";
 
     if (!canAccessManager && canAccessMedia) {
-      showAuthScreen({ initialized: true, handoffUser: user });
+      enterNgvShell(
+        {
+          ...user,
+          canonicalRole: "ngv",
+          roleShortLabel: user.roleShortLabel || "NGV",
+          ngvDepartment: user.department || "Ban Hình Ảnh",
+          canAccessMedia: true,
+          permissions: ["ngv.workspace", "media.upload"],
+        },
+        statusPayload
+      );
       return;
     }
     if (!canAccessManager) {

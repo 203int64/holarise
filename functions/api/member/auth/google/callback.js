@@ -111,18 +111,20 @@ export async function onRequestGet(context) {
     // 4) Otherwise reject with google_not_staff (NEVER auto-create an admin_users account)
     if (mode === "admin") {
       const adminRow = await env.DB.prepare(
-        "SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ?"
+        "SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(TRIM(email)) = ? ORDER BY is_active DESC LIMIT 1"
       )
         .bind(email)
         .first();
 
-      if (!adminRow) {
+      const hasActiveAdmin = Boolean(adminRow && Number(adminRow.is_active || 0) === 1);
+
+      if (!hasActiveAdmin) {
         const now = new Date().toISOString();
         await ensureManagerSchema(env.DB);
         const pendingInvite = await env.DB.prepare(
           `SELECT id, email, name, role, department, expires_at
            FROM staff_invites
-           WHERE LOWER(email) = ? AND status = 'pending' AND (expires_at = '' OR expires_at > ?)
+           WHERE LOWER(TRIM(email)) = ? AND status = 'pending' AND (expires_at = '' OR expires_at > ?)
            ORDER BY created_at DESC LIMIT 1`
         )
           .bind(email, now)
@@ -148,14 +150,14 @@ export async function onRequestGet(context) {
           });
         }
 
-        // Smart Handoff for Event Crew CTVs / NGV Members who clicked Google Login on /admin/
+        // Smart Handoff for Event Crew / NGV Members who clicked Google Login on /admin/
         await Promise.all([
           ensureMemberSchema(env.DB),
           ensureEventCrewSchema(env.DB),
           ensureChatAndCapabilitySchema(env.DB),
         ]);
         const crewMember = await env.DB.prepare(
-          "SELECT * FROM members WHERE LOWER(email) = ? AND is_active = 1 LIMIT 1"
+          "SELECT * FROM members WHERE LOWER(TRIM(email)) = ? AND is_active = 1 ORDER BY created_at DESC LIMIT 1"
         )
           .bind(email)
           .first()
@@ -163,7 +165,7 @@ export async function onRequestGet(context) {
 
         if (crewMember) {
           const [perms, hasShift, hasCap, hasTask] = await Promise.all([
-            getMemberPermissions(env.DB, crewMember.id).catch(() => ({ canAccessMediaPortal: false })),
+            getMemberPermissions(env.DB, crewMember.id).catch(() => ({ isNgv: false, canAccessMediaPortal: false })),
             env.DB.prepare(
               "SELECT id FROM event_crew_assignments WHERE assignee_type = 'member' AND assignee_id = ? LIMIT 1"
             )
@@ -204,10 +206,10 @@ export async function onRequestGet(context) {
           }
         }
 
+        if (adminRow && !adminRow.is_active) {
+          return redirectWithError(url.origin, "/admin/", "account_disabled");
+        }
         return redirectWithError(url.origin, "/admin/", "google_not_staff");
-      }
-      if (!adminRow.is_active) {
-        return redirectWithError(url.origin, "/admin/", "account_disabled");
       }
 
       const canonicalRole = normalizeRole(adminRow.role) || adminRow.role;

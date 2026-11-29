@@ -134,7 +134,7 @@ export async function onRequestGet({ request, env }) {
         canonicalRole: "ngv",
         roleLabel: "Người Giúp Việc (NGV)",
         roleShortLabel: "NGV",
-        roleTitle: sessionMember.role_title || "",
+        roleTitle: perms.roleTitle || sessionMember.role_title || "",
         isNgvCard,
         ngvDepartment: perms.ngvDepartment || "",
         department: perms.ngvDepartment || stations[0] || "Đội ngũ Người Giúp Việc",
