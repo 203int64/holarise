@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS event_crew_assignments (
   can_companion INTEGER NOT NULL DEFAULT 0,
   can_overview INTEGER NOT NULL DEFAULT 0,
   can_media INTEGER NOT NULL DEFAULT 0,
+  is_lead INTEGER NOT NULL DEFAULT 0,
   consent_accepted_at TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'assigned' CHECK(status IN ('assigned', 'checked_in', 'done')),
   arrived_at TEXT NOT NULL DEFAULT '',

@@ -301,11 +301,78 @@
             "</div>";
         }
 
+        var teammates = sh.teammates || [];
+        var coordinators = sh.coordinators || [];
+        var teammatesHtml = "";
+        if (teammates.length > 1 || coordinators.length > 0) {
+          var tmRows = teammates
+            .map(function (tm) {
+              var tmSt =
+                tm.status === "done"
+                  ? t("Xong", "Done")
+                  : tm.status === "checked_in"
+                    ? t("Đã có mặt", "Arrived")
+                    : t("Chưa tới", "Pending");
+              return (
+                '<div class="crew-overview-row"><div>' +
+                (tm.isLead ? '<span class="cap-status-pill is-pending">★ ' + esc(t("Trưởng ban", "Lead")) + "</span> " : "") +
+                "<strong>" +
+                esc(tm.name) +
+                "</strong>" +
+                (tm.isSelf ? " <span>(" + esc(t("Bạn", "You")) + ")</span>" : "") +
+                (tm.code ? " · <span>" + esc(tm.code) + "</span>" : "") +
+                '</div><div><span class="cap-status-pill' +
+                (tm.status === "checked_in" || tm.status === "done" ? " is-active" : "") +
+                '">' +
+                esc(tmSt) +
+                "</span> <strong>" +
+                Number(tm.checklistDone || 0) +
+                "/" +
+                Number(tm.checklistTotal || 0) +
+                "</strong></div></div>"
+              );
+            })
+            .join("");
+
+          var coordLine = coordinators.length
+            ? '<p class="crew-brief-meta" style="margin-top:4px;"><strong>' +
+              esc(t("Điều phối trực buổi này: ", "Floor Coordinator: ")) +
+              "</strong>" +
+              coordinators
+                .map(function (co) {
+                  return (co.isLead ? "★ " : "") + esc(co.name);
+                })
+                .join(", ") +
+              "</p>"
+            : "";
+
+          teammatesHtml =
+            '<div class="crew-shift-checklist">' +
+            (teammates.length > 1
+              ? '<div class="crew-subhead"><span>' +
+                esc(t("Đồng đội cùng ban (" + teammates.length + " người)", "Teammates in your station (" + teammates.length + ")")) +
+                "</span><strong>" +
+                teammates.filter(function (x) {
+                  return x.status === "checked_in" || x.status === "done";
+                }).length +
+                "/" +
+                teammates.length +
+                " " +
+                esc(t("đã tới", "arrived")) +
+                '</strong></div><div class="crew-overview-list">' +
+                tmRows +
+                "</div>"
+              : "") +
+            coordLine +
+            "</div>";
+        }
+
         return (
           '<article class="crew-shift-card" data-crew-id="' +
           esc(sh.id) +
           '">' +
           '<div class="member-cap-top">' +
+          (sh.isLead ? '<span class="cap-status-pill is-pending">★ ' + esc(t("Trưởng ban", "Team Lead")) + "</span>" : "") +
           '<span class="cap-status-pill' +
           (sh.status === "checked_in" || sh.status === "done" ? " is-active" : " is-pending") +
           '">' +
@@ -350,6 +417,7 @@
               "</a>"
             : "") +
           "</div>" +
+          teammatesHtml +
           briefHtml +
           checklistHtml +
           coordinatorHtml +
@@ -1007,6 +1075,12 @@
           return;
         }
         state.checkinAttendees = data.attendees || [];
+        try {
+          sessionStorage.setItem(
+            "holarise_checkin_cache:" + eventId,
+            JSON.stringify({ title: data.event?.title || "", attendees: state.checkinAttendees, ts: Date.now() })
+          );
+        } catch (_e) {}
         if (checkinTitleEl) checkinTitleEl.textContent = t("Check-in: ", "Check-in: ") + (data.event?.title || "");
         if (checkinStatsEl && data.stats) {
           checkinStatsEl.textContent = t(
@@ -1019,7 +1093,24 @@
           checkinSection.scrollIntoView({ behavior: "smooth", block: "start" });
         }
       })
-      .catch(function () {});
+      .catch(function () {
+        if (!silent) {
+          try {
+            var cached = JSON.parse(sessionStorage.getItem("holarise_checkin_cache:" + eventId) || "null");
+            if (cached && Array.isArray(cached.attendees)) {
+              state.checkinAttendees = cached.attendees;
+              if (checkinStatsEl) {
+                checkinStatsEl.textContent = t(
+                  "⚠ Đang dùng bản lưu tạm do mạng chập chờn — thử lại khi có 4G.",
+                  "⚠ Showing cached list while offline."
+                );
+              }
+              renderCheckinList();
+              return;
+            }
+          } catch (_e) {}
+        }
+      });
   }
 
   // Event delegation inside member desk pane
@@ -1428,16 +1519,29 @@
 
   function startPoll() {
     if (state.pollTimer) clearInterval(state.pollTimer);
+    if (state.liveSyncTimer) clearInterval(state.liveSyncTimer);
     state.pollTimer = setInterval(function () {
       if (document.hidden || deskPane.hidden || !state.activeThreadId) return;
       loadMessages(state.activeThreadId, true);
     }, 4500);
+    // Visibility-aware 15s live sync for Shift Headcount, Teammates Arrival & Open Check-in Door List
+    state.liveSyncTimer = setInterval(function () {
+      if (document.hidden || deskPane.hidden) return;
+      if (state.crewShifts.length > 0) loadCrewShifts();
+      if (checkinSection && !checkinSection.hidden && state.checkinEventId) {
+        openCheckinPanel(state.checkinEventId, { silent: true });
+      }
+    }, 15000);
   }
 
   function stopPoll() {
     if (state.pollTimer) {
       clearInterval(state.pollTimer);
       state.pollTimer = null;
+    }
+    if (state.liveSyncTimer) {
+      clearInterval(state.liveSyncTimer);
+      state.liveSyncTimer = null;
     }
   }
 

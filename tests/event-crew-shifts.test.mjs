@@ -493,4 +493,77 @@ test("Event-Scoped Crew Shifts: Self-heal D1, Run-of-Show for MC, Coordinator Au
     env,
   });
   assert.equal(revokedRes.status, 403);
+
+  // 11. Batch multi-person assignment (2 people in Ban Lễ tân, 1 marked ★ Trưởng ban) + Teammates visibility + Media 7-day TTL
+  const batchRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        roleTemplate: "checkin",
+        roleTitle: "Ban Lễ tân & Đón khách",
+        callTime: "18:30",
+        endTime: "21:45",
+        canCheckin: true,
+        canCompanion: true,
+        assignees: [
+          { type: "member", id: qmJson.member.id, isLead: true },
+          { type: "member", id: mcJson.member.id, isLead: false },
+        ],
+      },
+    }),
+    env,
+  });
+  assert.equal(batchRes.status, 201);
+  const batchJson = await batchRes.json();
+  assert.equal(batchJson.count, 2);
+
+  // Teammate (mcJson) sees BOTH teammates in Ban Lễ tân with Ngọc Ánh marked as ★ Trưởng ban + Floor Coordinator
+  const mcViewAfterBatch = await memberCrewGet({
+    request: makeReq("/api/member/crew", { cookie: mcCookie }),
+    env,
+  });
+  const mcCheckinShift = (await mcViewAfterBatch.json()).items.find((s) => s.roleTemplate === "checkin");
+  assert.ok(mcCheckinShift);
+  assert.equal(mcCheckinShift.teammates.length, 2);
+  assert.equal(mcCheckinShift.teammates[0].name, "Ngọc Ánh");
+  assert.equal(mcCheckinShift.teammates[0].isLead, true);
+  assert.ok(mcCheckinShift.coordinators.length >= 1, "Every CTV sees who is the floor coordinator");
+
+  // Media shift grants ephemeral 7-day TTL on `media.portal` (Cloudflare Zero Trust)
+  const mediaShiftRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "member",
+        assigneeId: qmJson.member.id,
+        roleTemplate: "media",
+        roleTitle: "Ban Truyền thông & Hình ảnh",
+        callTime: "18:45",
+        canMedia: true,
+      },
+    }),
+    env,
+  });
+  assert.equal(mediaShiftRes.status, 201);
+  const mediaCapRow = await DB.prepare(
+    "SELECT expires_at FROM member_capabilities WHERE member_id = ? AND capability = 'media.portal' AND status = 'active' LIMIT 1"
+  )
+    .bind(qmJson.member.id)
+    .first();
+  assert.ok(mediaCapRow?.expires_at && mediaCapRow.expires_at.length > 10, "media.portal from event crew must have 7-day auto-expiry");
+
+  // Zalo roster groups station members with ★ Trưởng ban badge
+  const finalRosterRes = await adminCrewGet({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, { cookie: adminCookie }),
+    env,
+  });
+  const finalRosterJson = await finalRosterRes.json();
+  assert.match(finalRosterJson.zaloRosterText, /★ Ngọc Ánh \(Trưởng ban\)/);
 });

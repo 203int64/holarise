@@ -266,10 +266,8 @@ export async function onRequestPost(context) {
     );
   }
 
-  // 3. ASSIGN CTV TO A ROLE / SHIFT IN THIS EVENT
+  // 3. ASSIGN ONE OR MULTIPLE CTVs TO A ROLE / SHIFT IN THIS EVENT (WITH OPTIONAL TEAM LEAD)
   if (action === "assign") {
-    const assigneeType = cleanStr(d.assigneeType ?? d.assignee_type, 20) === "staff" ? "staff" : "member";
-    const assigneeId = cleanStr(d.assigneeId ?? d.assignee_id, 80);
     const roleTemplate = cleanStr(d.roleTemplate ?? d.role_template, 32) || "custom";
     const roleTitle = cleanStr(d.roleTitle ?? d.role_title, 120);
     const callTime = cleanStr(d.callTime ?? d.call_time, 40);
@@ -281,79 +279,133 @@ export async function onRequestPost(context) {
     const canOverview = Boolean(d.canOverview ?? d.can_overview) ? 1 : 0;
     const canMedia = Boolean(d.canMedia ?? d.can_media) ? 1 : 0;
 
-    if (!assigneeId) {
-      return errorResponse(400, "MISSING_ASSIGNEE", "Vui lòng chọn CTV hoặc Thành viên Ban đảm nhận vai này.");
-    }
     if (roleTitle.length < 2) {
       return errorResponse(400, "MISSING_ROLE_TITLE", "Vui lòng nhập tên vị trí / ban trực (ví dụ: Ban Lễ tân, MC...).");
     }
 
-    let assigneeName = "";
-    let assigneeCode = "";
-    if (assigneeType === "staff") {
-      const st = await db.prepare("SELECT id, name, email, department FROM admin_users WHERE id = ?").bind(assigneeId).first();
-      if (!st) return errorResponse(404, "ASSIGNEE_NOT_FOUND", "Không tìm thấy nhân sự Ban đã chọn.");
-      assigneeName = st.name || st.email;
-      assigneeCode = st.department || "Ban";
-    } else {
-      const m = await db.prepare("SELECT id, name, member_code FROM members WHERE id = ? AND is_active = 1").bind(assigneeId).first();
-      if (!m) return errorResponse(404, "ASSIGNEE_NOT_FOUND", "Không tìm thấy CTV / Thành viên đã chọn.");
-      assigneeName = m.name || m.member_code;
-      assigneeCode = m.member_code || "";
+    // Normalize single assignee or batch array `assignees: [{ type, id, isLead }]`
+    const rawTargets =
+      Array.isArray(d.assignees) && d.assignees.length > 0
+        ? d.assignees
+        : [
+            {
+              type: cleanStr(d.assigneeType ?? d.assignee_type, 20) === "staff" ? "staff" : "member",
+              id: cleanStr(d.assigneeId ?? d.assignee_id, 80),
+              isLead: Boolean(d.isLead ?? d.is_lead),
+            },
+          ];
+
+    const targets = [];
+    const seenKeys = new Set();
+    for (const raw of rawTargets.slice(0, 20)) {
+      const aType = cleanStr(raw?.type ?? raw?.assigneeType, 20) === "staff" ? "staff" : "member";
+      const aId = cleanStr(raw?.id ?? raw?.assigneeId, 80);
+      if (!aId) continue;
+      const key = `${aType}:${aId}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      targets.push({ type: aType, id: aId, isLead: Boolean(raw?.isLead ?? raw?.is_lead) ? 1 : 0 });
     }
 
-    const id = `crw-${crypto.randomUUID().slice(0, 12)}`;
-    await db
-      .prepare(
-        `INSERT INTO event_crew_assignments
-         (id, event_id, assignee_type, assignee_id, assignee_name, assignee_code,
-          role_template, role_title, call_time, end_time, note, checklist_json,
-          can_checkin, can_companion, can_overview, can_media,
-          consent_accepted_at, status, arrived_at, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'assigned', '', ?, ?, ?)`
-      )
-      .bind(
-        id,
-        ev.id,
-        assigneeType,
-        assigneeId,
-        assigneeName,
-        assigneeCode,
-        roleTemplate,
-        roleTitle,
-        callTime,
-        endTime,
-        note,
-        JSON.stringify(checklist),
-        canCheckin,
-        canCompanion,
-        canOverview,
-        canMedia,
-        auth.user.name || auth.user.email || "admin",
-        now,
-        now
-      )
-      .run();
+    if (targets.length === 0) {
+      return errorResponse(400, "MISSING_ASSIGNEE", "Vui lòng chọn ít nhất 1 CTV hoặc Thành viên Ban đảm nhận vai này.");
+    }
 
-    if (assigneeType === "member") {
-      await syncMemberCapabilitiesFromCrew(db, {
-        memberId: assigneeId,
-        event: ev,
-        actor: auth.user,
-        now,
-      });
+    const createdItems = [];
+    for (const tgt of targets) {
+      let assigneeName = "";
+      let assigneeCode = "";
+      if (tgt.type === "staff") {
+        const st = await db
+          .prepare("SELECT id, name, email, department FROM admin_users WHERE id = ?")
+          .bind(tgt.id)
+          .first();
+        if (!st) {
+          if (targets.length === 1) {
+            return errorResponse(404, "ASSIGNEE_NOT_FOUND", "Không tìm thấy nhân sự Ban đã chọn.");
+          }
+          continue;
+        }
+        assigneeName = st.name || st.email;
+        assigneeCode = st.department || "Ban";
+      } else {
+        const m = await db
+          .prepare("SELECT id, name, member_code FROM members WHERE id = ? AND is_active = 1")
+          .bind(tgt.id)
+          .first();
+        if (!m) {
+          if (targets.length === 1) {
+            return errorResponse(404, "ASSIGNEE_NOT_FOUND", "Không tìm thấy CTV / Thành viên đã chọn.");
+          }
+          continue;
+        }
+        assigneeName = m.name || m.member_code;
+        assigneeCode = m.member_code || "";
+      }
+
+      const id = `crw-${crypto.randomUUID().slice(0, 12)}`;
+      await db
+        .prepare(
+          `INSERT INTO event_crew_assignments
+           (id, event_id, assignee_type, assignee_id, assignee_name, assignee_code,
+            role_template, role_title, call_time, end_time, note, checklist_json,
+            can_checkin, can_companion, can_overview, can_media, is_lead,
+            consent_accepted_at, status, arrived_at, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'assigned', '', ?, ?, ?)`
+        )
+        .bind(
+          id,
+          ev.id,
+          tgt.type,
+          tgt.id,
+          assigneeName,
+          assigneeCode,
+          roleTemplate,
+          roleTitle,
+          callTime,
+          endTime,
+          note,
+          JSON.stringify(checklist),
+          canCheckin,
+          canCompanion,
+          canOverview,
+          canMedia,
+          tgt.isLead,
+          auth.user.name || auth.user.email || "admin",
+          now,
+          now
+        )
+        .run();
+
+      if (tgt.type === "member") {
+        await syncMemberCapabilitiesFromCrew(db, {
+          memberId: tgt.id,
+          event: ev,
+          actor: auth.user,
+          now,
+        });
+      }
+
+      const created = await db.prepare("SELECT * FROM event_crew_assignments WHERE id = ?").bind(id).first();
+      if (created) createdItems.push(serializeCrewRow(created));
+    }
+
+    if (createdItems.length === 0) {
+      return errorResponse(404, "ASSIGNEE_NOT_FOUND", "Không tìm thấy CTV hợp lệ để phân vai.");
     }
 
     await logAudit(db, auth.user, {
       action: "event.crew_assign",
       targetType: "event_crew",
-      targetId: id,
-      summary: `Phân vai ${assigneeName} → "${roleTitle}" (${callTime || "linh hoạt"}) tại "${ev.title}"`,
-      meta: { eventId: ev.id, assigneeType, assigneeId, canCheckin, canCompanion, canOverview, canMedia },
+      targetId: createdItems[0].id,
+      summary: `Phân vai ${createdItems.map((i) => (i.isLead ? `★ ${i.assigneeName}` : i.assigneeName)).join(", ")} → "${roleTitle}" tại "${ev.title}"`,
+      meta: { eventId: ev.id, count: createdItems.length, canCheckin, canCompanion, canOverview, canMedia },
     });
 
-    const created = await db.prepare("SELECT * FROM event_crew_assignments WHERE id = ?").bind(id).first();
-    return jsonResponse({ ok: true, action, item: serializeCrewRow(created) }, 201);
+    return jsonResponse(
+      { ok: true, action, item: createdItems[0], items: createdItems, count: createdItems.length },
+      201
+    );
   }
 
   return errorResponse(400, "UNKNOWN_ACTION", "Thao tác không được hỗ trợ.");
@@ -399,6 +451,7 @@ export async function onRequestPatch(context) {
   const canCompanion = d.canCompanion !== undefined ? (Boolean(d.canCompanion) ? 1 : 0) : Number(existing.can_companion || 0);
   const canOverview = d.canOverview !== undefined ? (Boolean(d.canOverview) ? 1 : 0) : Number(existing.can_overview || 0);
   const canMedia = d.canMedia !== undefined ? (Boolean(d.canMedia) ? 1 : 0) : Number(existing.can_media || 0);
+  const isLead = d.isLead !== undefined ? (Boolean(d.isLead) ? 1 : 0) : Number(existing.is_lead || 0);
 
   let checklist = normalizeChecklist(existing.checklist_json || "[]");
   if (d.checklist !== undefined || d.checklistText !== undefined) {
@@ -424,7 +477,7 @@ export async function onRequestPatch(context) {
     .prepare(
       `UPDATE event_crew_assignments
        SET role_template = ?, role_title = ?, call_time = ?, end_time = ?, note = ?,
-           checklist_json = ?, can_checkin = ?, can_companion = ?, can_overview = ?, can_media = ?,
+           checklist_json = ?, can_checkin = ?, can_companion = ?, can_overview = ?, can_media = ?, is_lead = ?,
            status = ?, arrived_at = ?, updated_at = ?
        WHERE id = ?`
     )
@@ -439,6 +492,7 @@ export async function onRequestPatch(context) {
       canCompanion,
       canOverview,
       canMedia,
+      isLead,
       status,
       arrivedAt,
       now,

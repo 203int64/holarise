@@ -39,7 +39,7 @@
     visuals: {},
     slugTouched: false,
     m360: { memberId: "", tab: "journey", data: null, seq: 0 },
-    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null, seq: 0, crewSeq: 0 },
+    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null, showPostTabs: false, seq: 0, crewSeq: 0 },
   };
 
   const TAB_TITLES = {
@@ -1250,9 +1250,8 @@
                   <span class="overview-row-sub">${esc(ev.dateDisplay || ev.date)} · ${esc(ev.time || "")} · ${esc(seatText)}</span>
                 </div>
                 <div class="btn-row">
-                  ${can("events.write") ? `<button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}" data-event-command-tab="crew">Phân vai CTV</button>` : ""}
-                  ${can("events.write") ? `<button class="btn btn--outline btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>` : ""}
-                  <button class="btn btn--ghost btn--sm" type="button" data-copy-url="${esc(url)}">Copy link</button>
+                  ${can("events.write") ? `<button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>` : ""}
+                  <button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(url)}">Copy link</button>
                 </div>
               </div>`;
             })
@@ -1605,14 +1604,18 @@
             <p class="item-excerpt">${esc(ev.location || "")}${ev.summary ? ` — ${esc(ev.summary)}` : ""}</p>
           </div>
           <div class="item-actions">
-            <button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}" data-event-command-tab="crew">Phân vai CTV</button>
-            <button class="btn btn--outline btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>
+            <button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>
             ${ev.status === "published" ? `<button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(inviteFullUrl)}">Copy link</button>` : ""}
-            ${ev.status === "published" ? `<button class="btn btn--ghost btn--sm" type="button" data-invite-personal="${esc(inviteFullUrl)}" data-invite-title="${esc(ev.title)}">Mời tên</button>` : ""}
-            ${ev.status === "published" ? `<a class="btn btn--ghost btn--sm" href="${esc(invitePath)}" target="_blank" rel="noopener">Xem ↗</a>` : ""}
-            <button class="btn btn--ghost btn--sm" type="button" data-dup-event="${esc(ev.id)}">Nhân bản</button>
-            <button class="btn btn--outline btn--sm" type="button" data-edit-event="${esc(ev.id)}">Sửa</button>
-            <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-event="${esc(ev.id)}">Xóa</button>
+            <details class="action-menu">
+              <summary class="btn btn--ghost btn--sm" aria-label="Thao tác khác">⋯</summary>
+              <div class="action-menu-popover">
+                ${ev.status === "published" ? `<button type="button" class="action-menu-item" data-invite-personal="${esc(inviteFullUrl)}" data-invite-title="${esc(ev.title)}">Mời theo tên Zalo</button>` : ""}
+                ${ev.status === "published" ? `<a class="action-menu-item" href="${esc(invitePath)}" target="_blank" rel="noopener">Mở trang sự kiện ↗</a>` : ""}
+                <button type="button" class="action-menu-item" data-edit-event="${esc(ev.id)}">Chỉnh sửa thông tin</button>
+                <button type="button" class="action-menu-item" data-dup-event="${esc(ev.id)}">Nhân bản sự kiện</button>
+                <button type="button" class="action-menu-item is-danger" data-delete-event="${esc(ev.id)}">Xóa sự kiện</button>
+              </div>
+            </details>
           </div>
         </article>`;
       })
@@ -2454,6 +2457,28 @@
     }, 350);
   }
 
+  function isEventPostStage(ev) {
+    if (!ev) return false;
+    if (ev.stageOverride === "memory" || ev.kind === "past") return true;
+    if (ev.stageOverride === "invite") return false;
+    const todayVn = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    return Boolean(ev.date && /^\d{4}-\d{2}-\d{2}$/.test(ev.date) && ev.date < todayVn);
+  }
+
+  function syncEvCmdTabVisibility(ev) {
+    const showPost = Boolean(state.evCmd.showPostTabs || isEventPostStage(ev));
+    const mediaTab = $("#evcmd-tab-media");
+    const fbTab = $("#evcmd-tab-feedbacks");
+    if (mediaTab) mediaTab.hidden = !showPost;
+    if (fbTab) fbTab.hidden = !showPost;
+    if (!showPost && (state.evCmd.tab === "media" || state.evCmd.tab === "feedbacks")) {
+      state.evCmd.tab = "attendees";
+      $$("[data-evcmd-tab]").forEach((btn) => {
+        btn.setAttribute("aria-selected", String(btn.getAttribute("data-evcmd-tab") === "attendees"));
+      });
+    }
+  }
+
   async function openEventCommand(eventId, tab = "attendees", { silent = false, scope = "both" } = {}) {
     const dialog = $("#event-command-dialog");
     const box = $("#evcmd-content");
@@ -2461,6 +2486,7 @@
     const sameEvent = state.evCmd.eventId === eventId && Boolean(state.evCmd.data);
     const isSilent = Boolean(silent && sameEvent);
     const reqSeq = scope === "crew" ? ++state.evCmd.crewSeq : ++state.evCmd.seq;
+    if (!sameEvent) state.evCmd.showPostTabs = false;
     state.evCmd.eventId = eventId;
     state.evCmd.tab = tab;
     $$("[data-evcmd-tab]").forEach((btn) => {
@@ -2498,6 +2524,7 @@
 
       const ev = state.evCmd.data?.event;
       if (ev) {
+        syncEvCmdTabVisibility(ev);
         $("#evcmd-title").textContent = ev.title;
         $("#evcmd-subtitle").textContent = [
           ev.dateDisplay || ev.date,
@@ -2686,9 +2713,10 @@
         if (c.canMedia) caps.push('<span class="mgr-chip">Kho /media/</span>');
         if (!caps.length) caps.push('<span class="mgr-chip">Zero PII</span>');
         const timeTxt = [c.callTime, c.endTime].filter(Boolean).join(" – ");
-        return `<div class="crew-roster-card" data-crew-card="${esc(c.id)}">
+        return `<div class="crew-roster-card ${c.isLead ? "is-lead-card" : ""}" data-crew-card="${esc(c.id)}">
           <div class="crew-roster-head">
             <div>
+              ${c.isLead ? '<span class="badge badge--lead">★ Trưởng ban</span> ' : ""}
               <strong>${esc(c.assigneeName)}</strong>
               ${c.assigneeCode ? `<span class="cell-sub" style="display:inline;margin-left:6px;">${esc(c.assigneeCode)}</span>` : ""}
               ${c.roleTemplate === "custom" ? `<span class="mgr-chip" style="margin-left:6px;">${esc(c.roleTitle)}</span>` : ""}
@@ -2703,8 +2731,9 @@
             ${
               canWriteEv
                 ? `<div class="item-actions">
+                    <button type="button" class="btn btn--${c.isLead ? "primary" : "ghost"} btn--sm" data-evcmd-crew-lead="${esc(c.id)}" data-is-lead="${c.isLead ? "1" : "0"}">${c.isLead ? "★ Trưởng ban" : "☆ Đặt Trưởng ban"}</button>
                     ${c.status !== "checked_in" ? `<button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-arrived="${esc(c.id)}">Đã có mặt</button>` : ""}
-                    <button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-edit="${esc(c.id)}">Sửa giờ/việc</button>
+                    <button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-edit="${esc(c.id)}">Sửa</button>
                     <button type="button" class="btn btn--danger-ghost btn--sm" data-evcmd-crew-delete="${esc(c.id)}">Gỡ</button>
                   </div>`
                 : ""
@@ -2725,17 +2754,41 @@
         </div>`;
       };
 
+      const allPeoplePool = [
+        ...(assignees.members || []).map((m) => ({
+          type: "member",
+          id: m.id,
+          name: m.name,
+          sub: [m.memberCode, m.phoneDisplay].filter(Boolean).join(" · "),
+          group: "CTV",
+        })),
+        ...(assignees.staff || []).map((s) => ({
+          type: "staff",
+          id: s.id,
+          name: s.name,
+          sub: s.department || s.role || "Ban",
+          group: "Ban",
+        })),
+      ];
+
       const knownTplCodes = new Set(templates.map((t) => t.code));
-      const customCrewList = crewList.filter((c) => !knownTplCodes.has(c.roleTemplate));
+      const customCrewList = crewList
+        .filter((c) => !knownTplCodes.has(c.roleTemplate))
+        .sort((a, b) => Number(b.isLead) - Number(a.isLead));
 
       const stationCardsHtml = templates
         .map((tpl, idx) => {
-          const assigned = crewList.filter((c) => c.roleTemplate === tpl.code);
+          const assigned = crewList
+            .filter((c) => c.roleTemplate === tpl.code)
+            .sort((a, b) => Number(b.isLead) - Number(a.isLead));
+          const assignedKeys = new Set(assigned.map((c) => `${c.assigneeType}:${c.assigneeId}`));
+          const availablePeople = allPeoplePool.filter((p) => !assignedKeys.has(`${p.type}:${p.id}`));
+          const hasLead = assigned.some((c) => c.isLead);
           const permTags = [];
           if (tpl.canCheckin) permTags.push("DS Check-in (che SĐT)");
           if (tpl.canCompanion) permTags.push("Đón khách");
           if (tpl.canOverview) permTags.push("Chân dung khách & Đội");
-          if (tpl.canMedia) permTags.push("Kho /media/");
+          if (tpl.canMedia) permTags.push("Kho /media/ (7 ngày)");
           if (!permTags.length) permTags.push("Đọc Kịch bản · Zero PII");
 
           return `<section class="crew-station-box">
@@ -2748,20 +2801,42 @@
                 </div>
                 <p class="cell-sub" style="margin:6px 0 0;">${esc(tpl.summary || "")}</p>
               </div>
-              <span class="badge badge--${assigned.length ? "attended" : "contacted"}">${assigned.length ? `${assigned.length} người` : "Chưa phân người"}</span>
+              <span class="badge badge--${assigned.length ? "attended" : "contacted"}">${assigned.length ? `${assigned.length} người${hasLead ? " · Có Trưởng ban" : ""}` : "Chưa phân người"}</span>
             </div>
 
             ${
               canWriteEv
-                ? `<form class="crew-quick-assign-row" data-evcmd-quick-assign="${esc(tpl.code)}">
-                    <select class="crew-qa-select" required aria-label="Chọn CTV cho ${esc(tpl.title)}">
-                      <option value="">— Chọn CTV / Thành viên vào ${esc(tpl.title)} —</option>
-                      ${memberOpts ? `<optgroup label="CTV / Thành viên (/tham-gia/)">${memberOpts}</optgroup>` : ""}
-                      ${staffOpts ? `<optgroup label="Ban chuyên môn (/admin)">${staffOpts}</optgroup>` : ""}
-                    </select>
-                    <input type="text" class="crew-qa-call" value="${esc(tpl.callTime)}" placeholder="Giờ đến" aria-label="Giờ có mặt" style="width:92px;">
-                    <button type="submit" class="btn btn--primary btn--sm">+ Gán ngay</button>
-                  </form>`
+                ? `<details class="crew-multi-picker" data-details-key="pick-${esc(tpl.code)}" ${assigned.length === 0 ? "open" : ""}>
+                    <summary>${assigned.length ? `+ Thêm người vào ${esc(tpl.title)}` : `Chọn 1 hoặc nhiều người vào ${esc(tpl.title)}`}</summary>
+                    <form class="crew-multi-form" data-evcmd-quick-assign="${esc(tpl.code)}">
+                      ${
+                        availablePeople.length
+                          ? `<div class="crew-pick-list">
+                              ${availablePeople
+                                .map((p) => {
+                                  const val = `${p.type}:${p.id}`;
+                                  return `<div class="crew-pick-row">
+                                    <label class="crew-pick-main">
+                                      <input type="checkbox" name="pick" value="${esc(val)}">
+                                      <span><strong>${esc(p.name)}</strong> <small class="cell-sub" style="display:inline;">[${esc(p.group)}${p.sub ? ` · ${esc(p.sub)}` : ""}]</small></span>
+                                    </label>
+                                    <label class="crew-pick-lead" title="Đánh dấu Trưởng ban">
+                                      <input type="checkbox" name="lead" value="${esc(val)}">
+                                      <span>★ Trưởng ban</span>
+                                    </label>
+                                  </div>`;
+                                })
+                                .join("")}
+                            </div>`
+                          : `<p class="cell-sub" style="margin:4px 0;">Tất cả thành viên hiện có đã nằm trong ban này (bấm "Tạo nhanh tài khoản CTV" ở trên để thêm người mới).</p>`
+                      }
+                      <div class="crew-quick-assign-row" style="margin-top:8px;">
+                        <label style="font-size:0.82rem;color:var(--muted);">Giờ đến:</label>
+                        <input type="text" class="crew-qa-call" value="${esc(tpl.callTime)}" placeholder="18:30" aria-label="Giờ có mặt" style="width:92px;">
+                        <button type="submit" class="btn btn--primary btn--sm" ${availablePeople.length ? "" : "disabled"}>+ Gán người đã chọn vào ban</button>
+                      </div>
+                    </form>
+                  </details>`
                 : ""
             }
 
@@ -2963,6 +3038,14 @@
             <input type="checkbox" id="evcmd-rsvp-closed" ${ev.rsvpClosed ? "checked" : ""}>
             <span><strong>Khóa nhận đơn giữ chỗ mới:</strong> Chặn biểu mẫu đăng ký (trả mã 409) ngay cả khi sự kiện chưa hết chỗ hoặc chưa qua ngày.</span>
           </label>
+          ${
+            !isEventPostStage(ev) && !state.evCmd.showPostTabs
+              ? `<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="cell-sub" style="margin:0;">Các mục hậu kỳ (<strong>Kho ảnh</strong> &amp; <strong>Góp ý sau buổi</strong>) đang tự ẩn vì sự kiện chưa diễn ra.</span>
+                  <button type="button" class="btn btn--ghost btn--sm" data-evcmd-reveal-post-tabs>Mở trước mục hậu kỳ</button>
+                </div>`
+              : ""
+          }
         </div>
 
         <div class="deep-card">
@@ -4234,24 +4317,29 @@
       if (quickRoleCode && state.evCmd.eventId) {
         e.preventDefault();
         const tpl = (state.evCmd.crewData?.templates || []).find((t) => t.code === quickRoleCode);
-        const sel = form.querySelector(".crew-qa-select");
         const callEl = form.querySelector(".crew-qa-call");
         const btn = form.querySelector('button[type="submit"]');
-        const rawAssignee = sel?.value || "";
-        if (!tpl || !rawAssignee) {
-          toast("Vui lòng chọn CTV hoặc Thành viên trước khi bấm Gán ngay.", "error");
-          sel?.focus();
+        const pickedVals = $$('input[name="pick"]:checked', form).map((cb) => cb.value);
+        const leadSet = new Set($$('input[name="lead"]:checked', form).map((cb) => cb.value));
+        // Auto-include anyone checked as Lead even if admin forgot to tick their main box
+        leadSet.forEach((v) => {
+          if (!pickedVals.includes(v)) pickedVals.push(v);
+        });
+        if (!tpl || pickedVals.length === 0) {
+          toast("Hãy đánh dấu ít nhất 1 CTV hoặc Thành viên để gán vào ban này.", "error");
           return;
         }
-        const [assigneeType, assigneeId] = rawAssignee.split(":");
+        const assignees = pickedVals.map((val) => {
+          const [type, id] = val.split(":");
+          return { type: type || "member", id: id || "", isLead: leadSet.has(val) };
+        });
         if (btn) btn.disabled = true;
         try {
           await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
             method: "POST",
             body: {
               action: "assign",
-              assigneeType: assigneeType || "member",
-              assigneeId: assigneeId || "",
+              assignees,
               roleTemplate: tpl.code,
               roleTitle: tpl.title,
               callTime: (callEl?.value || tpl.callTime || "").trim(),
@@ -4263,7 +4351,7 @@
               canMedia: Boolean(tpl.canMedia),
             },
           });
-          toast(`Đã phân vai "${tpl.title}" — tự mở quyền & checklist trên điện thoại CTV!`, "success");
+          toast(`Đã phân ${assignees.length} người vào "${tpl.title}"!`, "success");
           await openEventCommand(state.evCmd.eventId, "crew", { silent: true, scope: "crew" });
         } catch (err) {
           toast(formatApiError(err), "error");
@@ -5210,9 +5298,11 @@
     // Global delegated click handler
     document.addEventListener("click", async (e) => {
       const btn = e.target.closest(
-        "button[data-go-tab], button[data-copy-url], button[data-invite-personal], button[data-open-crop], button[data-quick-reg-status], button[data-open-reg], button[data-event-command], button[data-dup-event], button[data-edit-event], button[data-delete-event], button[data-edit-post], button[data-delete-post], button[data-mod-ref], button[data-pin-ref], button[data-edit-ref], button[data-delete-ref], button[data-fb-status-set], button[data-fb-note], button[data-fb-delete], button[data-member-360], button[data-m360-checkin-reg], button[data-m360-remove-reg], button[data-m360-revoke-sessions], button[data-m360-toggle-active], button[data-m360-edit-profile], button[data-evcmd-reg-status], button[data-evcmd-revoke-member], button[data-evcmd-email-action], button[data-evcmd-crew-tpl], button[data-evcmd-crew-edit], button[data-evcmd-crew-cancel-edit], button[data-evcmd-crew-delete], button[data-evcmd-crew-arrived], button[data-evcmd-crew-copy-zalo], button[data-evcmd-fill-brief-tpl], button[data-evcmd-copy-qm], button[data-edit-member], button[data-toggle-member], button[data-reset-member-pw], button[data-delete-member], button[data-toggle-partner], button[data-edit-partner], button[data-delete-partner], button[data-toggle-user], button[data-reset-user-pw], button[data-delete-user], button[data-retry], button[data-empty-cta]"
+        "button[data-go-tab], button[data-copy-url], button[data-invite-personal], button[data-open-crop], button[data-quick-reg-status], button[data-open-reg], button[data-event-command], button[data-dup-event], button[data-edit-event], button[data-delete-event], button[data-edit-post], button[data-delete-post], button[data-mod-ref], button[data-pin-ref], button[data-edit-ref], button[data-delete-ref], button[data-fb-status-set], button[data-fb-note], button[data-fb-delete], button[data-member-360], button[data-m360-checkin-reg], button[data-m360-remove-reg], button[data-m360-revoke-sessions], button[data-m360-toggle-active], button[data-m360-edit-profile], button[data-evcmd-reg-status], button[data-evcmd-revoke-member], button[data-evcmd-email-action], button[data-evcmd-crew-tpl], button[data-evcmd-crew-edit], button[data-evcmd-crew-cancel-edit], button[data-evcmd-crew-delete], button[data-evcmd-crew-arrived], button[data-evcmd-crew-lead], button[data-evcmd-reveal-post-tabs], button[data-evcmd-crew-copy-zalo], button[data-evcmd-fill-brief-tpl], button[data-evcmd-copy-qm], button[data-edit-member], button[data-toggle-member], button[data-reset-member-pw], button[data-delete-member], button[data-toggle-partner], button[data-edit-partner], button[data-delete-partner], button[data-toggle-user], button[data-reset-user-pw], button[data-delete-user], button[data-retry], button[data-empty-cta]"
       );
       if (!btn) return;
+      const parentMenu = btn.closest("details.action-menu");
+      if (parentMenu) parentMenu.removeAttribute("open");
 
       const m360Id = btn.getAttribute("data-member-360");
       if (m360Id) {
@@ -5285,6 +5375,41 @@
       if (btn.hasAttribute("data-evcmd-crew-cancel-edit")) {
         state.evCmd.editingCrewId = "";
         renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        return;
+      }
+
+      if (btn.hasAttribute("data-evcmd-reveal-post-tabs")) {
+        state.evCmd.showPostTabs = true;
+        syncEvCmdTabVisibility(state.evCmd.data?.event);
+        renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        toast("Đã mở mục Kho ảnh & Góp ý sau buổi.", "success");
+        return;
+      }
+
+      if (btn.dataset.evcmdCrewLead) {
+        const crewId = btn.dataset.evcmdCrewLead;
+        const eventId = state.evCmd.eventId;
+        const nextLead = btn.getAttribute("data-is-lead") !== "1";
+        const crewObj = (state.evCmd.crewData?.crew || []).find((c) => c.id === crewId);
+        const prevLead = crewObj ? Boolean(crewObj.isLead) : !nextLead;
+        if (crewObj) {
+          crewObj.isLead = nextLead;
+          renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        }
+        try {
+          await api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`, {
+            method: "PATCH",
+            body: { crewId, isLead: nextLead },
+          });
+          toast(nextLead ? "Đã đặt làm ★ Trưởng ban!" : "Đã bỏ nhãn Trưởng ban.", "success");
+          openEventCommand(eventId, "crew", { silent: true, scope: "crew" });
+        } catch (err) {
+          if (crewObj) {
+            crewObj.isLead = prevLead;
+            renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          }
+          toast(err.message, "error");
+        }
         return;
       }
 

@@ -156,6 +156,7 @@ export async function ensureEventCrewSchema(db) {
           can_companion INTEGER NOT NULL DEFAULT 0,
           can_overview INTEGER NOT NULL DEFAULT 0,
           can_media INTEGER NOT NULL DEFAULT 0,
+          is_lead INTEGER NOT NULL DEFAULT 0,
           consent_accepted_at TEXT NOT NULL DEFAULT '',
           status TEXT NOT NULL DEFAULT 'assigned' CHECK(status IN ('assigned', 'checked_in', 'done')),
           arrived_at TEXT NOT NULL DEFAULT '',
@@ -179,6 +180,16 @@ export async function ensureEventCrewSchema(db) {
       )
       .run()
       .catch(() => {});
+
+    // Self-heal is_lead column for databases created before is_lead was added
+    const crewCols = await db.prepare("PRAGMA table_info(event_crew_assignments)").all().catch(() => ({ results: [] }));
+    const colSet = new Set((crewCols.results || []).map((c) => c.name));
+    if (colSet.size > 0 && !colSet.has("is_lead")) {
+      await db
+        .prepare("ALTER TABLE event_crew_assignments ADD COLUMN is_lead INTEGER NOT NULL DEFAULT 0")
+        .run()
+        .catch(() => {});
+    }
   } catch {
     // Non-fatal on minimal DB mocks
   }
@@ -247,6 +258,7 @@ export function serializeCrewRow(row) {
     canCompanion: Number(row.can_companion || 0) === 1,
     canOverview: Number(row.can_overview || 0) === 1,
     canMedia: Number(row.can_media || 0) === 1,
+    isLead: Number(row.is_lead || 0) === 1,
     consentAcceptedAt: row.consent_accepted_at || "",
     status: row.status || "assigned",
     arrivedAt: row.arrived_at || "",
@@ -432,7 +444,11 @@ export async function syncMemberCapabilitiesFromCrew(db, { memberId, event, acto
         }
       } else {
         const capId = `cap_crew_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-        const expiresAt = computeDefaultExpiry({ capability, eventDate: event.date || "" });
+        // Cloudflare Zero Trust: ephemeral access for ALL event-scoped grants (including media.portal +7 days)
+        const expiresAt =
+          capability === "media.portal"
+            ? computeDefaultExpiry({ capability: "media.portal", eventDate: event.date || "", ttlHours: 24 * 7 })
+            : computeDefaultExpiry({ capability, eventDate: event.date || "" });
         await db
           .prepare(
             `INSERT INTO member_capabilities
@@ -500,18 +516,22 @@ export function buildZaloRosterSummary({ event, brief, crew, origin = "https://h
   if (!crew || crew.length === 0) {
     lines.push("Chưa có phân công CTV nào.");
   } else {
+    const groups = new Map();
     for (const c of crew) {
-      const timeRange = [c.callTime, c.endTime].filter(Boolean).join("–");
-      const caps = [];
-      if (c.canCheckin) caps.push("DS Check-in");
-      if (c.canCompanion) caps.push("Đón khách");
-      if (c.canOverview) caps.push("Điều phối đội");
-      if (c.canMedia) caps.push("Kho /media/");
-      const capStr = caps.length ? ` [${caps.join(" + ")}]` : "";
-      const firstTask = c.checklist?.[0]?.text ? ` — ${c.checklist[0].text}` : "";
-      lines.push(
-        `• ${c.roleTitle}${timeRange ? ` (${timeRange})` : ""}: ${c.assigneeName}${capStr}${firstTask}`
-      );
+      const key = `${c.roleTitle}::${[c.callTime, c.endTime].filter(Boolean).join("–")}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          roleTitle: c.roleTitle,
+          timeRange: [c.callTime, c.endTime].filter(Boolean).join("–"),
+          members: [],
+        });
+      }
+      groups.get(key).members.push(c);
+    }
+    for (const g of groups.values()) {
+      const sorted = [...g.members].sort((a, b) => Number(b.isLead) - Number(a.isLead));
+      const names = sorted.map((m) => (m.isLead ? `★ ${m.assigneeName} (Trưởng ban)` : m.assigneeName)).join(", ");
+      lines.push(`• ${g.roleTitle}${g.timeRange ? ` (${g.timeRange})` : ""}: ${names}`);
     }
   }
 

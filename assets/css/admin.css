@@ -4842,3 +4842,114 @@ body[data-role-theme="media_manager"] { --role-accent: #0f766e; }
   font: inherit;
   font-size: 0.86rem;
 }
+/* Clean Overflow Action Menu on Event Cards */
+.action-menu {
+  position: relative;
+  display: inline-block;
+}
+.action-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.action-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.action-menu-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 190px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line-strong, rgba(11, 17, 15, 0.14));
+  box-shadow: 0 12px 28px rgba(11, 17, 15, 0.14);
+  display: grid;
+  gap: 2px;
+}
+.action-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink, #0b110f);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.action-menu-item:hover {
+  background: var(--surface-2, #f4f6f5);
+}
+.action-menu-item.is-danger {
+  color: #b42318;
+}
+
+/* Multi-Person Station Picker & Team Lead Badge */
+.badge--lead {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  font-weight: 700;
+}
+.crew-roster-card.is-lead-card {
+  border-color: rgba(180, 83, 9, 0.35);
+  background: #fffdf7;
+}
+.crew-multi-picker {
+  border: 1px dashed var(--line-strong, rgba(11, 17, 15, 0.16));
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2, #f8faf9);
+}
+.crew-multi-picker > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.crew-pick-list {
+  display: grid;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding-right: 4px;
+}
+.crew-pick-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--line, rgba(11, 17, 15, 0.09));
+  font-size: 0.84rem;
+}
+.crew-pick-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex: 1 1 180px;
+}
+.crew-pick-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #92400e;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 1px solid rgba(180, 83, 9, 0.22);
+}

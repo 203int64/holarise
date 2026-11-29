@@ -89,58 +89,90 @@ export async function onRequestGet(context) {
   await Promise.all(
     eventIds.map(async (evId) => {
       const sampleRow = rows.find((r) => r.event_id === evId);
-      const needsOverview = rows.some((r) => r.event_id === evId && Number(r.can_overview || 0) === 1);
-
       const [briefRow, profile, teamRes] = await Promise.all([
         env.DB.prepare("SELECT * FROM event_briefs WHERE event_id = ?").bind(evId).first().catch(() => null),
         buildEventAudienceProfile(env.DB, evId, sampleRow?.ev_title || ""),
-        needsOverview
-          ? env.DB.prepare(
-              `SELECT id, assignee_name, assignee_code, role_title, call_time, end_time,
-                      checklist_json, status, arrived_at, can_checkin, can_companion, can_overview, can_media
-               FROM event_crew_assignments
-               WHERE event_id = ?
-               ORDER BY CASE WHEN call_time = '' THEN 1 ELSE 0 END ASC, call_time ASC`
-            )
-              .bind(evId)
-              .all()
-              .catch(() => ({ results: [] }))
-          : Promise.resolve({ results: [] }),
+        env.DB.prepare(
+          `SELECT id, assignee_type, assignee_id, assignee_name, assignee_code,
+                  role_template, role_title, call_time, end_time,
+                  checklist_json, status, arrived_at,
+                  can_checkin, can_companion, can_overview, can_media, is_lead
+           FROM event_crew_assignments
+           WHERE event_id = ?
+           ORDER BY is_lead DESC, CASE WHEN call_time = '' THEN 1 ELSE 0 END ASC, call_time ASC, created_at ASC`
+        )
+          .bind(evId)
+          .all()
+          .catch(() => ({ results: [] })),
       ]);
 
       briefMap.set(evId, serializeBriefRow(briefRow, evId));
       profileMap.set(evId, profile);
-      if (needsOverview) {
-        rosterMap.set(
-          evId,
-          (teamRes.results || []).map((t) => {
-            const chk = normalizeChecklist(t.checklist_json || "[]");
-            return {
-              id: t.id,
-              assigneeName: t.assignee_name || "",
-              assigneeCode: t.assignee_code || "",
-              roleTitle: t.role_title || "",
-              callTime: t.call_time || "",
-              endTime: t.end_time || "",
-              status: t.status || "assigned",
-              arrivedAt: t.arrived_at || "",
-              checklistDone: chk.filter((x) => x.done).length,
-              checklistTotal: chk.length,
-              canCheckin: Number(t.can_checkin || 0) === 1,
-              canCompanion: Number(t.can_companion || 0) === 1,
-              canOverview: Number(t.can_overview || 0) === 1,
-              canMedia: Number(t.can_media || 0) === 1,
-            };
-          })
-        );
-      }
+      rosterMap.set(
+        evId,
+        (teamRes.results || []).map((t) => {
+          const chk = normalizeChecklist(t.checklist_json || "[]");
+          return {
+            id: t.id,
+            assigneeType: t.assignee_type || "member",
+            assigneeId: t.assignee_id || "",
+            assigneeName: t.assignee_name || "",
+            assigneeCode: t.assignee_code || "",
+            roleTemplate: t.role_template || "custom",
+            roleTitle: t.role_title || "",
+            callTime: t.call_time || "",
+            endTime: t.end_time || "",
+            status: t.status || "assigned",
+            arrivedAt: t.arrived_at || "",
+            isLead: Number(t.is_lead || 0) === 1,
+            checklistDone: chk.filter((x) => x.done).length,
+            checklistTotal: chk.length,
+            canCheckin: Number(t.can_checkin || 0) === 1,
+            canCompanion: Number(t.can_companion || 0) === 1,
+            canOverview: Number(t.can_overview || 0) === 1,
+            canMedia: Number(t.can_media || 0) === 1,
+          };
+        })
+      );
     })
   );
 
   const items = rows.map((row) => {
     const base = serializeCrewRow(row);
     const profile = profileMap.get(row.event_id) || { stats: { total: 0, attended: 0, remaining: 0 } };
+    const fullRoster = rosterMap.get(row.event_id) || [];
     const evSlug = resolveEventSlug({ id: row.event_id });
+
+    // Teammates in the SAME station/ban (Zero-PII: Name, Code, Lead badge, Arrival & Checklist progress)
+    const teammates = fullRoster
+      .filter((t) =>
+        base.roleTemplate && base.roleTemplate !== "custom"
+          ? t.roleTemplate === base.roleTemplate
+          : t.roleTitle.toLowerCase() === base.roleTitle.toLowerCase()
+      )
+      .map((t) => ({
+        id: t.id,
+        name: t.assigneeName,
+        code: t.assigneeCode,
+        isLead: t.isLead,
+        isSelf: t.assigneeType === actor.type && t.assigneeId === actor.id,
+        callTime: t.callTime,
+        status: t.status,
+        arrivedAt: t.arrivedAt,
+        checklistDone: t.checklistDone,
+        checklistTotal: t.checklistTotal,
+      }));
+
+    // Event coordinators (so any ban knows who is running the floor)
+    const coordinators = fullRoster
+      .filter((t) => t.canOverview || t.roleTemplate === "coordinator")
+      .map((t) => ({
+        name: t.assigneeName,
+        roleTitle: t.roleTitle,
+        isLead: t.isLead,
+        status: t.status,
+      }));
+
     const out = {
       ...base,
       event: {
@@ -156,10 +188,28 @@ export async function onRequestGet(context) {
       },
       brief: briefMap.get(row.event_id) || serializeBriefRow(null, row.event_id),
       headcount: profile.stats,
+      teammates,
+      coordinators,
     };
     if (base.canOverview) {
       out.audienceProfile = profile;
-      out.teamRoster = rosterMap.get(row.event_id) || [];
+      out.teamRoster = fullRoster.map((t) => ({
+        id: t.id,
+        assigneeName: t.assigneeName,
+        assigneeCode: t.assigneeCode,
+        roleTitle: t.roleTitle,
+        callTime: t.callTime,
+        endTime: t.endTime,
+        isLead: t.isLead,
+        status: t.status,
+        arrivedAt: t.arrivedAt,
+        checklistDone: t.checklistDone,
+        checklistTotal: t.checklistTotal,
+        canCheckin: t.canCheckin,
+        canCompanion: t.canCompanion,
+        canOverview: t.canOverview,
+        canMedia: t.canMedia,
+      }));
     }
     return out;
   });
