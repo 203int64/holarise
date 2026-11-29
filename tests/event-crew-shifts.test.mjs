@@ -7,11 +7,14 @@ import { DatabaseSync } from "node:sqlite";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
 import { onRequestGet as authGoogleStart } from "../functions/api/auth/google.js";
 import { onRequestGet as authInviteGet } from "../functions/api/auth/invite.js";
+import { onRequestPost as authLogin } from "../functions/api/auth/login.js";
+import { onRequestGet as authStatus } from "../functions/api/auth/status.js";
 import { onRequestPost as adminInvitesPost } from "../functions/api/admin/invites/index.js";
 import { onRequestPost as adminUsersPost } from "../functions/api/admin/users/index.js";
 import { onRequestGet as googleOAuthCallback } from "../functions/api/member/auth/google/callback.js";
 import { onRequestPost as memberRegister } from "../functions/api/member/auth/register.js";
 import { onRequestPost as memberLogin } from "../functions/api/member/auth/login.js";
+import { onRequestGet as memberTasksGet } from "../functions/api/member/tasks.js";
 import { onRequestPost as publicRegPost } from "../functions/api/registrations.js";
 import {
   onRequestGet as adminCrewGet,
@@ -420,7 +423,7 @@ test("Event-Scoped Crew Shifts: Self-heal D1, Run-of-Show for MC, Coordinator Au
   assert.equal(adminListJson.crew.length, 3);
   assert.match(adminListJson.zaloRosterText, /Ban Lễ tân & Đón khách/);
   assert.match(adminListJson.zaloRosterText, /MC \/ Dẫn chương trình/);
-  assert.match(adminListJson.zaloRosterText, /\/tham-gia\/#hop-thoai/);
+  assert.match(adminListJson.zaloRosterText, /https:\/\/holarise\.org\/admin\//);
 
   // 10. Multi-role per person in same event: CTV 1 also assigned to Điều phối (canCheckin=true, canOverview=true),
   // removing Lễ tân MUST keep CTV 1's Check-in access active via the second role; removing the second role revokes it!
@@ -749,7 +752,7 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
       throw new Error(`Unexpected fetch: ${url}`);
     };
 
-    // (a) Assigned Event CTV clicking "Tiếp tục với Google" on /admin/ gets signed in as Member and handed off to /tham-gia/#hop-thoai
+    // (a) Assigned Event NGV clicking "Tiếp tục với Google" on /admin/ gets signed in as Member and stays in /admin/ NGV Workspace
     mockEmail = "ctv.quan@gmail.com";
     const ctvOauthRes = await googleOAuthCallback({
       request: makeReq(`/api/member/auth/google/callback?code=c1&state=${encodeURIComponent(stateParam)}`, {
@@ -758,11 +761,82 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
       env,
     });
     assert.equal(ctvOauthRes.status, 302);
-    assert.equal(ctvOauthRes.headers.get("Location"), "https://holarise.org/tham-gia/#hop-thoai");
+    assert.equal(ctvOauthRes.headers.get("Location"), "https://holarise.org/admin/");
     const ctvSetCookies = ctvOauthRes.headers.getSetCookie
       ? ctvOauthRes.headers.getSetCookie().join("; ")
       : ctvOauthRes.headers.get("Set-Cookie") || "";
     assert.match(ctvSetCookies, /holarise_member_session=/);
+    const ngvCookieMatch = ctvSetCookies.match(/holarise_member_session=[^;]+/);
+    assert.ok(ngvCookieMatch);
+
+    // /api/auth/status recognizes the NGV personal workspace while keeping admin `authenticated: false`
+    const ngvStatusRes = await authStatus({
+      request: makeReq("/api/auth/status", { cookie: ngvCookieMatch[0] }),
+      env,
+    });
+    assert.equal(ngvStatusRes.status, 200);
+    const ngvStatus = await ngvStatusRes.json();
+    assert.equal(ngvStatus.authenticated, false);
+    assert.equal(ngvStatus.ngvWorkspace, true);
+    assert.equal(ngvStatus.ngvUser.role, "ngv");
+    assert.equal(ngvStatus.ngvUser.department, "Ban Lễ tân & Đón khách");
+    assert.equal(ngvStatus.ngvUser.canCheckin, true);
+
+    // /api/member/tasks includes crew events in serviceRecord.eventsServed
+    const ngvTasksRes = await memberTasksGet({
+      request: makeReq("/api/member/tasks", { cookie: ngvCookieMatch[0] }),
+      env,
+    });
+    assert.equal(ngvTasksRes.status, 200);
+    const ngvTasksJson = await ngvTasksRes.json();
+    assert.ok(ngvTasksJson.serviceRecord.eventsServed >= 1);
+
+    // NGV can also log into /admin/ using Email + Password OR Phone + Password (Zalo WebView friendly)
+    const ngvEmailLogin = await authLogin({
+      request: makeReq("/api/auth/login", {
+        method: "POST",
+        body: { email: "ctv.quan@gmail.com", password: "MemberPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(ngvEmailLogin.status, 200);
+    const ngvEmailJson = await ngvEmailLogin.json();
+    assert.equal(ngvEmailJson.ngvWorkspace, true);
+    assert.equal(ngvEmailJson.ngvUser.name, "Minh Quân CTV");
+
+    await DB.prepare("UPDATE members SET phone_norm = '0912345678', phone_display = '0912.345.678' WHERE id = ?")
+      .bind(ctvMember.id)
+      .run();
+    const ngvPhoneLogin = await authLogin({
+      request: makeReq("/api/auth/login", {
+        method: "POST",
+        body: { email: "0912345678", password: "MemberPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(ngvPhoneLogin.status, 200);
+    const ngvPhoneJson = await ngvPhoneLogin.json();
+    assert.equal(ngvPhoneJson.ngvWorkspace, true);
+    assert.equal(ngvPhoneJson.ngvUser.name, "Minh Quân CTV");
+
+    // Regular non-NGV member is strictly rejected (403 NGV_NOT_ASSIGNED) from /admin/
+    await memberRegister({
+      request: makeReq("/api/member/auth/register", {
+        method: "POST",
+        body: { name: "Khách Thường", email: "guest.plain@gmail.com", phone: "0933445566", password: "GuestPassword123!" },
+      }),
+      env,
+    });
+    const plainLogin = await authLogin({
+      request: makeReq("/api/auth/login", {
+        method: "POST",
+        body: { email: "guest.plain@gmail.com", password: "GuestPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(plainLogin.status, 403);
+    const plainJson = await plainLogin.json();
+    assert.equal(plainJson.error?.code, "NGV_NOT_ASSIGNED");
 
     // (b) Pending 48h Staff Invite clicking "Tiếp tục với Google" on /admin/ lands directly on their /admin/?invite=<token> screen
     mockEmail = "invited.ha@gmail.com";

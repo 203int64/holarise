@@ -161,7 +161,7 @@ export async function onRequestGet(context) {
           .catch(() => null);
 
         if (crewMember) {
-          const [hasShift, hasCap] = await Promise.all([
+          const [hasShift, hasCap, hasTask] = await Promise.all([
             env.DB.prepare(
               "SELECT id FROM event_crew_assignments WHERE assignee_type = 'member' AND assignee_id = ? LIMIT 1"
             )
@@ -174,9 +174,15 @@ export async function onRequestGet(context) {
               .bind(crewMember.id)
               .first()
               .catch(() => null),
+            env.DB.prepare(
+              "SELECT id FROM ops_tasks WHERE assignee_type = 'member' AND assignee_id = ? LIMIT 1"
+            )
+              .bind(crewMember.id)
+              .first()
+              .catch(() => null),
           ]);
 
-          if (hasShift || hasCap) {
+          if (hasShift || hasCap || hasTask) {
             const [{ rawToken: memberToken }] = await Promise.all([
               createMemberSession(env.DB, crewMember.id),
               env.DB.prepare("UPDATE members SET last_login_at = ?, updated_at = ? WHERE id = ?")
@@ -184,7 +190,7 @@ export async function onRequestGet(context) {
                 .run()
                 .catch(() => {}),
             ]);
-            const crewDest = new URL("/tham-gia/#hop-thoai", url.origin);
+            const crewDest = new URL("/admin/", url.origin);
             const headers = new Headers({
               Location: crewDest.toString(),
               "Cache-Control": "no-store",

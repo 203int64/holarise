@@ -218,7 +218,7 @@ export async function notifyCrewAssigned(
   try {
     const timeRange = [shift.callTime, shift.endTime].filter(Boolean).join(" – ");
     const leadTag = shift.isLead ? "★ Trưởng ban · " : "";
-    const targetUrl = `${ORIGIN}/tham-gia/#hop-thoai`;
+    const targetUrl = `${ORIGIN}/admin/`;
     const subject = `[HolaRise] Phân vai ${leadTag}${shift.roleTitle} · ${event.title}`;
 
     const checklistHtml =
@@ -258,22 +258,22 @@ export async function notifyCrewAssigned(
       ${checklistHtml}
       ${briefHtml}
       ${event.zaloGroupUrl ? `<p>Trao đổi nhanh tại <a href="${escapeHtml(event.zaloGroupUrl)}">Nhóm Zalo buổi gặp</a>.</p>` : ""}
-      <p style="margin:12px 0 0;font-size:13px;color:#475569;"><strong>Cách mở phiếu trực:</strong> Bấm nút bên dưới và đăng nhập bằng đúng email <strong>${escapeHtml(recipientEmail)}</strong> (qua Google hoặc SĐT/Email Thành viên tại <strong>holarise.org/tham-gia/#hop-thoai</strong>).</p>
+      <p style="margin:12px 0 0;font-size:13px;color:#475569;"><strong>Mở Không gian NGV:</strong> Bấm nút bên dưới để vào <strong>holarise.org/admin/</strong> bằng đúng email <strong>${escapeHtml(recipientEmail)}</strong> (Google hoặc Email/SĐT + Mật khẩu trong Zalo).</p>
     `;
 
     const html = wrapCard({
-      kicker: `HolaRise · Ca trực ${shift.isLead ? "Trưởng ban" : "CTV"}`,
+      kicker: `HolaRise · Không gian NGV (${shift.isLead ? "Trưởng ban" : "Người Giúp Việc"})`,
       heading: `${leadTag}${shift.roleTitle}`,
       bodyHtml,
       ctaUrl: targetUrl,
-      ctaLabel: shift.canCheckin ? "Mở Phiếu trực & Danh sách Check-in →" : "Mở Phiếu ca trực & Kịch bản →",
+      ctaLabel: shift.canCheckin ? "Vào Không gian NGV & Check-in →" : "Vào Không gian NGV & Kịch bản →",
     });
 
     const text = [
       `Chào ${recipientName || "bạn"}, bạn được phân vai ${leadTag}${shift.roleTitle} tại ${event.title}.`,
       timeRange ? `Giờ có mặt: ${timeRange}` : "",
       event.location ? `Địa điểm: ${event.location}` : "",
-      `Mở Phiếu ca trực, đồng đội & Kịch bản tại: ${targetUrl}`,
+      `Mở Không gian NGV, đồng đội & Kịch bản tại: ${targetUrl}`,
     ]
       .filter(Boolean)
       .join("\n");

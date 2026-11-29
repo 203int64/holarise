@@ -536,7 +536,7 @@ export function buildZaloRosterSummary({ event, brief, crew, origin = "https://h
   }
 
   lines.push("");
-  lines.push(`Mở Phiếu ca trực, Kịch bản & Check-in tại: ${origin}/tham-gia/#hop-thoai`);
+  lines.push(`Mở Không gian NGV, Kịch bản & Check-in tại: ${origin}/admin/`);
   if (event?.slug || event?.id) {
     lines.push(`Trang sự kiện: ${origin}/su-kien/${resolveEventSlug(event)}/`);
   }

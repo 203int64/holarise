@@ -10,6 +10,7 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const TAB_PERMISSIONS = {
+    "ngv-home": "ngv.workspace",
     overview: "overview.read",
     timeline: "timeline.read",
     tasks: "tasks.read",
@@ -102,6 +103,13 @@
         "manager.access", "overview.read", "timeline.read", "tasks.read", "tasks.write", "tasks.assign",
         "events.read", "media.read", "media.upload", "media.albums_write", "media.approve", "members.album_grant", "team.read",
       ],
+    },
+    ngv: {
+      code: "ngv",
+      title: "Không gian Người Giúp Việc (NGV)",
+      short: "Người Giúp Việc (NGV)",
+      subtitle: "Theo dõi sự kiện bạn đang đồng hành, đồng đội cùng ban, kịch bản buổi gặp và đầu việc sắp tới.",
+      permissions: ["ngv.workspace"],
     },
   };
 
@@ -213,6 +221,10 @@
   }
 
   function canAccessTab(tab) {
+    if (tab === "ngv-home") {
+      const effRole = getEffectiveRole();
+      return effRole === "ngv" || Boolean(state.staffHasShifts);
+    }
     const req = TAB_PERMISSIONS[tab];
     if (!req) return isEffectiveSuperAdmin();
     if (Array.isArray(req)) return req.some((p) => hasPerm(p));
@@ -223,6 +235,7 @@
     if (requestedTab && canAccessTab(requestedTab)) return requestedTab;
     const order = [
       "overview",
+      "ngv-home",
       "timeline",
       "tasks",
       "events",
@@ -283,7 +296,18 @@
 
   function applyRoleVisuals() {
     const effSuper = isEffectiveSuperAdmin();
-    // 1. Hide unauthorized nav items (sidebar + mobile bottom nav + quick topbar icons)
+    const effRole = getEffectiveRole();
+    const isNgvMode = effRole === "ngv";
+
+    // 1. Toggle NGV-specific sidebar links & Editorial media link before computing empty nav groups
+    const editorialMediaLink = $('[data-nav-group="editorial"] a.nav-item[href="/media/"]');
+    if (editorialMediaLink) editorialMediaLink.hidden = isNgvMode;
+    const ngvPassportLink = $("#ngv-nav-passport");
+    if (ngvPassportLink) ngvPassportLink.hidden = !isNgvMode;
+    const ngvMediaLink = $("#ngv-nav-media");
+    if (ngvMediaLink) ngvMediaLink.hidden = !(isNgvMode && (state.user?.canAccessMedia || state.isSoleAdmin));
+
+    // Hide unauthorized nav items (sidebar + mobile bottom nav + quick topbar icons)
     $$("[data-tab]").forEach((btn) => {
       const tab = btn.getAttribute("data-tab");
       btn.hidden = !canAccessTab(tab);
@@ -299,6 +323,10 @@
       const el = $(sel);
       if (el) el.hidden = Boolean(shouldHide);
     };
+    setHidden("#btn-open-cmdk", isNgvMode);
+    setHidden("#btn-open-cmdk-mobile", isNgvMode);
+    const secBadge = $("#btn-open-account-security .user-pill-badge");
+    if (secBadge) secBadge.textContent = isNgvMode ? "Thẻ TV ↗" : "Bảo mật";
     setHidden("#btn-export-csv", !effSuper);
     setHidden("#btn-new-event", !hasPerm("events.write"));
     setHidden('[data-quick-action="new-event"]', !hasPerm("events.write"));
@@ -1474,6 +1502,10 @@
     getEffectiveRole,
     isEffectiveSuperAdmin,
     hasPerm,
+    enableStaffNgvTab(hasShifts) {
+      state.staffHasShifts = Boolean(hasShifts);
+      applyRoleVisuals();
+    },
     setPreviewRole,
     loadTimeline,
     loadTasks,

@@ -1,11 +1,13 @@
 import { getAdminUserProfile } from "../../_lib/admin-passkey-schema.js";
-import { hasMemberCapability } from "../../_lib/capabilities.js";
+import { ensureChatAndCapabilitySchema, hasMemberCapability } from "../../_lib/capabilities.js";
+import { ensureEventCrewSchema } from "../../_lib/event-crew.js";
 import { getMediaAccessPin } from "../../_lib/gate-token.js";
 import { getMemberPermissions } from "../../_lib/media-access.js";
 import {
   canAccessManagerShell,
   canAccessMediaPortalRole,
   DEPARTMENTS,
+  ensureManagerSchema,
   getDefaultDepartmentForRole,
   getRoleMeta,
   getRolePermissions,
@@ -54,22 +56,87 @@ export async function onRequestGet({ request, env }) {
     };
   }
   let mediaContributor = null;
+  let ngvUser = null;
   if (!profile && sessionMember) {
-    const perms = await getMemberPermissions(env.DB, sessionMember.id);
-    const isNgv =
-      perms.canAccessMediaPortal ||
-      (await hasMemberCapability(env.DB, sessionMember.id, "media.portal").catch(() => false));
-    if (isNgv) {
+    await Promise.all([
+      ensureEventCrewSchema(env.DB),
+      ensureChatAndCapabilitySchema(env.DB),
+      ensureManagerSchema(env.DB),
+    ]);
+    const [perms, hasMediaCap, shiftsRes, tasksRes, capsRes] = await Promise.all([
+      getMemberPermissions(env.DB, sessionMember.id),
+      hasMemberCapability(env.DB, sessionMember.id, "media.portal").catch(() => false),
+      env.DB.prepare(
+        `SELECT role_title, can_checkin, can_companion, can_overview, can_media, is_lead
+         FROM event_crew_assignments
+         WHERE assignee_type = 'member' AND assignee_id = ?
+         ORDER BY created_at DESC LIMIT 20`
+      )
+        .bind(sessionMember.id)
+        .all()
+        .catch(() => ({ results: [] })),
+      env.DB.prepare(
+        "SELECT id, department FROM ops_tasks WHERE assignee_type = 'member' AND assignee_id = ? LIMIT 20"
+      )
+        .bind(sessionMember.id)
+        .all()
+        .catch(() => ({ results: [] })),
+      env.DB.prepare(
+        "SELECT capability FROM member_capabilities WHERE member_id = ? AND status IN ('active', 'pending_accept') LIMIT 20"
+      )
+        .bind(sessionMember.id)
+        .all()
+        .catch(() => ({ results: [] })),
+    ]);
+    const shifts = shiftsRes.results || [];
+    const tasks = tasksRes.results || [];
+    const caps = capsRes.results || [];
+    const isNgvMedia = perms.canAccessMediaPortal || hasMediaCap || shifts.some((s) => Number(s.can_media || 0) === 1);
+    if (isNgvMedia) {
       mediaContributor = {
         id: sessionMember.id,
         email: sessionMember.email || "",
-        name: sessionMember.name || "Thành viên NGV",
+        name: sessionMember.name || "Người Giúp Việc",
         phone: sessionMember.phone_display || "",
-        department: `NGV · ${sessionMember.member_code || "Cộng tác viên Media"}`,
+        department: `NGV · ${sessionMember.member_code || "Ban Hình Ảnh"}`,
         memberCode: sessionMember.member_code || "",
         role: "ngv",
         hasPasskey: false,
         canUpload: true,
+      };
+    }
+    const hasNgvAccess = isNgvMedia || shifts.length > 0 || tasks.length > 0 || caps.length > 0;
+    if (hasNgvAccess) {
+      const stations = Array.from(
+        new Set(
+          [
+            ...shifts.map((s) => s.role_title).filter(Boolean),
+            ...tasks.map((t) => t.department).filter(Boolean),
+          ]
+        )
+      );
+      ngvUser = {
+        id: sessionMember.id,
+        email: sessionMember.email || "",
+        name: sessionMember.name || sessionMember.member_code || "Người Giúp Việc",
+        phone: sessionMember.phone_display || "",
+        memberCode: sessionMember.member_code || "",
+        avatarUrl: sessionMember.avatar_url || "",
+        role: "ngv",
+        canonicalRole: "ngv",
+        roleLabel: "Người Giúp Việc (NGV)",
+        roleShortLabel: "NGV",
+        department: stations[0] || "Đội ngũ Người Giúp Việc",
+        stations,
+        permissions: ["ngv.workspace", ...(isNgvMedia ? ["media.upload"] : [])],
+        canAccessManager: false,
+        canAccessNgvWorkspace: true,
+        canAccessMedia: isNgvMedia,
+        hasShifts: shifts.length > 0,
+        hasTasks: tasks.length > 0,
+        canCheckin: shifts.some((s) => Number(s.can_checkin || 0) === 1) || caps.some((c) => c.capability === "event.checkin"),
+        canCompanion: shifts.some((s) => Number(s.can_companion || 0) === 1) || caps.some((c) => c.capability === "event.companion"),
+        canOverview: shifts.some((s) => Number(s.can_overview || 0) === 1),
       };
     }
   }
@@ -81,14 +148,17 @@ export async function onRequestGet({ request, env }) {
     initialized,
     googleEnabled,
     authenticated: Boolean(profile),
+    ngvWorkspace: Boolean(ngvUser),
     isSoleAdmin: isSole,
     canAccessManager: Boolean(profile?.canAccessManager),
+    canAccessNgvWorkspace: Boolean(ngvUser),
     canAccessMedia: Boolean(profile?.canAccessMedia || mediaContributor),
     permissions,
     departments: DEPARTMENTS,
     rolesCatalog: profile ? listRolesCatalog() : undefined,
     mediaGateEnabled: Boolean(getMediaAccessPin(env)),
     user: profile,
+    ngvUser,
     mediaContributor,
     mediaViewer: mediaContributor,
   });

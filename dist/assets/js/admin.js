@@ -43,6 +43,7 @@
   };
 
   const TAB_TITLES = {
+    "ngv-home": "Không gian NGV",
     overview: "Tổng quan",
     tasks: "Kế hoạch & Việc",
     registrations: "Đơn đăng ký",
@@ -1056,6 +1057,23 @@
     if (!dialog.open) dialog.showModal();
   }
 
+  function enterNgvShell(ngvUser, statusPayload = {}) {
+    state.user = ngvUser;
+    state.isSoleAdmin = false;
+    state.permissions = Array.isArray(ngvUser.permissions) ? ngvUser.permissions : ["ngv.workspace"];
+    $("#boot-loader").hidden = true;
+    $("#auth-screen").hidden = true;
+    $("#admin-shell").hidden = false;
+
+    $("#sidebar-user-name").textContent = ngvUser.name || "Người Giúp Việc";
+    const metaParts = [ngvUser.memberCode ? `NGV · ${ngvUser.memberCode}` : "Người Giúp Việc", ngvUser.department || ""].filter(Boolean);
+    $("#sidebar-user-meta").textContent = metaParts.join(" · ");
+
+    window.__holariseManager?.applyRoleShell(ngvUser, state.permissions, false, statusPayload);
+    window.__holariseNgv?.setUser(ngvUser);
+    switchTab("ngv-home", false);
+  }
+
   function enterAdminShell(user, isSoleAdmin = false, permissions = [], statusPayload = {}) {
     state.user = user;
     state.isSoleAdmin = Boolean(isSoleAdmin);
@@ -1116,6 +1134,10 @@
     }
     const redirected = rawInitialTab === "community" || rawInitialTab === "timeline" || rawInitialTab === "team";
     switchTab(safeInitialTab, redirected);
+    window.__holariseNgv?.setUser(user);
+    window.__holariseNgv?.probeHasShifts?.().then((has) => {
+      if (has) window.__holariseManager?.enableStaffNgvTab?.(true);
+    });
   }
 
   function syncUrlParams() {
@@ -1173,7 +1195,8 @@
     }
     if (updateUrl) syncUrlParams();
 
-    if (tab === "overview") loadOverview({ silent: Boolean(state.overview) });
+    if (tab === "ngv-home") window.__holariseNgv?.open(state.user);
+    else if (tab === "overview") loadOverview({ silent: Boolean(state.overview) });
     else if (tab === "tasks") {
       const isTimelineView = document.getElementById("subtab-work-timeline")?.getAttribute("aria-selected") === "true";
       if (isTimelineView) window.__holariseManager?.loadTimeline({ silent: true });
@@ -1189,6 +1212,7 @@
     else if (tab === "analytics") window.__holariseAnalytics?.open();
     else if (tab === "settings") loadSettings();
     if (tab !== "inbox") window.__holariseAdminDesk?.pause();
+    if (tab !== "ngv-home") window.__holariseNgv?.pause();
   }
   window.__holariseSwitchTab = switchTab;
 
@@ -3826,6 +3850,7 @@
         await api("/api/auth/logout", { method: "POST" });
       } finally {
         state.user = null;
+        window.__holariseNgv?.pause?.();
         showAuthScreen({ initialized: true });
         toast("Đã đăng xuất an toàn.");
       }
@@ -3840,6 +3865,10 @@
     });
     $("#btn-open-account-security")?.addEventListener("click", () => {
       window.__holariseManager?.closeMobileDrawer?.();
+      if (state.user?.canonicalRole === "ngv") {
+        window.location.href = "/tham-gia/";
+        return;
+      }
       openAccountSecurityDialog();
     });
 
@@ -3893,7 +3922,11 @@
           },
         });
         form.reset();
-        handleAuthenticatedUser(res.user, Boolean(res.isSoleAdmin), res);
+        if (res.ngvWorkspace && res.ngvUser) {
+          enterNgvShell(res.ngvUser, res);
+        } else {
+          handleAuthenticatedUser(res.user, Boolean(res.isSoleAdmin), res);
+        }
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -6295,6 +6328,8 @@
       state.googleEnabled = Boolean(status.googleEnabled);
       if (status.authenticated && status.user) {
         handleAuthenticatedUser(status.user, Boolean(status.isSoleAdmin), status);
+      } else if (status.ngvWorkspace && status.ngvUser) {
+        enterNgvShell(status.ngvUser, status);
       } else {
         showAuthScreen({ initialized: Boolean(status.initialized), authError });
       }
