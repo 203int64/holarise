@@ -1,4 +1,6 @@
+import { ensureEventCrewSchema } from "../../../_lib/event-crew.js";
 import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
+import { getRoleMeta, normalizeRole } from "../../../_lib/rbac.js";
 import {
   errorResponse,
   generateSequentialMemberCode,
@@ -35,6 +37,11 @@ export async function ensureMemberProfileColumns(db) {
 }
 
 export function serializeAdminMember(row) {
+  const canAccessMediaPortal = Number(row.can_access_media_portal || 0) === 1;
+  const isNgv = Number(row.is_ngv || 0) === 1 || canAccessMediaPortal;
+  const rawMgrRole = String(row.mgr_role || "").trim();
+  const canonicalMgrRole = rawMgrRole ? normalizeRole(rawMgrRole) || rawMgrRole : "";
+  const mgrMeta = canonicalMgrRole ? getRoleMeta(canonicalMgrRole) : null;
   return {
     id: row.id,
     memberCode: row.member_code,
@@ -49,9 +56,17 @@ export function serializeAdminMember(row) {
     isPublicTeam: Number(row.is_public_team || 0) === 1,
     avatarUrl: row.avatar_url || "",
     isActive: Number(row.is_active) === 1,
+    isNgv,
+    ngvDepartment: row.ngv_department || (canAccessMediaPortal ? "Ban Hình Ảnh" : ""),
+    ngvUpgradedAt: row.ngv_upgraded_at || "",
+    ngvUpgradedBy: row.ngv_upgraded_by || "",
+    managerRole: canonicalMgrRole,
+    managerRoleLabel: mgrMeta ? mgrMeta.shortLabel : "",
+    managerDepartment: row.mgr_department || (mgrMeta ? mgrMeta.department : ""),
     canViewAllMedia: Number(row.can_view_all_media || 0) === 1,
-    canAccessMediaPortal: Number(row.can_access_media_portal || 0) === 1,
+    canAccessMediaPortal,
     albumGrantCount: Number(row.grant_count || 0),
+    crewShiftCount: Number(row.shift_count || 0),
     registrationCount: Number(row.reg_count || 0),
     reflectionCount: Number(row.ref_count || 0),
     createdAt: row.created_at,
@@ -66,34 +81,34 @@ export async function onRequestGet(context) {
   await Promise.all([
     ensureMemberProfileColumns(context.env.DB),
     ensureDeepControlSchema(context.env.DB),
+    ensureEventCrewSchema(context.env.DB),
   ]);
 
   const url = new URL(context.request.url);
   const qRaw = (url.searchParams.get("q") || "").trim();
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "80", 10) || 80, 1), 150);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "120", 10) || 120, 1), 200);
 
   let stmt;
+  const selectSql = `SELECT m.*,
+              (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
+              (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
+              (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count,
+              (SELECT COUNT(*) FROM event_crew_assignments c WHERE c.assignee_type = 'member' AND c.assignee_id = m.id) AS shift_count,
+              (SELECT au.role FROM admin_users au WHERE m.email IS NOT NULL AND m.email != '' AND LOWER(au.email) = LOWER(m.email) AND au.is_active = 1 LIMIT 1) AS mgr_role
+       FROM members m`;
   if (qRaw) {
     const safeQ = truncateUtf8Bytes(qRaw.replace(/[%_]/g, ""), 42);
     const pat = `%${safeQ}%`;
     stmt = context.env.DB.prepare(
-      `SELECT m.*,
-              (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
-              (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
-              (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count
-       FROM members m
-       WHERE m.name LIKE ? OR m.member_code LIKE ? OR m.email LIKE ? OR m.phone_display LIKE ? OR m.phone_norm LIKE ? OR m.role_title LIKE ?
-       ORDER BY m.is_public_team DESC, m.created_at DESC
+      `${selectSql}
+       WHERE m.name LIKE ? OR m.member_code LIKE ? OR m.email LIKE ? OR m.phone_display LIKE ? OR m.phone_norm LIKE ? OR m.role_title LIKE ? OR m.ngv_department LIKE ?
+       ORDER BY m.is_ngv DESC, m.is_public_team DESC, m.created_at DESC
        LIMIT ?`
-    ).bind(pat, pat, pat, pat, pat, pat, limit);
+    ).bind(pat, pat, pat, pat, pat, pat, pat, limit);
   } else {
     stmt = context.env.DB.prepare(
-      `SELECT m.*,
-              (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
-              (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
-              (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count
-       FROM members m
-       ORDER BY m.is_public_team DESC, m.created_at DESC
+      `${selectSql}
+       ORDER BY m.is_ngv DESC, m.is_public_team DESC, m.created_at DESC
        LIMIT ?`
     ).bind(limit);
   }

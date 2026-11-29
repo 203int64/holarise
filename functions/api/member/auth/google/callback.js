@@ -184,7 +184,7 @@ export async function onRequestGet(context) {
               .catch(() => null),
           ]);
 
-          if (perms?.canAccessMediaPortal || hasShift || hasCap || hasTask) {
+          if (perms?.isNgv || perms?.canAccessMediaPortal || hasShift || hasCap || hasTask) {
             const [{ rawToken: memberToken }] = await Promise.all([
               createMemberSession(env.DB, crewMember.id),
               env.DB.prepare("UPDATE members SET last_login_at = ?, updated_at = ? WHERE id = ?")

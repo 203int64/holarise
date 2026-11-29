@@ -142,6 +142,13 @@
     // Collect distinct stations/bans this NGV contributes to
     const banPills = [];
     const seenBans = new Set();
+    if (state.user?.ngvDepartment) {
+      seenBans.add(state.user.ngvDepartment.toLowerCase());
+      banPills.push({
+        label: state.user.roleTitle ? `${state.user.ngvDepartment} · ${state.user.roleTitle}` : state.user.ngvDepartment,
+        isLead: String(state.user.roleTitle || "").toLowerCase().includes("trưởng ban"),
+      });
+    }
     for (const sh of state.shifts) {
       const label = sh.roleTitle || "";
       if (!label) continue;

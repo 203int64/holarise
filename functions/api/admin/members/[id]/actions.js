@@ -1,7 +1,17 @@
+import { notifyNgvUpgraded } from "../../../../_lib/manager-notify.js";
 import { ensureDeepControlSchema } from "../../../../_lib/media-access.js";
-import { roleHasPermission } from "../../../../_lib/rbac.js";
-import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../../_lib/security.js";
+import {
+  DELEGATABLE_ROLES,
+  ensureManagerSchema,
+  getDefaultDepartmentForRole,
+  getRoleMeta,
+  logAudit,
+  normalizeRole,
+  roleHasPermission,
+} from "../../../../_lib/rbac.js";
+import { errorResponse, hashPassword, isSoleAdminAccount, jsonResponse, readJsonBody, requireAdmin } from "../../../../_lib/security.js";
 import { cleanStr, VALID_REG_STATUSES } from "../../../../_lib/validation.js";
+import { ensureMemberProfileColumns } from "../index.js";
 
 export async function onRequestPost(context) {
   const auth = await requireAdmin(context, {
@@ -149,6 +159,192 @@ export async function onRequestPost(context) {
       canViewAllMedia: canViewAllMedia === 1,
       canAccessMediaPortal: canAccessMediaPortal === 1,
       grantedAlbumIds: albumIds,
+    });
+  }
+
+  if (action === "set_ngv_access") {
+    if (!canPerm("members.write") && !canPerm("members.capabilities") && !canPerm("members.album_grant")) {
+      return errorResponse(403, "FORBIDDEN", "Vai trò của bạn chưa có quyền quản lý thẻ NGV và phân quyền.");
+    }
+    await Promise.all([ensureMemberProfileColumns(db), ensureManagerSchema(db)]);
+
+    const wasNgv = Number(member.is_ngv || 0) === 1 || Number(member.can_access_media_portal || 0) === 1;
+    const isNgv = d.isNgv !== undefined ? Boolean(d.isNgv) : wasNgv;
+    const ngvDepartment = cleanStr(d.ngvDepartment ?? d.department ?? member.ngv_department, 80);
+    const roleTitle = d.roleTitle !== undefined ? cleanStr(d.roleTitle, 120) : member.role_title || "";
+    const isPublicTeam =
+      d.isPublicTeam !== undefined ? (Boolean(d.isPublicTeam) ? 1 : 0) : Number(member.is_public_team || 0);
+    const canViewAllMedia =
+      d.canViewAllMedia !== undefined ? (Boolean(d.canViewAllMedia) ? 1 : 0) : Number(member.can_view_all_media || 0);
+    const canAccessMediaPortal =
+      d.canAccessMediaPortal !== undefined
+        ? Boolean(d.canAccessMediaPortal)
+          ? 1
+          : 0
+        : isNgv
+          ? Number(member.can_access_media_portal || 0)
+          : 0;
+
+    const upgradedAt = isNgv ? member.ngv_upgraded_at || now : "";
+    const upgradedBy = isNgv ? member.ngv_upgraded_by || auth.user.name || auth.user.email : "";
+
+    const stmts = [
+      db
+        .prepare(
+          `UPDATE members
+           SET is_ngv = ?, ngv_department = ?, ngv_upgraded_at = ?, ngv_upgraded_by = ?,
+               role_title = ?, is_public_team = ?, can_view_all_media = ?, can_access_media_portal = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .bind(
+          isNgv ? 1 : 0,
+          isNgv ? ngvDepartment : "",
+          upgradedAt,
+          upgradedBy,
+          roleTitle,
+          isPublicTeam,
+          canViewAllMedia,
+          isNgv ? canAccessMediaPortal : 0,
+          now,
+          memberId
+        ),
+    ];
+
+    if (Array.isArray(d.albumIds)) {
+      const albumIds = Array.from(new Set(d.albumIds.map((x) => cleanStr(x, 80)).filter(Boolean))).slice(0, 100);
+      stmts.push(db.prepare("DELETE FROM member_album_grants WHERE member_id = ?").bind(memberId));
+      for (const albumId of albumIds) {
+        stmts.push(
+          db
+            .prepare(
+              "INSERT OR IGNORE INTO member_album_grants (member_id, album_id, granted_by, note, created_at) VALUES (?, ?, ?, '', ?)"
+            )
+            .bind(memberId, albumId, auth.user.email, now)
+        );
+      }
+    }
+
+    await db.batch(stmts);
+
+    // Optional: Sole Admin can also grant/update/revoke a Ban Manager role on `admin_users` right from this single panel
+    let appliedManagerRole = "";
+    let appliedManagerRoleLabel = "";
+    const requestedMgrRole = cleanStr(d.managerRole, 32).toLowerCase();
+    const memberEmail = String(member.email || "").trim().toLowerCase();
+    if (d.managerRole !== undefined) {
+      if (!auth.isSoleAdmin && requestedMgrRole) {
+        return errorResponse(403, "FORBIDDEN", "Chỉ Chủ nhiệm mới có quyền cấp vai Ban Điều hành trên /admin/.");
+      }
+      if (auth.isSoleAdmin && memberEmail) {
+        const existingStaff = await db
+          .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+          .bind(memberEmail)
+          .first()
+          .catch(() => null);
+        const targetIsSole = existingStaff ? isSoleAdminAccount(existingStaff, context.env) : false;
+
+        if (!isNgv || !requestedMgrRole || requestedMgrRole === "ngv") {
+          if (existingStaff && !targetIsSole && Number(existingStaff.is_active || 0) === 1) {
+            await db.prepare("UPDATE admin_users SET is_active = 0 WHERE id = ?").bind(existingStaff.id).run();
+            await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(existingStaff.id).run().catch(() => {});
+          }
+        } else if (DELEGATABLE_ROLES.has(requestedMgrRole)) {
+          const canon = normalizeRole(requestedMgrRole) || requestedMgrRole;
+          const dept = ngvDepartment || getDefaultDepartmentForRole(canon);
+          appliedManagerRole = canon;
+          appliedManagerRoleLabel = getRoleMeta(canon).label;
+
+          if (existingStaff && !targetIsSole) {
+            await db
+              .prepare("UPDATE admin_users SET role = ?, department = ?, name = ?, is_active = 1 WHERE id = ?")
+              .bind(requestedMgrRole, dept, member.name, existingStaff.id)
+              .run();
+          } else if (!existingStaff) {
+            const staffId = crypto.randomUUID();
+            let pwHash = member.password_hash || "";
+            let pwSalt = member.password_salt || "";
+            if (!pwHash || !pwSalt) {
+              const gen = await hashPassword(crypto.randomUUID() + crypto.randomUUID());
+              pwHash = gen.hash;
+              pwSalt = gen.salt;
+            }
+            try {
+              await db
+                .prepare(
+                  `INSERT INTO admin_users
+                   (id, email, name, role, department, phone, password_hash, password_salt, is_active, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+                )
+                .bind(staffId, memberEmail, member.name, requestedMgrRole, dept, member.phone_display || "", pwHash, pwSalt, now)
+                .run();
+            } catch {
+              await db
+                .prepare(
+                  `INSERT INTO admin_users
+                   (id, email, name, role, password_hash, password_salt, is_active, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
+                )
+                .bind(staffId, memberEmail, member.name, requestedMgrRole, pwHash, pwSalt, now)
+                .run();
+            }
+          }
+        }
+      }
+    }
+
+    // Best-effort notification email when upgrading to NGV or updating NGV permissions (unless sendEmail === false)
+    let emailStatus = "skipped";
+    if (isNgv && d.sendEmail !== false && memberEmail) {
+      const mailRes = await notifyNgvUpgraded(context.env, {
+        recipientEmail: memberEmail,
+        recipientName: member.name,
+        memberCode: member.member_code || "",
+        department: ngvDepartment,
+        roleTitle,
+        managerRoleLabel: appliedManagerRoleLabel,
+        canAccessMediaPortal: canAccessMediaPortal === 1,
+        canViewAllMedia: canViewAllMedia === 1,
+        actorName: auth.user.name || "Ban Điều Hành HolaRise",
+        isUpdate: wasNgv,
+      }).catch(() => ({ ok: false, status: "failed" }));
+      emailStatus = mailRes?.ok ? "sent" : mailRes?.status || "skipped";
+    }
+
+    await logAudit(db, auth.user, {
+      action: isNgv ? (wasNgv ? "member.ngv_update" : "member.ngv_upgrade") : "member.ngv_revoke",
+      targetType: "member",
+      targetId: memberId,
+      summary: isNgv
+        ? `${wasNgv ? "Cập nhật phân quyền NGV" : "Trao Thẻ NGV"} cho ${member.name} (${member.member_code}) · ${ngvDepartment || "NGV"}${appliedManagerRoleLabel ? ` · ${appliedManagerRoleLabel}` : ""}`
+        : `Thu hồi Thẻ NGV của ${member.name} (${member.member_code})`,
+      meta: {
+        isNgv,
+        ngvDepartment,
+        roleTitle,
+        managerRole: appliedManagerRole,
+        canAccessMediaPortal: canAccessMediaPortal === 1,
+        canViewAllMedia: canViewAllMedia === 1,
+        emailStatus,
+      },
+    });
+
+    return jsonResponse({
+      ok: true,
+      action,
+      isNgv,
+      ngvDepartment: isNgv ? ngvDepartment : "",
+      roleTitle,
+      isPublicTeam: isPublicTeam === 1,
+      canViewAllMedia: canViewAllMedia === 1,
+      canAccessMediaPortal: isNgv && canAccessMediaPortal === 1,
+      managerRole: appliedManagerRole,
+      managerRoleLabel: appliedManagerRoleLabel,
+      emailStatus,
+      message: isNgv
+        ? emailStatus === "sent"
+          ? `Đã cập nhật Thẻ NGV cho ${member.name} và gửi thư mời vào /admin/.`
+          : `Đã cập nhật Thẻ NGV cho ${member.name} — có thể đăng nhập /admin/ ngay.`
+        : `Đã gỡ Thẻ NGV của ${member.name}.`,
     });
   }
 

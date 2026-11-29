@@ -10,6 +10,9 @@ import { onRequestGet as authInviteGet } from "../functions/api/auth/invite.js";
 import { onRequestPost as authLogin } from "../functions/api/auth/login.js";
 import { onRequestGet as authStatus } from "../functions/api/auth/status.js";
 import { onRequestPost as adminInvitesPost } from "../functions/api/admin/invites/index.js";
+import { onRequestGet as adminMembersList } from "../functions/api/admin/members/index.js";
+import { onRequestGet as adminMemberDetail } from "../functions/api/admin/members/[id].js";
+import { onRequestPost as adminMemberActions } from "../functions/api/admin/members/[id]/actions.js";
 import { onRequestPost as adminUsersPost } from "../functions/api/admin/users/index.js";
 import { onRequestGet as googleOAuthCallback } from "../functions/api/member/auth/google/callback.js";
 import { onRequestPost as memberRegister } from "../functions/api/member/auth/register.js";
@@ -820,13 +823,14 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
     assert.equal(ngvPhoneJson.ngvUser.name, "Minh Quân CTV");
 
     // Regular non-NGV member is strictly rejected (403 NGV_NOT_ASSIGNED) from /admin/
-    await memberRegister({
+    const plainRegRes = await memberRegister({
       request: makeReq("/api/member/auth/register", {
         method: "POST",
         body: { name: "Khách Thường", email: "guest.plain@gmail.com", phone: "0933445566", password: "GuestPassword123!" },
       }),
       env,
     });
+    const plainMember = (await plainRegRes.json()).member;
     const plainLogin = await authLogin({
       request: makeReq("/api/auth/login", {
         method: "POST",
@@ -837,6 +841,127 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
     assert.equal(plainLogin.status, 403);
     const plainJson = await plainLogin.json();
     assert.equal(plainJson.error?.code, "NGV_NOT_ASSIGNED");
+
+    // Upgrade regular member -> NGV Card + Ban + Role via `set_ngv_access` (self-heals D1 columns without 0032!)
+    const ngvUpRes = await adminMemberActions({
+      params: { id: plainMember.id },
+      request: makeReq(`/api/admin/members/${plainMember.id}/actions`, {
+        method: "POST",
+        cookie: adminCookie,
+        body: {
+          action: "set_ngv_access",
+          isNgv: true,
+          ngvDepartment: "Ban Sự Kiện",
+          roleTitle: "Trưởng ban Lễ tân",
+          canAccessMediaPortal: false,
+          canViewAllMedia: false,
+          sendEmail: true,
+        },
+      }),
+      env,
+    });
+    assert.equal(ngvUpRes.status, 200);
+    const ngvUpJson = await ngvUpRes.json();
+    assert.equal(ngvUpJson.isNgv, true);
+    assert.equal(ngvUpJson.ngvDepartment, "Ban Sự Kiện");
+
+    // Upgraded NGV can IMMEDIATELY log into /admin/ via Password AND Google OAuth
+    const upgradedLogin = await authLogin({
+      request: makeReq("/api/auth/login", {
+        method: "POST",
+        body: { email: "guest.plain@gmail.com", password: "GuestPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(upgradedLogin.status, 200);
+    const upgradedLoginJson = await upgradedLogin.json();
+    assert.equal(upgradedLoginJson.ngvWorkspace, true);
+    assert.equal(upgradedLoginJson.ngvUser.ngvDepartment, "Ban Sự Kiện");
+    assert.equal(upgradedLoginJson.ngvUser.roleTitle, "Trưởng ban Lễ tân");
+
+    mockEmail = "guest.plain@gmail.com";
+    const upgradedGoogle = await googleOAuthCallback({
+      request: makeReq(`/api/member/auth/google/callback?code=c3&state=${encodeURIComponent(stateParam)}`, {
+        cookie: stateCookie,
+      }),
+      env,
+    });
+    assert.equal(upgradedGoogle.status, 302);
+    assert.equal(upgradedGoogle.headers.get("Location"), "https://holarise.org/admin/");
+
+    // Members Directory & Member 360 reflect NGV Card + Ban cleanly
+    const listRes = await adminMembersList({
+      request: makeReq("/api/admin/members", { cookie: adminCookie }),
+      env,
+    });
+    assert.equal(listRes.status, 200);
+    const listedPlain = (await listRes.json()).items.find((x) => x.id === plainMember.id);
+    assert.equal(listedPlain.isNgv, true);
+    assert.equal(listedPlain.ngvDepartment, "Ban Sự Kiện");
+
+    const detailRes = await adminMemberDetail({
+      params: { id: plainMember.id },
+      request: makeReq(`/api/admin/members/${plainMember.id}`, { cookie: adminCookie }),
+      env,
+    });
+    assert.equal(detailRes.status, 200);
+    const detailJson = await detailRes.json();
+    assert.equal(detailJson.ngvAccess.isNgv, true);
+    assert.equal(detailJson.ngvAccess.canManageManagerRole, true);
+
+    // Sole Admin can promote NGV to Ban Manager role (`event_ops`) right inside Members tab & later downgrade cleanly
+    const promoteRes = await adminMemberActions({
+      params: { id: plainMember.id },
+      request: makeReq(`/api/admin/members/${plainMember.id}/actions`, {
+        method: "POST",
+        cookie: adminCookie,
+        body: {
+          action: "set_ngv_access",
+          isNgv: true,
+          ngvDepartment: "Ban Sự Kiện",
+          roleTitle: "Trưởng ban Sự Kiện",
+          managerRole: "event_ops",
+          sendEmail: false,
+        },
+      }),
+      env,
+    });
+    assert.equal(promoteRes.status, 200);
+    const mgrLogin = await authLogin({
+      request: makeReq("/api/auth/login", {
+        method: "POST",
+        body: { email: "guest.plain@gmail.com", password: "GuestPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(mgrLogin.status, 200);
+    const mgrLoginJson = await mgrLogin.json();
+    assert.equal(mgrLoginJson.user?.canonicalRole, "event_ops");
+
+    // Revoking NGV Card disables both NGV workspace & linked Ban Manager account
+    const revokeRes = await adminMemberActions({
+      params: { id: plainMember.id },
+      request: makeReq(`/api/admin/members/${plainMember.id}/actions`, {
+        method: "POST",
+        cookie: adminCookie,
+        body: {
+          action: "set_ngv_access",
+          isNgv: false,
+          managerRole: "",
+          sendEmail: false,
+        },
+      }),
+      env,
+    });
+    assert.equal(revokeRes.status, 200);
+    const blockedAgain = await authLogin({
+      request: makeReq("/api/auth/login", {
+        method: "POST",
+        body: { email: "guest.plain@gmail.com", password: "GuestPassword123!" },
+      }),
+      env,
+    });
+    assert.equal(blockedAgain.status, 403);
 
     // (b) Pending 48h Staff Invite clicking "Tiếp tục với Google" on /admin/ lands directly on their /admin/?invite=<token> screen
     mockEmail = "invited.ha@gmail.com";

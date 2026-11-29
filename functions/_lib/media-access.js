@@ -20,6 +20,10 @@ const DEEP_SCHEMA_COLUMNS = {
   members: [
     ["can_view_all_media", "ALTER TABLE members ADD COLUMN can_view_all_media INTEGER NOT NULL DEFAULT 0"],
     ["can_access_media_portal", "ALTER TABLE members ADD COLUMN can_access_media_portal INTEGER NOT NULL DEFAULT 0"],
+    ["is_ngv", "ALTER TABLE members ADD COLUMN is_ngv INTEGER NOT NULL DEFAULT 0"],
+    ["ngv_department", "ALTER TABLE members ADD COLUMN ngv_department TEXT NOT NULL DEFAULT ''"],
+    ["ngv_upgraded_at", "ALTER TABLE members ADD COLUMN ngv_upgraded_at TEXT NOT NULL DEFAULT ''"],
+    ["ngv_upgraded_by", "ALTER TABLE members ADD COLUMN ngv_upgraded_by TEXT NOT NULL DEFAULT ''"],
   ],
   media_albums: [
     ["visibility", "ALTER TABLE media_albums ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'"],
@@ -120,17 +124,20 @@ export async function ensureDeepControlSchema(db, { force = false } = {}) {
 
 export async function getMemberPermissions(db, memberId) {
   if (!db || !memberId) {
-    return { canViewAllMedia: false, canAccessMediaPortal: false };
+    return { canViewAllMedia: false, canAccessMediaPortal: false, isNgv: false, ngvDepartment: "" };
   }
   await ensureDeepControlSchema(db);
   const row = await db
-    .prepare("SELECT can_view_all_media, can_access_media_portal FROM members WHERE id = ? AND is_active = 1")
+    .prepare("SELECT can_view_all_media, can_access_media_portal, is_ngv, ngv_department FROM members WHERE id = ? AND is_active = 1")
     .bind(memberId)
     .first()
     .catch(() => null);
+  const canAccessMediaPortal = Number(row?.can_access_media_portal || 0) === 1;
   return {
     canViewAllMedia: Number(row?.can_view_all_media || 0) === 1,
-    canAccessMediaPortal: Number(row?.can_access_media_portal || 0) === 1,
+    canAccessMediaPortal,
+    isNgv: Number(row?.is_ngv || 0) === 1 || canAccessMediaPortal,
+    ngvDepartment: String(row?.ngv_department || "").trim(),
   };
 }
 

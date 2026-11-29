@@ -1,5 +1,7 @@
+import { ensureEventCrewSchema } from "../../../_lib/event-crew.js";
 import { ensureDeepControlSchema, getMemberGrantedAlbumIds } from "../../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../../_lib/media-approval-schema.js";
+import { DEPARTMENTS, ensureManagerSchema, getRoleMeta, listRolesCatalog, normalizeRole } from "../../../_lib/rbac.js";
 import {
   ensureReflectionsSchema,
   errorResponse,
@@ -29,6 +31,8 @@ export async function onRequestGet(context) {
     ensureDeepControlSchema(db),
     ensureReflectionsSchema(db),
     ensureMediaApprovalSchema(db),
+    ensureEventCrewSchema(db),
+    ensureManagerSchema(db),
   ]);
 
   const id = String(context.params?.id || "").trim();
@@ -37,7 +41,9 @@ export async function onRequestGet(context) {
       `SELECT m.*,
               (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
               (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
-              (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count
+              (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count,
+              (SELECT COUNT(*) FROM event_crew_assignments c WHERE c.assignee_type = 'member' AND c.assignee_id = m.id) AS shift_count,
+              (SELECT au.role FROM admin_users au WHERE m.email IS NOT NULL AND m.email != '' AND LOWER(au.email) = LOWER(m.email) AND au.is_active = 1 LIMIT 1) AS mgr_role
        FROM members m
        WHERE m.id = ?`
     )
@@ -64,7 +70,7 @@ export async function onRequestGet(context) {
     regBinds.push(phoneNorm);
   }
 
-  const [regsRes, refsRes, photosRes, sessRow, passkeyRow, grantedIds, albumsRes, eventsRes] = await Promise.all([
+  const [regsRes, refsRes, photosRes, sessRow, passkeyRow, grantedIds, albumsRes, eventsRes, shiftsRes, linkedStaff] = await Promise.all([
     db
       .prepare(
         `SELECT r.id, r.event_id, r.activity_title, r.status, r.admin_note, r.member_id, r.created_at,
@@ -129,12 +135,69 @@ export async function onRequestGet(context) {
       .prepare("SELECT id, title, date, date_display, kind, status FROM events ORDER BY date DESC, created_at DESC LIMIT 80")
       .all()
       .catch(() => ({ results: [] })),
+    db
+      .prepare(
+        `SELECT c.id, c.event_id, c.role_title, c.call_time, c.end_time, c.is_lead, c.status,
+                c.can_checkin, c.can_companion, c.can_overview, c.can_media,
+                COALESCE(e.title, c.event_id) AS event_title, COALESCE(e.date_display, e.date, '') AS event_date
+         FROM event_crew_assignments c
+         LEFT JOIN events e ON e.id = c.event_id
+         WHERE c.assignee_type = 'member' AND c.assignee_id = ?
+         ORDER BY c.created_at DESC LIMIT 20`
+      )
+      .bind(row.id)
+      .all()
+      .catch(() => ({ results: [] })),
+    email
+      ? db
+          .prepare("SELECT id, email, name, role, department, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+          .bind(email)
+          .first()
+          .catch(() =>
+            db
+              .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+              .bind(email)
+              .first()
+              .catch(() => null)
+          )
+      : Promise.resolve(null),
   ]);
 
   const member = serializeAdminMember(row);
+  const linkedMgrRole = linkedStaff && Number(linkedStaff.is_active || 0) === 1 ? normalizeRole(linkedStaff.role) || linkedStaff.role : "";
+  const linkedMgrMeta = linkedMgrRole ? getRoleMeta(linkedMgrRole) : null;
   return jsonResponse({
     ok: true,
     member,
+    ngvAccess: {
+      isNgv: member.isNgv,
+      ngvDepartment: member.ngvDepartment,
+      roleTitle: member.roleTitle,
+      isPublicTeam: member.isPublicTeam,
+      ngvUpgradedAt: member.ngvUpgradedAt,
+      ngvUpgradedBy: member.ngvUpgradedBy,
+      managerRole: linkedMgrRole,
+      managerRoleLabel: linkedMgrMeta ? linkedMgrMeta.label : "",
+      managerDepartment: linkedStaff?.department || "",
+      canManageManagerRole: Boolean(auth.isSoleAdmin),
+      departments: [...DEPARTMENTS, "Ban Hậu Cần", "Ban Lễ Tân & Đón Khách"],
+      rolesCatalog: listRolesCatalog().filter((r) => r.code !== "super_admin"),
+      crewShifts: (shiftsRes.results || []).map((s) => ({
+        id: s.id,
+        eventId: s.event_id,
+        eventTitle: s.event_title,
+        eventDate: s.event_date,
+        roleTitle: s.role_title,
+        callTime: s.call_time || "",
+        endTime: s.end_time || "",
+        isLead: Number(s.is_lead || 0) === 1,
+        status: s.status || "assigned",
+        canCheckin: Number(s.can_checkin || 0) === 1,
+        canCompanion: Number(s.can_companion || 0) === 1,
+        canOverview: Number(s.can_overview || 0) === 1,
+        canMedia: Number(s.can_media || 0) === 1,
+      })),
+    },
     registrations: regsRes.results || [],
     reflections: (refsRes.results || []).map((rf) => ({
       id: rf.id,

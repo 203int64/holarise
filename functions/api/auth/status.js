@@ -92,6 +92,7 @@ export async function onRequestGet({ request, env }) {
     const tasks = tasksRes.results || [];
     const caps = capsRes.results || [];
     const isNgvMedia = perms.canAccessMediaPortal || hasMediaCap || shifts.some((s) => Number(s.can_media || 0) === 1);
+    const isNgvCard = Boolean(perms.isNgv);
     if (isNgvMedia) {
       mediaContributor = {
         id: sessionMember.id,
@@ -105,14 +106,15 @@ export async function onRequestGet({ request, env }) {
         canUpload: true,
       };
     }
-    const hasNgvAccess = isNgvMedia || shifts.length > 0 || tasks.length > 0 || caps.length > 0;
+    const hasNgvAccess = isNgvCard || isNgvMedia || shifts.length > 0 || tasks.length > 0 || caps.length > 0;
     if (hasNgvAccess) {
       const stations = Array.from(
         new Set(
           [
+            perms.ngvDepartment,
             ...shifts.map((s) => s.role_title).filter(Boolean),
             ...tasks.map((t) => t.department).filter(Boolean),
-          ]
+          ].filter(Boolean)
         )
       );
       ngvUser = {
@@ -126,7 +128,10 @@ export async function onRequestGet({ request, env }) {
         canonicalRole: "ngv",
         roleLabel: "Người Giúp Việc (NGV)",
         roleShortLabel: "NGV",
-        department: stations[0] || "Đội ngũ Người Giúp Việc",
+        roleTitle: sessionMember.role_title || "",
+        isNgvCard,
+        ngvDepartment: perms.ngvDepartment || "",
+        department: perms.ngvDepartment || stations[0] || "Đội ngũ Người Giúp Việc",
         stations,
         permissions: ["ngv.workspace", ...(isNgvMedia ? ["media.upload"] : [])],
         canAccessManager: false,

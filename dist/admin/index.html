@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=d2c5a93a44">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=3cbd9a0351">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Manager">
@@ -750,12 +750,12 @@
         </section>
       </section>
 
-      <!-- PANEL 4B: MEMBERS (FIRST-CLASS PEOPLE DIRECTORY & MEDIA ACCESS) -->
+      <!-- PANEL 4B: MEMBERS & NGV PERMISSIONS DIRECTORY -->
       <section class="tab-panel" id="panel-members" data-panel="members" hidden>
         <div class="page-head">
           <div>
-            <h1>Thành viên &amp; Quyền Media</h1>
-            <p class="page-sub">Quản lý hồ sơ 360°, Thẻ Thành Viên Hola, lịch sử tham dự và cấp quyền mở album ảnh.</p>
+            <h1>Thành viên &amp; Thẻ NGV</h1>
+            <p class="page-sub">Quản lý danh bạ thành viên, trao Thẻ Người Giúp Việc (NGV) mở cổng <code>/admin/</code> và phân quyền chi tiết theo từng Ban.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn--outline" type="button" id="btn-refresh-members">Làm mới</button>
@@ -763,17 +763,35 @@
           </div>
         </div>
 
+        <div class="mbr-kpi-strip" id="members-kpi-strip" aria-label="Tổng quan thành viên và NGV"></div>
+
         <section class="panel-box">
-          <div class="panel-box-head panel-box-head--row">
-            <div>
-              <h2>Danh bạ Thành viên Hola</h2>
-              <p>Tìm theo tên, mã <code>HR-YYMMDD-STT</code>, SĐT, email hoặc chức danh. Bấm <strong>Hồ sơ 360°</strong> để gán sự kiện, cấp quyền xem Media hoặc thu hồi phiên.</p>
+          <div class="mbr-toolbar">
+            <div class="pill-group" role="group" aria-label="Lọc nhóm thành viên">
+              <button class="pill-btn is-active" type="button" data-member-filter="all">Tất cả</button>
+              <button class="pill-btn" type="button" data-member-filter="ngv">★ NGV</button>
+              <button class="pill-btn" type="button" data-member-filter="standard">Thành viên</button>
+              <button class="pill-btn" type="button" data-member-filter="team">Đội ngũ</button>
+              <button class="pill-btn" type="button" data-member-filter="inactive">Đã khóa</button>
             </div>
-            <form id="member-search-form" class="inline-search-form">
-              <label for="member-search-input" class="visually-hidden">Tìm thành viên</label>
-              <input id="member-search-input" type="search" placeholder="Tìm tên, mã HR, SĐT...">
-              <button class="btn btn--outline btn--sm" type="submit">Tìm</button>
-            </form>
+            <div class="mbr-toolbar-right">
+              <label for="member-dept-filter" class="visually-hidden">Lọc theo Ban NGV</label>
+              <select id="member-dept-filter" class="filter-select">
+                <option value="">Tất cả các Ban</option>
+                <option value="Ban Sự Kiện">Ban Sự Kiện</option>
+                <option value="Ban Nội Dung">Ban Nội Dung</option>
+                <option value="Ban Hình Ảnh">Ban Hình Ảnh</option>
+                <option value="Ban Đối Ngoại">Ban Đối Ngoại</option>
+                <option value="Ban Hậu Cần">Ban Hậu Cần</option>
+                <option value="Ban Lễ Tân &amp; Đón Khách">Ban Lễ Tân &amp; Đón Khách</option>
+                <option value="Ban Điều Hành">Ban Điều Hành</option>
+              </select>
+              <form id="member-search-form" class="inline-search-form">
+                <label for="member-search-input" class="visually-hidden">Tìm thành viên</label>
+                <input id="member-search-input" type="search" placeholder="Tìm tên, mã HR, SĐT, Ban...">
+                <button class="btn btn--outline btn--sm" type="submit">Tìm</button>
+              </form>
+            </div>
           </div>
           <div id="members-admin-container"></div>
         </section>
@@ -2414,8 +2432,8 @@
       </div>
       <div class="dialog-body">
         <div class="subtab-bar" role="tablist" aria-label="Mục con Hồ sơ thành viên">
-          <button class="subtab-btn" type="button" role="tab" id="m360-tab-journey" aria-selected="true" data-m360-tab="journey">Hành trình &amp; Gán sự kiện</button>
-          <button class="subtab-btn" type="button" role="tab" id="m360-tab-media" aria-selected="false" data-m360-tab="media">Quyền xem Media</button>
+          <button class="subtab-btn" type="button" role="tab" id="m360-tab-ngv" aria-selected="true" data-m360-tab="ngv">Thẻ NGV &amp; Phân quyền</button>
+          <button class="subtab-btn" type="button" role="tab" id="m360-tab-journey" aria-selected="false" data-m360-tab="journey">Hành trình &amp; Sự kiện</button>
           <button class="subtab-btn" type="button" role="tab" id="m360-tab-security" aria-selected="false" data-m360-tab="security">Phiên &amp; Bảo mật</button>
         </div>
         <div id="m360-content"></div>
@@ -2547,12 +2565,12 @@
 
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=d2c5a93a44" defer></script>
-  <script src="/assets/js/admin-manager.js?v=d2c5a93a44" defer></script>
-  <script src="/assets/js/admin-ngv.js?v=d2c5a93a44" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=d2c5a93a44" defer></script>
-  <script src="/assets/js/admin.js?v=d2c5a93a44" defer></script>
-  <script src="/assets/js/admin-desk.js?v=d2c5a93a44" defer></script>
-  <script src="/assets/js/pwa.js?v=d2c5a93a44" defer></script>
+  <script src="/assets/js/passkey-client.js?v=3cbd9a0351" defer></script>
+  <script src="/assets/js/admin-manager.js?v=3cbd9a0351" defer></script>
+  <script src="/assets/js/admin-ngv.js?v=3cbd9a0351" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=3cbd9a0351" defer></script>
+  <script src="/assets/js/admin.js?v=3cbd9a0351" defer></script>
+  <script src="/assets/js/admin-desk.js?v=3cbd9a0351" defer></script>
+  <script src="/assets/js/pwa.js?v=3cbd9a0351" defer></script>
 </body>
 </html>

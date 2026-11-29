@@ -34,6 +34,8 @@
     fbFilter: { status: "", sourceKind: "", eventId: "", category: "" },
     members: [],
     memberSearch: "",
+    memberFilter: "all",
+    memberDeptFilter: "",
     partners: [],
     users: [],
     visuals: {},
@@ -51,7 +53,7 @@
     posts: "Bài viết",
     inbox: "Hộp thoại & Trao quyền",
     reflections: "Lưu bút & Cảm nhận",
-    members: "Thành viên & Quyền Media",
+    members: "Thành viên & Thẻ NGV",
     feedbacks: "Góp ý & Báo lỗi",
     analytics: "Phân tích & SEO",
     settings: "Cài đặt Hệ thống",
@@ -2044,51 +2046,126 @@
     $("#reflection-dialog").showModal();
   }
 
+  function renderMembersKpiStrip() {
+    const strip = $("#members-kpi-strip");
+    if (!strip) return;
+    const all = state.members || [];
+    const totalCount = all.length;
+    const ngvCount = all.filter((m) => m.isNgv).length;
+    const mediaCount = all.filter((m) => m.canAccessMediaPortal).length;
+    const teamCount = all.filter((m) => m.isPublicTeam).length;
+    strip.innerHTML = `
+      <button type="button" class="mbr-kpi-card ${state.memberFilter === "all" && !state.memberDeptFilter ? "is-active" : ""}" data-member-filter="all">
+        <span class="mbr-kpi-label">Tổng thành viên</span>
+        <strong class="mbr-kpi-val">${totalCount}</strong>
+      </button>
+      <button type="button" class="mbr-kpi-card mbr-kpi-card--ngv ${state.memberFilter === "ngv" ? "is-active" : ""}" data-member-filter="ngv">
+        <span class="mbr-kpi-label">★ Người Giúp Việc (NGV)</span>
+        <strong class="mbr-kpi-val">${ngvCount}</strong>
+      </button>
+      <button type="button" class="mbr-kpi-card ${state.memberFilter === "media" ? "is-active" : ""}" data-member-filter="media">
+        <span class="mbr-kpi-label">Mở Kho Ảnh /media/</span>
+        <strong class="mbr-kpi-val">${mediaCount}</strong>
+      </button>
+      <button type="button" class="mbr-kpi-card ${state.memberFilter === "team" ? "is-active" : ""}" data-member-filter="team">
+        <span class="mbr-kpi-label">Đội ngũ công khai</span>
+        <strong class="mbr-kpi-val">${teamCount}</strong>
+      </button>
+    `;
+  }
+
   function renderAdminMembersList() {
     const box = $("#members-admin-container");
     if (!box) return;
-    if (!state.members.length) {
+    renderMembersKpiStrip();
+
+    const all = state.members || [];
+    const filtered = all.filter((m) => {
+      if (state.memberFilter === "ngv" && !m.isNgv) return false;
+      if (state.memberFilter === "standard" && m.isNgv) return false;
+      if (state.memberFilter === "team" && !m.isPublicTeam) return false;
+      if (state.memberFilter === "media" && !m.canAccessMediaPortal) return false;
+      if (state.memberFilter === "inactive" && m.isActive) return false;
+      if (state.memberDeptFilter && String(m.ngvDepartment || "").toLowerCase() !== state.memberDeptFilter.toLowerCase()) {
+        return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
       renderEmptyState(
         box,
-        "Chưa có thành viên phù hợp",
-        "Thành viên đăng ký Thẻ Thành Viên Hola tại /tham-gia/ hoặc được thêm trực tiếp sẽ hiển thị tại đây.",
-        "+ Thêm thành viên",
-        "new-member"
+        all.length ? "Không có thành viên khớp bộ lọc" : "Chưa có thành viên phù hợp",
+        all.length
+          ? "Hãy đổi bộ lọc trạng thái/Ban hoặc xóa từ khóa tìm kiếm để xem toàn bộ danh bạ."
+          : "Thành viên đăng ký Thẻ Thành Viên Hola tại /tham-gia/ hoặc được thêm trực tiếp sẽ hiển thị tại đây.",
+        all.length ? "" : "+ Thêm thành viên",
+        all.length ? "" : "new-member"
       );
       return;
     }
 
     const mgr = window.__holariseManager;
     const canWriteMembers = !mgr ? true : mgr.hasPerm("members.write") || mgr.hasPerm("members.capabilities");
+    const canGrantAccess = !mgr ? true : canWriteMembers || mgr.hasPerm("members.album_grant");
     const canDeleteMembers = !mgr ? true : mgr.hasPerm("members.write");
 
-    box.innerHTML = `<div class="item-list">${state.members
+    box.innerHTML = `<div class="mbr-dir-list">${filtered
       .map((m) => {
-        const contact = m.phoneDisplay || m.email || "Chưa có liên hệ";
-        const pillarLabel = PILLAR_LABEL[m.pillarChoice] || m.pillarChoice || "HolaHeart";
-        const countsLabel = `${m.registrationCount || 0} buổi · ${m.reflectionCount || 0} lưu bút`;
-        const defaultM360Tab = canWriteMembers ? "journey" : "media";
-        return `<div class="user-row">
-          <div class="user-row-main">
-            <div class="user-row-head">
-              <strong>${esc(m.name)}</strong>
-              <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
-              ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
-              ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
-              ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
-              ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
-              ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
+        const contactParts = [m.phoneDisplay, m.email].filter(Boolean);
+        const contact = contactParts.join(" · ") || "Chưa có liên hệ";
+        const initial = String(m.name || "H").trim().slice(0, 1).toUpperCase();
+        const avatarHtml = m.avatarUrl
+          ? `<img class="mbr-avatar-img" src="${esc(m.avatarUrl)}" alt="" loading="lazy">`
+          : `<span class="mbr-avatar-fallback">${esc(initial)}</span>`;
+        const statsParts = [
+          `${m.registrationCount || 0} buổi`,
+          m.reflectionCount ? `${m.reflectionCount} lưu bút` : "",
+          m.crewShiftCount ? `${m.crewShiftCount} ca trực` : "",
+          m.albumGrantCount ? `${m.albumGrantCount} album` : "",
+        ].filter(Boolean);
+
+        return `<article class="mbr-dir-row${m.isNgv ? " is-ngv" : ""}${!m.isActive ? " is-inactive" : ""}">
+          <div class="mbr-avatar${m.isNgv ? " is-ngv" : ""}" aria-hidden="true">
+            ${avatarHtml}
+            ${m.isNgv ? '<span class="mbr-avatar-star" title="Người Giúp Việc (NGV)">★</span>' : ""}
+          </div>
+          <div class="mbr-dir-main">
+            <div class="mbr-dir-head">
+              <strong class="mbr-dir-name">${esc(m.name)}</strong>
+              <code class="mbr-code">${esc(m.memberCode)}</code>
+              ${m.isNgv ? `<span class="mbr-pill mbr-pill--ngv">★ NGV${m.ngvDepartment ? ` · ${esc(m.ngvDepartment)}` : ""}</span>` : `<span class="mbr-pill">Thành viên</span>`}
+              ${m.roleTitle ? `<span class="mbr-pill mbr-pill--role">${esc(m.roleTitle)}</span>` : ""}
+              ${m.managerRoleLabel ? `<span class="mbr-pill mbr-pill--mgr">Quản trị: ${esc(m.managerRoleLabel)}</span>` : ""}
+              ${m.canAccessMediaPortal ? `<span class="mbr-pill mbr-pill--media">Kho /media/</span>` : ""}
+              ${m.isPublicTeam ? `<span class="mbr-pill">Đội ngũ web</span>` : ""}
+              ${!m.isActive ? `<span class="badge badge--cancelled">Đã khóa</span>` : ""}
             </div>
-            <span class="cell-sub"><code>${esc(m.memberCode)}</code> · ${esc(contact)} · ${esc(m.organization || "Hòa Lạc")} · ${esc(pillarLabel)} · ${esc(countsLabel)}</span>
+            <div class="mbr-dir-meta">
+              <span>${esc(contact)}</span>
+              ${m.organization ? `<span>· ${esc(m.organization)}</span>` : ""}
+              <span>· ${esc(statsParts.join(" · "))}</span>
+            </div>
           </div>
-          <div class="item-actions">
-            <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="${defaultM360Tab}">${canWriteMembers ? "Hồ sơ 360°" : "Quyền Media"}</button>
-            ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>` : ""}
-            <a class="btn btn--outline btn--sm" href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Thẻ ↗</a>
-            ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>` : ""}
-            ${canDeleteMembers ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>` : ""}
+          <div class="mbr-dir-actions">
+            ${
+              canGrantAccess
+                ? `<button class="btn ${m.isNgv ? "btn--outline" : "btn--primary"} btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="ngv">${m.isNgv ? "Phân quyền NGV" : "★ Gán thẻ NGV"}</button>`
+                : ""
+            }
+            <button class="btn btn--ghost btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="journey">Hồ sơ</button>
+            <details class="action-menu">
+              <summary class="btn btn--outline btn--sm action-menu-trigger" aria-label="Thao tác khác cho ${esc(m.name)}">⋯</summary>
+              <div class="action-menu-pop">
+                ${canWriteMembers ? `<button type="button" data-edit-member="${esc(m.id)}">Sửa thông tin</button>` : ""}
+                <a href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Xem Thẻ công khai ↗</a>
+                <button type="button" data-member-360="${esc(m.id)}" data-member-360-tab="security">Phiên &amp; Bảo mật</button>
+                ${canWriteMembers ? `<button type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa tài khoản" : "Mở khóa tài khoản"}</button>` : ""}
+                ${canDeleteMembers ? `<button type="button" class="is-danger" data-delete-member="${esc(m.id)}">Xóa thành viên</button>` : ""}
+              </div>
+            </details>
           </div>
-        </div>`;
+        </article>`;
       })
       .join("")}</div>`;
   }
@@ -2393,43 +2470,192 @@
       return;
     }
 
-    if (tab === "media") {
+    if (tab === "ngv" || tab === "media") {
+      const ngv = data.ngvAccess || {};
       const ma = data.mediaAccess || {};
       const albums = ma.albums || [];
-      box.innerHTML = `<form id="m360-media-form" class="deep-section">
+      const isNgv = Boolean(ngv.isNgv ?? m.isNgv);
+      const deptVal = ngv.ngvDepartment || m.ngvDepartment || "";
+      const roleVal = ngv.roleTitle ?? m.roleTitle ?? "";
+      const mgrRole = ngv.managerRole || "";
+      const canManageMgr = Boolean(ngv.canManageManagerRole);
+      const depts = Array.isArray(ngv.departments) && ngv.departments.length
+        ? ngv.departments
+        : ["Ban Sự Kiện", "Ban Nội Dung", "Ban Hình Ảnh", "Ban Đối Ngoại", "Ban Hậu Cần", "Ban Lễ Tân & Đón Khách", "Ban Điều Hành"];
+      const rolePresets = [
+        "Trưởng ban",
+        "Điều phối viên",
+        "Thành viên Ban",
+        "MC / Dẫn chương trình",
+        "CTV Đón khách",
+        "CTV Hình ảnh",
+      ];
+      const rolesCatalog = Array.isArray(ngv.rolesCatalog) ? ngv.rolesCatalog : [];
+      const crewShifts = Array.isArray(ngv.crewShifts) ? ngv.crewShifts : [];
+      const hasEmail = Boolean(m.email);
+
+      const mgrRadioCards = canManageMgr
+        ? `<div class="ngv-perm-group">
+            <div class="ngv-perm-group-head">
+              <h4>Cấp quyền chuyên môn trên <code>/admin/</code> <span class="ngv-perm-tag">Chỉ Chủ nhiệm</span></h4>
+              <p>Mặc định mọi NGV đều vào được <strong>Không gian NGV cá nhân</strong>. Chỉ nâng cấp thêm vai quản trị Ban bên dưới nếu người này cần quản lý nội dung, sự kiện hoặc ảnh quanh năm.</p>
+            </div>
+            ${!hasEmail ? `<div class="form-alert" style="margin-bottom:8px;">Thành viên này chưa có Email. Hãy bấm <strong>Sửa thông tin</strong> thêm Email trước khi cấp vai quản trị Ban.</div>` : ""}
+            <div class="ngv-role-radio-grid">
+              <label class="ngv-role-radio${!mgrRole ? " is-selected" : ""}">
+                <input type="radio" name="managerRole" value="" ${!mgrRole ? "checked" : ""}>
+                <div>
+                  <strong>Không gian NGV (Mặc định · Khuyến nghị)</strong>
+                  <span>Vào <code>/admin/</code> thấy lời chào, Ban đóng góp, sự kiện tham gia, đồng đội &amp; đầu việc. Ẩn toàn bộ SĐT đăng ký và Cài đặt.</span>
+                </div>
+              </label>
+              ${rolesCatalog
+                .map(
+                  (r) => `<label class="ngv-role-radio${mgrRole === r.code ? " is-selected" : ""}${!hasEmail ? " is-disabled" : ""}">
+                    <input type="radio" name="managerRole" value="${esc(r.code)}" ${mgrRole === r.code ? "checked" : ""} ${!hasEmail ? "disabled" : ""}>
+                    <div>
+                      <strong>${esc(r.label)} <span class="mbr-pill">${esc(r.department)}</span></strong>
+                      <span>${esc(r.summary)}</span>
+                    </div>
+                  </label>`
+                )
+                .join("")}
+            </div>
+          </div>`
+        : "";
+
+      const shiftsHtml = crewShifts.length
+        ? `<div class="deep-card">
+            <h3>Ca trực sự kiện đang giữ (${crewShifts.length})</h3>
+            <div class="ngv-mini-shifts">
+              ${crewShifts
+                .map(
+                  (s) => `<div class="ngv-mini-shift-row">
+                    <div>
+                      ${s.isLead ? '<span class="mbr-pill mbr-pill--ngv">★ Trưởng ban</span> ' : ""}
+                      <strong>${esc(s.roleTitle)}</strong> · ${esc(s.eventTitle)}
+                      ${s.eventDate ? `<span class="cell-sub">(${esc(s.eventDate)}${s.callTime ? ` · ${esc(s.callTime)}` : ""})</span>` : ""}
+                    </div>
+                    <div class="ngv-mini-caps">
+                      ${s.canCheckin ? '<span class="mbr-pill">Check-in</span>' : ""}
+                      ${s.canCompanion ? '<span class="mbr-pill">Đón khách</span>' : ""}
+                      ${s.canOverview ? '<span class="mbr-pill">Điều phối</span>' : ""}
+                      ${s.canMedia ? '<span class="mbr-pill mbr-pill--media">Media 7d</span>' : ""}
+                    </div>
+                  </div>`
+                )
+                .join("")}
+            </div>
+          </div>`
+        : "";
+
+      box.innerHTML = `<form id="m360-ngv-form" class="deep-section">
+        <div class="ngv-perm-hero${isNgv ? " is-active" : ""}" id="m360-ngv-hero">
+          <div class="ngv-perm-hero-main">
+            <div class="ngv-perm-hero-kicker">Thẻ Người Giúp Việc (NGV)</div>
+            <h3>${isNgv ? "Đã kích hoạt Thẻ NGV · Mở cổng /admin/" : "Chưa gắn Thẻ NGV (Thành viên thường)"}</h3>
+            <p>Khi bật Thẻ NGV, thành viên được chào đón tại <strong>Không gian NGV trên <code>/admin/</code></strong> (thấy Ban đóng góp, sự kiện và đầu việc sắp tới), vẫn tuân thủ bảo mật Zero-PII.</p>
+          </div>
+          <label class="ngv-switch" aria-label="Bật hoặc tắt Thẻ Người Giúp Việc (NGV)">
+            <input type="checkbox" id="m360-is-ngv" ${isNgv ? "checked" : ""}>
+            <span class="ngv-switch-track"></span>
+            <span class="ngv-switch-text">${isNgv ? "Đang là NGV" : "Gán thẻ NGV"}</span>
+          </label>
+        </div>
+
+        <div id="m360-ngv-config-body" class="ngv-perm-config" ${isNgv ? "" : "hidden"}>
+          <div class="deep-card">
+            <h3>Ban đóng góp &amp; Vai trò</h3>
+            <div class="ngv-field-stack">
+              <div class="field">
+                <label for="m360-ngv-dept">Chọn Ban đóng góp chính</label>
+                <div class="ngv-chip-row" role="group" aria-label="Chọn nhanh Ban đóng góp">
+                  ${depts
+                    .map(
+                      (dp) =>
+                        `<button type="button" class="ngv-chip${deptVal.toLowerCase() === dp.toLowerCase() ? " is-selected" : ""}" data-ngv-dept-chip="${esc(dp)}">${esc(dp)}</button>`
+                    )
+                    .join("")}
+                </div>
+                <input id="m360-ngv-dept" name="ngvDepartment" type="text" value="${esc(deptVal)}" placeholder="Hoặc gõ tên Ban khác..." maxlength="80">
+              </div>
+
+              <div class="field">
+                <label for="m360-role-title">Vai trò / Vị trí hiển thị</label>
+                <div class="ngv-chip-row" role="group" aria-label="Chọn nhanh vai trò">
+                  ${rolePresets
+                    .map(
+                      (rp) =>
+                        `<button type="button" class="ngv-chip${roleVal.toLowerCase() === rp.toLowerCase() ? " is-selected" : ""}" data-ngv-role-chip="${esc(rp)}">${esc(rp)}</button>`
+                    )
+                    .join("")}
+                </div>
+                <input id="m360-role-title" name="roleTitle" type="text" value="${esc(roleVal)}" placeholder="VD: Trưởng ban Lễ tân, Điều phối viên..." maxlength="120">
+              </div>
+            </div>
+          </div>
+
+          ${mgrRadioCards}
+        </div>
+
         <div class="deep-card">
-          <h3>Quyền Media cấp tài khoản</h3>
-          <div style="display:grid;gap:10px;">
-            <label class="check-chip">
-              <input type="checkbox" id="m360-view-all-media" ${ma.canViewAllMedia ? "checked" : ""}>
-              <span><strong>Xem mọi Album &amp; Ảnh riêng tư:</strong> Thành viên mở được tất cả kho ảnh nội bộ, bao gồm album đặt <em>Riêng tư</em> hoặc <em>Người đã dự</em>.</span>
-            </label>
-            <label class="check-chip">
+          <h3>Quyền mở rộng &amp; Kho Tư Liệu</h3>
+          <div class="ngv-toggle-list">
+            <label class="ngv-toggle-row">
+              <div>
+                <strong>Cổng Kho Ảnh &amp; Video (<code>/media/</code>)</strong>
+                <span>Cho phép vào kho tư liệu nội bộ để tải ảnh, video gốc vào hàng chờ duyệt Safeguarding.</span>
+              </div>
               <input type="checkbox" id="m360-media-portal" ${ma.canAccessMediaPortal ? "checked" : ""}>
-              <span><strong>Nâng quyền NGV (Cổng <code>/media/</code>):</strong> Cho phép thành viên vào kho tư liệu nội bộ <code>/media/</code> (qua mã cổng) để xem, tải bản gốc và đăng ảnh, video không giới hạn (Quản trị chủ động chọn hiển thị công khai).</span>
+            </label>
+            <label class="ngv-toggle-row">
+              <div>
+                <strong>Xem mọi Album nội bộ / riêng tư</strong>
+                <span>Mở toàn bộ kho ảnh nội bộ, gồm các album đặt chế độ Riêng tư hoặc Người đã dự.</span>
+              </div>
+              <input type="checkbox" id="m360-view-all-media" ${ma.canViewAllMedia ? "checked" : ""}>
+            </label>
+            <label class="ngv-toggle-row">
+              <div>
+                <strong>Hiển thị trong Đội ngũ công khai</strong>
+                <span>Xuất hiện cùng vai trò &amp; giới thiệu ngắn trên mục Đội ngũ của website.</span>
+              </div>
+              <input type="checkbox" id="m360-public-team" ${m.isPublicTeam ? "checked" : ""}>
             </label>
           </div>
-        </div>
-        <div class="deep-card">
-          <h3>Cấp quyền theo từng Album cụ thể (${albums.filter((a) => a.granted).length} / ${albums.length})</h3>
+
           ${
             albums.length
-              ? `<div class="grant-grid">${albums
-                  .map(
-                    (a) => `<label class="grant-item">
-                      <input type="checkbox" name="albumIds" value="${esc(a.id)}" ${a.granted ? "checked" : ""}>
-                      <span>
-                        <strong>${esc(a.title)}</strong>
-                        <span class="cell-sub">${esc(a.dateDisplay || a.eventDate || "")} · ${a.photoCount} ảnh · <span class="badge badge--${a.visibility === "public" ? "published" : "pending"}">${esc(VISIBILITY_LABEL[a.visibility] || a.visibility)}</span></span>
-                      </span>
-                    </label>`
-                  )
-                  .join("")}</div>`
-              : `<p class="page-sub">Chưa có album ảnh nào trên hệ thống.</p>`
+              ? `<details class="ngv-albums-fold">
+                  <summary>Cấp quyền theo từng Album cụ thể (${albums.filter((a) => a.granted).length} / ${albums.length} album)</summary>
+                  <div class="grant-grid" style="margin-top:10px;">${albums
+                    .map(
+                      (a) => `<label class="grant-item">
+                        <input type="checkbox" name="albumIds" value="${esc(a.id)}" ${a.granted ? "checked" : ""}>
+                        <span>
+                          <strong>${esc(a.title)}</strong>
+                          <span class="cell-sub">${esc(a.dateDisplay || a.eventDate || "")} · ${a.photoCount} ảnh · <span class="badge badge--${a.visibility === "public" ? "published" : "pending"}">${esc(VISIBILITY_LABEL[a.visibility] || a.visibility)}</span></span>
+                        </span>
+                      </label>`
+                    )
+                    .join("")}</div>
+                </details>`
+              : ""
           }
         </div>
-        <div class="dialog-foot" style="padding:0;border:0;">
-          <button class="btn btn--primary" type="submit">Lưu quyền xem Media</button>
+
+        ${shiftsHtml}
+
+        <div class="ngv-perm-footer">
+          <label class="ngv-send-mail-check">
+            <input type="checkbox" id="m360-send-email" ${hasEmail ? "checked" : "disabled"}>
+            <span>${
+              hasEmail
+                ? `Gửi thư thông báo nâng cấp / phân quyền NGV kèm hướng dẫn vào <code>/admin/</code> tới <strong>${esc(m.email)}</strong>`
+                : "Thành viên chưa có Email — sẽ chỉ lưu quyền trên hệ thống (không gửi thư)."
+            }</span>
+          </label>
+          <button class="btn btn--primary" type="submit">Lưu &amp; Áp dụng phân quyền</button>
         </div>
       </form>`;
       return;
@@ -4291,6 +4517,68 @@
     // Independent modules: Reflections, Members & Feedbacks
     $("#btn-refresh-reflections")?.addEventListener("click", () => loadAdminReflections({ silent: true }));
     $("#btn-refresh-members")?.addEventListener("click", () => loadAdminMembers({ silent: true }));
+    $("#panel-members")?.addEventListener("click", (e) => {
+      const fBtn = e.target.closest("[data-member-filter]");
+      if (!fBtn) return;
+      state.memberFilter = fBtn.getAttribute("data-member-filter") || "all";
+      if (state.memberFilter === "all") {
+        state.memberDeptFilter = "";
+        if ($("#member-dept-filter")) $("#member-dept-filter").value = "";
+      }
+      $$("[data-member-filter]", $("#panel-members")).forEach((b) => {
+        b.classList.toggle("is-active", b.getAttribute("data-member-filter") === state.memberFilter);
+      });
+      renderAdminMembersList();
+    });
+    $("#member-dept-filter")?.addEventListener("change", (e) => {
+      state.memberDeptFilter = e.target.value || "";
+      if (state.memberDeptFilter && state.memberFilter === "standard") {
+        state.memberFilter = "all";
+      }
+      renderAdminMembersList();
+    });
+    $("#member-360-dialog")?.addEventListener("change", (e) => {
+      if (e.target && e.target.id === "m360-is-ngv") {
+        const checked = Boolean(e.target.checked);
+        const cfg = $("#m360-ngv-config-body");
+        const hero = $("#m360-ngv-hero");
+        if (cfg) cfg.hidden = !checked;
+        if (hero) {
+          hero.classList.toggle("is-active", checked);
+          const h3 = hero.querySelector("h3");
+          if (h3) h3.textContent = checked ? "Đã kích hoạt Thẻ NGV · Mở cổng /admin/" : "Chưa gắn Thẻ NGV (Thành viên thường)";
+          const swTxt = hero.querySelector(".ngv-switch-text");
+          if (swTxt) swTxt.textContent = checked ? "Đang là NGV" : "Gán thẻ NGV";
+        }
+      }
+      if (e.target && e.target.name === "managerRole") {
+        $$(".ngv-role-radio", $("#member-360-dialog")).forEach((lbl) => {
+          const inp = lbl.querySelector('input[name="managerRole"]');
+          lbl.classList.toggle("is-selected", Boolean(inp?.checked));
+        });
+      }
+    });
+    $("#member-360-dialog")?.addEventListener("click", (e) => {
+      const deptChip = e.target.closest("[data-ngv-dept-chip]");
+      if (deptChip) {
+        const val = deptChip.getAttribute("data-ngv-dept-chip") || "";
+        const inp = $("#m360-ngv-dept");
+        if (inp) inp.value = val;
+        $$("[data-ngv-dept-chip]", $("#member-360-dialog")).forEach((c) => {
+          c.classList.toggle("is-selected", c === deptChip);
+        });
+        return;
+      }
+      const roleChip = e.target.closest("[data-ngv-role-chip]");
+      if (roleChip) {
+        const val = roleChip.getAttribute("data-ngv-role-chip") || "";
+        const inp = $("#m360-role-title");
+        if (inp) inp.value = val;
+        $$("[data-ngv-role-chip]", $("#member-360-dialog")).forEach((c) => {
+          c.classList.toggle("is-selected", c === roleChip);
+        });
+      }
+    });
     $("#btn-refresh-feedbacks")?.addEventListener("click", () => loadAdminFeedbacks({ silent: true }));
     $("#btn-new-reflection")?.addEventListener("click", () => openReflectionDialog(null));
     $("#btn-new-member")?.addEventListener("click", () => openMemberDialog(null));
@@ -4425,30 +4713,50 @@
         return;
       }
 
-      if (form.id === "m360-media-form") {
+      if (form.id === "m360-ngv-form") {
         e.preventDefault();
         const btn = form.querySelector('button[type="submit"]');
+        const isNgv = Boolean($("#m360-is-ngv")?.checked);
+        const ngvDepartment = ($("#m360-ngv-dept")?.value || "").trim();
+        const roleTitle = ($("#m360-role-title")?.value || "").trim();
+        const isPublicTeam = Boolean($("#m360-public-team")?.checked);
         const canViewAllMedia = Boolean($("#m360-view-all-media")?.checked);
         const canAccessMediaPortal = Boolean($("#m360-media-portal")?.checked);
+        const sendEmail = Boolean($("#m360-send-email")?.checked);
         const albumIds = $$('input[name="albumIds"]:checked', form).map((cb) => cb.value);
+        const checkedMgrRadio = form.querySelector('input[name="managerRole"]:checked');
+        const payload = {
+          action: "set_ngv_access",
+          isNgv,
+          ngvDepartment,
+          roleTitle,
+          isPublicTeam,
+          canViewAllMedia,
+          canAccessMediaPortal,
+          albumIds,
+          sendEmail,
+        };
+        if (checkedMgrRadio) {
+          payload.managerRole = checkedMgrRadio.value || "";
+        }
         if (btn) {
           btn.disabled = true;
-          btn.textContent = "Đang lưu...";
+          btn.textContent = "Đang áp dụng...";
         }
         try {
-          await api(`/api/admin/members/${encodeURIComponent(state.m360.memberId)}/actions`, {
+          const res = await api(`/api/admin/members/${encodeURIComponent(state.m360.memberId)}/actions`, {
             method: "POST",
-            body: { action: "set_album_grants", canViewAllMedia, canAccessMediaPortal, albumIds },
+            body: payload,
           });
-          toast("Đã cập nhật quyền xem Media cho thành viên!", "success");
-          await openMember360(state.m360.memberId, "media", { silent: true });
+          toast(res.message || "Đã cập nhật Thẻ NGV và phân quyền!", "success");
+          await openMember360(state.m360.memberId, "ngv", { silent: true });
           if (state.activeTab === "members") loadAdminMembers({ silent: true });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
           if (btn) {
             btn.disabled = false;
-            btn.textContent = "Lưu quyền xem Media";
+            btn.textContent = "Lưu & Áp dụng phân quyền";
           }
         }
         return;

@@ -179,13 +179,14 @@ export async function onRequestPost({ request, env }) {
   const tasks = tasksRes.results || [];
   const caps = capsRes.results || [];
   const isNgvMedia = perms.canAccessMediaPortal || hasMediaCap || shifts.some((s) => Number(s.can_media || 0) === 1);
-  const hasNgvAccess = isNgvMedia || shifts.length > 0 || tasks.length > 0 || caps.length > 0;
+  const isNgvCard = Boolean(perms.isNgv);
+  const hasNgvAccess = isNgvCard || isNgvMedia || shifts.length > 0 || tasks.length > 0 || caps.length > 0;
 
   if (!hasNgvAccess) {
     return errorResponse(
       403,
       "NGV_NOT_ASSIGNED",
-      "Tài khoản Thành viên này chưa được phân công vào Ban hay sự kiện. Bạn có thể mở Thẻ Thành Viên tại /tham-gia/."
+      "Tài khoản Thành viên này chưa được gắn Thẻ NGV hoặc phân công sự kiện. Bạn có thể mở Thẻ Thành Viên tại /tham-gia/."
     );
   }
 
@@ -199,7 +200,13 @@ export async function onRequestPost({ request, env }) {
   ]);
 
   const stations = Array.from(
-    new Set([...shifts.map((s) => s.role_title).filter(Boolean), ...tasks.map((t) => t.department).filter(Boolean)])
+    new Set(
+      [
+        perms.ngvDepartment,
+        ...shifts.map((s) => s.role_title).filter(Boolean),
+        ...tasks.map((t) => t.department).filter(Boolean),
+      ].filter(Boolean)
+    )
   );
   const ngvUser = {
     id: memberRow.id,
@@ -212,7 +219,10 @@ export async function onRequestPost({ request, env }) {
     canonicalRole: "ngv",
     roleLabel: "Người Giúp Việc (NGV)",
     roleShortLabel: "NGV",
-    department: stations[0] || "Đội ngũ Người Giúp Việc",
+    roleTitle: memberRow.role_title || "",
+    isNgvCard,
+    ngvDepartment: perms.ngvDepartment || "",
+    department: perms.ngvDepartment || stations[0] || "Đội ngũ Người Giúp Việc",
     stations,
     permissions: ["ngv.workspace", ...(isNgvMedia ? ["media.upload"] : [])],
     canAccessManager: false,
