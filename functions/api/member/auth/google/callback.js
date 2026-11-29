@@ -2,6 +2,7 @@ import { ensureChatAndCapabilitySchema } from "../../../../_lib/capabilities.js"
 import { sendMemberWelcomeEmail } from "../../../../_lib/email.js";
 import { ensureEventCrewSchema } from "../../../../_lib/event-crew.js";
 import { constantTimeStringEqual } from "../../../../_lib/gate-token.js";
+import { getMemberPermissions } from "../../../../_lib/media-access.js";
 import { ensureManagerSchema, getRoleMeta, logAudit, normalizeRole } from "../../../../_lib/rbac.js";
 import {
   buildMemberSessionCookie,
@@ -161,7 +162,8 @@ export async function onRequestGet(context) {
           .catch(() => null);
 
         if (crewMember) {
-          const [hasShift, hasCap, hasTask] = await Promise.all([
+          const [perms, hasShift, hasCap, hasTask] = await Promise.all([
+            getMemberPermissions(env.DB, crewMember.id).catch(() => ({ canAccessMediaPortal: false })),
             env.DB.prepare(
               "SELECT id FROM event_crew_assignments WHERE assignee_type = 'member' AND assignee_id = ? LIMIT 1"
             )
@@ -182,7 +184,7 @@ export async function onRequestGet(context) {
               .catch(() => null),
           ]);
 
-          if (hasShift || hasCap || hasTask) {
+          if (perms?.canAccessMediaPortal || hasShift || hasCap || hasTask) {
             const [{ rawToken: memberToken }] = await Promise.all([
               createMemberSession(env.DB, crewMember.id),
               env.DB.prepare("UPDATE members SET last_login_at = ?, updated_at = ? WHERE id = ?")
@@ -196,6 +198,7 @@ export async function onRequestGet(context) {
               "Cache-Control": "no-store",
             });
             headers.append("Set-Cookie", clearOauthStateCookie(url.protocol === "https:"));
+            headers.append("Set-Cookie", buildSessionCookie("", request, true));
             headers.append("Set-Cookie", buildMemberSessionCookie(memberToken, request));
             return new Response(null, { status: 302, headers });
           }

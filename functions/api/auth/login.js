@@ -236,7 +236,7 @@ export async function onRequestPost({ request, env }) {
     }
   );
 
-  return jsonResponse(
+  const ngvRes = jsonResponse(
     {
       ok: true,
       isSoleAdmin: false,
@@ -248,7 +248,9 @@ export async function onRequestPost({ request, env }) {
       user: null,
       ngvUser,
     },
-    200,
-    { "Set-Cookie": buildMemberSessionCookie(memberToken, request) }
+    200
   );
+  ngvRes.headers.append("Set-Cookie", buildSessionCookie("", request, true));
+  ngvRes.headers.append("Set-Cookie", buildMemberSessionCookie(memberToken, request));
+  return ngvRes;
 }
