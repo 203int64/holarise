@@ -113,6 +113,12 @@
       crewListEl.innerHTML = "";
       return;
     }
+    var prevDetails = {};
+    crewListEl.querySelectorAll("details[data-crew-brief-id]").forEach(function (d) {
+      prevDetails[d.getAttribute("data-crew-brief-id")] = Boolean(d.open);
+    });
+    var prevWinY = window.scrollY || 0;
+    var hadExisting = crewListEl.children.length > 0;
     crewSection.hidden = false;
     crewListEl.innerHTML = state.crewShifts
       .map(function (sh) {
@@ -127,9 +133,19 @@
               ? t("Đã có mặt", "Checked in on-site")
               : t("Chưa điểm danh có mặt", "Not arrived yet");
 
+        var briefOpenAttr = Object.prototype.hasOwnProperty.call(prevDetails, sh.id)
+          ? prevDetails[sh.id]
+            ? " open"
+            : ""
+          : " open";
+
         var briefHtml =
           brief.programOutline || brief.speakerNotes || brief.meetingPoint
-            ? '<details class="crew-shift-brief" open>' +
+            ? '<details class="crew-shift-brief" data-crew-brief-id="' +
+              esc(sh.id) +
+              '"' +
+              briefOpenAttr +
+              ">" +
               "<summary>" +
               esc(t("Nội dung & Kịch bản buổi gặp (dành cho MC & toàn đội)", "Session Run-of-Show & Brief")) +
               "</summary>" +
@@ -157,7 +173,9 @@
           ? '<div class="crew-shift-checklist">' +
             '<div class="crew-subhead"><span>' +
             esc(t("Phần việc của bạn", "Your shift checklist")) +
-            "</span><strong>" +
+            '</span><strong data-crew-progress-id="' +
+            esc(sh.id) +
+            '">' +
             Number(sh.checklistDone || 0) +
             "/" +
             Number(sh.checklistTotal || 0) +
@@ -339,6 +357,9 @@
         );
       })
       .join("");
+    if (hadExisting) {
+      window.scrollTo({ top: prevWinY, behavior: "instant" });
+    }
   }
 
   function loadCrewShifts() {
@@ -965,19 +986,24 @@
       .join("");
   }
 
-  function openCheckinPanel(eventId) {
+  function openCheckinPanel(eventId, opts) {
     if (!checkinSection || !eventId) return;
+    var silent = Boolean(opts && opts.silent && state.checkinEventId === eventId && state.checkinAttendees.length > 0);
     state.checkinEventId = eventId;
     checkinSection.hidden = false;
-    checkinListEl.innerHTML = '<p class="member-empty-hint">' + esc(t("Đang tải danh sách điểm danh...", "Loading attendee list...")) + "</p>";
+    if (!silent) {
+      checkinListEl.innerHTML = '<p class="member-empty-hint">' + esc(t("Đang tải danh sách điểm danh...", "Loading attendee list...")) + "</p>";
+    }
     fetch("/api/member/checkin?eventId=" + encodeURIComponent(eventId), { credentials: "same-origin" })
       .then(function (r) {
         return r.json();
       })
       .then(function (data) {
         if (!data || !data.ok) {
-          checkinListEl.innerHTML =
-            '<p class="member-empty-hint">' + esc((data && data.message) || t("Không mở được danh sách.", "Unable to open list.")) + "</p>";
+          if (!silent) {
+            checkinListEl.innerHTML =
+              '<p class="member-empty-hint">' + esc((data && data.message) || t("Không mở được danh sách.", "Unable to open list.")) + "</p>";
+          }
           return;
         }
         state.checkinAttendees = data.attendees || [];
@@ -989,7 +1015,9 @@
           );
         }
         renderCheckinList();
-        checkinSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!silent) {
+          checkinSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       })
       .catch(function () {});
   }
@@ -1082,7 +1110,14 @@
     if (taskBtn) {
       var taskId = taskBtn.getAttribute("data-member-task-id");
       var nextStatus = taskBtn.getAttribute("data-member-task-next");
-      taskBtn.disabled = true;
+      var prevTasks = state.assignedTasks.map(function (tk) {
+        return Object.assign({}, tk);
+      });
+      state.assignedTasks = state.assignedTasks.map(function (tk) {
+        return tk.id === taskId ? Object.assign({}, tk, { status: nextStatus }) : tk;
+      });
+      renderAssignedTasks();
+      updateBadge();
       fetch("/api/member/tasks", {
         method: "PATCH",
         credentials: "same-origin",
@@ -1093,10 +1128,18 @@
           return r.json();
         })
         .then(function (data) {
-          if (data && data.ok) loadAssignedTasks();
+          if (data && data.ok) {
+            loadAssignedTasks();
+          } else {
+            state.assignedTasks = prevTasks;
+            renderAssignedTasks();
+            updateBadge();
+          }
         })
-        .finally(function () {
-          taskBtn.disabled = false;
+        .catch(function () {
+          state.assignedTasks = prevTasks;
+          renderAssignedTasks();
+          updateBadge();
         });
       return;
     }
@@ -1110,7 +1153,14 @@
     var arrivedBtn = e.target.closest("[data-crew-arrived]");
     if (arrivedBtn) {
       var cId = arrivedBtn.getAttribute("data-crew-arrived");
-      arrivedBtn.disabled = true;
+      var prevShifts = state.crewShifts.map(function (sh) {
+        return Object.assign({}, sh);
+      });
+      state.crewShifts = state.crewShifts.map(function (sh) {
+        return sh.id === cId ? Object.assign({}, sh, { status: "checked_in" }) : sh;
+      });
+      renderCrewShifts();
+      updateBadge();
       fetch("/api/member/crew", {
         method: "POST",
         credentials: "same-origin",
@@ -1121,10 +1171,18 @@
           return r.json();
         })
         .then(function (data) {
-          if (data && data.ok) loadCrewShifts();
+          if (data && data.ok) {
+            loadCrewShifts();
+          } else {
+            state.crewShifts = prevShifts;
+            renderCrewShifts();
+            updateBadge();
+          }
         })
-        .finally(function () {
-          arrivedBtn.disabled = false;
+        .catch(function () {
+          state.crewShifts = prevShifts;
+          renderCrewShifts();
+          updateBadge();
         });
       return;
     }
@@ -1169,7 +1227,29 @@
     if (toggleCheckinBtn && state.checkinEventId) {
       var regId = toggleCheckinBtn.getAttribute("data-toggle-checkin");
       var nextChecked = toggleCheckinBtn.getAttribute("data-next-checked") === "1";
-      toggleCheckinBtn.disabled = true;
+      var prevAttendees = state.checkinAttendees.map(function (a) {
+        return Object.assign({}, a);
+      });
+      var applyCheckinUi = function (list) {
+        state.checkinAttendees = list;
+        var attended = state.checkinAttendees.filter(function (a) {
+          return a.checkedIn;
+        }).length;
+        if (checkinStatsEl) {
+          checkinStatsEl.textContent = t(
+            "Đã có mặt " + attended + "/" + state.checkinAttendees.length + " · Chỉ hiện Tên & 4 số cuối (bảo mật NĐ 13).",
+            "Checked in " + attended + "/" + state.checkinAttendees.length + " · Privacy-masked list."
+          );
+        }
+        renderCheckinList();
+      };
+      applyCheckinUi(
+        state.checkinAttendees.map(function (a) {
+          return a.id === regId
+            ? Object.assign({}, a, { checkedIn: nextChecked, status: nextChecked ? "attended" : "contacted" })
+            : a;
+        })
+      );
       fetch("/api/member/checkin", {
         method: "POST",
         credentials: "same-origin",
@@ -1185,23 +1265,17 @@
         })
         .then(function (data) {
           if (data && data.ok) {
-            state.checkinAttendees = state.checkinAttendees.map(function (a) {
-              return a.id === regId ? Object.assign({}, a, { checkedIn: data.checkedIn, status: data.status }) : a;
-            });
-            var attended = state.checkinAttendees.filter(function (a) {
-              return a.checkedIn;
-            }).length;
-            if (checkinStatsEl) {
-              checkinStatsEl.textContent = t(
-                "Đã có mặt " + attended + "/" + state.checkinAttendees.length + " · Chỉ hiện Tên & 4 số cuối (bảo mật NĐ 13).",
-                "Checked in " + attended + "/" + state.checkinAttendees.length + " · Privacy-masked list."
-              );
-            }
-            renderCheckinList();
+            applyCheckinUi(
+              state.checkinAttendees.map(function (a) {
+                return a.id === regId ? Object.assign({}, a, { checkedIn: data.checkedIn, status: data.status }) : a;
+              })
+            );
+          } else {
+            applyCheckinUi(prevAttendees);
           }
         })
-        .finally(function () {
-          toggleCheckinBtn.disabled = false;
+        .catch(function () {
+          applyCheckinUi(prevAttendees);
         });
     }
   });
@@ -1215,7 +1289,31 @@
     var cId = chk.getAttribute("data-crew-toggle-id");
     var itemId = chk.getAttribute("data-crew-item-id");
     var nextDone = Boolean(chk.checked);
-    chk.disabled = true;
+    var shiftObj = state.crewShifts.find(function (sh) {
+      return sh.id === cId;
+    });
+    var itemObj = shiftObj
+      ? (shiftObj.checklist || []).find(function (it) {
+          return it.id === itemId;
+        })
+      : null;
+    var prevDone = itemObj ? Boolean(itemObj.done) : !nextDone;
+
+    var applyToggleUi = function (doneVal) {
+      chk.checked = doneVal;
+      var lbl = chk.closest(".crew-chk-item");
+      if (lbl) lbl.classList.toggle("is-done", doneVal);
+      if (itemObj) itemObj.done = doneVal;
+      if (shiftObj) {
+        shiftObj.checklistDone = (shiftObj.checklist || []).filter(function (it) {
+          return it.done;
+        }).length;
+        var prog = deskPane.querySelector('[data-crew-progress-id="' + cId + '"]');
+        if (prog) prog.textContent = Number(shiftObj.checklistDone || 0) + "/" + Number(shiftObj.checklistTotal || 0);
+      }
+    };
+
+    applyToggleUi(nextDone);
     fetch("/api/member/crew", {
       method: "POST",
       credentials: "same-origin",
@@ -1226,14 +1324,10 @@
         return r.json();
       })
       .then(function (data) {
-        if (data && data.ok) loadCrewShifts();
-        else chk.checked = !nextDone;
+        if (!data || !data.ok) applyToggleUi(prevDone);
       })
       .catch(function () {
-        chk.checked = !nextDone;
-      })
-      .finally(function () {
-        chk.disabled = false;
+        applyToggleUi(prevDone);
       });
   });
 
@@ -1267,7 +1361,7 @@
             if (nameEl) nameEl.value = "";
             if (orgEl) orgEl.value = "";
             if (phoneEl) phoneEl.value = "";
-            openCheckinPanel(state.checkinEventId);
+            openCheckinPanel(state.checkinEventId, { silent: true });
           } else if (qrStatusEl) {
             qrStatusEl.hidden = false;
             qrStatusEl.style.background = "#fef3f2";

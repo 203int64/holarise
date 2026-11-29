@@ -333,6 +333,26 @@
     renderWorkspaceBanner();
   }
 
+  function preserveScrollRender(box, renderFn) {
+    if (!box) {
+      renderFn();
+      return;
+    }
+    const dialog = box.closest("dialog");
+    const scroller = box.closest(".dialog-body, .admin-main") || box;
+    const winY = window.scrollY || 0;
+    const scrollerTop = scroller ? scroller.scrollTop : 0;
+    const dialogTop = dialog ? dialog.scrollTop : 0;
+    renderFn();
+    const apply = () => {
+      if (scroller && scroller.isConnected) scroller.scrollTop = scrollerTop;
+      if (dialog && dialog.open) dialog.scrollTop = dialogTop;
+      else window.scrollTo({ top: winY, behavior: "instant" });
+    };
+    apply();
+    requestAnimationFrame(apply);
+  }
+
   function switchWorkSubtab(val = "tasks", shouldLoad = true) {
     const next = val === "timeline" ? "timeline" : "tasks";
     state.workSubtab = next;
@@ -343,8 +363,8 @@
       panel.hidden = panel.getAttribute("data-work-panel") !== next;
     });
     if (shouldLoad) {
-      if (next === "timeline") loadTimeline();
-      else loadTasks();
+      if (next === "timeline") loadTimeline({ silent: Boolean(state.timeline) });
+      else loadTasks({ silent: state.tasks.length > 0 });
     }
   }
 
@@ -398,16 +418,21 @@
   /* =========================================================================
      PANEL: UNIFIED TIMELINE
      ========================================================================= */
-  async function loadTimeline() {
+  async function loadTimeline({ silent = false } = {}) {
     const box = $("#timeline-container");
     if (!box) return;
-    box.innerHTML = '<div class="skeleton-card"><div class="sk sk-title"></div><div class="sk sk-line"></div></div>';
+    const isSilent = Boolean(silent && state.timeline && box.children.length);
+    if (!isSilent) {
+      box.innerHTML = '<div class="skeleton-card"><div class="sk sk-title"></div><div class="sk sk-line"></div></div>';
+    }
     try {
       const data = await api("/api/admin/timeline");
       state.timeline = data;
-      renderTimeline(data);
+      if (isSilent) preserveScrollRender(box, () => renderTimeline(data));
+      else renderTimeline(data);
     } catch (err) {
-      box.innerHTML = `<div class="form-alert">${esc(err.message)}</div>`;
+      if (!isSilent) box.innerHTML = `<div class="form-alert">${esc(err.message)}</div>`;
+      else toast(err.message, "error");
     }
   }
 
@@ -574,10 +599,25 @@
   /* =========================================================================
      PANEL: TASKS & ASSIGNMENTS
      ========================================================================= */
-  async function loadTasks() {
+  function syncTaskBadge() {
+    const openCount =
+      Number(state.taskCounts.todo || 0) +
+      Number(state.taskCounts.in_progress || 0) +
+      Number(state.taskCounts.review || 0);
+    const badge = $("#badge-open-tasks");
+    if (badge) {
+      badge.hidden = openCount <= 0;
+      badge.textContent = String(openCount);
+    }
+  }
+
+  async function loadTasks({ silent = false } = {}) {
     const box = $("#tasks-container");
     if (!box) return;
-    box.innerHTML = '<div class="skeleton-card"><div class="sk sk-title"></div><div class="sk sk-line"></div></div>';
+    const isSilent = Boolean(silent && box.children.length && !box.querySelector(".skeleton-card"));
+    if (!isSilent) {
+      box.innerHTML = '<div class="skeleton-card"><div class="sk sk-title"></div><div class="sk sk-line"></div></div>';
+    }
     try {
       const qs = new URLSearchParams();
       if (state.taskFilter.department) qs.set("department", state.taskFilter.department);
@@ -592,17 +632,14 @@
       state.events = data.events || state.events;
       if (Array.isArray(data.departments)) state.departments = data.departments;
 
-      const openCount = Number(state.taskCounts.todo || 0) + Number(state.taskCounts.in_progress || 0) + Number(state.taskCounts.review || 0);
-      const badge = $("#badge-open-tasks");
-      if (badge) {
-        badge.hidden = openCount <= 0;
-        badge.textContent = String(openCount);
-      }
+      syncTaskBadge();
 
       populateTaskFilters();
-      renderTasks();
+      if (isSilent) preserveScrollRender(box, renderTasks);
+      else renderTasks();
     } catch (err) {
-      box.innerHTML = `<div class="form-alert">${esc(err.message)}</div>`;
+      if (!isSilent) box.innerHTML = `<div class="form-alert">${esc(err.message)}</div>`;
+      else toast(err.message, "error");
     }
   }
 
@@ -741,14 +778,16 @@
   /* =========================================================================
      PANEL: TEAM, ROLES MATRIX & AUDIT LOG
      ========================================================================= */
-  async function loadTeamAndAudit() {
+  async function loadTeamAndAudit({ silent = false } = {}) {
     renderRolesMatrix();
     if (!isEffectiveSuperAdmin()) return;
 
     const usersBox = $("#team-users-container");
     const auditBox = $("#audit-logs-container");
-    if (usersBox) usersBox.innerHTML = '<div class="skeleton-card"><div class="sk sk-line"></div></div>';
-    if (auditBox) auditBox.innerHTML = '<div class="skeleton-card"><div class="sk sk-line"></div></div>';
+    const usersSilent = Boolean(silent && state.users.length > 0 && usersBox && usersBox.children.length);
+    const auditSilent = Boolean(silent && state.auditLogs.length > 0 && auditBox && auditBox.children.length);
+    if (usersBox && !usersSilent) usersBox.innerHTML = '<div class="skeleton-card"><div class="sk sk-line"></div></div>';
+    if (auditBox && !auditSilent) auditBox.innerHTML = '<div class="skeleton-card"><div class="sk sk-line"></div></div>';
 
     const [uRes, iRes, aRes] = await Promise.allSettled([
       api("/api/admin/users"),
@@ -762,14 +801,16 @@
         state.rolesCatalog = uRes.value.rolesCatalog;
         renderRolesMatrix();
       }
-      renderTeamUsers();
+      if (usersSilent) preserveScrollRender(usersBox, renderTeamUsers);
+      else renderTeamUsers();
     }
     if (iRes.status === "fulfilled") {
       renderTeamInvites(iRes.value.items || []);
     }
     if (aRes.status === "fulfilled") {
       state.auditLogs = aRes.value.items || [];
-      renderAuditLogs();
+      if (auditSilent) preserveScrollRender(auditBox, renderAuditLogs);
+      else renderAuditLogs();
     }
   }
 
@@ -815,43 +856,51 @@
     await loadEventResources(eventId);
   }
 
-  async function loadEventResources(eventId) {
+  async function loadEventResources(eventId, { silent = false } = {}) {
     const box = $("#resource-list-container");
     if (!box) return;
-    box.innerHTML = '<div class="skeleton-card"><div class="sk sk-line"></div></div>';
+    const isSilent = Boolean(silent && box.children.length && !box.querySelector(".skeleton-card"));
+    if (!isSilent) {
+      box.innerHTML = '<div class="skeleton-card"><div class="sk sk-line"></div></div>';
+    }
     try {
       const data = await api(`/api/admin/events/${encodeURIComponent(eventId)}/resources`);
       const items = data.items || [];
       activeTransparencyMd = data.transparencySummary || "";
-      if (!items.length) {
-        box.innerHTML = '<p class="field-hint" style="margin:0;">Chưa ghi nhận nguồn lực/hiện vật nào cho sự kiện này.</p>';
-        return;
-      }
-      const nextSt = { pledged: "received", received: "delivered", delivered: "pledged" };
-      const nextLbl = { pledged: "Đã tiếp nhận", received: "Đã bàn giao", delivered: "Đã cam kết" };
-      const canWrite = hasPerm("events.write");
-      box.innerHTML = `<div style="display:grid;gap:8px;">${items
-        .map(
-          (it) => `<div class="user-row">
-            <div>
-              <span class="mgr-chip">${esc(it.kindLabel)}</span>
-              <span class="badge badge--${it.status === "delivered" ? "published" : it.status === "received" ? "contacted" : "new"}">${esc(it.statusLabel)}</span>
-              <strong style="display:block;margin-top:4px;">${esc(it.title)}${it.quantity ? ` (${esc(it.quantity)})` : ""}</strong>
-              <span class="cell-sub">${it.donorName ? `Đồng hành: ${esc(it.donorName)} · ` : ""}Ghi nhận bởi ${esc(it.recordedBy || "BTC")}</span>
-            </div>
-            ${
-              canWrite
-                ? `<div class="item-actions">
-                    <button type="button" class="btn btn--outline btn--sm" data-res-status="${esc(it.id)}" data-res-next="${esc(nextSt[it.status] || "delivered")}">→ ${esc(nextLbl[it.status] || "Đã bàn giao")}</button>
-                    <button type="button" class="btn btn--danger-ghost btn--sm" data-res-delete="${esc(it.id)}">Xóa</button>
-                  </div>`
-                : ""
-            }
-          </div>`
-        )
-        .join("")}</div>`;
+      const renderRes = () => {
+        if (!items.length) {
+          box.innerHTML = '<p class="field-hint" style="margin:0;">Chưa ghi nhận nguồn lực/hiện vật nào cho sự kiện này.</p>';
+          return;
+        }
+        const nextSt = { pledged: "received", received: "delivered", delivered: "pledged" };
+        const nextLbl = { pledged: "Đã tiếp nhận", received: "Đã bàn giao", delivered: "Đã cam kết" };
+        const canWrite = hasPerm("events.write");
+        box.innerHTML = `<div style="display:grid;gap:8px;">${items
+          .map(
+            (it) => `<div class="user-row">
+              <div>
+                <span class="mgr-chip">${esc(it.kindLabel)}</span>
+                <span class="badge badge--${it.status === "delivered" ? "published" : it.status === "received" ? "contacted" : "new"}">${esc(it.statusLabel)}</span>
+                <strong style="display:block;margin-top:4px;">${esc(it.title)}${it.quantity ? ` (${esc(it.quantity)})` : ""}</strong>
+                <span class="cell-sub">${it.donorName ? `Đồng hành: ${esc(it.donorName)} · ` : ""}Ghi nhận bởi ${esc(it.recordedBy || "BTC")}</span>
+              </div>
+              ${
+                canWrite
+                  ? `<div class="item-actions">
+                      <button type="button" class="btn btn--outline btn--sm" data-res-status="${esc(it.id)}" data-res-next="${esc(nextSt[it.status] || "delivered")}">→ ${esc(nextLbl[it.status] || "Đã bàn giao")}</button>
+                      <button type="button" class="btn btn--danger-ghost btn--sm" data-res-delete="${esc(it.id)}">Xóa</button>
+                    </div>`
+                  : ""
+              }
+            </div>`
+          )
+          .join("")}</div>`;
+      };
+      if (isSilent) preserveScrollRender(box, renderRes);
+      else renderRes();
     } catch (err) {
-      box.innerHTML = `<div class="form-alert">${esc(err.message)}</div>`;
+      if (!isSilent) box.innerHTML = `<div class="form-alert">${esc(err.message)}</div>`;
+      else toast(err.message, "error");
     }
   }
 
@@ -1052,7 +1101,7 @@
           res.emailStatus === "sent" ? "Đã gửi email mời tự động ✓" : "Copy link gửi Zalo trực tiếp";
         $("#invite-result-box").hidden = false;
         toast("Đã tạo link mời 48h!", "success");
-        loadTeamAndAudit();
+        loadTeamAndAudit({ silent: true });
       } catch (err) {
         alertEl.textContent = err.message;
         alertEl.hidden = false;
@@ -1096,7 +1145,7 @@
         });
         $("#edit-staff-dialog")?.close();
         toast("Đã cập nhật Ban & Vai trò.", "success");
-        loadTeamAndAudit();
+        loadTeamAndAudit({ silent: true });
       } catch (err) {
         if (alertEl) {
           alertEl.textContent = err.message;
@@ -1145,7 +1194,7 @@
         $("#res-qty").value = "";
         $("#res-donor").value = "";
         toast("Đã ghi nhận nguồn lực minh bạch.", "success");
-        loadEventResources(evId);
+        loadEventResources(evId, { silent: true });
       } catch (err) {
         alertEl.textContent = err.message;
         alertEl.hidden = false;
@@ -1176,19 +1225,19 @@
 
     $("#task-filter-dept")?.addEventListener("change", (e) => {
       state.taskFilter.department = e.target.value;
-      loadTasks();
+      loadTasks({ silent: true });
     });
     $("#task-filter-event")?.addEventListener("change", (e) => {
       state.taskFilter.eventId = e.target.value;
-      loadTasks();
+      loadTasks({ silent: true });
     });
     $("#task-filter-status")?.addEventListener("change", (e) => {
       state.taskFilter.status = e.target.value;
-      loadTasks();
+      loadTasks({ silent: true });
     });
     $("#audit-filter-action")?.addEventListener("change", (e) => {
       state.auditFilter = e.target.value;
-      loadTeamAndAudit();
+      loadTeamAndAudit({ silent: true });
     });
 
     $("#task-form")?.addEventListener("submit", async (e) => {
@@ -1222,7 +1271,7 @@
           toast("Đã giao nhiệm vụ mới.", "success");
         }
         $("#task-dialog").close();
-        loadTasks();
+        loadTasks({ silent: true });
       } catch (err) {
         alertEl.textContent = err.message;
         alertEl.hidden = false;
@@ -1251,7 +1300,7 @@
         try {
           await api(`/api/admin/invites/${encodeURIComponent(invId)}`, { method: "DELETE" });
           toast("Đã thu hồi link mời.", "success");
-          loadTeamAndAudit();
+          loadTeamAndAudit({ silent: true });
         } catch (err) {
           toast(err.message, "error");
         }
@@ -1260,28 +1309,32 @@
 
       const resSt = e.target.closest("[data-res-status]");
       if (resSt && activeResourceEventId) {
+        resSt.disabled = true;
         try {
           await api(`/api/admin/events/${encodeURIComponent(activeResourceEventId)}/resources`, {
             method: "PATCH",
             body: { resourceId: resSt.getAttribute("data-res-status"), status: resSt.getAttribute("data-res-next") },
           });
-          loadEventResources(activeResourceEventId);
+          loadEventResources(activeResourceEventId, { silent: true });
         } catch (err) {
           toast(err.message, "error");
+          resSt.disabled = false;
         }
         return;
       }
 
       const resDel = e.target.closest("[data-res-delete]");
       if (resDel && activeResourceEventId) {
+        resDel.disabled = true;
         try {
           await api(
             `/api/admin/events/${encodeURIComponent(activeResourceEventId)}/resources?resourceId=${encodeURIComponent(resDel.getAttribute("data-res-delete"))}`,
             { method: "DELETE" }
           );
-          loadEventResources(activeResourceEventId);
+          loadEventResources(activeResourceEventId, { silent: true });
         } catch (err) {
           toast(err.message, "error");
+          resDel.disabled = false;
         }
         return;
       }
@@ -1294,7 +1347,7 @@
         try {
           const res = await api("/api/admin/tasks/playbook", { method: "POST", body: { eventId } });
           toast(`Đã tạo ${res.createdCount} nhiệm vụ mẫu (bỏ qua ${res.skippedCount} việc đã có).`, "success");
-          loadTimeline();
+          loadTimeline({ silent: true });
         } catch (err) {
           toast(err.message, "error");
         } finally {
@@ -1315,7 +1368,7 @@
       const mineBtn = e.target.closest("[data-mgr-mine-toggle]");
       if (mineBtn) {
         state.taskFilter.mine = !state.taskFilter.mine;
-        loadTasks();
+        loadTasks({ silent: true });
         return;
       }
 
@@ -1323,14 +1376,35 @@
       if (stBtn) {
         const id = stBtn.getAttribute("data-mgr-task-status");
         const status = stBtn.getAttribute("data-next-status");
-        stBtn.disabled = true;
+        const task = state.tasks.find((t) => t.id === id);
+        const prevStatus = task ? task.status : null;
+        const prevTasks = [...state.tasks];
+        const prevCounts = { ...state.taskCounts };
+        if (task && prevStatus !== status) {
+          task.status = status;
+          if (prevStatus && typeof state.taskCounts[prevStatus] === "number") {
+            state.taskCounts[prevStatus] = Math.max(0, state.taskCounts[prevStatus] - 1);
+          }
+          if (typeof state.taskCounts[status] === "number") {
+            state.taskCounts[status] += 1;
+          }
+          if (state.taskFilter.status && state.taskFilter.status !== status) {
+            state.tasks = state.tasks.filter((t) => t.id !== id);
+          }
+          syncTaskBadge();
+          preserveScrollRender($("#tasks-container"), renderTasks);
+        }
         try {
           await api(`/api/admin/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: { status } });
           toast(`Đã chuyển sang "${STATUS_LABEL[status] || status}".`, "success");
-          loadTasks();
+          loadTasks({ silent: true });
         } catch (err) {
+          if (task && prevStatus !== null) task.status = prevStatus;
+          state.tasks = prevTasks;
+          state.taskCounts = prevCounts;
+          syncTaskBadge();
+          preserveScrollRender($("#tasks-container"), renderTasks);
           toast(err.message, "error");
-          stBtn.disabled = false;
         }
         return;
       }
@@ -1347,11 +1421,27 @@
       if (delBtn) {
         const id = delBtn.getAttribute("data-mgr-task-delete");
         if (!window.confirm("Xóa nhiệm vụ này?")) return;
+        const prevTasks = [...state.tasks];
+        const prevCounts = { ...state.taskCounts };
+        const target = state.tasks.find((t) => t.id === id);
+        state.tasks = state.tasks.filter((t) => t.id !== id);
+        if (target && typeof state.taskCounts[target.status] === "number") {
+          state.taskCounts[target.status] = Math.max(0, state.taskCounts[target.status] - 1);
+        }
+        if (typeof state.taskCounts.all === "number") {
+          state.taskCounts.all = Math.max(0, state.taskCounts.all - 1);
+        }
+        syncTaskBadge();
+        preserveScrollRender($("#tasks-container"), renderTasks);
         try {
           await api(`/api/admin/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
           toast("Đã xóa nhiệm vụ.", "success");
-          loadTasks();
+          loadTasks({ silent: true });
         } catch (err) {
+          state.tasks = prevTasks;
+          state.taskCounts = prevCounts;
+          syncTaskBadge();
+          preserveScrollRender($("#tasks-container"), renderTasks);
           toast(err.message, "error");
         }
         return;

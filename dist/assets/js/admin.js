@@ -38,8 +38,8 @@
     users: [],
     visuals: {},
     slugTouched: false,
-    m360: { memberId: "", tab: "journey", data: null },
-    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null },
+    m360: { memberId: "", tab: "journey", data: null, seq: 0 },
+    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null, seq: 0, crewSeq: 0 },
   };
 
   const TAB_TITLES = {
@@ -829,6 +829,56 @@
       .join("")}</div>`;
   }
 
+  function captureContainerUi(container) {
+    if (!container) return null;
+    const dialog = container.closest("dialog");
+    const scroller = container.closest(".dialog-body, .admin-main") || container;
+    const detailsState = {};
+    $$("details", container).forEach((d, idx) => {
+      const key = d.dataset.detailsKey || d.id || `idx:${idx}`;
+      detailsState[key] = Boolean(d.open);
+    });
+    return {
+      winY: window.scrollY || 0,
+      scroller,
+      scrollerTop: scroller ? scroller.scrollTop : 0,
+      dialogTop: dialog ? dialog.scrollTop : 0,
+      detailsState,
+    };
+  }
+
+  function restoreContainerUi(container, snap, { keepDetails = true } = {}) {
+    if (!container || !snap) return;
+    if (keepDetails && snap.detailsState) {
+      $$("details", container).forEach((d, idx) => {
+        if (d.dataset.forceOpen === "1") return;
+        const key = d.dataset.detailsKey || d.id || `idx:${idx}`;
+        if (Object.prototype.hasOwnProperty.call(snap.detailsState, key)) {
+          d.open = snap.detailsState[key];
+        }
+      });
+    }
+    const applyScroll = () => {
+      if (snap.scroller && snap.scroller.isConnected) {
+        snap.scroller.scrollTop = snap.scrollerTop;
+      }
+      const dialog = container.closest("dialog");
+      if (dialog && dialog.open) {
+        dialog.scrollTop = snap.dialogTop;
+      } else {
+        window.scrollTo({ top: snap.winY, behavior: "instant" });
+      }
+    };
+    applyScroll();
+    requestAnimationFrame(applyScroll);
+  }
+
+  function renderPreservingUi(container, renderFn, opts = {}) {
+    const snap = captureContainerUi(container);
+    renderFn();
+    restoreContainerUi(container, snap, opts);
+  }
+
   function renderErrorState(container, msg, retryAction) {
     if (!container) return;
     container.innerHTML = `<div class="state-box">
@@ -1123,19 +1173,19 @@
     }
     if (updateUrl) syncUrlParams();
 
-    if (tab === "overview") loadOverview();
+    if (tab === "overview") loadOverview({ silent: Boolean(state.overview) });
     else if (tab === "tasks") {
       const isTimelineView = document.getElementById("subtab-work-timeline")?.getAttribute("aria-selected") === "true";
-      if (isTimelineView) window.__holariseManager?.loadTimeline();
-      else window.__holariseManager?.loadTasks();
+      if (isTimelineView) window.__holariseManager?.loadTimeline({ silent: true });
+      else window.__holariseManager?.loadTasks({ silent: true });
     }
-    else if (tab === "registrations") loadRegistrations(false);
-    else if (tab === "events") loadEvents();
-    else if (tab === "posts") loadPosts();
+    else if (tab === "registrations") loadRegistrations(false, { silent: state.registrations.length > 0 });
+    else if (tab === "events") loadEvents({ silent: state.events.length > 0 });
+    else if (tab === "posts") loadPosts({ silent: state.posts.length > 0 });
     else if (tab === "inbox") window.__holariseAdminDesk?.open();
-    else if (tab === "reflections") loadAdminReflections();
-    else if (tab === "members") loadAdminMembers();
-    else if (tab === "feedbacks") loadAdminFeedbacks();
+    else if (tab === "reflections") loadAdminReflections({ silent: state.reflections.length > 0 });
+    else if (tab === "members") loadAdminMembers({ silent: state.members.length > 0 });
+    else if (tab === "feedbacks") loadAdminFeedbacks({ silent: state.feedbacks.length > 0 });
     else if (tab === "analytics") window.__holariseAnalytics?.open();
     else if (tab === "settings") loadSettings();
     if (tab !== "inbox") window.__holariseAdminDesk?.pause();
@@ -1158,9 +1208,10 @@
   /* =========================================================================
      TAB 0: OVERVIEW DASHBOARD
      ========================================================================= */
-  async function loadOverview() {
+  async function loadOverview({ silent = false } = {}) {
     const box = $("#overview-container");
-    renderSkeleton(box, 3);
+    const isSilent = Boolean(silent && state.overview && box && box.children.length);
+    if (!isSilent) renderSkeleton(box, 3);
     try {
       const data = await api("/api/admin/overview");
       state.overview = data;
@@ -1302,21 +1353,26 @@
             </div>
           </section>`;
 
-      box.innerHTML = `
-        <div class="overview-kpis">${kpiCards.slice(0, 4).join("")}</div>
-        <div class="overview-grid">
-          <section class="panel-box">
-            <div class="panel-box-head panel-box-head--row">
-              <h2>Sự kiện sắp tới</h2>
-              ${can("events.read") ? '<button class="btn btn--ghost btn--sm" type="button" data-go-tab="events">Tất cả →</button>' : ""}
-            </div>
-            ${upcomingHtml}
-          </section>
-          ${rightPanelHtml}
-        </div>
-      `;
+      const renderOv = () => {
+        box.innerHTML = `
+          <div class="overview-kpis">${kpiCards.slice(0, 4).join("")}</div>
+          <div class="overview-grid">
+            <section class="panel-box">
+              <div class="panel-box-head panel-box-head--row">
+                <h2>Sự kiện sắp tới</h2>
+                ${can("events.read") ? '<button class="btn btn--ghost btn--sm" type="button" data-go-tab="events">Tất cả →</button>' : ""}
+              </div>
+              ${upcomingHtml}
+            </section>
+            ${rightPanelHtml}
+          </div>
+        `;
+      };
+      if (isSilent) renderPreservingUi(box, renderOv);
+      else renderOv();
     } catch (err) {
-      renderErrorState(box, err.message, "overview");
+      if (!isSilent) renderErrorState(box, err.message, "overview");
+      else toast(err.message, "error");
     }
   }
 
@@ -1411,11 +1467,13 @@
     }
   }
 
-  async function loadRegistrations(append = false) {
+  async function loadRegistrations(append = false, { silent = false, preserveLoadedCount = false } = {}) {
     const box = $("#regs-container");
+    const keepCount = !append && preserveLoadedCount ? Math.max(50, state.registrations.length) : 50;
+    const isSilent = Boolean(!append && silent && state.registrations.length > 0 && box && box.children.length);
     if (!append) {
       state.regOffset = 0;
-      renderSkeleton(box, 3);
+      if (!isSilent) renderSkeleton(box, 3);
     }
     try {
       const qs = new URLSearchParams();
@@ -1423,7 +1481,7 @@
       if (state.regFilter.activity) qs.set("activity", state.regFilter.activity);
       if (state.regFilter.source) qs.set("source", state.regFilter.source);
       if (state.regFilter.q) qs.set("q", state.regFilter.q);
-      qs.set("limit", "50");
+      qs.set("limit", String(keepCount));
       qs.set("offset", String(state.regOffset));
 
       const data = await api(`/api/admin/registrations?${qs.toString()}`);
@@ -1446,9 +1504,10 @@
             .join("");
       }
 
-      renderRegistrationsTable();
+      if (isSilent) renderPreservingUi(box, renderRegistrationsTable);
+      else renderRegistrationsTable();
     } catch (err) {
-      if (!append) renderErrorState(box, err.message, "registrations");
+      if (!append && !isSilent) renderErrorState(box, err.message, "registrations");
       else toast(err.message, "error");
     }
   }
@@ -1560,15 +1619,18 @@
       .join("")}</div>`;
   }
 
-  async function loadEvents() {
+  async function loadEvents({ silent = false } = {}) {
     const box = $("#events-container");
-    renderSkeleton(box, 3);
+    const isSilent = Boolean(silent && state.events.length > 0 && box && box.children.length);
+    if (!isSilent) renderSkeleton(box, 3);
     try {
       const data = await api("/api/admin/events?limit=150");
       state.events = data.items || [];
-      renderEventsList();
+      if (isSilent) renderPreservingUi(box, renderEventsList);
+      else renderEventsList();
     } catch (err) {
-      renderErrorState(box, err.message, "events");
+      if (!isSilent) renderErrorState(box, err.message, "events");
+      else toast(err.message, "error");
     }
   }
 
@@ -1771,15 +1833,18 @@
       .join("")}</div>`;
   }
 
-  async function loadPosts() {
+  async function loadPosts({ silent = false } = {}) {
     const box = $("#posts-container");
-    renderSkeleton(box, 3);
+    const isSilent = Boolean(silent && state.posts.length > 0 && box && box.children.length);
+    if (!isSilent) renderSkeleton(box, 3);
     try {
       const data = await api("/api/admin/posts?limit=150");
       state.posts = data.items || [];
-      renderPostsList();
+      if (isSilent) renderPreservingUi(box, renderPostsList);
+      else renderPostsList();
     } catch (err) {
-      renderErrorState(box, err.message, "posts");
+      if (!isSilent) renderErrorState(box, err.message, "posts");
+      else toast(err.message, "error");
     }
   }
 
@@ -1835,10 +1900,73 @@
   /* =========================================================================
      TABS 4A / 4B / 4C: REFLECTIONS, MEMBERS & FEEDBACKS (INDEPENDENT MODULES)
      ========================================================================= */
-  async function loadAdminReflections() {
+  function renderAdminReflectionsList() {
     const box = $("#reflections-admin-container");
     if (!box) return;
-    renderSkeleton(box, 2);
+    if (!state.reflections.length) {
+      renderEmptyState(
+        box,
+        "Chưa có lưu bút nào trong mục này",
+        "Khi thành viên gửi cảm nhận hoặc bạn nhập mới, nội dung sẽ hiển thị tại đây để duyệt và ghim Trang chủ.",
+        "+ Nhập cảm nhận",
+        "new-reflection"
+      );
+      return;
+    }
+
+    box.innerHTML = `<div class="item-list">${state.reflections
+      .map((rf) => {
+        const photos =
+          Array.isArray(rf.photoUrls) && rf.photoUrls.length
+            ? rf.photoUrls
+            : rf.photoUrl
+              ? [rf.photoUrl]
+              : [];
+        const thumbsHtml = photos.length
+          ? `<div class="admin-ref-thumbs">${photos
+              .map((u, idx) => {
+                const isVid = /[?&]kind=video\b|\.(mp4|mov|webm)(?:[?#]|$)/i.test(String(u || ""));
+                return isVid
+                  ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem video ${idx + 1}"><video class="item-thumb" src="${esc(u)}" muted playsinline preload="metadata"></video></a>`
+                  : `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem ảnh ${idx + 1}"><img class="item-thumb" src="${esc(u)}" alt="Ảnh ${idx + 1} lưu bút của ${esc(rf.authorName)}" loading="lazy"></a>`;
+              })
+              .join("")}</div>`
+          : "";
+        const codePart = rf.authorMemberCode ? ` (${esc(rf.authorMemberCode)})` : "";
+        const isCommunity = rf.kind === "community";
+        return `<article class="item-row">
+          ${thumbsHtml}
+          <div class="item-body">
+            <div class="item-meta">
+              <span class="badge badge--${rf.status === "approved" ? "published" : rf.status === "rejected" ? "cancelled" : "pending"}">${
+                rf.status === "approved" ? "Đã duyệt" : rf.status === "rejected" ? "Đã ẩn" : "Chờ duyệt"
+              }</span>
+              ${isCommunity && rf.isFeaturedHome ? `<span class="badge badge--attended">Ghim Trang chủ</span>` : ""}
+              <span>${esc(rf.authorName)}${codePart}</span>
+              <span>· ${esc(rf.participantRole)}</span>
+              ${rf.authorOrg ? `<span>· ${esc(rf.authorOrg)}</span>` : ""}
+              ${rf.activitySlug ? `<span>· Bài: <code>${esc(rf.activitySlug)}</code></span>` : ""}
+            </div>
+            ${rf.pullQuote ? `<h3>“${esc(rf.pullQuote)}”</h3>` : ""}
+            <p class="item-excerpt">${esc(rf.content)}</p>
+          </div>
+          <div class="item-actions">
+            ${rf.status !== "approved" ? `<button class="btn btn--primary btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="approved">Duyệt</button>` : ""}
+            ${rf.status !== "rejected" ? `<button class="btn btn--outline btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="rejected">Ẩn</button>` : ""}
+            ${isCommunity ? `<button class="btn btn--ghost btn--sm" type="button" data-pin-ref="${esc(rf.id)}" data-pinned="${rf.isFeaturedHome ? "1" : "0"}">${rf.isFeaturedHome ? "Bỏ ghim" : "Ghim"}</button>` : ""}
+            <button class="btn btn--outline btn--sm" type="button" data-edit-ref="${esc(rf.id)}">Sửa</button>
+            <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-ref="${esc(rf.id)}">Xóa</button>
+          </div>
+        </article>`;
+      })
+      .join("")}</div>`;
+  }
+
+  async function loadAdminReflections({ silent = false } = {}) {
+    const box = $("#reflections-admin-container");
+    if (!box) return;
+    const isSilent = Boolean(silent && box.children.length);
+    if (!isSilent) renderSkeleton(box, 2);
     try {
       const qs = new URLSearchParams();
       if (state.refStatus) qs.set("status", state.refStatus);
@@ -1848,66 +1976,11 @@
         state.pendingRefsCount = Number(data.counts.pending || 0);
         syncCommunityBadges();
       }
-
-      if (!state.reflections.length) {
-        renderEmptyState(
-          box,
-          "Chưa có lưu bút nào trong mục này",
-          "Khi thành viên gửi cảm nhận hoặc bạn nhập mới, nội dung sẽ hiển thị tại đây để duyệt và ghim Trang chủ.",
-          "+ Nhập cảm nhận",
-          "new-reflection"
-        );
-        return;
-      }
-
-      box.innerHTML = `<div class="item-list">${state.reflections
-        .map((rf) => {
-          const photos =
-            Array.isArray(rf.photoUrls) && rf.photoUrls.length
-              ? rf.photoUrls
-              : rf.photoUrl
-                ? [rf.photoUrl]
-                : [];
-          const thumbsHtml = photos.length
-            ? `<div class="admin-ref-thumbs">${photos
-                .map((u, idx) => {
-                  const isVid = /[?&]kind=video\b|\.(mp4|mov|webm)(?:[?#]|$)/i.test(String(u || ""));
-                  return isVid
-                    ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem video ${idx + 1}"><video class="item-thumb" src="${esc(u)}" muted playsinline preload="metadata"></video></a>`
-                    : `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem ảnh ${idx + 1}"><img class="item-thumb" src="${esc(u)}" alt="Ảnh ${idx + 1} lưu bút của ${esc(rf.authorName)}" loading="lazy"></a>`;
-                })
-                .join("")}</div>`
-            : "";
-          const codePart = rf.authorMemberCode ? ` (${esc(rf.authorMemberCode)})` : "";
-          const isCommunity = rf.kind === "community";
-          return `<article class="item-row">
-            ${thumbsHtml}
-            <div class="item-body">
-              <div class="item-meta">
-                <span class="badge badge--${rf.status === "approved" ? "published" : rf.status === "rejected" ? "cancelled" : "pending"}">${
-                  rf.status === "approved" ? "Đã duyệt" : rf.status === "rejected" ? "Đã ẩn" : "Chờ duyệt"
-                }</span>
-                ${isCommunity && rf.isFeaturedHome ? `<span class="badge badge--attended">Ghim Trang chủ</span>` : ""}
-                <span>${esc(rf.authorName)}${codePart}</span>
-                <span>· ${esc(rf.participantRole)}</span>
-                ${rf.authorOrg ? `<span>· ${esc(rf.authorOrg)}</span>` : ""}
-                ${rf.activitySlug ? `<span>· Bài: <code>${esc(rf.activitySlug)}</code></span>` : ""}
-              </div>
-              ${rf.pullQuote ? `<h3>“${esc(rf.pullQuote)}”</h3>` : ""}
-              <p class="item-excerpt">${esc(rf.content)}</p>
-            </div>
-            <div class="item-actions">
-              ${rf.status !== "approved" ? `<button class="btn btn--primary btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="approved">Duyệt</button>` : ""}
-              ${rf.status !== "rejected" ? `<button class="btn btn--outline btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="rejected">Ẩn</button>` : ""}
-              ${isCommunity ? `<button class="btn btn--ghost btn--sm" type="button" data-pin-ref="${esc(rf.id)}" data-pinned="${rf.isFeaturedHome ? "1" : "0"}">${rf.isFeaturedHome ? "Bỏ ghim" : "Ghim"}</button>` : ""}
-              <button class="btn btn--outline btn--sm" type="button" data-edit-ref="${esc(rf.id)}">Sửa</button>
-              <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-ref="${esc(rf.id)}">Xóa</button>
-            </div>
-          </article>`;
-        })
-        .join("")}</div>`;
+      if (isSilent) renderPreservingUi(box, renderAdminReflectionsList);
+      else renderAdminReflectionsList();
     } catch (err) {
-      renderErrorState(box, err.message, "reflections");
+      if (!isSilent) renderErrorState(box, err.message, "reflections");
+      else toast(err.message, "error");
     }
   }
 
@@ -1944,62 +2017,70 @@
     $("#reflection-dialog").showModal();
   }
 
-  async function loadAdminMembers() {
+  function renderAdminMembersList() {
     const box = $("#members-admin-container");
     if (!box) return;
-    renderSkeleton(box, 2);
+    if (!state.members.length) {
+      renderEmptyState(
+        box,
+        "Chưa có thành viên phù hợp",
+        "Thành viên đăng ký Thẻ Thành Viên Hola tại /tham-gia/ hoặc được thêm trực tiếp sẽ hiển thị tại đây.",
+        "+ Thêm thành viên",
+        "new-member"
+      );
+      return;
+    }
+
+    const mgr = window.__holariseManager;
+    const canWriteMembers = !mgr ? true : mgr.hasPerm("members.write") || mgr.hasPerm("members.capabilities");
+    const canDeleteMembers = !mgr ? true : mgr.hasPerm("members.write");
+
+    box.innerHTML = `<div class="item-list">${state.members
+      .map((m) => {
+        const contact = m.phoneDisplay || m.email || "Chưa có liên hệ";
+        const pillarLabel = PILLAR_LABEL[m.pillarChoice] || m.pillarChoice || "HolaHeart";
+        const countsLabel = `${m.registrationCount || 0} buổi · ${m.reflectionCount || 0} lưu bút`;
+        const defaultM360Tab = canWriteMembers ? "journey" : "media";
+        return `<div class="user-row">
+          <div class="user-row-main">
+            <div class="user-row-head">
+              <strong>${esc(m.name)}</strong>
+              <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
+              ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
+              ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
+              ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
+              ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
+              ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
+            </div>
+            <span class="cell-sub"><code>${esc(m.memberCode)}</code> · ${esc(contact)} · ${esc(m.organization || "Hòa Lạc")} · ${esc(pillarLabel)} · ${esc(countsLabel)}</span>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="${defaultM360Tab}">${canWriteMembers ? "Hồ sơ 360°" : "Quyền Media"}</button>
+            ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>` : ""}
+            <a class="btn btn--outline btn--sm" href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Thẻ ↗</a>
+            ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>` : ""}
+            ${canDeleteMembers ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>` : ""}
+          </div>
+        </div>`;
+      })
+      .join("")}</div>`;
+  }
+
+  async function loadAdminMembers({ silent = false } = {}) {
+    const box = $("#members-admin-container");
+    if (!box) return;
+    const isSilent = Boolean(silent && state.members.length > 0 && box.children.length);
+    if (!isSilent) renderSkeleton(box, 2);
     try {
       const qs = new URLSearchParams();
       if (state.memberSearch) qs.set("q", state.memberSearch);
       const data = await api(`/api/admin/members?${qs.toString()}`);
       state.members = data.items || [];
-
-      if (!state.members.length) {
-        renderEmptyState(
-          box,
-          "Chưa có thành viên phù hợp",
-          "Thành viên đăng ký Thẻ Thành Viên Hola tại /tham-gia/ hoặc được thêm trực tiếp sẽ hiển thị tại đây.",
-          "+ Thêm thành viên",
-          "new-member"
-        );
-        return;
-      }
-
-      const mgr = window.__holariseManager;
-      const canWriteMembers = !mgr ? true : mgr.hasPerm("members.write") || mgr.hasPerm("members.capabilities");
-      const canDeleteMembers = !mgr ? true : mgr.hasPerm("members.write");
-
-      box.innerHTML = `<div class="item-list">${state.members
-        .map((m) => {
-          const contact = m.phoneDisplay || m.email || "Chưa có liên hệ";
-          const pillarLabel = PILLAR_LABEL[m.pillarChoice] || m.pillarChoice || "HolaHeart";
-          const countsLabel = `${m.registrationCount || 0} buổi · ${m.reflectionCount || 0} lưu bút`;
-          const defaultM360Tab = canWriteMembers ? "journey" : "media";
-          return `<div class="user-row">
-            <div class="user-row-main">
-              <div class="user-row-head">
-                <strong>${esc(m.name)}</strong>
-                <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
-                ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
-                ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
-                ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
-                ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
-                ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
-              </div>
-              <span class="cell-sub"><code>${esc(m.memberCode)}</code> · ${esc(contact)} · ${esc(m.organization || "Hòa Lạc")} · ${esc(pillarLabel)} · ${esc(countsLabel)}</span>
-            </div>
-            <div class="item-actions">
-              <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="${defaultM360Tab}">${canWriteMembers ? "Hồ sơ 360°" : "Quyền Media"}</button>
-              ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>` : ""}
-              <a class="btn btn--outline btn--sm" href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Thẻ ↗</a>
-              ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>` : ""}
-              ${canDeleteMembers ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>` : ""}
-            </div>
-          </div>`;
-        })
-        .join("")}</div>`;
+      if (isSilent) renderPreservingUi(box, renderAdminMembersList);
+      else renderAdminMembersList();
     } catch (err) {
-      renderErrorState(box, err.message, "members");
+      if (!isSilent) renderErrorState(box, err.message, "members");
+      else toast(err.message, "error");
     }
   }
 
@@ -2080,10 +2161,25 @@
       .join("")}</div>`;
   }
 
-  async function loadAdminFeedbacks() {
+  function renderAdminFeedbacksList() {
     const box = $("#feedbacks-admin-container");
     if (!box) return;
-    renderSkeleton(box, 2);
+    if (!state.feedbacks.length) {
+      renderEmptyState(
+        box,
+        "Chưa có góp ý nào trong bộ lọc này",
+        "Mọi góp ý trên web, báo lỗi kỹ thuật và góp ý sau sự kiện sẽ tập trung gọn tại đây (kèm thông báo email về Ban Điều Phối)."
+      );
+      return;
+    }
+    box.innerHTML = renderFeedbackCards(state.feedbacks, "global");
+  }
+
+  async function loadAdminFeedbacks({ silent = false } = {}) {
+    const box = $("#feedbacks-admin-container");
+    if (!box) return;
+    const isSilent = Boolean(silent && box.children.length);
+    if (!isSilent) renderSkeleton(box, 2);
     try {
       const qs = new URLSearchParams();
       if (state.fbFilter.status) qs.set("status", state.fbFilter.status);
@@ -2110,17 +2206,11 @@
             .join("");
       }
 
-      if (!state.feedbacks.length) {
-        renderEmptyState(
-          box,
-          "Chưa có góp ý nào trong bộ lọc này",
-          "Mọi góp ý trên web, báo lỗi kỹ thuật và góp ý sau sự kiện sẽ tập trung gọn tại đây (kèm thông báo email về Ban Điều Phối)."
-        );
-        return;
-      }
-      box.innerHTML = renderFeedbackCards(state.feedbacks, "global");
+      if (isSilent) renderPreservingUi(box, renderAdminFeedbacksList);
+      else renderAdminFeedbacksList();
     } catch (err) {
-      renderErrorState(box, err.message, "feedbacks");
+      if (!isSilent) renderErrorState(box, err.message, "feedbacks");
+      else toast(err.message, "error");
     }
   }
 
@@ -2135,23 +2225,29 @@
     renderMember360Content();
   }
 
-  async function openMember360(memberId, tab = "journey") {
+  async function openMember360(memberId, tab = "journey", { silent = false } = {}) {
     const dialog = $("#member-360-dialog");
     const box = $("#m360-content");
     if (!dialog || !box) return;
+    const sameMember = state.m360.memberId === memberId && Boolean(state.m360.data);
+    const isSilent = Boolean(silent && sameMember);
+    const reqSeq = ++state.m360.seq;
     state.m360.memberId = memberId;
     state.m360.tab = tab;
-    state.m360.data = null;
     $$("[data-m360-tab]").forEach((btn) => {
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-m360-tab") === tab));
     });
-    $("#m360-title").textContent = "Đang tải hồ sơ Thành viên...";
-    $("#m360-subtitle").textContent = "—";
-    renderSkeleton(box, 3);
+    if (!isSilent) {
+      state.m360.data = null;
+      $("#m360-title").textContent = "Đang tải hồ sơ Thành viên...";
+      $("#m360-subtitle").textContent = "—";
+      renderSkeleton(box, 3);
+    }
     if (!dialog.open) dialog.showModal();
 
     try {
       const data = await api(`/api/admin/members/${encodeURIComponent(memberId)}`);
+      if (reqSeq !== state.m360.seq) return;
       state.m360.data = data;
       const m = data.member;
       $("#m360-title").textContent = `${m.name} (${m.memberCode})`;
@@ -2162,9 +2258,15 @@
       ]
         .filter(Boolean)
         .join(" · ");
-      renderMember360Content();
+      if (isSilent) renderPreservingUi(box, renderMember360Content);
+      else renderMember360Content();
     } catch (err) {
-      box.innerHTML = `<div class="state-box"><h3>Không tải được hồ sơ</h3><p>${esc(err.message)}</p></div>`;
+      if (reqSeq !== state.m360.seq) return;
+      if (!isSilent) {
+        box.innerHTML = `<div class="state-box"><h3>Không tải được hồ sơ</h3><p>${esc(err.message)}</p></div>`;
+      } else {
+        toast(err.message, "error");
+      }
     }
   }
 
@@ -2341,47 +2443,81 @@
     renderEventCommandContent();
   }
 
-  async function openEventCommand(eventId, tab = "attendees") {
+  let evCmdCrewSyncTimer = null;
+
+  function scheduleEvCmdCrewSync(eventId) {
+    if (evCmdCrewSyncTimer) clearTimeout(evCmdCrewSyncTimer);
+    evCmdCrewSyncTimer = setTimeout(() => {
+      if (state.evCmd.eventId === eventId && $("#event-command-dialog")?.open) {
+        openEventCommand(eventId, state.evCmd.tab, { silent: true, scope: "crew" });
+      }
+    }, 350);
+  }
+
+  async function openEventCommand(eventId, tab = "attendees", { silent = false, scope = "both" } = {}) {
     const dialog = $("#event-command-dialog");
     const box = $("#evcmd-content");
     if (!dialog || !box) return;
+    const sameEvent = state.evCmd.eventId === eventId && Boolean(state.evCmd.data);
+    const isSilent = Boolean(silent && sameEvent);
+    const reqSeq = scope === "crew" ? ++state.evCmd.crewSeq : ++state.evCmd.seq;
     state.evCmd.eventId = eventId;
     state.evCmd.tab = tab;
-    state.evCmd.search = "";
-    state.evCmd.data = null;
-    state.evCmd.crewData = null;
-    state.evCmd.editingCrewId = "";
     $$("[data-evcmd-tab]").forEach((btn) => {
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-evcmd-tab") === tab));
     });
-    $("#evcmd-title").textContent = "Đang tải Trung tâm điều hành...";
-    $("#evcmd-subtitle").textContent = "—";
-    renderSkeleton(box, 3);
+    if (!isSilent) {
+      state.evCmd.search = "";
+      state.evCmd.data = null;
+      state.evCmd.crewData = null;
+      state.evCmd.editingCrewId = "";
+      state.evCmd.quickMember = null;
+      $("#evcmd-title").textContent = "Đang tải Trung tâm điều hành...";
+      $("#evcmd-subtitle").textContent = "—";
+      renderSkeleton(box, 3);
+    }
     if (!dialog.open) dialog.showModal();
 
     try {
+      const fetchCmd = !isSilent || scope === "both" || scope === "command";
+      const fetchCrew = !isSilent || scope === "both" || scope === "crew";
       const [cmdRes, crewRes] = await Promise.allSettled([
-        api(`/api/admin/events/${encodeURIComponent(eventId)}/command`),
-        api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`),
+        fetchCmd ? api(`/api/admin/events/${encodeURIComponent(eventId)}/command`) : Promise.resolve(state.evCmd.data),
+        fetchCrew ? api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`) : Promise.resolve(state.evCmd.crewData),
       ]);
-      if (cmdRes.status !== "fulfilled") throw cmdRes.reason;
-      const data = cmdRes.value;
-      state.evCmd.data = data;
-      state.evCmd.crewData = crewRes.status === "fulfilled" ? crewRes.value : null;
-      const ev = data.event;
-      $("#evcmd-title").textContent = ev.title;
-      $("#evcmd-subtitle").textContent = [
-        ev.dateDisplay || ev.date,
-        ev.time,
-        ev.location,
-        ev.rsvpClosed ? "Đang khóa giữ chỗ" : "Đang mở giữ chỗ",
-        STAGE_LABEL[ev.stageOverride || "auto"],
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      renderEventCommandContent();
+      if (scope === "crew" ? reqSeq !== state.evCmd.crewSeq : reqSeq !== state.evCmd.seq) return;
+      if (fetchCmd && cmdRes.status !== "fulfilled") throw cmdRes.reason;
+      if (fetchCrew && scope === "crew" && crewRes.status !== "fulfilled") throw crewRes.reason;
+
+      if (fetchCmd && cmdRes.status === "fulfilled" && cmdRes.value) {
+        state.evCmd.data = cmdRes.value;
+      }
+      if (fetchCrew && crewRes.status === "fulfilled") {
+        state.evCmd.crewData = crewRes.value;
+      }
+
+      const ev = state.evCmd.data?.event;
+      if (ev) {
+        $("#evcmd-title").textContent = ev.title;
+        $("#evcmd-subtitle").textContent = [
+          ev.dateDisplay || ev.date,
+          ev.time,
+          ev.location,
+          ev.rsvpClosed ? "Đang khóa giữ chỗ" : "Đang mở giữ chỗ",
+          STAGE_LABEL[ev.stageOverride || "auto"],
+        ]
+          .filter(Boolean)
+          .join(" · ");
+      }
+      if (isSilent) renderPreservingUi(box, renderEventCommandContent);
+      else renderEventCommandContent();
     } catch (err) {
-      box.innerHTML = `<div class="state-box"><h3>Không tải được dữ liệu sự kiện</h3><p>${esc(err.message)}</p></div>`;
+      if (scope === "crew" ? reqSeq !== state.evCmd.crewSeq : reqSeq !== state.evCmd.seq) return;
+      if (!isSilent) {
+        box.innerHTML = `<div class="state-box"><h3>Không tải được dữ liệu sự kiện</h3><p>${esc(err.message)}</p></div>`;
+      } else {
+        toast(err.message, "error");
+      }
     }
   }
 
@@ -2428,7 +2564,7 @@
           </div>
         </div>
 
-        <details class="deep-card">
+        <details class="deep-card" data-details-key="add-attendee">
           <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">+ Thêm khách tại cửa / Gán thành viên vào sự kiện</summary>
           <form id="evcmd-add-attendee-form" class="admin-form" style="margin-top:12px;">
             <div class="form-row-2">
@@ -2550,7 +2686,7 @@
         if (c.canMedia) caps.push('<span class="mgr-chip">Kho /media/</span>');
         if (!caps.length) caps.push('<span class="mgr-chip">Zero PII</span>');
         const timeTxt = [c.callTime, c.endTime].filter(Boolean).join(" – ");
-        return `<div class="crew-roster-card">
+        return `<div class="crew-roster-card" data-crew-card="${esc(c.id)}">
           <div class="crew-roster-head">
             <div>
               <strong>${esc(c.assigneeName)}</strong>
@@ -2559,7 +2695,7 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
                 ${crewStatusBadge(c)}
                 ${timeTxt ? `<span class="mgr-chip">⏰ ${esc(timeTxt)}</span>` : ""}
-                <span class="mgr-chip">Việc: <strong>${c.checklistDone}/${c.checklistTotal}</strong></span>
+                <span class="mgr-chip">Việc: <strong data-crew-progress="${esc(c.id)}">${c.checklistDone}/${c.checklistTotal}</strong></span>
                 ${caps.join("")}
               </div>
               ${c.note ? `<p class="cell-sub" style="margin:6px 0 0;">Ghi chú: ${esc(c.note)}</p>` : ""}
@@ -2655,7 +2791,7 @@
 
         ${
           canWriteEv
-            ? `<details class="deep-card" ${quickMem ? "open" : ""}>
+            ? `<details class="deep-card" data-details-key="quick-member" ${quickMem ? 'open data-force-open="1"' : ""}>
                 <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">+ CTV chưa có trong danh sách? Tạo nhanh tài khoản CTV (10 giây)</summary>
                 <form id="evcmd-quick-member-form" class="admin-form" style="margin-top:10px;">
                   <div class="form-row-3">
@@ -2699,7 +2835,7 @@
 
         ${
           canWriteEv
-            ? `<details class="deep-card" ${editingItem ? "open" : ""}>
+            ? `<details class="deep-card" data-details-key="custom-crew" ${editingItem ? 'open data-force-open="1"' : ""}>
                 <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">${editingItem ? `✏️ Đang sửa phân vai: ${esc(editingItem.assigneeName)} (${esc(editingItem.roleTitle)})` : "+ Tùy chỉnh chi tiết / Thêm vai tự đặt khác"}</summary>
                 <div style="margin-top:12px;">
                   ${editingItem ? `<div style="margin-bottom:10px;"><button type="button" class="btn btn--ghost btn--sm" data-evcmd-crew-cancel-edit>← Hủy sửa</button></div>` : ""}
@@ -2764,7 +2900,7 @@
             : ""
         }
 
-        <details class="deep-card" ${brief.programOutline ? "" : "open"}>
+        <details class="deep-card" data-details-key="brief" ${brief.programOutline ? "" : "open"}>
           <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">📋 Nội dung &amp; Kịch bản buổi gặp (hiển thị cho MC &amp; toàn đội trên điện thoại)</summary>
           <form id="evcmd-brief-form" class="admin-form" style="margin-top:12px;">
             <div class="btn-row" style="margin-bottom:6px;">
@@ -3715,7 +3851,7 @@
     });
 
     // Overview quick refresh & actions
-    $("#btn-refresh-overview")?.addEventListener("click", () => loadOverview());
+    $("#btn-refresh-overview")?.addEventListener("click", () => loadOverview({ silent: true }));
     $$("[data-quick-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const act = btn.getAttribute("data-quick-action");
@@ -3741,7 +3877,7 @@
       syncUrlParams();
       loadRegistrations(false);
     });
-    $("#btn-refresh-regs")?.addEventListener("click", () => loadRegistrations(false));
+    $("#btn-refresh-regs")?.addEventListener("click", () => loadRegistrations(false, { silent: true, preserveLoadedCount: true }));
     $("#btn-load-more-regs")?.addEventListener("click", () => loadRegistrations(true));
     $("#btn-export-csv")?.addEventListener("click", () => {
       const qs = new URLSearchParams();
@@ -3769,7 +3905,7 @@
         });
         $("#reg-dialog").close();
         toast("Đã cập nhật trạng thái đơn đăng ký.", "success");
-        loadRegistrations(false);
+        loadRegistrations(false, { silent: true, preserveLoadedCount: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -3803,7 +3939,7 @@
         else if (res.sync_status === "skipped") toast("Chưa cấu hình URL Google Apps Script trong mục Cài đặt.", "error");
         else toast(res.sync_error || "Đồng bộ thất bại.", "error");
         $("#reg-dialog").close();
-        loadRegistrations(false);
+        loadRegistrations(false, { silent: true, preserveLoadedCount: true });
       } catch (err) {
         toast(formatApiError(err), "error");
       } finally {
@@ -3825,14 +3961,16 @@
         await api(`/api/admin/registrations/${encodeURIComponent(id)}`, { method: "DELETE" });
         $("#reg-dialog").close();
         toast("Đã xóa đơn đăng ký.");
-        loadRegistrations(false);
+        state.registrations = state.registrations.filter((r) => r.id !== id);
+        renderPreservingUi($("#regs-container"), renderRegistrationsTable);
+        loadRegistrations(false, { silent: true, preserveLoadedCount: true });
       } catch (err) {
         toast(err.message, "error");
       }
     });
 
     // Events filter, search, presets & submit
-    $("#btn-refresh-events")?.addEventListener("click", () => loadEvents());
+    $("#btn-refresh-events")?.addEventListener("click", () => loadEvents({ silent: true }));
     $("#btn-new-event")?.addEventListener("click", () => openEventDialog(null));
     $$("[data-ev-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3930,8 +4068,8 @@
           toast("Đã đăng sự kiện mới — hiển thị ngay trên web!", "success");
         }
         $("#event-dialog").close();
-        if (state.activeTab === "events") loadEvents();
-        else if (state.activeTab === "overview") loadOverview();
+        if (state.activeTab === "events") loadEvents({ silent: true });
+        else if (state.activeTab === "overview") loadOverview({ silent: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -3941,7 +4079,7 @@
     });
 
     // Posts filter, search, Markdown toolbar & submit
-    $("#btn-refresh-posts")?.addEventListener("click", () => loadPosts());
+    $("#btn-refresh-posts")?.addEventListener("click", () => loadPosts({ silent: true }));
     $("#btn-new-post")?.addEventListener("click", () => openPostDialog(null));
     $$("[data-post-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -4021,8 +4159,8 @@
           toast("Đã xuất bản bài viết mới!", "success");
         }
         $("#post-dialog").close();
-        if (state.activeTab === "posts") loadPosts();
-        else if (state.activeTab === "overview") loadOverview();
+        if (state.activeTab === "posts") loadPosts({ silent: true });
+        else if (state.activeTab === "overview") loadOverview({ silent: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -4032,9 +4170,9 @@
     });
 
     // Independent modules: Reflections, Members & Feedbacks
-    $("#btn-refresh-reflections")?.addEventListener("click", () => loadAdminReflections());
-    $("#btn-refresh-members")?.addEventListener("click", () => loadAdminMembers());
-    $("#btn-refresh-feedbacks")?.addEventListener("click", () => loadAdminFeedbacks());
+    $("#btn-refresh-reflections")?.addEventListener("click", () => loadAdminReflections({ silent: true }));
+    $("#btn-refresh-members")?.addEventListener("click", () => loadAdminMembers({ silent: true }));
+    $("#btn-refresh-feedbacks")?.addEventListener("click", () => loadAdminFeedbacks({ silent: true }));
     $("#btn-new-reflection")?.addEventListener("click", () => openReflectionDialog(null));
     $("#btn-new-member")?.addEventListener("click", () => openMemberDialog(null));
 
@@ -4126,7 +4264,7 @@
             },
           });
           toast(`Đã phân vai "${tpl.title}" — tự mở quyền & checklist trên điện thoại CTV!`, "success");
-          await openEventCommand(state.evCmd.eventId, "crew");
+          await openEventCommand(state.evCmd.eventId, "crew", { silent: true, scope: "crew" });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4153,8 +4291,8 @@
             body: { action: "assign_event", eventId, status },
           });
           toast("Đã gán thành viên vào sự kiện!", "success");
-          await openMember360(state.m360.memberId, "journey");
-          if (state.activeTab === "members") loadAdminMembers();
+          await openMember360(state.m360.memberId, "journey", { silent: true });
+          if (state.activeTab === "members") loadAdminMembers({ silent: true });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4179,8 +4317,8 @@
             body: { action: "set_album_grants", canViewAllMedia, canAccessMediaPortal, albumIds },
           });
           toast("Đã cập nhật quyền xem Media cho thành viên!", "success");
-          await openMember360(state.m360.memberId, "media");
-          if (state.activeTab === "members") loadAdminMembers();
+          await openMember360(state.m360.memberId, "media", { silent: true });
+          if (state.activeTab === "members") loadAdminMembers({ silent: true });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4210,7 +4348,8 @@
             `✓ Đã check-in ${res.fullName || res.memberCode}${res.isFirstTime ? " (Lần đầu tham dự!)" : ""}`,
             "success"
           );
-          await openEventCommand(state.evCmd.eventId, "attendees");
+          await openEventCommand(state.evCmd.eventId, "attendees", { silent: true, scope: "command" });
+          $("#evcmd-qr-input")?.focus();
         } catch (err) {
           if (statusEl) {
             statusEl.hidden = false;
@@ -4238,7 +4377,7 @@
             },
           });
           toast("Đã lưu Kịch bản & Nội dung buổi gặp cho MC và toàn đội!", "success");
-          await openEventCommand(state.evCmd.eventId, "crew");
+          await openEventCommand(state.evCmd.eventId, "crew", { silent: true, scope: "crew" });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4270,7 +4409,7 @@
                 tempPassword: res.tempPassword,
               };
           toast(res.message || `Đã tạo tài khoản CTV ${res.member?.name}!`, "success");
-          await openEventCommand(state.evCmd.eventId, "crew");
+          await openEventCommand(state.evCmd.eventId, "crew", { silent: true, scope: "crew" });
           const sel = $("#evcmd-crew-assignee");
           if (sel && res.member?.id) sel.value = `member:${res.member.id}`;
         } catch (err) {
@@ -4321,7 +4460,7 @@
             toast("Đã phân vai CTV & tự động mở đúng quyền!", "success");
           }
           state.evCmd.editingCrewId = "";
-          await openEventCommand(state.evCmd.eventId, "crew");
+          await openEventCommand(state.evCmd.eventId, "crew", { silent: true, scope: "crew" });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4348,8 +4487,8 @@
             body: payload,
           });
           toast("Đã thêm người tham dự vào sự kiện!", "success");
-          await openEventCommand(state.evCmd.eventId, "attendees");
-          if (state.activeTab === "events") loadEvents();
+          await openEventCommand(state.evCmd.eventId, "attendees", { silent: true, scope: "command" });
+          if (state.activeTab === "events") loadEvents({ silent: true });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4389,9 +4528,9 @@
             },
           });
           toast("Đã cập nhật vòng đời, nhạc nền & cấu hình sự kiện!", "success");
-          await openEventCommand(state.evCmd.eventId, "lifecycle");
-          if (state.activeTab === "events") loadEvents();
-          else if (state.activeTab === "overview") loadOverview();
+          await openEventCommand(state.evCmd.eventId, "lifecycle", { silent: true, scope: "command" });
+          if (state.activeTab === "events") loadEvents({ silent: true });
+          else if (state.activeTab === "overview") loadOverview({ silent: true });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4419,7 +4558,7 @@
             },
           });
           toast("Đã lưu quyền xem & trạng thái Album!", "success");
-          await openEventCommand(state.evCmd.eventId, "media");
+          await openEventCommand(state.evCmd.eventId, "media", { silent: true, scope: "command" });
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -4442,7 +4581,7 @@
             body: { action: "grant_album_member", albumId, memberId },
           });
           toast("Đã cấp quyền xem Album cho thành viên!", "success");
-          await openEventCommand(state.evCmd.eventId, "media");
+          await openEventCommand(state.evCmd.eventId, "media", { silent: true, scope: "command" });
         } catch (err) {
           toast(formatApiError(err), "error");
         }
@@ -4484,7 +4623,7 @@
           toast("Đã thêm thành viên mới!", "success");
         }
         $("#member-dialog").close();
-        if (state.activeTab === "members") loadAdminMembers();
+        if (state.activeTab === "members") loadAdminMembers({ silent: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -4530,7 +4669,7 @@
           toast("Đã lưu cảm nhận mới!", "success");
         }
         $("#reflection-dialog").close();
-        loadAdminReflections();
+        loadAdminReflections({ silent: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -5021,7 +5160,7 @@
         });
         $("#media-user-dialog").close();
         toast("Đã cấp tài khoản thành viên Ban.", "success");
-        window.__holariseManager?.loadTeamAndAudit();
+        window.__holariseManager?.loadTeamAndAudit({ silent: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -5030,24 +5169,41 @@
       }
     });
 
-    // Global delegated checkbox change for inline crew checklist toggling
+    // Global delegated checkbox change for inline crew checklist toggling (0ms optimistic + rollback)
     document.addEventListener("change", async (e) => {
       const chk = e.target?.closest?.("input[data-evcmd-crew-toggle]");
       if (!chk || !state.evCmd.eventId) return;
       const crewId = chk.getAttribute("data-evcmd-crew-toggle");
       const itemId = chk.getAttribute("data-item-id");
-      chk.disabled = true;
+      const nextDone = Boolean(chk.checked);
+      const eventId = state.evCmd.eventId;
+
+      const crewObj = (state.evCmd.crewData?.crew || []).find((c) => c.id === crewId);
+      const itemObj = crewObj ? (crewObj.checklist || []).find((it) => it.id === itemId) : null;
+      const prevDone = itemObj ? Boolean(itemObj.done) : !nextDone;
+
+      const applyItemUi = (doneVal) => {
+        chk.checked = doneVal;
+        const lbl = chk.closest(".crew-chk-row");
+        if (lbl) lbl.classList.toggle("is-done", doneVal);
+        if (itemObj) itemObj.done = doneVal;
+        if (crewObj) {
+          crewObj.checklistDone = (crewObj.checklist || []).filter((it) => it.done).length;
+          const progEl = document.querySelector(`[data-crew-progress="${CSS.escape(crewId)}"]`);
+          if (progEl) progEl.textContent = `${crewObj.checklistDone}/${crewObj.checklistTotal}`;
+        }
+      };
+
+      applyItemUi(nextDone);
       try {
-        await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+        await api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`, {
           method: "PATCH",
-          body: { crewId, toggleItemId: itemId, done: chk.checked },
+          body: { crewId, toggleItemId: itemId, done: nextDone },
         });
-        await openEventCommand(state.evCmd.eventId, "crew");
+        scheduleEvCmdCrewSync(eventId);
       } catch (err) {
-        chk.checked = !chk.checked;
+        applyItemUi(prevDone);
         toast(err.message, "error");
-      } finally {
-        chk.disabled = false;
       }
     });
 
@@ -5121,32 +5277,46 @@
 
       if (btn.dataset.evcmdCrewEdit) {
         state.evCmd.editingCrewId = btn.dataset.evcmdCrewEdit;
-        renderEventCommandContent();
+        renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
         $("#evcmd-crew-title")?.focus();
         return;
       }
 
       if (btn.hasAttribute("data-evcmd-crew-cancel-edit")) {
         state.evCmd.editingCrewId = "";
-        renderEventCommandContent();
+        renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
         return;
       }
 
       if (btn.dataset.evcmdCrewArrived) {
+        const crewId = btn.dataset.evcmdCrewArrived;
+        const eventId = state.evCmd.eventId;
+        const crewObj = (state.evCmd.crewData?.crew || []).find((c) => c.id === crewId);
+        const prevStatus = crewObj ? crewObj.status : "assigned";
+        if (crewObj) {
+          crewObj.status = "checked_in";
+          renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        }
         try {
-          await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+          await api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`, {
             method: "PATCH",
-            body: { crewId: btn.dataset.evcmdCrewArrived, status: "checked_in" },
+            body: { crewId, status: "checked_in" },
           });
           toast("Đã đánh dấu CTV có mặt tại điểm hẹn!", "success");
-          await openEventCommand(state.evCmd.eventId, "crew");
+          openEventCommand(eventId, "crew", { silent: true, scope: "crew" });
         } catch (err) {
+          if (crewObj) {
+            crewObj.status = prevStatus;
+            renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          }
           toast(err.message, "error");
         }
         return;
       }
 
       if (btn.dataset.evcmdCrewDelete) {
+        const crewId = btn.dataset.evcmdCrewDelete;
+        const eventId = state.evCmd.eventId;
         const ok = await openConfirmDialog({
           title: "Gỡ phân vai CTV",
           message: "Gỡ phân công này khỏi đội hình sự kiện? (Các quyền tự động cấp cho buổi này sẽ được thu hồi tương ứng.)",
@@ -5154,50 +5324,80 @@
           danger: true,
         });
         if (!ok) return;
+        const prevCrew = state.evCmd.crewData?.crew ? [...state.evCmd.crewData.crew] : null;
+        if (state.evCmd.crewData?.crew) {
+          state.evCmd.crewData.crew = state.evCmd.crewData.crew.filter((c) => c.id !== crewId);
+          renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        }
         try {
           await api(
-            `/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew?crewId=${encodeURIComponent(btn.dataset.evcmdCrewDelete)}`,
+            `/api/admin/events/${encodeURIComponent(eventId)}/crew?crewId=${encodeURIComponent(crewId)}`,
             { method: "DELETE" }
           );
           toast("Đã gỡ phân vai CTV.", "success");
-          await openEventCommand(state.evCmd.eventId, "crew");
+          openEventCommand(eventId, "crew", { silent: true, scope: "crew" });
         } catch (err) {
+          if (prevCrew && state.evCmd.crewData) {
+            state.evCmd.crewData.crew = prevCrew;
+            renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          }
           toast(err.message, "error");
         }
         return;
       }
 
       if (btn.dataset.m360CheckinReg) {
+        const regId = btn.dataset.m360CheckinReg;
+        const reg = (state.m360.data?.registrations || []).find((r) => r.id === regId);
+        const prevStatus = reg ? reg.status : null;
+        if (reg) {
+          reg.status = "attended";
+          renderPreservingUi($("#m360-content"), renderMember360Content);
+        }
         try {
-          await api(`/api/admin/registrations/${encodeURIComponent(btn.dataset.m360CheckinReg)}`, {
+          await api(`/api/admin/registrations/${encodeURIComponent(regId)}`, {
             method: "PATCH",
             body: { status: "attended" },
           });
           toast("Đã check-in tham gia sự kiện!", "success");
-          openMember360(state.m360.memberId, "journey");
+          openMember360(state.m360.memberId, "journey", { silent: true });
         } catch (err) {
+          if (reg && prevStatus !== null) {
+            reg.status = prevStatus;
+            renderPreservingUi($("#m360-content"), renderMember360Content);
+          }
           toast(err.message, "error");
         }
         return;
       }
 
       if (btn.dataset.m360RemoveReg) {
+        const regId = btn.dataset.m360RemoveReg;
         const ok = await openConfirmDialog({
           title: "Gỡ lịch sử tham dự",
-          message: `Xóa bản ghi đăng ký ${btn.dataset.m360RemoveReg} khỏi hành trình thành viên?`,
+          message: `Xóa bản ghi đăng ký ${regId} khỏi hành trình thành viên?`,
           confirmLabel: "Gỡ bản ghi",
           danger: true,
         });
         if (!ok) return;
+        const prevRegs = state.m360.data?.registrations ? [...state.m360.data.registrations] : null;
+        if (state.m360.data?.registrations) {
+          state.m360.data.registrations = state.m360.data.registrations.filter((r) => r.id !== regId);
+          renderPreservingUi($("#m360-content"), renderMember360Content);
+        }
         try {
           await api(`/api/admin/members/${encodeURIComponent(state.m360.memberId)}/actions`, {
             method: "POST",
-            body: { action: "remove_registration", registrationId: btn.dataset.m360RemoveReg },
+            body: { action: "remove_registration", registrationId: regId },
           });
           toast("Đã gỡ lịch sử đăng ký.");
-          openMember360(state.m360.memberId, "journey");
-          if (state.activeTab === "members") loadAdminMembers();
+          openMember360(state.m360.memberId, "journey", { silent: true });
+          if (state.activeTab === "members") loadAdminMembers({ silent: true });
         } catch (err) {
+          if (prevRegs && state.m360.data) {
+            state.m360.data.registrations = prevRegs;
+            renderPreservingUi($("#m360-content"), renderMember360Content);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5217,7 +5417,7 @@
             body: { action: "revoke_sessions" },
           });
           toast(res.message || "Đã thu hồi toàn bộ phiên đăng nhập.", "success");
-          openMember360(state.m360.memberId, "security");
+          openMember360(state.m360.memberId, "security", { silent: true });
         } catch (err) {
           toast(err.message, "error");
         }
@@ -5226,15 +5426,24 @@
 
       if (btn.dataset.m360ToggleActive) {
         const nextActive = btn.dataset.active !== "1";
+        const prevActive = state.m360.data?.member ? Boolean(state.m360.data.member.isActive) : !nextActive;
+        if (state.m360.data?.member) {
+          state.m360.data.member.isActive = nextActive;
+          renderPreservingUi($("#m360-content"), renderMember360Content);
+        }
         try {
           await api(`/api/admin/members/${encodeURIComponent(btn.dataset.m360ToggleActive)}`, {
             method: "PATCH",
             body: { isActive: nextActive },
           });
           toast(nextActive ? "Đã mở khóa tài khoản thành viên." : "Đã khóa tài khoản thành viên.");
-          openMember360(state.m360.memberId, "security");
-          if (state.activeTab === "members") loadAdminMembers();
+          openMember360(state.m360.memberId, "security", { silent: true });
+          if (state.activeTab === "members") loadAdminMembers({ silent: true });
         } catch (err) {
+          if (state.m360.data?.member) {
+            state.m360.data.member.isActive = prevActive;
+            renderPreservingUi($("#m360-content"), renderMember360Content);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5250,6 +5459,22 @@
       if (btn.dataset.evcmdRegStatus) {
         const regId = btn.dataset.evcmdRegStatus;
         const nextStatus = btn.dataset.nextStatus;
+        const eventId = state.evCmd.eventId;
+        const reg = (state.evCmd.data?.registrations || []).find((r) => r.id === regId);
+        const prevStatus = reg ? reg.status : null;
+        const prevStats = state.evCmd.data?.stats ? { ...state.evCmd.data.stats } : null;
+        if (reg && prevStatus !== nextStatus) {
+          reg.status = nextStatus;
+          if (state.evCmd.data?.stats) {
+            if (prevStatus && typeof state.evCmd.data.stats[prevStatus] === "number") {
+              state.evCmd.data.stats[prevStatus] = Math.max(0, state.evCmd.data.stats[prevStatus] - 1);
+            }
+            if (typeof state.evCmd.data.stats[nextStatus] === "number") {
+              state.evCmd.data.stats[nextStatus] += 1;
+            }
+          }
+          renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        }
         try {
           await api(`/api/admin/registrations/${encodeURIComponent(regId)}`, {
             method: "PATCH",
@@ -5263,9 +5488,14 @@
                 : "Đã cập nhật trạng thái đơn.",
             "success"
           );
-          openEventCommand(state.evCmd.eventId, "attendees");
-          if (state.activeTab === "events") loadEvents();
+          openEventCommand(eventId, "attendees", { silent: true, scope: "command" });
+          if (state.activeTab === "events") loadEvents({ silent: true });
         } catch (err) {
+          if (reg && prevStatus !== null) {
+            reg.status = prevStatus;
+            if (prevStats && state.evCmd.data) state.evCmd.data.stats = prevStats;
+            renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5274,14 +5504,25 @@
       if (btn.dataset.evcmdRevokeMember) {
         const memberId = btn.dataset.evcmdRevokeMember;
         const albumId = btn.dataset.albumId;
+        const prevGranted = state.evCmd.data?.album?.grantedMembers ? [...state.evCmd.data.album.grantedMembers] : null;
+        if (state.evCmd.data?.album?.grantedMembers) {
+          state.evCmd.data.album.grantedMembers = state.evCmd.data.album.grantedMembers.filter(
+            (g) => g.memberId !== memberId
+          );
+          renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        }
         try {
           await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/command`, {
             method: "POST",
             body: { action: "revoke_album_member", albumId, memberId },
           });
           toast("Đã thu hồi quyền xem Album của thành viên.");
-          openEventCommand(state.evCmd.eventId, "media");
+          openEventCommand(state.evCmd.eventId, "media", { silent: true, scope: "command" });
         } catch (err) {
+          if (prevGranted && state.evCmd.data?.album) {
+            state.evCmd.data.album.grantedMembers = prevGranted;
+            renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5325,7 +5566,7 @@
             if (wrap) wrap.hidden = false;
           } else {
             toast(res.message || "Đã hoàn tất gửi email.", "success");
-            await openEventCommand(state.evCmd.eventId, "email");
+            await openEventCommand(state.evCmd.eventId, "email", { silent: true, scope: "command" });
           }
         } catch (err) {
           showAlert(alertEl, formatApiError(err));
@@ -5340,15 +5581,35 @@
         const id = btn.dataset.fbStatusSet;
         const nextStatus = btn.dataset.nextStatus;
         const ctx = btn.dataset.fbCtx || "global";
+        const fbGlobal = state.feedbacks.find((x) => x.id === id);
+        const fbEv = (state.evCmd.data?.feedbacks || []).find((x) => x.id === id);
+        const prevStatus = (fbGlobal || fbEv)?.status || null;
+        const prevNewCount = state.newFeedbacksCount;
+        if (fbGlobal) fbGlobal.status = nextStatus;
+        if (fbEv) fbEv.status = nextStatus;
+        if (prevStatus === "new" && nextStatus !== "new") {
+          state.newFeedbacksCount = Math.max(0, state.newFeedbacksCount - 1);
+          syncCommunityBadges();
+        }
+        if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
         try {
           await api(`/api/admin/event-feedback/${encodeURIComponent(id)}`, {
             method: "PATCH",
             body: { status: nextStatus },
           });
           toast(nextStatus === "resolved" ? "Đã đánh dấu Đã xử lý góp ý." : "Đã đánh dấu Đã đọc góp ý.", "success");
-          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks");
-          if (state.activeTab === "feedbacks") loadAdminFeedbacks();
+          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks", { silent: true, scope: "command" });
+          if (state.activeTab === "feedbacks") loadAdminFeedbacks({ silent: true });
         } catch (err) {
+          if (prevStatus !== null) {
+            if (fbGlobal) fbGlobal.status = prevStatus;
+            if (fbEv) fbEv.status = prevStatus;
+            state.newFeedbacksCount = prevNewCount;
+            syncCommunityBadges();
+            if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+            if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5372,8 +5633,8 @@
             body: { adminNote: note },
           });
           toast("Đã lưu ghi chú nội bộ.", "success");
-          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks");
-          if (state.activeTab === "feedbacks") loadAdminFeedbacks();
+          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks", { silent: true, scope: "command" });
+          if (state.activeTab === "feedbacks") loadAdminFeedbacks({ silent: true });
         } catch (err) {
           toast(err.message, "error");
         }
@@ -5390,12 +5651,24 @@
           danger: true,
         });
         if (!ok) return;
+        const prevGlobal = [...state.feedbacks];
+        const prevEv = state.evCmd.data?.feedbacks ? [...state.evCmd.data.feedbacks] : null;
+        state.feedbacks = state.feedbacks.filter((x) => x.id !== id);
+        if (state.evCmd.data?.feedbacks) {
+          state.evCmd.data.feedbacks = state.evCmd.data.feedbacks.filter((x) => x.id !== id);
+        }
+        if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+        if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
         try {
           await api(`/api/admin/event-feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
           toast("Đã xóa góp ý.");
-          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks");
-          if (state.activeTab === "feedbacks") loadAdminFeedbacks();
+          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks", { silent: true, scope: "command" });
+          if (state.activeTab === "feedbacks") loadAdminFeedbacks({ silent: true });
         } catch (err) {
+          state.feedbacks = prevGlobal;
+          if (prevEv && state.evCmd.data) state.evCmd.data.feedbacks = prevEv;
+          if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
           toast(err.message, "error");
         }
         return;
@@ -5460,7 +5733,24 @@
       if (btn.dataset.quickRegStatus) {
         const id = btn.dataset.quickRegStatus;
         const nextStatus = btn.dataset.nextStatus;
-        btn.disabled = true;
+        const reg = state.registrations.find((r) => r.id === id);
+        const prevStatus = reg ? reg.status : null;
+        const prevRegs = [...state.registrations];
+        const prevCounts = { ...state.regCounts };
+        if (reg && prevStatus !== nextStatus) {
+          reg.status = nextStatus;
+          if (prevStatus && typeof state.regCounts[prevStatus] === "number") {
+            state.regCounts[prevStatus] = Math.max(0, state.regCounts[prevStatus] - 1);
+          }
+          if (typeof state.regCounts[nextStatus] === "number") {
+            state.regCounts[nextStatus] += 1;
+          }
+          if (state.regFilter.status && state.regFilter.status !== nextStatus) {
+            state.registrations = state.registrations.filter((r) => r.id !== id);
+          }
+          updateRegBadges(state.regCounts);
+          renderPreservingUi($("#regs-container"), renderRegistrationsTable);
+        }
         try {
           await api(`/api/admin/registrations/${encodeURIComponent(id)}`, {
             method: "PATCH",
@@ -5470,10 +5760,14 @@
             nextStatus === "attended" ? "Đã check-in tham gia sự kiện!" : "Đã đánh dấu Đã liên hệ.",
             "success"
           );
-          loadRegistrations(false);
+          loadRegistrations(false, { silent: true, preserveLoadedCount: true });
         } catch (err) {
+          if (reg && prevStatus !== null) reg.status = prevStatus;
+          state.registrations = prevRegs;
+          state.regCounts = prevCounts;
+          updateRegBadges(state.regCounts);
+          renderPreservingUi($("#regs-container"), renderRegistrationsTable);
           toast(err.message, "error");
-          btn.disabled = false;
         }
         return;
       }
@@ -5506,11 +5800,16 @@
           danger: true,
         });
         if (!ok) return;
+        const prevEvents = [...state.events];
+        state.events = state.events.filter((x) => x.id !== ev.id);
+        renderPreservingUi($("#events-container"), renderEventsList);
         try {
           await api(`/api/admin/events/${encodeURIComponent(ev.id)}`, { method: "DELETE" });
           toast("Đã xóa sự kiện.");
-          loadEvents();
+          loadEvents({ silent: true });
         } catch (err) {
+          state.events = prevEvents;
+          renderPreservingUi($("#events-container"), renderEventsList);
           toast(err.message, "error");
         }
         return;
@@ -5531,39 +5830,77 @@
           danger: true,
         });
         if (!ok) return;
+        const prevPosts = [...state.posts];
+        state.posts = state.posts.filter((x) => x.id !== p.id);
+        renderPreservingUi($("#posts-container"), renderPostsList);
         try {
           await api(`/api/admin/posts/${encodeURIComponent(p.id)}`, { method: "DELETE" });
           toast("Đã xóa bài viết.");
-          loadPosts();
+          loadPosts({ silent: true });
         } catch (err) {
+          state.posts = prevPosts;
+          renderPreservingUi($("#posts-container"), renderPostsList);
           toast(err.message, "error");
         }
         return;
       }
 
       if (btn.dataset.modRef) {
+        const refId = btn.dataset.modRef;
+        const nextStatus = btn.dataset.modStatus;
+        const prevRefs = [...state.reflections];
+        const prevPending = state.pendingRefsCount;
+        const rf = state.reflections.find((x) => x.id === refId);
+        const prevStatus = rf ? rf.status : null;
+        if (rf) {
+          rf.status = nextStatus;
+          if (prevStatus === "pending" && nextStatus !== "pending") {
+            state.pendingRefsCount = Math.max(0, state.pendingRefsCount - 1);
+            syncCommunityBadges();
+          }
+          if (state.refStatus && state.refStatus !== nextStatus) {
+            state.reflections = state.reflections.filter((x) => x.id !== refId);
+          }
+          renderPreservingUi($("#reflections-admin-container"), renderAdminReflectionsList);
+        }
         try {
-          await api(`/api/admin/reflections/${encodeURIComponent(btn.dataset.modRef)}`, {
+          await api(`/api/admin/reflections/${encodeURIComponent(refId)}`, {
             method: "PATCH",
-            body: { status: btn.dataset.modStatus },
+            body: { status: nextStatus },
           });
-          toast(btn.dataset.modStatus === "approved" ? "Đã duyệt và xuất bản lưu bút!" : "Đã ẩn lưu bút.", "success");
-          loadAdminReflections();
+          toast(nextStatus === "approved" ? "Đã duyệt và xuất bản lưu bút!" : "Đã ẩn lưu bút.", "success");
+          loadAdminReflections({ silent: true });
         } catch (err) {
+          if (rf && prevStatus !== null) rf.status = prevStatus;
+          state.reflections = prevRefs;
+          state.pendingRefsCount = prevPending;
+          syncCommunityBadges();
+          renderPreservingUi($("#reflections-admin-container"), renderAdminReflectionsList);
           toast(err.message, "error");
         }
         return;
       }
       if (btn.dataset.pinRef) {
+        const refId = btn.dataset.pinRef;
         const nextPinned = btn.dataset.pinned !== "1";
+        const rf = state.reflections.find((x) => x.id === refId);
+        const prevPinned = rf ? Boolean(rf.isFeaturedHome) : !nextPinned;
+        if (rf) {
+          rf.isFeaturedHome = nextPinned;
+          renderPreservingUi($("#reflections-admin-container"), renderAdminReflectionsList);
+        }
         try {
-          await api(`/api/admin/reflections/${encodeURIComponent(btn.dataset.pinRef)}`, {
+          await api(`/api/admin/reflections/${encodeURIComponent(refId)}`, {
             method: "PATCH",
             body: { isFeaturedHome: nextPinned },
           });
           toast(nextPinned ? "Đã ghim ra Trang chủ." : "Đã bỏ ghim khỏi Trang chủ.", "success");
-          loadAdminReflections();
+          loadAdminReflections({ silent: true });
         } catch (err) {
+          if (rf) {
+            rf.isFeaturedHome = prevPinned;
+            renderPreservingUi($("#reflections-admin-container"), renderAdminReflectionsList);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5574,6 +5911,7 @@
         return;
       }
       if (btn.dataset.deleteRef) {
+        const refId = btn.dataset.deleteRef;
         const ok = await openConfirmDialog({
           title: "Xóa cảm nhận",
           message: "Xóa vĩnh viễn lưu bút / cảm nhận này và ảnh đính kèm?",
@@ -5581,11 +5919,16 @@
           danger: true,
         });
         if (!ok) return;
+        const prevRefs = [...state.reflections];
+        state.reflections = state.reflections.filter((x) => x.id !== refId);
+        renderPreservingUi($("#reflections-admin-container"), renderAdminReflectionsList);
         try {
-          await api(`/api/admin/reflections/${encodeURIComponent(btn.dataset.deleteRef)}`, { method: "DELETE" });
+          await api(`/api/admin/reflections/${encodeURIComponent(refId)}`, { method: "DELETE" });
           toast("Đã xóa cảm nhận.");
-          loadAdminReflections();
+          loadAdminReflections({ silent: true });
         } catch (err) {
+          state.reflections = prevRefs;
+          renderPreservingUi($("#reflections-admin-container"), renderAdminReflectionsList);
           toast(err.message, "error");
         }
         return;
@@ -5597,15 +5940,26 @@
         return;
       }
       if (btn.dataset.toggleMember) {
+        const memId = btn.dataset.toggleMember;
         const nextActive = btn.dataset.active !== "1";
+        const m = state.members.find((x) => x.id === memId);
+        const prevActive = m ? Boolean(m.isActive) : !nextActive;
+        if (m) {
+          m.isActive = nextActive;
+          renderPreservingUi($("#members-admin-container"), renderAdminMembersList);
+        }
         try {
-          await api(`/api/admin/members/${encodeURIComponent(btn.dataset.toggleMember)}`, {
+          await api(`/api/admin/members/${encodeURIComponent(memId)}`, {
             method: "PATCH",
             body: { isActive: nextActive },
           });
           toast(nextActive ? "Đã mở khóa Thẻ Thành Viên." : "Đã khóa Thẻ Thành Viên.");
-          loadAdminMembers();
+          loadAdminMembers({ silent: true });
         } catch (err) {
+          if (m) {
+            m.isActive = prevActive;
+            renderPreservingUi($("#members-admin-container"), renderAdminMembersList);
+          }
           toast(err.message, "error");
         }
         return;
@@ -5633,6 +5987,7 @@
         return;
       }
       if (btn.dataset.deleteMember) {
+        const memId = btn.dataset.deleteMember;
         const ok = await openConfirmDialog({
           title: "Xóa tài khoản thành viên",
           message: "Xóa vĩnh viễn tài khoản thành viên này và các lưu bút liên quan?",
@@ -5640,11 +5995,16 @@
           danger: true,
         });
         if (!ok) return;
+        const prevMembers = [...state.members];
+        state.members = state.members.filter((x) => x.id !== memId);
+        renderPreservingUi($("#members-admin-container"), renderAdminMembersList);
         try {
-          await api(`/api/admin/members/${encodeURIComponent(btn.dataset.deleteMember)}`, { method: "DELETE" });
+          await api(`/api/admin/members/${encodeURIComponent(memId)}`, { method: "DELETE" });
           toast("Đã xóa tài khoản thành viên.");
-          loadAdminMembers();
+          loadAdminMembers({ silent: true });
         } catch (err) {
+          state.members = prevMembers;
+          renderPreservingUi($("#members-admin-container"), renderAdminMembersList);
           toast(err.message, "error");
         }
         return;
