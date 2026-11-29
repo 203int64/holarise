@@ -18,7 +18,9 @@
     events: "events.read",
     posts: "posts.read",
     inbox: "inbox.read",
-    community: "reflections.read",
+    reflections: "reflections.read",
+    members: ["members.read", "members.album_grant"],
+    feedbacks: "reflections.read",
     analytics: "analytics.super_admin_only",
     settings: "settings.manage",
   };
@@ -213,12 +215,26 @@
   function canAccessTab(tab) {
     const req = TAB_PERMISSIONS[tab];
     if (!req) return isEffectiveSuperAdmin();
+    if (Array.isArray(req)) return req.some((p) => hasPerm(p));
     return hasPerm(req);
   }
 
   function getFirstAllowedTab(requestedTab) {
     if (requestedTab && canAccessTab(requestedTab)) return requestedTab;
-    const order = ["overview", "timeline", "tasks", "events", "posts", "registrations", "inbox", "community", "team", "settings"];
+    const order = [
+      "overview",
+      "timeline",
+      "tasks",
+      "events",
+      "registrations",
+      "inbox",
+      "feedbacks",
+      "posts",
+      "reflections",
+      "members",
+      "team",
+      "settings",
+    ];
     for (const t of order) {
       if (canAccessTab(t)) return t;
     }
@@ -289,18 +305,14 @@
     setHidden("#btn-new-post", !hasPerm("posts.draft"));
     setHidden('[data-quick-action="new-post"]', !hasPerm("posts.draft"));
     setHidden("#btn-new-task", !hasPerm("tasks.write"));
+    setHidden("#btn-new-member", !hasPerm("members.write") && !hasPerm("members.capabilities"));
+    setHidden("#btn-new-reflection", !hasPerm("reflections.moderate"));
     setHidden("#btn-new-staff-team", !effSuper);
-    setHidden("#btn-new-media-user", !effSuper);
     setHidden("#btn-new-invite", !effSuper);
-    setHidden("#subtab-team-members", !effSuper);
-    setHidden("#subtab-team-audit", !effSuper);
+    setHidden("#subtab-team", !effSuper);
+    setHidden("#subtab-audit", !effSuper);
     setHidden("#box-audit-log", !effSuper);
     setHidden("#box-team-accounts", !effSuper);
-    if (!effSuper) {
-      switchTeamSubtab("roles");
-    } else {
-      switchTeamSubtab("members");
-    }
 
     // 3. Maker-Checker on Post Status select: CTV Content cannot choose 'published' or 'changes_requested'
     const postStatusSel = $("#post-status");
@@ -321,13 +333,19 @@
     renderWorkspaceBanner();
   }
 
-  function switchTeamSubtab(val) {
-    $$("[data-team-subtab]").forEach((btn) => {
-      btn.setAttribute("aria-selected", String(btn.getAttribute("data-team-subtab") === val));
+  function switchWorkSubtab(val = "tasks", shouldLoad = true) {
+    const next = val === "timeline" ? "timeline" : "tasks";
+    state.workSubtab = next;
+    $$("[data-work-subtab]").forEach((btn) => {
+      btn.setAttribute("aria-selected", String(btn.getAttribute("data-work-subtab") === next));
     });
-    $$("[data-team-panel]").forEach((panel) => {
-      panel.hidden = panel.getAttribute("data-team-panel") !== val;
+    $$("[data-work-panel]").forEach((panel) => {
+      panel.hidden = panel.getAttribute("data-work-panel") !== next;
     });
+    if (shouldLoad) {
+      if (next === "timeline") loadTimeline();
+      else loadTasks();
+    }
   }
 
   function setPreviewRole(roleCode) {
@@ -422,7 +440,7 @@
         }
         ${
           hasPerm("reflections.read")
-            ? `<button type="button" class="mgr-queue-card ${q.pendingReflectionsCount ? "is-alert" : ""}" data-go-tab="community">
+            ? `<button type="button" class="mgr-queue-card ${q.pendingReflectionsCount ? "is-alert" : ""}" data-go-tab="reflections">
                 <span>Cảm nhận chờ duyệt</span>
                 <strong>${Number(q.pendingReflectionsCount || 0)}</strong>
               </button>`
@@ -989,13 +1007,22 @@
     if (state.bound) return;
     state.bound = true;
 
-    $$("[data-team-subtab]").forEach((btn) => {
-      btn.addEventListener("click", () => switchTeamSubtab(btn.getAttribute("data-team-subtab") || "members"));
+    $$("[data-work-subtab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchWorkSubtab(btn.getAttribute("data-work-subtab") || "tasks", true));
     });
-    $("#btn-refresh-timeline")?.addEventListener("click", () => loadTimeline());
+    $("#btn-refresh-work")?.addEventListener("click", () => {
+      if (state.workSubtab === "timeline") loadTimeline();
+      else loadTasks();
+    });
     $("#btn-new-task")?.addEventListener("click", () => openTaskDialog(null));
     $("#btn-new-staff-team")?.addEventListener("click", () => {
-      $("#btn-new-media-user")?.click();
+      $("#media-user-form")?.reset();
+      const alertEl = $("#user-alert");
+      if (alertEl) {
+        alertEl.textContent = "";
+        alertEl.hidden = true;
+      }
+      $("#media-user-dialog")?.showModal();
     });
     $("#btn-new-invite")?.addEventListener("click", () => {
       $("#invite-form")?.reset();
@@ -1318,6 +1345,7 @@
     loadTimeline,
     loadTasks,
     loadTeamAndAudit,
+    switchWorkSubtab,
     openInviteOnboarding,
     closeMobileDrawer,
   };

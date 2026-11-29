@@ -1,14 +1,14 @@
-# Active Plan — Phân tích, Chân dung Người xem, Tốc độ & SEO API Hub (`/admin/`)
+# Active Plan — /build Hola v2 (SSE Streaming, Live Seats D1, Citations & Human Handoff)
 
-**Trạng thái:** Hoàn thành 4/4 Phases
+**Trạng thái:** Hoàn thành 4/4 Sub-tasks (Lựa chọn 1 đã duyệt theo Mục 0 AGENTS.md)
 
 ## Nguyên tắc khóa (`AGENTS.md`)
-- Đồng bộ 3 tầng: `Static Build (build.py)` ↔ `Edge SSR / Middleware (functions/_middleware.js)` ↔ `D1 Production (migrations/0029_analytics_seo_hub.sql)`.
-- Quyền riêng tư chuẩn Nghị định 13/2023/NĐ-CP: không đặt tracking cookie, không lưu địa chỉ IP thô, ẩn hoàn toàn API secrets sau khi lưu.
-- Phân quyền fail-closed: toàn bộ tab `Phân tích & SEO` và nhóm API `/api/admin/analytics/*` khóa cứng `superAdminOnly: true` (chỉ duy nhất `203int64`).
+- **Bậc 2 Trình duyệt (`0 KB` thư viện ngoài):** Native `<dialog>`, `ReadableStream`, `TextDecoder`, `AbortController`.
+- **1 vào = 1 ra & Tương thích ngược:** Nâng cấp trực tiếp tab `Hỏi Hola` / `Ask Hola` trong `#feedback-modal` và `/api/chat/assistant` (hỗ trợ cả SSE `stream: true` lẫn JSON cũ).
+- **Dữ liệu thật & Bảo mật Tầng 3:** Tính số chỗ trống thật từ D1 (`events` + `registrations`), trích dẫn nguồn thật, chặn khủng hoảng 111/115 tất định trước mọi stream, `store: false` theo Nghị định 13/2023/NĐ-CP.
 
-## Atomic Phases
-- [x] **Phase 1 — Schema `0029`, Telemetry Collector & Edge SEO Injection** (`migrations/0029_analytics_seo_hub.sql`, `functions/_lib/analytics.js`, `functions/api/telemetry.js`, `functions/_middleware.js`)
-- [x] **Phase 2 — Super-Admin Analytics, Check-in Funnel, PageSpeed v5, IndexNow 1 chạm & GSC JWT APIs** (`functions/api/admin/analytics/index.js`, `config.js`, `pagespeed.js`, `indexnow.js`, `gsc.js`)
-- [x] **Phase 3 — Client Tracker `< 3KB` & Giao diện 1 Tab `Phân tích & SEO`** (`assets/js/telemetry.js`, `templates/base.html`, `templates/base_en.html`, `templates/admin.html`, `assets/js/admin-analytics.js`, `assets/js/admin.js`, `assets/js/admin-manager.js`, `assets/css/admin.css`)
-- [x] **Phase 4 — Kiểm thử End-to-End, Đồng bộ Static Build & Nghiệm thu 3 Cổng** (`tests/analytics-seo-hub.test.mjs`, `python3 build.py --check --strict-copy`, `node --test tests/*.test.mjs`)
+## Sub-tasks
+- [x] **Sub-task 1 — Live Seats D1 Query, Source Citations & Gemini Interactions SSE Streamer** (`functions/_lib/assistant.js`)
+- [x] **Sub-task 2 — Dual-Mode SSE / JSON Endpoint** (`functions/api/chat/assistant.js`)
+- [x] **Sub-task 3 — Streaming UI, Stop Control, Smart Scroll, Citations & Handoff Card** (`assets/js/main.js`, `assets/css/styles.css`)
+- [x] **Sub-task 4 — SSE & Live-Seat Tests, Static Build & 3-Gate Verification** (`tests/assistant-chat.test.mjs`, `python3 build.py --check --strict-copy`, `node --test`)

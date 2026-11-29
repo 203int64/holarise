@@ -217,9 +217,14 @@
           <img src="/assets/images/logo-mark.png" alt="HR" width="34" height="34">
           <div>
             <strong>HolaRise Manager</strong>
-            <span>Điều phối · Phân quyền</span>
+            <span>Điều phối · 4 Ban</span>
           </div>
         </a>
+        <button class="sidebar-cmdk-btn" type="button" id="btn-open-cmdk" aria-label="Tìm nhanh lệnh, sự kiện hoặc thành viên (Ctrl+K)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Tìm nhanh...</span>
+          <kbd id="cmdk-kbd-hint">⌘K</kbd>
+        </button>
       </div>
 
       <nav class="sidebar-nav" aria-label="Các mục quản trị">
@@ -228,19 +233,15 @@
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             <span>Tổng quan</span>
           </button>
-          <button class="nav-item" type="button" data-tab="timeline">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-            <span>Timeline</span>
-          </button>
           <button class="nav-item" type="button" data-tab="tasks">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            <span>Nhiệm vụ</span>
+            <span>Kế hoạch &amp; Việc</span>
             <span class="nav-badge" id="badge-open-tasks" hidden>0</span>
           </button>
         </div>
 
-        <div class="nav-group" data-nav-group="ops">
-          <div class="nav-group-label">Chương trình &amp; Web</div>
+        <div class="nav-group" data-nav-group="events_ops">
+          <div class="nav-group-label">Sự kiện &amp; Đón khách</div>
           <button class="nav-item" type="button" data-tab="events">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Sự kiện</span>
@@ -250,18 +251,27 @@
             <span>Đơn đăng ký</span>
             <span class="nav-badge" id="badge-new-regs" hidden>0</span>
           </button>
-          <button class="nav-item" type="button" data-tab="posts">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            <span>Bài viết</span>
-          </button>
           <button class="nav-item" type="button" data-tab="inbox">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
             <span>Hộp thoại</span>
             <span class="nav-badge" id="badge-unread-chat" hidden>0</span>
           </button>
-          <button class="nav-item" type="button" data-tab="community">
+          <button class="nav-item" type="button" data-tab="feedbacks">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+            <span>Góp ý &amp; Báo lỗi</span>
+            <span class="nav-badge nav-badge--warn" id="badge-new-feedbacks" hidden>0</span>
+          </button>
+        </div>
+
+        <div class="nav-group" data-nav-group="editorial">
+          <div class="nav-group-label">Nội dung &amp; Kho ảnh</div>
+          <button class="nav-item" type="button" data-tab="posts">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Bài viết</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="reflections">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <span>Cộng đồng</span>
+            <span>Lưu bút</span>
             <span class="nav-badge" id="badge-pending-refs" hidden>0</span>
           </button>
           <a class="nav-item" href="/media/">
@@ -272,10 +282,10 @@
         </div>
 
         <div class="nav-group" data-nav-group="org">
-          <div class="nav-group-label">Hệ thống</div>
-          <button class="nav-item" type="button" data-tab="team">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span>Phân quyền</span>
+          <div class="nav-group-label">Thành viên &amp; Hệ thống</div>
+          <button class="nav-item" type="button" data-tab="members">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Thành viên</span>
           </button>
           <button class="nav-item" type="button" data-tab="analytics" hidden>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -311,17 +321,11 @@
         <strong id="mobile-page-title">Tổng quan</strong>
       </div>
       <div class="mobile-topbar-right">
+        <button class="icon-btn" type="button" id="btn-open-cmdk-mobile" aria-label="Tìm nhanh lệnh, sự kiện hoặc thành viên" title="Tìm nhanh">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
         <button class="icon-btn" type="button" data-pwa-install hidden aria-label="Cài ứng dụng HolaRise CMS" title="Cài ứng dụng về máy">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        </button>
-        <button class="icon-btn" type="button" data-tab="settings" aria-label="Giao diện và Cài đặt" title="Giao diện & Cài đặt">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-        <a class="icon-btn" href="/media/" aria-label="Mở Cổng Ban Hình Ảnh" title="Ban Hình Ảnh">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><polyline points="21 15 16 10 5 19"/></svg>
-        </a>
-        <button class="icon-btn" type="button" id="btn-logout-mobile" aria-label="Đăng xuất" title="Đăng xuất">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         </button>
       </div>
     </header>
@@ -347,102 +351,53 @@
         <div id="overview-container"></div>
       </section>
 
-      <!-- PANEL 0B: UNIFIED TIMELINE -->
-      <section class="tab-panel" id="panel-timeline" data-panel="timeline" hidden>
-        <div class="page-head">
-          <div>
-            <h1>Timeline</h1>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn--ghost btn--sm" type="button" id="btn-refresh-timeline">Làm mới</button>
-            <button class="btn btn--primary btn--sm" type="button" data-go-tab="tasks">Nhiệm vụ</button>
-          </div>
-        </div>
-        <div id="timeline-container"></div>
-      </section>
-
-      <!-- PANEL 0C: OPS TASKS & PLAYBOOKS -->
+      <!-- PANEL 0B: UNIFIED WORKSPACE (TASKS + EVENT TIMELINE) -->
       <section class="tab-panel" id="panel-tasks" data-panel="tasks" hidden>
         <div class="page-head">
           <div>
-            <h1>Nhiệm vụ</h1>
+            <h1>Kế hoạch &amp; Nhiệm vụ</h1>
+            <p class="page-sub">Phân công đầu việc cho 4 Ban và theo dõi nhịp chuẩn bị trước, trong, sau từng buổi gặp.</p>
           </div>
           <div class="page-actions">
+            <button class="btn btn--outline btn--sm" type="button" id="btn-refresh-work">Làm mới</button>
             <button class="btn btn--primary btn--sm" type="button" id="btn-new-task">+ Giao việc</button>
           </div>
         </div>
 
-        <div class="mgr-stats-strip" id="tasks-stats-strip"></div>
-
-        <div class="toolbar">
-          <select id="task-filter-dept" aria-label="Lọc theo Ban">
-            <option value="">Tất cả các Ban</option>
-          </select>
-          <select id="task-filter-event" aria-label="Lọc theo Sự kiện">
-            <option value="">Tất cả sự kiện</option>
-          </select>
-          <select id="task-filter-status" aria-label="Lọc theo Trạng thái">
-            <option value="">Mọi trạng thái</option>
-            <option value="todo">Cần làm</option>
-            <option value="in_progress">Đang làm</option>
-            <option value="review">Chờ duyệt</option>
-            <option value="done">Hoàn thành</option>
-          </select>
+        <div class="subtab-bar" role="tablist" aria-label="Góc nhìn Kế hoạch và Nhiệm vụ">
+          <button class="subtab-btn" type="button" role="tab" id="subtab-work-tasks" aria-selected="true" data-work-subtab="tasks">Danh sách Nhiệm vụ</button>
+          <button class="subtab-btn" type="button" role="tab" id="subtab-work-timeline" aria-selected="false" data-work-subtab="timeline">Timeline &amp; Mốc sự kiện</button>
         </div>
 
-        <div id="tasks-container"></div>
-      </section>
+        <div role="tabpanel" aria-labelledby="subtab-work-tasks" data-work-panel="tasks">
+          <div class="mgr-stats-strip" id="tasks-stats-strip"></div>
 
-      <!-- PANEL 0D: TEAM, ROLES MATRIX & AUDIT LOG (CLEAN 3 SUB-TABS) -->
-      <section class="tab-panel" id="panel-team" data-panel="team" hidden>
-        <div class="page-head">
-          <div>
-            <h1>Phân quyền &amp; Đội ngũ</h1>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn--primary btn--sm" type="button" id="btn-new-invite">+ Mời qua link</button>
-            <button class="btn btn--outline btn--sm" type="button" id="btn-new-staff-team">Cấp trực tiếp</button>
-          </div>
-        </div>
-
-        <div class="subtab-bar" role="tablist" aria-label="Mục con Phân quyền">
-          <button class="subtab-btn" type="button" role="tab" aria-selected="true" data-team-subtab="members" id="subtab-team-members">Nhân sự &amp; Lời mời</button>
-          <button class="subtab-btn" type="button" role="tab" aria-selected="false" data-team-subtab="roles" id="subtab-team-roles">Quyền theo 4 Ban</button>
-          <button class="subtab-btn" type="button" role="tab" aria-selected="false" data-team-subtab="audit" id="subtab-team-audit">Nhật ký thao tác</button>
-        </div>
-
-        <div role="tabpanel" data-team-panel="members">
-          <section class="panel-box" id="box-team-accounts">
-            <div id="team-invites-container" style="margin-bottom:14px;"></div>
-            <div id="team-users-container"></div>
-          </section>
-        </div>
-
-        <div role="tabpanel" data-team-panel="roles" hidden>
-          <section class="panel-box">
-            <div id="roles-matrix-container"></div>
-          </section>
-        </div>
-
-        <div role="tabpanel" data-team-panel="audit" hidden>
-          <section class="panel-box" id="box-audit-log">
-            <div class="panel-box-head panel-box-head--row">
-              <div>
-                <h2>Nhật ký thao tác</h2>
+          <div class="filter-bar filter-bar--stack">
+            <details class="mobile-filter-fold">
+              <summary>Bộ lọc theo Ban, Sự kiện &amp; Trạng thái</summary>
+              <div class="filter-selects">
+                <select id="task-filter-dept" class="filter-select" aria-label="Lọc theo Ban">
+                  <option value="">Tất cả các Ban</option>
+                </select>
+                <select id="task-filter-event" class="filter-select" aria-label="Lọc theo Sự kiện">
+                  <option value="">Tất cả sự kiện</option>
+                </select>
+                <select id="task-filter-status" class="filter-select" aria-label="Lọc theo Trạng thái">
+                  <option value="">Mọi trạng thái</option>
+                  <option value="todo">Cần làm</option>
+                  <option value="in_progress">Đang làm</option>
+                  <option value="review">Chờ duyệt</option>
+                  <option value="done">Hoàn thành</option>
+                </select>
               </div>
-              <select id="audit-filter-action" aria-label="Lọc loại thao tác" style="max-width:210px;">
-                <option value="">Tất cả thao tác</option>
-                <option value="task.">Nhiệm vụ</option>
-                <option value="post.">Bài viết</option>
-                <option value="media.">Duyệt ảnh</option>
-                <option value="invite.">Lời mời</option>
-                <option value="user.">Tài khoản</option>
-                <option value="resource.">Nguồn lực</option>
-                <option value="registrations.">Xuất CSV</option>
-              </select>
-            </div>
-            <div id="audit-logs-container"></div>
-          </section>
+            </details>
+          </div>
+
+          <div id="tasks-container"></div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="subtab-work-timeline" data-work-panel="timeline" hidden>
+          <div id="timeline-container"></div>
         </div>
       </section>
 
@@ -454,7 +409,7 @@
             <p class="page-sub">Chỉ hiển thị đăng ký sự kiện &amp; tham gia cộng đồng — xử lý trạng thái 1 chạm, liên hệ Zalo và lưu thành viên.</p>
           </div>
           <div class="page-actions">
-            <button class="btn btn--outline" type="button" data-go-tab="community" data-go-subtab="feedbacks">Hộp thư Góp ý →</button>
+            <button class="btn btn--outline" type="button" data-go-tab="feedbacks">Góp ý &amp; Báo lỗi →</button>
             <button class="btn btn--outline" type="button" id="btn-refresh-regs">Làm mới</button>
             <button class="btn btn--primary" type="button" id="btn-export-csv">Xuất CSV (Excel)</button>
           </div>
@@ -601,9 +556,12 @@
 
           <div class="admin-inbox-main">
             <div class="admin-inbox-head" id="admin-inbox-head">
-              <div>
-                <strong id="admin-inbox-title">Chọn một hội thoại bên trái</strong>
-                <div class="page-sub" id="admin-inbox-meta" style="margin: 2px 0 0;">—</div>
+              <div class="admin-inbox-head-title">
+                <button type="button" class="btn btn--ghost btn--sm inbox-back-btn" id="btn-inbox-back" aria-label="Quay lại danh sách hội thoại">← Danh sách</button>
+                <div>
+                  <strong id="admin-inbox-title">Chọn một hội thoại bên trái</strong>
+                  <div class="page-sub" id="admin-inbox-meta" style="margin: 2px 0 0;">—</div>
+                </div>
               </div>
               <div class="btn-row" id="admin-inbox-head-actions" hidden>
                 <button type="button" class="btn btn--outline btn--sm" id="btn-inbox-toggle-grant">+ Trao quyền</button>
@@ -669,99 +627,116 @@
         </div>
       </section>
 
-      <!-- PANEL 4: COMMUNITY (REFLECTIONS & MEMBERS) -->
-      <section class="tab-panel" id="panel-community" data-panel="community" hidden>
+      <!-- PANEL 4A: REFLECTIONS (PUBLIC MODERATION QUEUE) -->
+      <section class="tab-panel" id="panel-reflections" data-panel="reflections" hidden>
         <div class="page-head">
           <div>
-            <h1>Cộng đồng · Lưu bút &amp; Thành viên</h1>
-            <p class="page-sub">Duyệt, chỉnh sửa, ghim cảm nhận ra Trang chủ và quản lý hồ sơ Thành viên / Đội ngũ Điều phối.</p>
+            <h1>Lưu bút &amp; Cảm nhận</h1>
+            <p class="page-sub">Kiểm duyệt chia sẻ sau buổi gặp và ghim lời cảm nhận nổi bật lên Trang chủ.</p>
           </div>
           <div class="page-actions">
-            <button class="btn btn--outline" type="button" id="btn-refresh-community">Làm mới</button>
-            <button class="btn btn--outline" type="button" id="btn-new-reflection">+ Nhập cảm nhận</button>
+            <button class="btn btn--outline" type="button" id="btn-refresh-reflections">Làm mới</button>
+            <button class="btn btn--primary" type="button" id="btn-new-reflection">+ Nhập cảm nhận</button>
+          </div>
+        </div>
+
+        <section class="panel-box">
+          <div class="panel-box-head">
+            <h2>Hàng đợi Lưu bút &amp; Cảm nhận</h2>
+            <p>Chỉ các chia sẻ ở trạng thái <strong>Đã duyệt</strong> mới hiển thị công khai trên website.</p>
+          </div>
+          <div class="filter-bar">
+            <div class="pill-group" role="group" aria-label="Lọc trạng thái lưu bút">
+              <button class="pill-btn is-active" type="button" data-ref-status="pending">Chờ duyệt</button>
+              <button class="pill-btn" type="button" data-ref-status="approved">Đã duyệt</button>
+              <button class="pill-btn" type="button" data-ref-status="rejected">Đã ẩn</button>
+              <button class="pill-btn" type="button" data-ref-status="">Tất cả</button>
+            </div>
+          </div>
+          <div id="reflections-admin-container"></div>
+        </section>
+      </section>
+
+      <!-- PANEL 4B: MEMBERS (FIRST-CLASS PEOPLE DIRECTORY & MEDIA ACCESS) -->
+      <section class="tab-panel" id="panel-members" data-panel="members" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Thành viên &amp; Quyền Media</h1>
+            <p class="page-sub">Quản lý hồ sơ 360°, Thẻ Thành Viên Hola, lịch sử tham dự và cấp quyền mở album ảnh.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn--outline" type="button" id="btn-refresh-members">Làm mới</button>
             <button class="btn btn--primary" type="button" id="btn-new-member">+ Thêm thành viên</button>
           </div>
         </div>
 
-        <div class="subtab-bar" role="tablist" aria-label="Mục con Cộng đồng">
-          <button class="subtab-btn" type="button" role="tab" id="subtab-reflections" aria-selected="true" data-comm-subtab="reflections">Lưu bút &amp; Cảm nhận</button>
-          <button class="subtab-btn" type="button" role="tab" id="subtab-members" aria-selected="false" data-comm-subtab="members">Thành viên &amp; Quyền Media</button>
-          <button class="subtab-btn" type="button" role="tab" id="subtab-feedbacks" aria-selected="false" data-comm-subtab="feedbacks">Hộp thư Góp ý <span class="nav-badge" id="badge-new-feedbacks" hidden style="margin-left:6px;">0</span></button>
-        </div>
-
-        <div role="tabpanel" aria-labelledby="subtab-reflections" data-comm-panel="reflections">
-          <section class="panel-box">
-            <div class="panel-box-head panel-box-head--row">
-              <div>
-                <h2>Hàng đợi Lưu bút &amp; Cảm nhận</h2>
-                <p>Chỉ các chia sẻ ở trạng thái <strong>Đã duyệt</strong> mới hiển thị công khai trên website.</p>
-              </div>
-              <div class="pill-group" role="group" aria-label="Lọc trạng thái lưu bút">
-                <button class="pill-btn is-active" type="button" data-ref-status="pending">Chờ duyệt</button>
-                <button class="pill-btn" type="button" data-ref-status="approved">Đã duyệt</button>
-                <button class="pill-btn" type="button" data-ref-status="rejected">Đã ẩn</button>
-                <button class="pill-btn" type="button" data-ref-status="">Tất cả</button>
-              </div>
+        <section class="panel-box">
+          <div class="panel-box-head panel-box-head--row">
+            <div>
+              <h2>Danh bạ Thành viên Hola</h2>
+              <p>Tìm theo tên, mã <code>HR-YYMMDD-STT</code>, SĐT, email hoặc chức danh. Bấm <strong>Hồ sơ 360°</strong> để gán sự kiện, cấp quyền xem Media hoặc thu hồi phiên.</p>
             </div>
-            <div id="reflections-admin-container"></div>
-          </section>
+            <form id="member-search-form" class="inline-search-form">
+              <label for="member-search-input" class="visually-hidden">Tìm thành viên</label>
+              <input id="member-search-input" type="search" placeholder="Tìm tên, mã HR, SĐT...">
+              <button class="btn btn--outline btn--sm" type="submit">Tìm</button>
+            </form>
+          </div>
+          <div id="members-admin-container"></div>
+        </section>
+      </section>
+
+      <!-- PANEL 4C: FEEDBACK & BUG REPORTS (OPERATIONAL SUPPORT INBOX) -->
+      <section class="tab-panel" id="panel-feedbacks" data-panel="feedbacks" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Góp ý &amp; Báo lỗi</h1>
+            <p class="page-sub">Tập trung góp ý trên web, báo lỗi kỹ thuật và phản hồi sau buổi gặp — tự động báo email khi có tin mới.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn--outline" type="button" id="btn-refresh-feedbacks">Làm mới</button>
+          </div>
         </div>
 
-        <div role="tabpanel" aria-labelledby="subtab-members" data-comm-panel="members" hidden>
-          <section class="panel-box">
-            <div class="panel-box-head panel-box-head--row">
-              <div>
-                <h2>Danh sách Thành viên Hola</h2>
-                <p>Tìm theo tên, mã <code>HR-YYMMDD-STT</code>, SĐT, email hoặc chức danh. Bấm <strong>Hồ sơ 360°</strong> để gán sự kiện, cấp quyền xem Media hoặc thu hồi phiên.</p>
-              </div>
-              <form id="member-search-form" class="inline-search-form">
-                <label for="member-search-input" class="visually-hidden">Tìm thành viên</label>
-                <input id="member-search-input" type="search" placeholder="Tìm tên, mã HR, SĐT...">
-                <button class="btn btn--outline btn--sm" type="submit">Tìm</button>
-              </form>
+        <section class="panel-box">
+          <div class="panel-box-head">
+            <h2>Hộp thư tiếp nhận phản hồi</h2>
+            <p>Lọc theo nguồn gửi, sự kiện hoặc trạng thái xử lý để phản hồi và khắc phục kịp thời.</p>
+          </div>
+          <div class="filter-bar filter-bar--stack">
+            <div class="pill-group" role="group" aria-label="Lọc trạng thái góp ý">
+              <button class="pill-btn is-active" type="button" data-fb-status="">Tất cả</button>
+              <button class="pill-btn" type="button" data-fb-status="new">Mới</button>
+              <button class="pill-btn" type="button" data-fb-status="read">Đã đọc</button>
+              <button class="pill-btn" type="button" data-fb-status="resolved">Đã xử lý</button>
             </div>
-            <div id="members-admin-container"></div>
-          </section>
-        </div>
-
-        <div role="tabpanel" aria-labelledby="subtab-feedbacks" data-comm-panel="feedbacks" hidden>
-          <section class="panel-box">
-            <div class="panel-box-head panel-box-head--row">
-              <div>
-                <h2>Hộp thư Góp ý &amp; Báo lỗi</h2>
-                <p>Tập trung toàn bộ góp ý trên web, báo lỗi kỹ thuật và góp ý sau sự kiện — tự động báo email về địa chỉ Quản trị khi có phản hồi mới.</p>
-              </div>
-              <div class="btn-row">
+            <details class="mobile-filter-fold">
+              <summary>Lọc theo nguồn, sự kiện &amp; phân loại</summary>
+              <div class="filter-selects">
                 <label for="fb-source-filter" class="visually-hidden">Lọc theo nguồn góp ý</label>
-                <select id="fb-source-filter" style="min-height:34px;padding:4px 10px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;">
+                <select id="fb-source-filter" class="filter-select">
                   <option value="">Mọi nguồn góp ý</option>
                   <option value="site">Góp ý trên web</option>
                   <option value="bug">Báo lỗi kỹ thuật</option>
                   <option value="event">Sau sự kiện</option>
                 </select>
                 <label for="fb-event-filter" class="visually-hidden">Lọc theo sự kiện</label>
-                <select id="fb-event-filter" style="min-height:34px;padding:4px 10px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;">
+                <select id="fb-event-filter" class="filter-select">
                   <option value="">Tất cả sự kiện</option>
                 </select>
                 <label for="fb-cat-filter" class="visually-hidden">Lọc theo phân loại</label>
-                <select id="fb-cat-filter" style="min-height:34px;padding:4px 10px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;">
+                <select id="fb-cat-filter" class="filter-select">
                   <option value="">Mọi loại góp ý</option>
                   <option value="cai-thien">Cần cải thiện</option>
                   <option value="dong-vien">Lời động viên</option>
                   <option value="de-xuat">Đề xuất chặng tới</option>
                   <option value="khac">Khác</option>
                 </select>
-                <div class="pill-group" role="group" aria-label="Lọc trạng thái góp ý">
-                  <button class="pill-btn is-active" type="button" data-fb-status="">Tất cả</button>
-                  <button class="pill-btn" type="button" data-fb-status="new">Mới</button>
-                  <button class="pill-btn" type="button" data-fb-status="read">Đã đọc</button>
-                  <button class="pill-btn" type="button" data-fb-status="resolved">Đã xử lý</button>
-                </div>
               </div>
-            </div>
-            <div id="feedbacks-admin-container"></div>
-          </section>
-        </div>
+            </details>
+          </div>
+          <div id="feedbacks-admin-container"></div>
+        </section>
       </section>
 
       <!-- PANEL 4B: ANALYTICS, AUDIENCE INTELLIGENCE, SPEED & SEO API HUB (SUPER ADMIN ONLY) -->
@@ -783,6 +758,7 @@
               <button class="pill-btn is-active" type="button" data-an-days="30">30 ngày</button>
               <button class="pill-btn" type="button" data-an-days="90">90 ngày</button>
             </div>
+            <button class="btn btn--outline" type="button" id="btn-copy-an-report">Copy báo cáo tuần</button>
             <button class="btn btn--outline" type="button" id="btn-refresh-analytics">Làm mới</button>
           </div>
         </div>
@@ -828,6 +804,12 @@
               <div>
                 <h2>35 lượt ghé web gần nhất (Ẩn danh chuẩn Nghị định 13/2023)</h2>
                 <p>Hiển thị địa điểm &amp; nhà mạng từ Cloudflare Edge, thiết bị, kênh vào (Zalo/Google/Facebook), trạng thái Thành viên hay Khách, thời gian ở lại và độ sâu cuộn.</p>
+              </div>
+              <div class="pill-group" role="group" aria-label="Lọc nhanh danh sách người xem">
+                <button class="pill-btn is-active" type="button" data-an-visit-filter="all">Tất cả</button>
+                <button class="pill-btn" type="button" data-an-visit-filter="member">Thành viên</button>
+                <button class="pill-btn" type="button" data-an-visit-filter="zalo">Zalo</button>
+                <button class="pill-btn" type="button" data-an-visit-filter="deep">Đọc sâu ≥ 30s</button>
               </div>
             </div>
             <div id="an-live-visits-container" class="table-wrap"></div>
@@ -1078,168 +1060,223 @@
         </div>
       </section>
 
-      <!-- PANEL 5: VISUALS, PARTNERS & SETTINGS (4 CLEAN SUB-TABS) -->
+      <!-- PANEL 5: UNIFIED SETTINGS HUB (BRAND · TEAM & ROLES · AUDIT · INTEGRATIONS · SECURITY) -->
       <section class="tab-panel" id="panel-settings" data-panel="settings" hidden>
         <div class="page-head">
           <div>
-            <h1>Giao diện &amp; Cài đặt</h1>
-            <p class="page-sub">Quản lý ảnh giao diện, đơn vị đồng hành, đồng bộ Google Sheets / Drive và bảo mật tài khoản.</p>
+            <h1>Cài đặt Hệ thống</h1>
+            <p class="page-sub">Quản lý giao diện website, phân quyền 4 Ban, nhật ký thao tác, kết nối API và bảo mật cá nhân tại một nơi duy nhất.</p>
           </div>
         </div>
 
-        <div class="subtab-bar" role="tablist" aria-label="Mục con Giao diện và Cài đặt">
-          <button class="subtab-btn" type="button" role="tab" id="subtab-visuals" aria-selected="true" data-set-subtab="visuals">Ảnh giao diện</button>
-          <button class="subtab-btn" type="button" role="tab" id="subtab-partners" aria-selected="false" data-set-subtab="partners">Đối tác đồng hành</button>
-          <button class="subtab-btn" type="button" role="tab" id="subtab-integrations" aria-selected="false" data-set-subtab="integrations">Sheets &amp; Drive</button>
-          <button class="subtab-btn" type="button" role="tab" id="subtab-security" aria-selected="false" data-set-subtab="security">Bảo mật &amp; Ban Hình Ảnh</button>
+        <div class="subtab-bar" role="tablist" aria-label="Mục con Cài đặt Hệ thống">
+          <button class="subtab-btn" type="button" role="tab" id="subtab-visuals" aria-selected="true" data-set-subtab="visuals">Giao diện &amp; Đối tác</button>
+          <button class="subtab-btn" type="button" role="tab" id="subtab-team" aria-selected="false" data-set-subtab="team">Nhân sự &amp; Phân quyền</button>
+          <button class="subtab-btn" type="button" role="tab" id="subtab-audit" aria-selected="false" data-set-subtab="audit">Nhật ký thao tác</button>
+          <button class="subtab-btn" type="button" role="tab" id="subtab-integrations" aria-selected="false" data-set-subtab="integrations">Kết nối &amp; API</button>
+          <button class="subtab-btn" type="button" role="tab" id="subtab-security" aria-selected="false" data-set-subtab="security">Bảo mật cá nhân</button>
         </div>
 
-        <!-- SUB-TAB 1: SITE VISUALS -->
+        <!-- SUB-TAB 1: BRANDING (SITE VISUALS + PARTNERS) -->
         <div role="tabpanel" aria-labelledby="subtab-visuals" data-set-panel="visuals">
-          <section class="panel-box" id="box-visuals">
-            <div class="panel-box-head">
-              <div>
-                <h2>Hình ảnh Giao diện Website</h2>
-                <p>Thay ảnh chụp thực tế cho Trang chủ, Về HolaRise và 3 trụ cột mà không cần sửa mã nguồn.</p>
+          <div class="settings-grid">
+            <section class="panel-box" id="box-visuals">
+              <div class="panel-box-head">
+                <div>
+                  <h2>Hình ảnh Giao diện Website</h2>
+                  <p>Thay ảnh chụp thực tế cho Trang chủ, Về HolaRise và 3 trụ cột mà không cần sửa mã nguồn.</p>
+                </div>
               </div>
-            </div>
-            <form class="admin-form" id="visuals-form" novalidate>
-              <div class="visuals-editor-grid" id="visuals-editor-grid"></div>
-              <div class="form-alert" id="visuals-alert" role="status" hidden></div>
-              <div class="btn-row">
-                <button class="btn btn--primary" type="submit" id="btn-save-visuals">Lưu hình ảnh giao diện</button>
+              <form class="admin-form" id="visuals-form" novalidate>
+                <div class="visuals-editor-grid" id="visuals-editor-grid"></div>
+                <div class="form-alert" id="visuals-alert" role="status" hidden></div>
+                <div class="btn-row">
+                  <button class="btn btn--primary" type="submit" id="btn-save-visuals">Lưu hình ảnh giao diện</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel-box" id="box-partners">
+              <div class="panel-box-head panel-box-head--row">
+                <div>
+                  <h2>Đối tác &amp; Không gian đồng hành</h2>
+                  <p>Các đối tác đang bật sẽ tự động hiển thị trên Trang chủ và trang Về HolaRise.</p>
+                </div>
+                <button class="btn btn--primary btn--sm" type="button" id="btn-new-partner">+ Thêm đối tác</button>
               </div>
-            </form>
-          </section>
+              <div id="partners-container"></div>
+            </section>
+          </div>
         </div>
 
-        <!-- SUB-TAB 2: PARTNERS -->
-        <div role="tabpanel" aria-labelledby="subtab-partners" data-set-panel="partners" hidden>
-          <section class="panel-box" id="box-partners">
+        <!-- SUB-TAB 2: TEAM, INVITES & 4-DEPARTMENT ROLES (SINGLE PLACE OF TRUTH) -->
+        <div role="tabpanel" aria-labelledby="subtab-team" data-set-panel="team" hidden>
+          <div class="settings-grid">
+            <section class="panel-box" id="box-team-accounts">
+              <div class="panel-box-head panel-box-head--row">
+                <div>
+                  <h2>Nhân sự 4 Ban &amp; Lời mời 48h</h2>
+                  <p>Quản lý toàn bộ tài khoản nội bộ (<code>Ban Sự Kiện</code>, <code>Ban Nội Dung</code>, <code>Ban Hình Ảnh</code>) và gửi link tự kích hoạt an toàn.</p>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn--primary btn--sm" type="button" id="btn-new-invite">+ Mời qua link</button>
+                  <button class="btn btn--outline btn--sm" type="button" id="btn-new-staff-team">Cấp trực tiếp</button>
+                </div>
+              </div>
+              <div id="team-invites-container" style="margin-bottom:14px;"></div>
+              <div id="team-users-container"></div>
+            </section>
+
+            <section class="panel-box">
+              <div class="panel-box-head">
+                <div>
+                  <h2>Ma trận Quyền theo 4 Ban</h2>
+                  <p>Phạm vi quyền được khóa chặt ở cả giao diện lẫn API máy chủ theo nguyên tắc quyền tối thiểu.</p>
+                </div>
+              </div>
+              <div id="roles-matrix-container"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- SUB-TAB 3: AUDIT LOG -->
+        <div role="tabpanel" aria-labelledby="subtab-audit" data-set-panel="audit" hidden>
+          <section class="panel-box" id="box-audit-log">
             <div class="panel-box-head panel-box-head--row">
               <div>
-                <h2>Đối tác &amp; Không gian đồng hành</h2>
-                <p>Các đối tác đang bật sẽ tự động hiển thị trên Trang chủ và trang Về HolaRise.</p>
+                <h2>Nhật ký thao tác</h2>
+                <p>Ghi nhận tự động các thay đổi quan trọng về nhân sự, xuất bản, duyệt ảnh và xuất dữ liệu.</p>
               </div>
-              <button class="btn btn--primary btn--sm" type="button" id="btn-new-partner">+ Thêm đối tác</button>
+              <select id="audit-filter-action" class="filter-select" aria-label="Lọc loại thao tác" style="max-width:220px;">
+                <option value="">Tất cả thao tác</option>
+                <option value="task.">Nhiệm vụ</option>
+                <option value="post.">Bài viết</option>
+                <option value="media.">Duyệt ảnh</option>
+                <option value="invite.">Lời mời</option>
+                <option value="user.">Tài khoản</option>
+                <option value="resource.">Nguồn lực</option>
+                <option value="registrations.">Xuất CSV</option>
+              </select>
             </div>
-            <div id="partners-container"></div>
+            <div id="audit-logs-container"></div>
           </section>
         </div>
 
-        <!-- SUB-TAB 3: INTEGRATIONS -->
+        <!-- SUB-TAB 4: INTEGRATIONS & AI API KEYS -->
         <div role="tabpanel" aria-labelledby="subtab-integrations" data-set-panel="integrations" hidden>
-          <section class="panel-box" id="box-integrations">
-            <div class="panel-box-head">
-              <div>
-                <h2>Đồng bộ Google Sheets &amp; Email tự động</h2>
-                <p>Đơn đăng ký mới được lưu vào D1 trước, sau đó tự động ghi sang Google Sheets và gửi thư xác nhận qua Google Apps Script.</p>
-              </div>
-            </div>
-
-            <div class="health-strip" id="integration-health"></div>
-
-            <form class="admin-form" id="settings-form" novalidate>
-              <div class="field">
-                <label for="set-notify-email">Email nhận thông báo đơn mới</label>
-                <input id="set-notify-email" name="notify_email" type="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="phungsu@holarise.org">
-              </div>
-
-              <div class="field">
-                <label for="set-webhook-url">Đường dẫn Google Apps Script Web App</label>
-                <span id="set-url-hint" class="field-hint">Dán mã từ <code>docs/google-apps-script.gs</code> vào Extensions → Apps Script rồi Deploy dạng Web App.</span>
-                <input id="set-webhook-url" name="gas_webhook_url" type="url" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" aria-describedby="set-url-hint">
-              </div>
-
-              <div class="field">
-                <label for="set-webhook-secret">Mã bí mật Webhook</label>
-                <span id="set-secret-hint" class="field-hint">Để trống nếu giữ nguyên mã đã lưu trước đó.</span>
-                <input id="set-webhook-secret" name="gas_webhook_secret" type="password" autocomplete="off" placeholder="Nhập mã bí mật mới (nếu thay đổi)" aria-describedby="set-secret-hint">
-              </div>
-
-              <div class="form-alert" id="settings-alert" role="status" hidden></div>
-
-              <div class="btn-row">
-                <button class="btn btn--primary" type="submit">Lưu cài đặt</button>
-                <button class="btn btn--outline" type="button" id="btn-test-webhook">Gửi thử kiểm tra kết nối</button>
-              </div>
-            </form>
-          </section>
-
-          <section class="panel-box" id="box-ai-api" style="margin-top: 18px;">
-            <div class="panel-box-head">
-              <div>
-                <h2>API Tạo &amp; Chỉnh Ảnh AI (Gemini Multi-Key)</h2>
-                <p>Gắn nhiều khóa Gemini API ngay tại đây để tự động xoay vòng &amp; tránh hết quota (429). Có hiệu lực tức thì trên <code>/media/</code> không cần deploy lại.</p>
-              </div>
-            </div>
-
-            <div class="health-strip" id="ai-api-health"></div>
-            <div id="ai-api-slots-list" class="users-list" style="margin-bottom: 16px;"></div>
-
-            <form class="admin-form" id="ai-key-form" novalidate>
-              <div class="field">
-                <label for="ai-key-label">Tên gợi nhớ (tùy chọn)</label>
-                <input id="ai-key-label" name="label" type="text" maxlength="50" placeholder="Ví dụ: Gemini Dự án A">
-              </div>
-              <div class="field">
-                <label for="ai-key-input">Thêm khóa Gemini API (hỗ trợ dán nhiều khóa, cách nhau bằng dấu phẩy hoặc xuống dòng)</label>
-                <span class="field-hint">Khóa được lưu an toàn trong D1 và không bao giờ hiển thị lại nguyên văn sau khi lưu.</span>
-                <textarea id="ai-key-input" name="apiKeys" rows="2" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="AIzaSy..."></textarea>
-              </div>
-              <div class="form-alert" id="ai-key-alert" role="status" hidden></div>
-              <div class="btn-row">
-                <button class="btn btn--primary" type="submit">+ Thêm API Key</button>
-              </div>
-            </form>
-
-            <hr style="border:0;border-top:1px solid var(--line,rgba(11,17,15,0.08));margin:20px 0;">
-
-            <form class="admin-form" id="ai-defaults-form" novalidate>
-              <div class="field-row-2">
-                <div class="field">
-                  <label for="ai-def-model">Model chính</label>
-                  <input id="ai-def-model" name="model" type="text" maxlength="80" placeholder="gemini-nano-banana-2.1">
-                </div>
-                <div class="field">
-                  <label for="ai-def-fallback-model">Model dự phòng (tùy chọn)</label>
-                  <input id="ai-def-fallback-model" name="fallbackModel" type="text" maxlength="80" placeholder="Để trống nếu không dùng">
+          <div class="settings-grid">
+            <section class="panel-box" id="box-integrations">
+              <div class="panel-box-head">
+                <div>
+                  <h2>Đồng bộ Google Sheets &amp; Email tự động</h2>
+                  <p>Đơn đăng ký mới được lưu vào D1 trước, sau đó tự động ghi sang Google Sheets và gửi thư xác nhận qua Google Apps Script.</p>
                 </div>
               </div>
-              <div class="field-row-2">
+
+              <div class="health-strip" id="integration-health"></div>
+
+              <form class="admin-form" id="settings-form" novalidate>
                 <div class="field">
-                  <label for="ai-def-size">Chất lượng mặc định</label>
-                  <select id="ai-def-size" name="defaultImageSize">
-                    <option value="2K">2K · Chuẩn Web</option>
-                    <option value="1K">1K · Nhanh</option>
-                    <option value="4K">4K · In ấn / Lưu Drive</option>
-                  </select>
+                  <label for="set-notify-email">Email nhận thông báo đơn mới</label>
+                  <input id="set-notify-email" name="notify_email" type="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="phungsu@holarise.org">
+                </div>
+
+                <div class="field">
+                  <label for="set-webhook-url">Đường dẫn Google Apps Script Web App</label>
+                  <span id="set-url-hint" class="field-hint">Dán mã từ <code>docs/google-apps-script.gs</code> vào Extensions → Apps Script rồi Deploy dạng Web App.</span>
+                  <input id="set-webhook-url" name="gas_webhook_url" type="url" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" aria-describedby="set-url-hint">
+                </div>
+
+                <div class="field">
+                  <label for="set-webhook-secret">Mã bí mật Webhook</label>
+                  <span id="set-secret-hint" class="field-hint">Để trống nếu giữ nguyên mã đã lưu trước đó.</span>
+                  <input id="set-webhook-secret" name="gas_webhook_secret" type="password" autocomplete="off" placeholder="Nhập mã bí mật mới (nếu thay đổi)" aria-describedby="set-secret-hint">
+                </div>
+
+                <div class="form-alert" id="settings-alert" role="status" hidden></div>
+
+                <div class="btn-row">
+                  <button class="btn btn--primary" type="submit">Lưu cài đặt</button>
+                  <button class="btn btn--outline" type="button" id="btn-test-webhook">Gửi thử kiểm tra kết nối</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel-box" id="box-ai-api">
+              <div class="panel-box-head">
+                <div>
+                  <h2>API Tạo &amp; Chỉnh Ảnh AI (Gemini Multi-Key)</h2>
+                  <p>Gắn nhiều khóa Gemini API ngay tại đây để tự động xoay vòng &amp; tránh hết quota (429). Có hiệu lực tức thì trên <code>/media/</code> không cần deploy lại.</p>
+                </div>
+              </div>
+
+              <div class="health-strip" id="ai-api-health"></div>
+              <div id="ai-api-slots-list" class="users-list" style="margin-bottom: 16px;"></div>
+
+              <form class="admin-form" id="ai-key-form" novalidate>
+                <div class="field">
+                  <label for="ai-key-label">Tên gợi nhớ (tùy chọn)</label>
+                  <input id="ai-key-label" name="label" type="text" maxlength="50" placeholder="Ví dụ: Gemini Dự án A">
                 </div>
                 <div class="field">
-                  <label for="ai-def-ratio">Tỉ lệ mặc định</label>
-                  <select id="ai-def-ratio" name="defaultAspectRatio">
-                    <option value="auto">Giữ nguyên ảnh gốc</option>
-                    <option value="16:9">16:9 · Ngang / Bìa Web</option>
-                    <option value="4:5">4:5 · Facebook / IG</option>
-                    <option value="3:2">3:2 · Ảnh sự kiện</option>
-                    <option value="1:1">1:1 · Vuông</option>
-                    <option value="9:16">9:16 · Story / Reels</option>
-                  </select>
+                  <label for="ai-key-input">Thêm khóa Gemini API (hỗ trợ dán nhiều khóa, cách nhau bằng dấu phẩy hoặc xuống dòng)</label>
+                  <span class="field-hint">Khóa được lưu an toàn trong D1 và không bao giờ hiển thị lại nguyên văn sau khi lưu.</span>
+                  <textarea id="ai-key-input" name="apiKeys" rows="2" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="AIzaSy..."></textarea>
                 </div>
-              </div>
-              <div class="field">
-                <label for="ai-def-slogan">Slogan đóng dấu mặc định (Canvas)</label>
-                <input id="ai-def-slogan" name="defaultSlogan" type="text" maxlength="100" placeholder="Together We Rise, Together We Serve.">
-              </div>
-              <div class="form-alert" id="ai-defaults-alert" role="status" hidden></div>
-              <div class="btn-row">
-                <button class="btn btn--outline" type="submit">Lưu cấu hình AI mặc định</button>
-              </div>
-            </form>
-          </section>
+                <div class="form-alert" id="ai-key-alert" role="status" hidden></div>
+                <div class="btn-row">
+                  <button class="btn btn--primary" type="submit">+ Thêm API Key</button>
+                </div>
+              </form>
+
+              <hr style="border:0;border-top:1px solid var(--line,rgba(11,17,15,0.08));margin:20px 0;">
+
+              <form class="admin-form" id="ai-defaults-form" novalidate>
+                <div class="field-row-2">
+                  <div class="field">
+                    <label for="ai-def-model">Model chính</label>
+                    <input id="ai-def-model" name="model" type="text" maxlength="80" placeholder="gemini-nano-banana-2.1">
+                  </div>
+                  <div class="field">
+                    <label for="ai-def-fallback-model">Model dự phòng (tùy chọn)</label>
+                    <input id="ai-def-fallback-model" name="fallbackModel" type="text" maxlength="80" placeholder="Để trống nếu không dùng">
+                  </div>
+                </div>
+                <div class="field-row-2">
+                  <div class="field">
+                    <label for="ai-def-size">Chất lượng mặc định</label>
+                    <select id="ai-def-size" name="defaultImageSize">
+                      <option value="2K">2K · Chuẩn Web</option>
+                      <option value="1K">1K · Nhanh</option>
+                      <option value="4K">4K · In ấn / Lưu Drive</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="ai-def-ratio">Tỉ lệ mặc định</label>
+                    <select id="ai-def-ratio" name="defaultAspectRatio">
+                      <option value="auto">Giữ nguyên ảnh gốc</option>
+                      <option value="16:9">16:9 · Ngang / Bìa Web</option>
+                      <option value="4:5">4:5 · Facebook / IG</option>
+                      <option value="3:2">3:2 · Ảnh sự kiện</option>
+                      <option value="1:1">1:1 · Vuông</option>
+                      <option value="9:16">9:16 · Story / Reels</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ai-def-slogan">Slogan đóng dấu mặc định (Canvas)</label>
+                  <input id="ai-def-slogan" name="defaultSlogan" type="text" maxlength="100" placeholder="Together We Rise, Together We Serve.">
+                </div>
+                <div class="form-alert" id="ai-defaults-alert" role="status" hidden></div>
+                <div class="btn-row">
+                  <button class="btn btn--outline" type="submit">Lưu cấu hình AI mặc định</button>
+                </div>
+              </form>
+            </section>
+          </div>
         </div>
 
-        <!-- SUB-TAB 4: SECURITY & MEDIA ACCOUNTS -->
+        <!-- SUB-TAB 5: PERSONAL ACCOUNT SECURITY (PASSKEY & PASSWORD ONLY) -->
         <div role="tabpanel" aria-labelledby="subtab-security" data-set-panel="security" hidden>
           <div class="settings-grid">
             <section class="panel-box">
@@ -1280,43 +1317,30 @@
                 </div>
               </form>
             </section>
-
-            <section class="panel-box" id="box-users">
-              <div class="panel-box-head panel-box-head--row">
-                <div>
-                  <h2>Tài khoản Ban chuyên môn &amp; Phân quyền</h2>
-                  <p>Cấp tài khoản theo đúng Ban &amp; Vai (<code>Ban Sự Kiện</code>, <code>Ban Nội Dung</code>, <code>Ban Hình Ảnh</code>). Xem đầy đủ Ma trận Quyền &amp; Audit Log tại mục <strong>Đội ngũ &amp; Quyền</strong>.</p>
-                </div>
-                <div class="btn-row">
-                  <button class="btn btn--ghost btn--sm" type="button" data-go-tab="team">Mở Đội ngũ &amp; Quyền →</button>
-                  <button class="btn btn--primary btn--sm" type="button" id="btn-new-media-user">+ Cấp tài khoản Ban</button>
-                </div>
-              </div>
-              <div id="users-container"></div>
-            </section>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Mobile Bottom Navigation (HolaRise Manager core hubs + full drawer menu) -->
+    <!-- Mobile Bottom Navigation (Field-First Ops Bar + Full Drawer Menu) -->
     <nav class="mobile-bottom-nav" aria-label="Điều hướng chính trên điện thoại">
       <button class="bottom-nav-item is-active" type="button" data-tab="overview">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Tổng quan</span>
       </button>
-      <button class="bottom-nav-item" type="button" data-tab="timeline">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-        <span>Timeline</span>
+      <button class="bottom-nav-item" type="button" data-tab="events">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Sự kiện</span>
+      </button>
+      <button class="bottom-nav-item" type="button" data-tab="registrations">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        <span>Đơn mới</span>
+        <span class="bottom-badge" id="badge-new-regs-mobile" hidden>0</span>
       </button>
       <button class="bottom-nav-item" type="button" data-tab="tasks">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        <span>Nhiệm vụ</span>
+        <span>Việc</span>
         <span class="bottom-badge" id="badge-open-tasks-mobile" hidden>0</span>
-      </button>
-      <button class="bottom-nav-item" type="button" data-tab="team">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span>Phân quyền</span>
       </button>
       <button class="bottom-nav-item" type="button" id="btn-mobile-more">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -2306,6 +2330,23 @@
       </div>
     </div>
   </dialog>
+  <!-- DIALOG 14: COMMAND PALETTE (Cmd/Ctrl + K) -->
+  <dialog class="cms-dialog cmdk-dialog" id="cmdk-dialog" closedby="any" aria-label="Tìm nhanh lệnh và điều hướng">
+    <div class="cmdk-shell">
+      <div class="cmdk-input-wrap">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="cmdk-input" type="search" autocomplete="off" spellcheck="false" placeholder="Nhảy tới mục, sự kiện, thành viên hoặc thao tác nhanh...">
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Kết quả tìm nhanh"></div>
+      <div class="cmdk-foot">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> chọn</span>
+        <span><kbd>↵</kbd> mở</span>
+        <span><kbd>⌘K</kbd> đóng/mở</span>
+      </div>
+    </div>
+  </dialog>
+
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
   <script src="/assets/js/passkey-client.js?v={{CACHE_BUST}}" defer></script>

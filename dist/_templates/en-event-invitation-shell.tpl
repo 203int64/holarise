@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=2fcb25b78d">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=2fe7be9c09">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -88,8 +88,8 @@
     "addressCountry": "VN"
   },
   "sameAs": [
-    "https://www.youtube.com/@holarise-az",
-    "https://www.instagram.com/holarise_az/"
+    "https://www.youtube.com/@holarise_org",
+    "https://www.instagram.com/holarise_org/"
   ]
 }
 </script>
@@ -416,7 +416,7 @@
           </a>
           <p class="footer-web-only footer-brand-name">HolaRise – Youth Community &amp; Social Impact Initiative</p>
           <p class="footer-web-only footer-brand-motto">Hola · Together We Rise, Together We Serve.</p>
-          <div class="footer-social" role="group" aria-label="Official channels"><a class="footer-social-link" href="https://www.youtube.com/@holarise-az" target="_blank" rel="noopener noreferrer me" aria-label="HolaRise on YouTube" title="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"></rect><path d="M10 9.4 15.2 12 10 14.6z" fill="currentColor" stroke="none"></path></svg><span class="footer-social-label">YouTube</span></a><a class="footer-social-link" href="https://www.instagram.com/holarise_az/" target="_blank" rel="noopener noreferrer me" aria-label="HolaRise on Instagram" title="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle></svg><span class="footer-social-label">Instagram</span></a></div>
+          <div class="footer-social" role="group" aria-label="Official channels"><a class="footer-social-link" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer me" aria-label="HolaRise on YouTube" title="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"></rect><path d="M10 9.4 15.2 12 10 14.6z" fill="currentColor" stroke="none"></path></svg><span class="footer-social-label">YouTube</span></a><a class="footer-social-link" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer me" aria-label="HolaRise on Instagram" title="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle></svg><span class="footer-social-label">Instagram</span></a></div>
         </div>
 
         <div>
@@ -708,32 +708,44 @@
     </div>
   </dialog>
 
-  <!-- Native HTML5 <dialog> Quick Assistant & Feedback Hub -->
-  <dialog class="club-dialog club-dialog--auth club-dialog--hub" id="feedback-modal" closedby="any" aria-label="HolaRise Quick Ask and Feedback">
+  <!-- Native HTML5 <dialog> Hola Assistant & Feedback Hub -->
+  <dialog class="club-dialog club-dialog--auth club-dialog--hub" id="feedback-modal" closedby="any" aria-label="Ask Hola and Feedback">
     <div class="dialog-inner auth-dialog-inner hub-dialog-inner">
       <div class="hola-hub-tabs" role="tablist" aria-label="Choose assistant or feedback">
-        <button class="hola-hub-tab" type="button" role="tab" id="hub-tab-ask" aria-selected="false" aria-controls="hola-ask-pane" data-hub-tab="ask">Quick Ask</button>
+        <button class="hola-hub-tab" type="button" role="tab" id="hub-tab-ask" aria-selected="false" aria-controls="hola-ask-pane" data-hub-tab="ask">Ask Hola</button>
         <button class="hola-hub-tab is-active" type="button" role="tab" id="hub-tab-feedback" aria-selected="true" aria-controls="hola-feedback-pane" data-hub-tab="feedback">Feedback &amp; Bug</button>
       </div>
 
       <div class="hola-ask-pane" id="hola-ask-pane" role="tabpanel" aria-labelledby="hub-tab-ask" hidden>
-        <div class="hola-ask-chips" id="hola-ask-chips" aria-label="Suggested questions">
-          <button class="hola-ask-chip" type="button" data-ask-prompt="What gatherings are coming up on HolaRise?">Upcoming gatherings?</button>
-          <button class="hola-ask-chip" type="button" data-ask-prompt="Is it okay to join solo for the first time, and is there a fee?">Joining solo?</button>
-          <button class="hola-ask-chip" type="button" data-ask-prompt="What are the 3 pillars HolaHeart, HolaGreen, and HolaConnect?">3 pillars</button>
+        <div class="hola-ask-head">
+          <div class="hola-ask-identity">
+            <span class="hola-ask-avatar" aria-hidden="true">H</span>
+            <div class="hola-ask-meta">
+              <strong>Hola</strong>
+              <span>HolaRise Community Assistant</span>
+            </div>
+          </div>
+          <button class="hola-ask-reset" type="button" id="hola-ask-reset" hidden aria-label="Start a new chat" title="Start a new chat">New chat</button>
         </div>
 
         <div class="hola-ask-messages" id="hola-ask-messages" aria-live="polite" hidden></div>
 
+        <div class="hola-ask-chips" id="hola-ask-chips" aria-label="Suggested questions">
+          <button class="hola-ask-chip" type="button" data-ask-prompt="What gatherings are coming up on HolaRise?">Upcoming gatherings?</button>
+          <button class="hola-ask-chip" type="button" data-ask-prompt="Is it okay to join solo for the first time, and is there a fee?">Joining solo?</button>
+          <button class="hola-ask-chip" type="button" data-ask-prompt="What are the 3 pillars HolaHeart, HolaGreen, and HolaConnect?">3 pillars</button>
+          <button class="hola-ask-chip" type="button" data-ask-prompt="How do I get to Hoa Lac by bus or carpool?">Transit &amp; carpool</button>
+        </div>
+
         <form class="hola-ask-form" id="hola-ask-form" novalidate>
           <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <label for="hola-ask-input" class="visually-hidden">Type your question</label>
-          <input id="hola-ask-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask about schedules, fees, joining solo..." enterkeyhint="send">
+          <label for="hola-ask-input" class="visually-hidden">Type your question for Hola</label>
+          <input id="hola-ask-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Hola about schedules, fees, transit..." enterkeyhint="send">
           <button class="hola-ask-send" type="submit" id="hola-ask-send" aria-label="Send question">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </button>
         </form>
-        <p class="hola-ask-foot">Need direct help? <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></p>
+        <p class="hola-ask-foot">Need direct help from our team? <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></p>
       </div>
 
       <div id="hola-feedback-pane" role="tabpanel" aria-labelledby="hub-tab-feedback">
@@ -842,7 +854,7 @@
   </dialog>
 
   <!-- Subtle Heartbeat Quick-Assistant & Feedback Trigger -->
-  <button class="feedback-pulse-fab" id="feedback-pulse-fab" type="button" data-open-feedback-modal="ask" aria-label="Quick ask or send feedback" title="Quick Ask & Feedback">
+  <button class="feedback-pulse-fab" id="feedback-pulse-fab" type="button" data-open-feedback-modal="ask" aria-label="Ask Hola or send feedback" title="Ask Hola & Feedback">
     <span class="feedback-pulse-core" aria-hidden="true">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </span>
@@ -1112,13 +1124,13 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/js/motion.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/js/main.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/js/join-pass.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/js/member.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/js/pwa.js?v=2fcb25b78d" defer></script>
-  <script src="/assets/js/telemetry.js?v=2fcb25b78d" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/js/motion.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/js/main.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/js/join-pass.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/js/member.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/js/pwa.js?v=2fe7be9c09" defer></script>
+  <script src="/assets/js/telemetry.js?v=2fe7be9c09" defer></script>
 </body>
 </html>

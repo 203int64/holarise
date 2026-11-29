@@ -14,6 +14,8 @@
 
   var refreshBtn = document.getElementById("btn-refresh-inbox");
   var startMemberSel = document.getElementById("inbox-start-member-select");
+  var inboxGrid = document.getElementById("admin-inbox-grid");
+  var backBtn = document.getElementById("btn-inbox-back");
   var threadsEl = document.getElementById("admin-inbox-threads");
   var titleEl = document.getElementById("admin-inbox-title");
   var metaEl = document.getElementById("admin-inbox-meta");
@@ -372,10 +374,17 @@
       .then(function (data) {
         if (data && data.ok && data.thread) {
           state.filter = "all";
+          if (inboxGrid) inboxGrid.classList.add("is-thread-open");
           loadInbox(data.thread.id);
         }
       })
       .catch(function () {});
+  }
+
+  if (backBtn) {
+    backBtn.addEventListener("click", function () {
+      if (inboxGrid) inboxGrid.classList.remove("is-thread-open");
+    });
   }
 
   panel.addEventListener("click", function (e) {
@@ -385,6 +394,7 @@
       panel.querySelectorAll("[data-inbox-filter]").forEach(function (b) {
         b.classList.toggle("is-active", b === filterBtn);
       });
+      if (inboxGrid) inboxGrid.classList.remove("is-thread-open");
       loadInbox();
       return;
     }
@@ -394,6 +404,7 @@
       state.activeThreadId = thBtn.getAttribute("data-admin-thread") || "";
       state.lastCreatedAt = "";
       if (grantForm) grantForm.hidden = true;
+      if (inboxGrid) inboxGrid.classList.add("is-thread-open");
       renderThreads();
       loadMessages(state.activeThreadId, false);
       return;

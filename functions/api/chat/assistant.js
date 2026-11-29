@@ -1,12 +1,12 @@
 /**
  * POST /api/chat/assistant
- * Grounded HolaRise Quick-Assistant ("Hỏi nhanh") endpoint.
- * - CSRF origin check + rate limit (12 requests / 15 min per IP or member)
+ * Hola — Grounded HolaRise Community Assistant endpoint.
+ * - CSRF origin check + tiered rate limit (15 req / 15m guest, 25 req / 15m signed-in member)
  * - Optional Turnstile check when TURNSTILE_SECRET is configured
- * - Grounded in live D1 events + deterministic crisis safeguarding guardrail
+ * - Grounded in live D1 events/posts + active page context + deterministic crisis guardrail
  */
 
-import { runGeminiAssistant } from "../../_lib/assistant.js";
+import { createAssistantSseStream, runGeminiAssistant } from "../../_lib/assistant.js";
 import {
   checkRateLimit,
   errorResponse,
@@ -26,7 +26,7 @@ export async function onRequestPost(context) {
     return errorResponse(403, "CSRF_BLOCKED", "Nguồn gửi yêu cầu không hợp lệ.");
   }
 
-  const parsed = await readJsonBody(request, 12 * 1024);
+  const parsed = await readJsonBody(request, 18 * 1024);
   if (!parsed.ok) return parsed.response;
 
   const body = parsed.data || {};
@@ -34,7 +34,7 @@ export async function onRequestPost(context) {
 
   // Honeypot trap
   if (cleanStr(body.website || body._hp, 100) !== "") {
-    return jsonResponse({ ok: true, reply: "", mode: "accepted", suggestedLinks: [] }, 200);
+    return jsonResponse({ ok: true, reply: "", mode: "accepted", suggestedLinks: [], citations: [], followUps: [] }, 200);
   }
 
   const message = cleanStr(body.message, 500);
@@ -64,7 +64,8 @@ export async function onRequestPost(context) {
   if (env?.DB) {
     const ipHash = await getClientIpHash(request);
     const rlKey = sessionMember ? `ai_chat_mbr:${sessionMember.id}` : `ai_chat_ip:${ipHash}`;
-    const rl = await checkRateLimit(env.DB, rlKey, 12, 15 * 60 * 1000);
+    const rlLimit = sessionMember ? 25 : 15;
+    const rl = await checkRateLimit(env.DB, rlKey, rlLimit, 15 * 60 * 1000);
     if (!rl.allowed) {
       return errorResponse(
         429,
@@ -80,7 +81,34 @@ export async function onRequestPost(context) {
 
   const rawPageUrl = cleanStr(body.pageUrl ?? body.page_url, 220);
   const pageUrl = rawPageUrl.startsWith("/") ? rawPageUrl : isEn ? "/en/" : "/";
-  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
+  const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
+  const memberName = sessionMember ? cleanStr(sessionMember.name, 40) : "";
+  const wantsStream =
+    Boolean(body.stream) ||
+    String(request.headers.get("Accept") || "")
+      .toLowerCase()
+      .includes("text/event-stream");
+
+  if (wantsStream) {
+    const stream = createAssistantSseStream({
+      env,
+      db: env?.DB || null,
+      message,
+      history,
+      lang: isEn ? "en" : "vi",
+      pageUrl,
+      memberName,
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  }
 
   const result = await runGeminiAssistant({
     env,
@@ -89,6 +117,7 @@ export async function onRequestPost(context) {
     history,
     lang: isEn ? "en" : "vi",
     pageUrl,
+    memberName,
   });
 
   return jsonResponse({
@@ -97,5 +126,7 @@ export async function onRequestPost(context) {
     mode: result.mode,
     handoffSuggested: Boolean(result.handoffSuggested),
     suggestedLinks: Array.isArray(result.suggestedLinks) ? result.suggestedLinks : [],
+    citations: Array.isArray(result.citations) ? result.citations : [],
+    followUps: Array.isArray(result.followUps) ? result.followUps : [],
   });
 }

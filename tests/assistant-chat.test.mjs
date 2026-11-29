@@ -4,10 +4,14 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 
 import {
+  createAssistantSseStream,
   DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
   DEFAULT_GEMINI_CHAT_MODEL,
   detectCrisisIntent,
+  extractTextDeltaFromSseEvent,
   extractTextFromInteractionResponse,
+  formatLiveSeatLabel,
+  loadAssistantGrounding,
   runGeminiAssistant,
 } from "../functions/_lib/assistant.js";
 import { onRequestPost as assistantPost } from "../functions/api/chat/assistant.js";
@@ -24,8 +28,31 @@ function createSqliteD1Mock() {
 
   const now = "2026-11-28T10:00:00.000Z";
   db.prepare(
+    `INSERT INTO events (id, kind, type, filters_json, date, date_display, time, location, fee, seats, seat_capacity, external_booked, title, summary, highlights_json, participants, image, image_alt, status, sort_order, created_at, updated_at)
+     VALUES ('workshop-cuoc-doi-cua-cha', 'upcoming', 'HolaHeart', '[]', '2099-12-20', 'CN, 20/12/2099', '19:15 – 21:15', 'Cafe Mây Lang Thang, Hòa Lạc', 'Miễn phí tham dự · Tự túc đồ uống', '30 chỗ', 30, 5, 'Workshop Cuộc Đời Của Cha', 'Buổi lắng nghe nhẹ nhàng về gia đình', '["Đặt điện thoại xuống bàn gỗ","Lắng nghe không ép phát biểu"]', '', '/assets/images/activity-workshop.jpg', 'Workshop', 'published', 1, ?, ?)`
+  ).run(now, now);
+
+  // 3 active registrations + 1 cancelled registration (should be excluded) => 5 external + 3 active = 8 booked, 22 left
+  for (const [id, st] of [
+    ["reg-1", "new"],
+    ["reg-2", "contacted"],
+    ["reg-3", "attended"],
+    ["reg-4", "cancelled"],
+  ]) {
+    db.prepare(
+      `INSERT INTO registrations (id, source, event_id, activity_title, full_name, phone, status, created_at, updated_at)
+       VALUES (?, 'event_modal', 'workshop-cuoc-doi-cua-cha', 'Workshop Cuộc Đời Của Cha', 'Khách Test', '0900000001', ?, ?, ?)`
+    ).run(id, st, now, now);
+  }
+
+  db.prepare(
     `INSERT INTO events (id, kind, type, filters_json, date, date_display, time, location, fee, seats, title, summary, highlights_json, participants, image, image_alt, status, sort_order, created_at, updated_at)
-     VALUES ('workshop-cuoc-doi-cua-cha', 'upcoming', 'HolaHeart', '[]', '2099-12-20', 'CN, 20/12/2099', '19:15 – 21:15', 'Cafe Mây Lang Thang, Hòa Lạc', 'Miễn phí tham dự · Tự túc đồ uống', '30 chỗ', 'Workshop Cuộc Đời Của Cha', 'Buổi lắng nghe nhẹ nhàng về gia đình', '[]', '', '/assets/images/activity-workshop.jpg', 'Workshop', 'published', 1, ?, ?)`
+     VALUES ('leo-nui-luot', 'past', 'HolaGreen', '[]', '2026-11-26', 'T5, 26/11/2026', '06:00 – 10:30', 'Đường mòn Lâm Nghiệp, Hòa Lạc', 'Miễn phí tham dự', '25 chỗ', 'Trekking Sớm Đường Mòn Lâm Nghiệp', 'Đi bộ sáng sớm và nhặt rác phân loại dọc tuyến đường bộ', '[]', '22 thành viên', '/assets/images/activity-green.jpg', 'Green', 'published', 2, ?, ?)`
+  ).run(now, now);
+
+  db.prepare(
+    `INSERT INTO posts (id, slug, title, category, category_slug, filters_json, date, date_display, read_time, author, image, image_alt, excerpt, content_json, status, created_at, updated_at)
+     VALUES ('post-me', 'tinh-yeu-thuong-cua-me', 'Tình yêu thương của Mẹ trong thời đại AI', 'HolaHeart · Gia đình', 'holaheart', '["holaheart"]', '2026-11-15', '15/11/2026', '2 phút đọc', 'Ban Điều Phối', '/assets/images/post-me.jpg', 'Mẹ', 'Buổi đối thoại khởi đầu tại Mây Lang Thang Cafe.', '["Chiều 15/11/2026 tại Mây Lang Thang Cafe, các bạn trẻ ngồi lại chia sẻ về Mẹ."]', 'published', ?, ?)`
   ).run(now, now);
 
   return {
@@ -195,4 +222,267 @@ test("POST /api/chat/assistant falls back gracefully to real D1 events when no G
   assert.equal(okJson.mode, "grounded_fallback");
   assert.match(okJson.reply, /Workshop Cuộc Đời Của Cha/);
   assert.ok(okJson.suggestedLinks.some((l) => l.href === "/su-kien/workshop-cuoc-doi-cua-cha/"));
+  assert.ok(Array.isArray(okJson.followUps) && okJson.followUps.length > 0);
+});
+
+test("detectCrisisIntent catches unaccented Vietnamese and English indirect crisis phrases before LLM", async () => {
+  assert.equal(detectCrisisIntent("minh muon tu tu qua"), true);
+  assert.equal(detectCrisisIntent("muon cat co tay"), true);
+  assert.equal(detectCrisisIntent("I really want to die"), true);
+  assert.equal(detectCrisisIntent("Xe buyt 74 di Hoa Lac may gio?"), false);
+
+  let called = 0;
+  const res = await runGeminiAssistant({
+    env: { GEMINI_API_KEY: "AIza-fake-key-1234567890" },
+    db: null,
+    message: "minh khong muon song nua",
+    lang: "vi",
+    fetchImpl: async () => {
+      called += 1;
+      throw new Error("Must never invoke LLM on unaccented crisis intent");
+    },
+  });
+  assert.equal(called, 0);
+  assert.equal(res.mode, "safeguarding");
+  assert.match(res.reply, /111/);
+});
+
+test("Page-aware RAG resolves active event on /su-kien/<slug>, injects details, and returns #dang-ky link", async () => {
+  const d1 = createSqliteD1Mock();
+  let capturedPrompt = "";
+
+  const res = await runGeminiAssistant({
+    env: { GEMINI_API_KEY: "AIza-primary-key-9999" },
+    db: d1,
+    message: "Buổi này mấy giờ, mất phí không?",
+    lang: "vi",
+    pageUrl: "/su-kien/workshop-cuoc-doi-cua-cha/",
+    memberName: "Minh",
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      capturedPrompt = body.system_instruction;
+      return new Response(
+        JSON.stringify({
+          output_text: "Workshop Cuộc Đời Của Cha diễn ra lúc 19:15 – 21:15 ngày CN, 20/12/2099 tại Cafe Mây Lang Thang, miễn phí tham dự (tự túc đồ uống).",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    },
+  });
+
+  assert.equal(res.mode, "gemini");
+  assert.match(capturedPrompt, /CHI TIẾT TRANG NGƯỜI DÙNG ĐANG MỞ XEM/);
+  assert.match(capturedPrompt, /Đặt điện thoại xuống bàn gỗ/);
+  assert.match(capturedPrompt, /TÊN THÀNH VIÊN ĐANG ĐĂNG NHẬP: Minh/);
+  assert.ok(res.suggestedLinks.some((l) => l.href === "#dang-ky"));
+  assert.ok(Array.isArray(res.followUps) && res.followUps.length > 0);
+});
+
+test("Keyword RAG matches past events & journey posts and deflects off-topic homework/coding cleanly", async () => {
+  const d1 = createSqliteD1Mock();
+
+  const pastRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "Chuyến trekking đường mòn Lâm Nghiệp hôm trước ở đâu?",
+    lang: "vi",
+    pageUrl: "/",
+  });
+  assert.equal(pastRes.mode, "grounded_fallback");
+  assert.match(pastRes.reply, /Lâm Nghiệp/);
+  assert.ok(pastRes.suggestedLinks.some((l) => l.href === "/su-kien/leo-nui-luot/"));
+
+  const offTopicRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "Viết code Python giải bài tập xác suất giúp mình",
+    lang: "vi",
+    pageUrl: "/",
+  });
+  assert.equal(offTopicRes.mode, "grounded_fallback");
+  assert.match(offTopicRes.reply, /HolaRise/);
+  assert.ok(offTopicRes.suggestedLinks.some((l) => l.href === "/lich-hoat-dong/"));
+
+  const enTransitRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "How do I get to Hoa Lac by bus or carpool?",
+    lang: "en",
+    pageUrl: "/en/",
+  });
+  assert.equal(enTransitRes.mode, "grounded_fallback");
+  assert.match(enTransitRes.reply, /74, 88, and 107/);
+  assert.ok(enTransitRes.suggestedLinks.some((l) => l.href.startsWith("https://zalo.me/")));
+});
+
+async function readAllSseEvents(stream) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let raw = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    raw += decoder.decode(value, { stream: true });
+  }
+  const events = [];
+  for (const block of raw.split(/\r?\n\r?\n/)) {
+    if (!block.trim()) continue;
+    let name = "message";
+    const dataLines = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) name = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    }
+    if (dataLines.length) {
+      events.push({ event: name, data: JSON.parse(dataLines.join("\n")) });
+    }
+  }
+  return events;
+}
+
+test("Live Seats D1 calculation excludes cancelled rows and injects accurate remaining count", async () => {
+  const d1 = createSqliteD1Mock();
+  const grounding = await loadAssistantGrounding(d1, "vi", "/su-kien/workshop-cuoc-doi-cua-cha/", "Còn bao nhiêu chỗ trống?");
+  assert.ok(grounding.activeEvent);
+  assert.equal(grounding.activeEvent.liveBooked, 8);
+  assert.equal(grounding.activeEvent.liveRemaining, 22);
+  assert.equal(formatLiveSeatLabel(grounding.activeEvent, false), "Còn 22/30 chỗ trống");
+  assert.equal(formatLiveSeatLabel(grounding.activeEvent, true), "22/30 seats left");
+  assert.match(grounding.activePageDetail, /Còn 22\/30 chỗ trống/);
+
+  const fallback = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "Buổi này còn bao nhiêu chỗ trống?",
+    lang: "vi",
+    pageUrl: "/su-kien/workshop-cuoc-doi-cua-cha/",
+  });
+  assert.match(fallback.reply, /Còn 22\/30 chỗ trống/);
+  assert.ok(Array.isArray(fallback.citations) && fallback.citations.some((c) => c.href === "/su-kien/workshop-cuoc-doi-cua-cha/"));
+});
+
+test("createAssistantSseStream streams Gemini step.delta chunks with store=false, stream=true, citations & meta", async () => {
+  const d1 = createSqliteD1Mock();
+  assert.equal(
+    extractTextDeltaFromSseEvent({ event_type: "step.delta", delta: { type: "text", text: "Chào bạn" } }),
+    "Chào bạn"
+  );
+
+  let capturedBody = null;
+  const fakeSseFetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    const enc = new TextEncoder();
+    const upstream = new ReadableStream({
+      start(ctrl) {
+        ctrl.enqueue(enc.encode('event: step.start\ndata: {"event_type":"step.start","step":{"type":"model_output"}}\n\n'));
+        ctrl.enqueue(enc.encode('event: step.delta\ndata: {"event_type":"step.delta","delta":{"type":"text","text":"Workshop Cuộc Đời Của Cha "}}\n\n'));
+        ctrl.enqueue(enc.encode('event: step.delta\ndata: {"event_type":"step.delta","delta":{"type":"text","text":"còn 22/30 chỗ trống."}}\n\n'));
+        ctrl.enqueue(enc.encode("event: done\ndata: [DONE]\n\n"));
+        ctrl.close();
+      },
+    });
+    return new Response(upstream, {
+      status: 200,
+      headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+    });
+  };
+
+  const stream = createAssistantSseStream({
+    env: { GEMINI_API_KEY: "AIza-stream-test-1234" },
+    db: d1,
+    message: "Buổi này còn chỗ không?",
+    lang: "vi",
+    pageUrl: "/su-kien/workshop-cuoc-doi-cua-cha/",
+    fetchImpl: fakeSseFetch,
+  });
+
+  const events = await readAllSseEvents(stream);
+  assert.equal(capturedBody.store, false);
+  assert.equal(capturedBody.stream, true);
+  assert.ok(events.some((e) => e.event === "status"));
+  const deltas = events.filter((e) => e.event === "delta").map((e) => e.data.text);
+  assert.deepEqual(deltas, ["Workshop Cuộc Đời Của Cha ", "còn 22/30 chỗ trống."]);
+  const meta = events.find((e) => e.event === "meta")?.data;
+  assert.equal(meta.mode, "gemini");
+  assert.ok(meta.suggestedLinks.some((l) => l.href === "#dang-ky"));
+  assert.ok(meta.citations.some((c) => c.href === "/su-kien/workshop-cuoc-doi-cua-cha/"));
+  assert.ok(events.some((e) => e.event === "done" && e.data.ok === true));
+});
+
+test("POST /api/chat/assistant stream=true returns SSE headers, grounded live seats fallback & pre-LLM crisis guardrail", async () => {
+  const d1 = createSqliteD1Mock();
+
+  // 1) Streamed grounded fallback when no API key is configured
+  const res = await assistantPost({
+    request: new Request("https://holarise.org/api/chat/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://holarise.org" },
+      body: JSON.stringify({
+        message: "Buổi này còn bao nhiêu chỗ trống?",
+        lang: "vi",
+        pageUrl: "/su-kien/workshop-cuoc-doi-cua-cha/",
+        stream: true,
+      }),
+    }),
+    env: { DB: d1 },
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") || "", /text\/event-stream/);
+  assert.match(res.headers.get("cache-control") || "", /no-transform/);
+  const events = await readAllSseEvents(res.body);
+  const fullText = events.filter((e) => e.event === "delta").map((e) => e.data.text).join("");
+  assert.match(fullText, /Còn 22\/30 chỗ trống/);
+  const meta = events.find((e) => e.event === "meta")?.data;
+  assert.equal(meta.mode, "grounded_fallback");
+  assert.ok(meta.citations.some((c) => c.href === "/su-kien/workshop-cuoc-doi-cua-cha/"));
+
+  // 2) Crisis guardrail over SSE emits 111/115 immediately with mode=safeguarding
+  const crisisRes = await assistantPost({
+    request: new Request("https://holarise.org/api/chat/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://holarise.org" },
+      body: JSON.stringify({ message: "minh muon tu tu", lang: "vi", stream: true }),
+    }),
+    env: { DB: d1 },
+  });
+  const crisisEvents = await readAllSseEvents(crisisRes.body);
+  const crisisText = crisisEvents.filter((e) => e.event === "delta").map((e) => e.data.text).join("");
+  assert.match(crisisText, /111/);
+  assert.match(crisisText, /115/);
+  assert.equal(crisisEvents.find((e) => e.event === "meta")?.data?.mode, "safeguarding");
+});
+
+test("Casual greetings and small-talk ('bạn ăn cơm chưa', 'chào Hola', 'bạn là ai') respond naturally without handoff", async () => {
+  const d1 = createSqliteD1Mock();
+
+  const mealRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "bạn ăn cơm chưa",
+    lang: "vi",
+    pageUrl: "/",
+  });
+  assert.equal(mealRes.handoffSuggested, false);
+  assert.match(mealRes.reply, /Hola/);
+  assert.doesNotMatch(mealRes.reply, /077\.777\.1948/);
+
+  const hiRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "Chào Hola, hôm nay khỏe không?",
+    lang: "vi",
+    pageUrl: "/",
+  });
+  assert.equal(hiRes.handoffSuggested, false);
+  assert.match(hiRes.reply, /Chào bạn/);
+
+  const whoRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "Bạn là ai, mấy tuổi rồi?",
+    lang: "vi",
+    pageUrl: "/",
+  });
+  assert.equal(whoRes.handoffSuggested, false);
+  assert.match(whoRes.reply, /trợ lý AI/);
 });

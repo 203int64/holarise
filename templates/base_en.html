@@ -425,32 +425,44 @@
     </div>
   </dialog>
 
-  <!-- Native HTML5 <dialog> Quick Assistant & Feedback Hub -->
-  <dialog class="club-dialog club-dialog--auth club-dialog--hub" id="feedback-modal" closedby="any" aria-label="HolaRise Quick Ask and Feedback">
+  <!-- Native HTML5 <dialog> Hola Assistant & Feedback Hub -->
+  <dialog class="club-dialog club-dialog--auth club-dialog--hub" id="feedback-modal" closedby="any" aria-label="Ask Hola and Feedback">
     <div class="dialog-inner auth-dialog-inner hub-dialog-inner">
       <div class="hola-hub-tabs" role="tablist" aria-label="Choose assistant or feedback">
-        <button class="hola-hub-tab" type="button" role="tab" id="hub-tab-ask" aria-selected="false" aria-controls="hola-ask-pane" data-hub-tab="ask">Quick Ask</button>
+        <button class="hola-hub-tab" type="button" role="tab" id="hub-tab-ask" aria-selected="false" aria-controls="hola-ask-pane" data-hub-tab="ask">Ask Hola</button>
         <button class="hola-hub-tab is-active" type="button" role="tab" id="hub-tab-feedback" aria-selected="true" aria-controls="hola-feedback-pane" data-hub-tab="feedback">Feedback &amp; Bug</button>
       </div>
 
       <div class="hola-ask-pane" id="hola-ask-pane" role="tabpanel" aria-labelledby="hub-tab-ask" hidden>
-        <div class="hola-ask-chips" id="hola-ask-chips" aria-label="Suggested questions">
-          <button class="hola-ask-chip" type="button" data-ask-prompt="What gatherings are coming up on HolaRise?">Upcoming gatherings?</button>
-          <button class="hola-ask-chip" type="button" data-ask-prompt="Is it okay to join solo for the first time, and is there a fee?">Joining solo?</button>
-          <button class="hola-ask-chip" type="button" data-ask-prompt="What are the 3 pillars HolaHeart, HolaGreen, and HolaConnect?">3 pillars</button>
+        <div class="hola-ask-head">
+          <div class="hola-ask-identity">
+            <span class="hola-ask-avatar" aria-hidden="true">H</span>
+            <div class="hola-ask-meta">
+              <strong>Hola</strong>
+              <span>HolaRise Community Assistant</span>
+            </div>
+          </div>
+          <button class="hola-ask-reset" type="button" id="hola-ask-reset" hidden aria-label="Start a new chat" title="Start a new chat">New chat</button>
         </div>
 
         <div class="hola-ask-messages" id="hola-ask-messages" aria-live="polite" hidden></div>
 
+        <div class="hola-ask-chips" id="hola-ask-chips" aria-label="Suggested questions">
+          <button class="hola-ask-chip" type="button" data-ask-prompt="What gatherings are coming up on HolaRise?">Upcoming gatherings?</button>
+          <button class="hola-ask-chip" type="button" data-ask-prompt="Is it okay to join solo for the first time, and is there a fee?">Joining solo?</button>
+          <button class="hola-ask-chip" type="button" data-ask-prompt="What are the 3 pillars HolaHeart, HolaGreen, and HolaConnect?">3 pillars</button>
+          <button class="hola-ask-chip" type="button" data-ask-prompt="How do I get to Hoa Lac by bus or carpool?">Transit &amp; carpool</button>
+        </div>
+
         <form class="hola-ask-form" id="hola-ask-form" novalidate>
           <input class="visually-hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <label for="hola-ask-input" class="visually-hidden">Type your question</label>
-          <input id="hola-ask-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask about schedules, fees, joining solo..." enterkeyhint="send">
+          <label for="hola-ask-input" class="visually-hidden">Type your question for Hola</label>
+          <input id="hola-ask-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask Hola about schedules, fees, transit..." enterkeyhint="send">
           <button class="hola-ask-send" type="submit" id="hola-ask-send" aria-label="Send question">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </button>
         </form>
-        <p class="hola-ask-foot">Need direct help? <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></p>
+        <p class="hola-ask-foot">Need direct help from our team? <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></p>
       </div>
 
       <div id="hola-feedback-pane" role="tabpanel" aria-labelledby="hub-tab-feedback">
@@ -559,7 +571,7 @@
   </dialog>
 
   <!-- Subtle Heartbeat Quick-Assistant & Feedback Trigger -->
-  <button class="feedback-pulse-fab" id="feedback-pulse-fab" type="button" data-open-feedback-modal="ask" aria-label="Quick ask or send feedback" title="Quick Ask & Feedback">
+  <button class="feedback-pulse-fab" id="feedback-pulse-fab" type="button" data-open-feedback-modal="ask" aria-label="Ask Hola or send feedback" title="Ask Hola & Feedback">
     <span class="feedback-pulse-core" aria-hidden="true">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </span>

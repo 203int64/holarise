@@ -286,7 +286,7 @@ function matchesAllowedRole(canonicalRole, allowedRoles) {
 
 export async function requireAdmin(
   context,
-  { superAdminOnly = false, permission = null, allowedRoles = null } = {}
+  { superAdminOnly = false, permission = null, anyPermissions = null, allowedRoles = null } = {}
 ) {
   const { request, env } = context;
   if (!env?.DB) {
@@ -332,6 +332,21 @@ export async function requireAdmin(
 
   if (permission) {
     if (!soleAdmin && !roleHasPermission(canonicalRole, permission, soleAdmin)) {
+      return {
+        ok: false,
+        response: errorResponse(
+          403,
+          "FORBIDDEN",
+          "Vai trò của bạn chưa có quyền thực hiện thao tác này."
+        ),
+      };
+    }
+    return { ok: true, user, canonicalRole, permissions, isSoleAdmin: soleAdmin };
+  }
+
+  if (Array.isArray(anyPermissions) && anyPermissions.length > 0) {
+    const allowed = soleAdmin || anyPermissions.some((p) => roleHasPermission(canonicalRole, p, soleAdmin));
+    if (!allowed) {
       return {
         ok: false,
         response: errorResponse(

@@ -22,6 +22,13 @@ import { onRequestGet as postsGet, onRequestPost as postsPost } from "../functio
 import { onRequestPut as postPut, onRequestDelete as postDelete } from "../functions/api/admin/posts/[id].js";
 import { onRequestGet as regsGet } from "../functions/api/admin/registrations/index.js";
 import { onRequestGet as regsExport } from "../functions/api/admin/registrations/export.js";
+import { onRequestGet as membersGet, onRequestPost as membersPost } from "../functions/api/admin/members/index.js";
+import {
+  onRequestGet as memberDetailGet,
+  onRequestPatch as memberDetailPatch,
+  onRequestDelete as memberDetailDelete,
+} from "../functions/api/admin/members/[id].js";
+import { onRequestPost as memberActionsPost } from "../functions/api/admin/members/[id]/actions.js";
 import { onRequestPost as photoApprove } from "../functions/api/admin/photos/[id]/approve.js";
 import { onRequestPost as memberRegister } from "../functions/api/member/auth/register.js";
 import { onRequestGet as memberTasksGet, onRequestPatch as memberTasksPatch } from "../functions/api/member/tasks.js";
@@ -474,4 +481,84 @@ test("HolaRise Manager: 6-Role RBAC matrix, Maker-Checker posts & media, Tasks/P
   // Check tasks filter list works cleanly
   const filteredTasks = await (await tasksGet({ request: makeReq(`/api/admin/tasks?eventId=${ev.id}&department=Ban+N%E1%BB%99i+Dung`, { cookie: staff.editor.cookie }), env })).json();
   assert.ok(filteredTasks.items.length >= 3);
+
+  // ── Independent Members RBAC: media_manager can read + grant albums, blocked from mutating profiles ──
+  const mmanList = await membersGet({ request: makeReq("/api/admin/members", { cookie: staff.mman.cookie }), env });
+  assert.equal(mmanList.status, 200);
+  const memberItems = (await mmanList.json()).items;
+  assert.ok(memberItems.length >= 1);
+  const targetMemberId = memberItems[0].id;
+
+  const mmanDetail = await memberDetailGet({
+    request: makeReq(`/api/admin/members/${targetMemberId}`, { cookie: staff.mman.cookie }),
+    params: { id: targetMemberId },
+    env,
+  });
+  assert.equal(mmanDetail.status, 200);
+
+  const mmanGrant = await memberActionsPost({
+    request: makeReq(`/api/admin/members/${targetMemberId}/actions`, {
+      method: "POST",
+      cookie: staff.mman.cookie,
+      body: { action: "set_album_grants", canViewAllMedia: true, albumIds: [] },
+    }),
+    params: { id: targetMemberId },
+    env,
+  });
+  assert.equal(mmanGrant.status, 200);
+
+  const mmanCreateDenied = await membersPost({
+    request: makeReq("/api/admin/members", {
+      method: "POST",
+      cookie: staff.mman.cookie,
+      body: { name: "Blocked Member", email: "blocked@holarise.org" },
+    }),
+    env,
+  });
+  assert.equal(mmanCreateDenied.status, 403);
+
+  const mmanPatchDenied = await memberDetailPatch({
+    request: makeReq(`/api/admin/members/${targetMemberId}`, {
+      method: "PATCH",
+      cookie: staff.mman.cookie,
+      body: { name: "Tampered Name" },
+    }),
+    params: { id: targetMemberId },
+    env,
+  });
+  assert.equal(mmanPatchDenied.status, 403);
+
+  const mmanDeleteDenied = await memberDetailDelete({
+    request: makeReq(`/api/admin/members/${targetMemberId}`, { method: "DELETE", cookie: staff.mman.cookie }),
+    params: { id: targetMemberId },
+    env,
+  });
+  assert.equal(mmanDeleteDenied.status, 403);
+
+  const mmanRevokeDenied = await memberActionsPost({
+    request: makeReq(`/api/admin/members/${targetMemberId}/actions`, {
+      method: "POST",
+      cookie: staff.mman.cookie,
+      body: { action: "revoke_sessions" },
+    }),
+    params: { id: targetMemberId },
+    env,
+  });
+  assert.equal(mmanRevokeDenied.status, 403);
+
+  const editorMembersDenied = await membersGet({ request: makeReq("/api/admin/members", { cookie: staff.editor.cookie }), env });
+  assert.equal(editorMembersDenied.status, 403);
+
+  // Verify Clean 12 IA, unified Work/Settings hubs, Cmd+K palette & zero duplicate user box in built admin output
+  const adminHtml = fs.readFileSync(path.join(ROOT, "dist/admin/index.html"), "utf8");
+  assert.ok(adminHtml.includes('id="panel-reflections"'), "reflections should have its own top-level panel");
+  assert.ok(adminHtml.includes('id="panel-members"'), "members should have its own top-level panel");
+  assert.ok(adminHtml.includes('id="panel-feedbacks"'), "feedbacks should have its own top-level panel");
+  assert.ok(!adminHtml.includes('id="panel-community"'), "legacy bundled panel-community must be removed");
+  assert.ok(!adminHtml.includes('id="panel-timeline"'), "timeline should be unified inside panel-tasks");
+  assert.ok(!adminHtml.includes('id="panel-team"'), "team/roles/audit should live inside panel-settings");
+  assert.ok(!adminHtml.includes('id="box-users"'), "duplicate #box-users table in settings must be removed");
+  assert.ok(adminHtml.includes('id="subtab-work-timeline"'), "unified work panel must expose timeline view");
+  assert.ok(adminHtml.includes('id="subtab-team"'), "settings hub must expose single-place team & roles subtab");
+  assert.ok(adminHtml.includes('id="cmdk-dialog"'), "native Cmd+K command palette dialog must be present");
 });

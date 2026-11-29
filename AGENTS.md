@@ -4,32 +4,40 @@ Tài liệu này là **nguồn sự thật tối cao (Single Source of Truth)** 
 
 ---
 
-## 0. Giao Thức Phản Biện & Chưng Cất Trước Khi Làm (Bắt Buộc Dừng Chờ Duyệt)
+## 0. Giao Thức Nghiên Cứu, Phản Biện & 3 Lựa Chọn Trước Khi Lên Kế Hoạch (Bắt Buộc Dừng Chờ Duyệt)
 
-Trước khi sửa bất kỳ dòng code, schema hay nội dung nào, Agent **BẮT BUỘC** thực hiện 4 bước dưới đây ngay trong hội thoại và **DỪNG CHỜ DUYỆT**:
+Trước khi lên kế hoạch chi tiết hay sửa bất kỳ dòng code, schema hoặc nội dung nào (ngoại lệ duy nhất: lỗi chính tả hoặc sửa lỗi hiển nhiên 1–2 dòng không đổi hành vi, trừ khi chủ dự án yêu cầu bàn phương án), Agent **BẮT BUỘC** thực hiện đủ 4 bước dưới đây ngay trong hội thoại và **DỪNG CHỜ DUYỆT**:
 
 ### 0.1. Giải mã Ý định — Cấm sao chép Lời nháp (Intent Distillation)
 Mọi yêu cầu ngắn từ chủ dự án là **đề bài thô (raw brief)**, không phải văn bản xuất bản hay thiết kế cuối cùng. Agent cấm làm "thư ký chép ý" bê nguyên câu nháp hay ví dụ hội thoại vào giao diện, dữ liệu hoặc quy chuẩn; bắt buộc bóc tách động cơ cốt lõi, phản biện độ vênh với người đọc cuối và tự chưng cất thành phương án/ngôn từ sắc gọn nhất.
 
-### 0.2. Đối sánh Thực tế & Thang 4 Bậc Chống Tự Chế Bánh Xe (Zero-Reinvention Hierarchy)
-Khi thiết kế tính năng, luồng trải nghiệm hoặc định dạng nội dung mới, bắt buộc khảo sát chuẩn mực thực tế ngoài thị trường và xét từ bậc 1 xuống bậc 4 (chỉ xuống bậc dưới khi bậc trên không đáp ứng được):
-1. **Dùng thẳng nền tảng người dùng mở hằng ngày (`0` dòng code):** Nhóm Zalo (giữ nhiệt, nhắc lịch, ghép xe), Google Photos/Drive (chia sẻ ảnh gốc theo link riêng của buổi), Google Calendar, Google Sheets.
-2. **Dùng chuẩn gốc của Trình duyệt (`< 20` dòng code):** Ưu tiên HTML/CSS/Web API nguyên bản (`<dialog>`, `details/summary`, CSS `scroll-snap`, `navigator.share`) thay cho thư viện ngoài hoặc JS hiệu ứng nặng.
-3. **Học tinh hoa UX đầu ngành nhưng bản địa hóa cho Hòa Lạc:** Chắt lọc bố cục tối giản & tâm lý giảm bùng kèo của các chuẩn sự kiện hiện đại (như *Luma*), nhưng đổi trục định danh và nhắc lịch về **Số điện thoại / Zalo** phù hợp thói quen sinh viên Việt Nam.
-4. **Tự viết code riêng (Lựa chọn cuối cùng):** Chỉ viết phần lõi không công cụ miễn phí nào thay thế được, với số dòng tối thiểu.
+### 0.2. Tra cứu Thực tế Thế giới & GitHub (Mandatory World & GitHub Research)
+Cấm đề xuất theo cảm tính hoặc chỉ dựa vào trí nhớ cũ. Trước khi lên kế hoạch, Agent **BẮT BUỘC** tra cứu thực tế (qua công cụ tìm kiếm web/tài liệu) trên cả 2 mặt:
+1. **Thế giới đang làm thế nào?** Khảo sát chuẩn mực thực tế từ ít nhất `2–3` sản phẩm đầu ngành tương đồng (như *Luma* cho sự kiện thực địa, *Ghost* cho xuất bản & thành viên, *Linear* cho điều phối tác vụ, *Circle* cho cộng đồng...) để chắt lọc cấu trúc UX/kiến trúc đã được kiểm chứng.
+2. **GitHub & Mã nguồn mở đang giải bài toán này ra sao?** Soi các repo tiêu biểu, kiến trúc tham chiếu, thư viện nhẹ hoặc pattern thực chiến trên **GitHub** (nêu rõ tên sản phẩm/repo/pattern cụ thể đã tham khảo, điểm đáng học và điểm cần loại bỏ).
+3. **Lọc qua Thang 4 bậc chống tự chế bánh xe** từ trên xuống dưới (chỉ xuống bậc dưới khi bậc trên không đáp ứng được):
+   - *Bậc 1 (`0` dòng code):* Dùng thẳng nền tảng người dùng mở hằng ngày (Nhóm Zalo giữ nhiệt/nhắc lịch/ghép xe, Google Photos/Drive trả ảnh gốc, Google Calendar, Google Sheets).
+   - *Bậc 2 (`< 20` dòng code):* Dùng chuẩn gốc của Trình duyệt (`<dialog>`, `details/summary`, CSS `scroll-snap`, `@container`, `navigator.share`) thay cho thư viện ngoài hoặc JS nặng.
+   - *Bậc 3 (Bản địa hóa tinh hoa UX):* Học cấu trúc tối giản & tâm lý giảm bùng kèo chuẩn ngành nhưng đổi trục định danh/nhắc lịch về **Số điện thoại / Zalo** phù hợp sinh viên Việt Nam.
+   - *Bậc 4 (Lựa chọn cuối cùng):* Tự viết phần lõi không công cụ miễn phí nào thay thế được, với số dòng tối thiểu.
 
-### 0.3. Phân tích Tác động Hai Chiều (`Hiện tại × Tương lai`)
-- **Chiều Hiện tại (Current Blast Radius):**
-  1. *Tính nhất quán luồng người dùng:* Có đẻ ra luồng thứ 2 mâu thuẫn với luồng đang chạy không? Trải nghiệm trong trình duyệt nhúng Zalo/Messenger bị thêm hay bớt bước?
-  2. *Đồng bộ 3 tầng (`Static Build` ↔ `Edge SSR` ↔ `D1 Production`):* Chỉ rõ thay đổi chạm tầng nào để tránh lệch giữa bản build tĩnh cục bộ và bản SSR trên Cloudflare.
-  3. *Chi phí vận hành & Luật `1 vào = 1 ra`:* Đội điều phối phải làm thêm thao tác thủ công nào? Thành phần/CSS/JS cũ nào được hợp nhất hoặc xóa bỏ tương ứng?
-- **Chiều Tương lai (Future Trajectory & Lock-in):**
-  1. *Tái sử dụng tự động:* Giải pháp phải chạy chung cho sự kiện thứ 2, thứ 10, thứ 50 (kể cả khi tạo từ `/admin`); **cấm tuyệt đối** fix cứng ID/đường dẫn một sự kiện đơn lẻ vào logic dùng chung.
-  2. *Độ mở tổ chức:* Đón nhận tự nhiên khi cả 3 trụ cột và mạng lưới CLB/đối tác cùng hoạt động mà không phải đập đi xây lại.
-  3. *An toàn chuyển đổi:* Đổi URL bắt buộc kèm `301` tại `functions/_middleware.js`; thay đổi D1 schema phải tương thích ngược với dữ liệu đang chạy trên production.
+### 0.3. Soi Kỹ Tác động 3 Trục (`Hiện tại × Định hướng × Tương lai`)
+Bắt buộc đọc codebase thật và kiểm tra kỹ toàn bộ ảnh hưởng trước khi đề xuất phương án:
+1. **Tính năng & Luồng Hiện tại (Current Blast Radius):**
+   - *Bề mặt sản phẩm:* Có làm lệch/xung đột với trang công khai VN & EN (`/*`, `/en/*`), cổng thành viên (`/tham-gia/`, `/tv/[code]`), cổng ảnh (`/media/`), `/admin/` & phân quyền RBAC, hộp thoại/trợ lý đang chạy, hay đường dẫn/bookmark cũ không?
+   - *Trải nghiệm Zalo/Messenger WebView:* Có đẻ ra luồng thứ 2 mâu thuẫn không? Thao tác chính có thêm hay bớt bước và giữ tốc độ `< 60 giây` không?
+   - *Đồng bộ 3 tầng & Luật `1 vào = 1 ra`:* Chỉ rõ thay đổi chạm tầng nào (`Static Build` ↔ `Edge SSR` ↔ `D1 Production`), chi phí thao tác thủ công tăng thêm cho đội tình nguyện, và thành phần/CSS/JS cũ nào được hợp nhất hoặc xóa bỏ tương ứng.
+2. **Định hướng & Hiến pháp HolaRise (Strategic Alignment):**
+   - Đối chiếu trực tiếp với **Bản sắc, North Star, Phân vai Website ↔ Zalo** (Mục 1) và toàn bộ **Tầng 1 – Tầng 2 – Tầng 3** (Product/i18n, Bút pháp, Đạo đức NGO & Nghị định 13/2023) — khẳng định không biến web thành mạng xã hội nặng hay enterprise CRM gây kiệt sức cho đội tình nguyện.
+3. **Tương lai & Khả năng Mở rộng (Future Trajectory & Lock-in):**
+   - *Tái sử dụng tự động:* Giải pháp phải chạy chung cho sự kiện thứ 2, thứ 10, thứ 50 (kể cả khi tạo từ `/admin`); **cấm tuyệt đối** fix cứng ID/đường dẫn một sự kiện đơn lẻ vào logic dùng chung.
+   - *Độ mở tổ chức & An toàn chuyển đổi:* Đón nhận tự nhiên khi cả 3 trụ cột và mạng lưới CLB/đối tác cùng mở rộng; đổi URL bắt buộc kèm `301` tại `functions/_middleware.js`; thay đổi D1 schema phải tương thích ngược với dữ liệu production.
 
-### 0.4. Phủ quyết & Chốt chặn Duyệt
-Nếu yêu cầu vi phạm các tầng khóa bên dưới hoặc có chi phí vận hành lớn hơn lợi ích thực, Agent **phải phủ quyết** và đặt cạnh ít nhất 1 phương án tinh gọn hơn. Chỉ chạm vào file sau khi chủ dự án duyệt rõ ràng.
+### 0.4. Đề xuất Đúng 3 Lựa chọn, Lý do Phù hợp & Chốt chặn Duyệt (3-Option Gate)
+- Trước khi lập kế hoạch chi tiết hoặc chạm file, Agent **BẮT BUỘC** trình bày **đúng 3 lựa chọn khác biệt rõ ràng** (ví dụ: *Tinh gọn/Tối thiểu*, *Cân bằng/Khuyến nghị `(Recommended)`*, và *Mở rộng/Chuyên sâu*).
+- Với **mỗi lựa chọn**, bắt buộc nêu rõ: **(1) Cách triển khai cốt lõi**, **(2) Lý do phù hợp (hoặc vì sao kém phù hợp hơn)** dựa trên khảo sát Thế giới/GitHub và 3 trục tác động ở `0.3`, và **(3) Rủi ro thất bại / Chi phí đánh đổi**.
+- Nếu yêu cầu gốc vi phạm các tầng khóa bên dưới hoặc có chi phí vận hành lớn hơn lợi ích thực, Agent **phải phủ quyết thẳng** và đặt phương án tinh gọn đúng chuẩn vào vị trí `(Recommended)`.
+- **Chỉ lập kế hoạch triển khai và chạm vào file sau khi chủ dự án chọn phương án & duyệt rõ ràng.**
 
 ---
 

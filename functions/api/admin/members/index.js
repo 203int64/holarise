@@ -60,7 +60,7 @@ export function serializeAdminMember(row) {
 }
 
 export async function onRequestGet(context) {
-  const auth = await requireAdmin(context, { permission: "members.read" });
+  const auth = await requireAdmin(context, { anyPermissions: ["members.read", "members.album_grant"] });
   if (!auth.ok) return auth.response;
 
   await Promise.all([
@@ -106,7 +106,7 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
-  const auth = await requireAdmin(context);
+  const auth = await requireAdmin(context, { anyPermissions: ["members.write", "members.capabilities"] });
   if (!auth.ok) return auth.response;
 
   await ensureMemberProfileColumns(context.env.DB);

@@ -12,7 +12,6 @@
   const state = {
     user: null,
     activeTab: "overview",
-    commSubtab: "reflections",
     setSubtab: "visuals",
     overview: null,
     regFilter: { status: "", activity: "", source: "", q: "" },
@@ -44,16 +43,16 @@
 
   const TAB_TITLES = {
     overview: "Tổng quan",
-    timeline: "Timeline & Tiến độ",
-    tasks: "Nhiệm vụ & Phân công",
-    team: "Đội ngũ, Quyền & Nhật ký",
+    tasks: "Kế hoạch & Việc",
     registrations: "Đơn đăng ký",
     events: "Lịch sự kiện",
     posts: "Bài viết",
     inbox: "Hộp thoại & Trao quyền",
-    community: "Cộng đồng",
+    reflections: "Lưu bút & Cảm nhận",
+    members: "Thành viên & Quyền Media",
+    feedbacks: "Góp ý & Báo lỗi",
     analytics: "Phân tích & SEO",
-    settings: "Giao diện & Cài đặt",
+    settings: "Cài đặt Hệ thống",
   };
 
   const VISUAL_SLOTS = [
@@ -926,11 +925,26 @@
     window.__holariseManager?.applyRoleShell(user, permissions, isSoleAdmin, statusPayload);
 
     const params = new URLSearchParams(window.location.search);
-    const initialTab = params.get("tab");
+    const rawInitialTab = params.get("tab");
     const initialSubtab = params.get("subtab");
-    if (initialTab === "community" && ["reflections", "members", "feedbacks"].includes(initialSubtab || "")) {
-      state.commSubtab = initialSubtab;
-      switchSubtab("data-comm-subtab", "data-comm-panel", state.commSubtab);
+    // Backwards-compatible soft redirects for legacy URLs (?tab=community|timeline|team)
+    let initialTab = rawInitialTab;
+    let initialWorkSubtab = null;
+    let initialSetSubtab = null;
+    if (rawInitialTab === "community") {
+      if (initialSubtab === "members") initialTab = "members";
+      else if (initialSubtab === "feedbacks") initialTab = "feedbacks";
+      else initialTab = "reflections";
+    } else if (rawInitialTab === "timeline") {
+      initialTab = "tasks";
+      initialWorkSubtab = "timeline";
+    } else if (rawInitialTab === "team") {
+      initialTab = "settings";
+      initialSetSubtab = "team";
+    } else if (rawInitialTab === "settings" && ["visuals", "team", "audit", "integrations", "security"].includes(initialSubtab || "")) {
+      initialSetSubtab = initialSubtab;
+    } else if (rawInitialTab === "tasks" && ["tasks", "timeline"].includes(initialSubtab || "")) {
+      initialWorkSubtab = initialSubtab;
     }
     state.regFilter.status = params.get("status") || "";
     state.regFilter.activity = params.get("activity") || "";
@@ -947,7 +961,15 @@
       : TAB_TITLES[initialTab]
         ? initialTab
         : "overview";
-    switchTab(safeInitialTab, false);
+    if (initialSetSubtab) {
+      state.setSubtab = initialSetSubtab;
+      switchSubtab("data-set-subtab", "data-set-panel", state.setSubtab);
+    }
+    if (initialWorkSubtab) {
+      window.__holariseManager?.switchWorkSubtab?.(initialWorkSubtab, false);
+    }
+    const redirected = rawInitialTab === "community" || rawInitialTab === "timeline" || rawInitialTab === "team";
+    switchTab(safeInitialTab, redirected);
   }
 
   function syncUrlParams() {
@@ -958,8 +980,8 @@
       if (state.regFilter.activity) params.set("activity", state.regFilter.activity);
       if (state.regFilter.source) params.set("source", state.regFilter.source);
       if (state.regFilter.q) params.set("q", state.regFilter.q);
-    } else if (state.activeTab === "community" && state.commSubtab && state.commSubtab !== "reflections") {
-      params.set("subtab", state.commSubtab);
+    } else if (state.activeTab === "settings" && state.setSubtab && state.setSubtab !== "visuals") {
+      params.set("subtab", state.setSubtab);
     }
     history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   }
@@ -975,14 +997,21 @@
   }
 
   function syncCommunityBadges() {
-    setBadgeCount(
-      ["badge-pending-refs", "badge-pending-refs-mobile"],
-      Number(state.pendingRefsCount || 0) + Number(state.newFeedbacksCount || 0)
-    );
+    setBadgeCount(["badge-pending-refs", "badge-pending-refs-mobile"], Number(state.pendingRefsCount || 0));
     setBadgeCount(["badge-new-feedbacks"], Number(state.newFeedbacksCount || 0));
   }
 
   function switchTab(tab, updateUrl = true) {
+    if (tab === "community") tab = "reflections";
+    if (tab === "timeline") {
+      tab = "tasks";
+      window.__holariseManager?.switchWorkSubtab?.("timeline", false);
+    }
+    if (tab === "team") {
+      tab = "settings";
+      state.setSubtab = "team";
+      switchSubtab("data-set-subtab", "data-set-panel", "team");
+    }
     if (window.__holariseManager && !window.__holariseManager.canAccessTab(tab)) {
       tab = window.__holariseManager.getFirstAllowedTab("overview");
     }
@@ -999,14 +1028,18 @@
     if (updateUrl) syncUrlParams();
 
     if (tab === "overview") loadOverview();
-    else if (tab === "timeline") window.__holariseManager?.loadTimeline();
-    else if (tab === "tasks") window.__holariseManager?.loadTasks();
-    else if (tab === "team") window.__holariseManager?.loadTeamAndAudit();
+    else if (tab === "tasks") {
+      const isTimelineView = document.getElementById("subtab-work-timeline")?.getAttribute("aria-selected") === "true";
+      if (isTimelineView) window.__holariseManager?.loadTimeline();
+      else window.__holariseManager?.loadTasks();
+    }
     else if (tab === "registrations") loadRegistrations(false);
     else if (tab === "events") loadEvents();
     else if (tab === "posts") loadPosts();
     else if (tab === "inbox") window.__holariseAdminDesk?.open();
-    else if (tab === "community") loadCommunity();
+    else if (tab === "reflections") loadAdminReflections();
+    else if (tab === "members") loadAdminMembers();
+    else if (tab === "feedbacks") loadAdminFeedbacks();
     else if (tab === "analytics") window.__holariseAnalytics?.open();
     else if (tab === "settings") loadSettings();
     if (tab !== "inbox") window.__holariseAdminDesk?.pause();
@@ -1125,16 +1158,30 @@
           <span class="kpi-foot">${Number(data.posts?.published || 0)} đã đăng · ${Number(data.posts?.draft || 0)} nháp</span>
         </button>`);
       }
+      const newFeedbacks = Number(data.feedbacks?.new || 0);
       const totalReviewQueue =
         (can("posts.read") ? pendingPosts : 0) +
-        (can("reflections.read") ? pendingRefs + Number(data.feedbacks?.new || 0) : 0) +
+        (can("reflections.read") ? pendingRefs + newFeedbacks : 0) +
         (can("media.read") ? pendingPhotos : 0);
       if (can("media.read") || can("reflections.read")) {
-        const destTab = pendingPosts > 0 && can("posts.read") ? "posts" : pendingRefs > 0 && can("reflections.read") ? "community" : "timeline";
+        const destTab =
+          pendingPosts > 0 && can("posts.read")
+            ? "posts"
+            : pendingRefs > 0 && can("reflections.read")
+              ? "reflections"
+              : newFeedbacks > 0 && can("reflections.read")
+                ? "feedbacks"
+                : "timeline";
+        const queueParts = [
+          can("posts.read") ? `${pendingPosts} bài` : "",
+          can("media.read") ? `${pendingPhotos} ảnh` : "",
+          can("reflections.read") ? `${pendingRefs} lưu bút` : "",
+          can("reflections.read") && newFeedbacks > 0 ? `${newFeedbacks} góp ý` : "",
+        ].filter(Boolean);
         kpiCards.push(`<button class="kpi-card ${totalReviewQueue > 0 ? "kpi-card--warn" : ""}" type="button" data-go-tab="${destTab}">
-          <span class="kpi-label">Chờ duyệt</span>
+          <span class="kpi-label">Chờ duyệt &amp; Phản hồi</span>
           <strong class="kpi-value">${totalReviewQueue}</strong>
-          <span class="kpi-foot">${pendingPosts} bài · ${pendingPhotos} ảnh · ${pendingRefs} lưu bút</span>
+          <span class="kpi-foot">${queueParts.join(" · ")}</span>
         </button>`);
       }
 
@@ -1686,12 +1733,8 @@
   }
 
   /* =========================================================================
-     TAB 4: COMMUNITY (REFLECTIONS, MEMBERS & EVENT FEEDBACKS)
+     TABS 4A / 4B / 4C: REFLECTIONS, MEMBERS & FEEDBACKS (INDEPENDENT MODULES)
      ========================================================================= */
-  async function loadCommunity() {
-    await Promise.all([loadAdminReflections(), loadAdminMembers(), loadAdminFeedbacks()]);
-  }
-
   async function loadAdminReflections() {
     const box = $("#reflections-admin-container");
     if (!box) return;
@@ -1764,7 +1807,7 @@
         })
         .join("")}</div>`;
     } catch (err) {
-      renderErrorState(box, err.message, "community");
+      renderErrorState(box, err.message, "reflections");
     }
   }
 
@@ -1822,34 +1865,41 @@
         return;
       }
 
+      const mgr = window.__holariseManager;
+      const canWriteMembers = !mgr ? true : mgr.hasPerm("members.write") || mgr.hasPerm("members.capabilities");
+      const canDeleteMembers = !mgr ? true : mgr.hasPerm("members.write");
+
       box.innerHTML = `<div class="item-list">${state.members
         .map((m) => {
           const contact = m.phoneDisplay || m.email || "Chưa có liên hệ";
           const pillarLabel = PILLAR_LABEL[m.pillarChoice] || m.pillarChoice || "HolaHeart";
           const countsLabel = `${m.registrationCount || 0} buổi · ${m.reflectionCount || 0} lưu bút`;
+          const defaultM360Tab = canWriteMembers ? "journey" : "media";
           return `<div class="user-row">
-            <div>
-              <strong>${esc(m.name)}</strong>
-              <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
-              ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
-              ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
-              ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
-              ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
-              ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
+            <div class="user-row-main">
+              <div class="user-row-head">
+                <strong>${esc(m.name)}</strong>
+                <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
+                ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
+                ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
+                ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
+                ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
+                ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
+              </div>
               <span class="cell-sub"><code>${esc(m.memberCode)}</code> · ${esc(contact)} · ${esc(m.organization || "Hòa Lạc")} · ${esc(pillarLabel)} · ${esc(countsLabel)}</span>
             </div>
             <div class="item-actions">
-              <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}">Hồ sơ 360°</button>
-              <button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>
+              <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="${defaultM360Tab}">${canWriteMembers ? "Hồ sơ 360°" : "Quyền Media"}</button>
+              ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>` : ""}
               <a class="btn btn--outline btn--sm" href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Thẻ ↗</a>
-              <button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>
-              <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>
+              ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>` : ""}
+              ${canDeleteMembers ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>` : ""}
             </div>
           </div>`;
         })
         .join("")}</div>`;
     } catch (err) {
-      renderErrorState(box, err.message, "community");
+      renderErrorState(box, err.message, "members");
     }
   }
 
@@ -1970,7 +2020,7 @@
       }
       box.innerHTML = renderFeedbackCards(state.feedbacks, "global");
     } catch (err) {
-      renderErrorState(box, err.message, "community");
+      renderErrorState(box, err.message, "feedbacks");
     }
   }
 
@@ -2756,37 +2806,261 @@
     if (successMsg) toast(successMsg, "success");
   }
 
-  function renderUsersList() {
-    const box = $("#users-container");
-    if (!box) return;
-    if (!state.users.length) {
-      renderEmptyState(box, "Chưa có tài khoản Ban nào", "Bấm '+ Cấp tài khoản Ban' để phân quyền cho Ban Sự Kiện, Ban Nội Dung hoặc Ban Hình Ảnh.");
-      return;
+  /* =========================================================================
+     COMMAND PALETTE (Cmd/Ctrl + K — Zero-Dependency Native <dialog>)
+     ========================================================================= */
+  function initCommandPalette() {
+    const dialog = $("#cmdk-dialog");
+    const input = $("#cmdk-input");
+    const listEl = $("#cmdk-list");
+    const openBtn = $("#btn-open-cmdk");
+    if (!dialog || !input || !listEl) return;
+
+    const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+    const kbdHint = $("#cmdk-kbd-hint");
+    if (kbdHint && !isMac) kbdHint.textContent = "Ctrl+K";
+
+    let items = [];
+    let activeIdx = 0;
+
+    function normText(s) {
+      return String(s || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
     }
-    box.innerHTML = state.users
-      .map((u) => {
-        const isSelf = u.id === state.user?.id;
-        const roleLabel = u.roleLabel || u.roleShortLabel || u.role;
-        const deptLabel = u.department ? ` · ${u.department}` : "";
-        return `<div class="user-row">
-          <div>
-            <strong>${esc(u.name)}</strong>
-            ${isSelf ? '<span class="badge badge--new">Bạn</span>' : ""}
-            <span class="badge badge--${u.is_active ? "published" : "cancelled"}">${u.is_active ? "Hoạt động" : "Đã khóa"}</span>
-            <span class="cell-sub">${esc(u.email)} · ${esc(roleLabel)}${esc(deptLabel)}${u.last_login_at ? ` · Lần cuối: ${esc(formatVnDateTime(u.last_login_at))}` : ""}</span>
-          </div>
-          ${
-            !isSelf
-              ? `<div class="item-actions">
-                  <button class="btn btn--outline btn--sm" type="button" data-toggle-user="${esc(u.id)}" data-active="${u.is_active ? "1" : "0"}">${u.is_active ? "Khóa" : "Mở khóa"}</button>
-                  <button class="btn btn--outline btn--sm" type="button" data-reset-user-pw="${esc(u.id)}">Đổi MK</button>
-                  <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-user="${esc(u.id)}">Xóa</button>
-                </div>`
-              : ""
-          }
-        </div>`;
-      })
-      .join("");
+
+    function buildCommandItems() {
+      const mgr = window.__holariseManager;
+      const canTab = (t) => (!mgr ? true : mgr.canAccessTab(t));
+      const canPerm = (p) => (!mgr ? true : mgr.hasPerm(p));
+      const isSuper = !mgr ? true : mgr.isEffectiveSuperAdmin();
+      const out = [];
+
+      const navEntries = [
+        { tab: "overview", label: "Tổng quan", hint: "Điều hành · 4 KPI", kw: "tong quan dashboard kpi" },
+        { tab: "tasks", label: "Kế hoạch & Nhiệm vụ", hint: "Danh sách việc 4 Ban", kw: "nhiem vu viec task" },
+        { tab: "timeline", label: "Timeline & Mốc sự kiện", hint: "Kế hoạch · Đếm ngược", kw: "timeline moc lich trinh" },
+        { tab: "events", label: "Lịch sự kiện", hint: "Sự kiện & Đón khách", kw: "su kien event lich" },
+        { tab: "registrations", label: "Đơn đăng ký & Check-in", hint: "Sự kiện & Đón khách", kw: "don dang ky check in khach" },
+        { tab: "inbox", label: "Hộp thoại Đồng hành", hint: "Chat khách & thành viên", kw: "hop thoai chat tin nhan" },
+        { tab: "feedbacks", label: "Góp ý & Báo lỗi", hint: "Phản hồi web & sự kiện", kw: "gop y bao loi bug feedback" },
+        { tab: "posts", label: "Bài viết Hành trình", hint: "Nội dung & Kho ảnh", kw: "bai viet hanh trinh blog" },
+        { tab: "reflections", label: "Lưu bút & Cảm nhận", hint: "Kiểm duyệt công khai", kw: "luu but cam nhan reflection" },
+        { tab: "members", label: "Thành viên & Quyền Media", hint: "Danh bạ 360°", kw: "thanh vien member the media" },
+        { tab: "analytics", label: "Phân tích, Tốc độ & SEO Hub", hint: "Chủ nhiệm · Analytics", kw: "phan tich seo analytics cwv" },
+        { tab: "settings", sub: "visuals", label: "Cài đặt · Giao diện & Đối tác", hint: "Ảnh web & đối tác", kw: "cai dat anh giao dien doi tac" },
+        { tab: "settings", sub: "team", label: "Cài đặt · Nhân sự & Phân quyền", hint: "4 Ban & lời mời 48h", kw: "phan quyen nhan su doi ngu 4 ban" },
+        { tab: "settings", sub: "audit", label: "Cài đặt · Nhật ký thao tác", hint: "Audit Log", kw: "nhat ky audit log" },
+        { tab: "settings", sub: "integrations", label: "Cài đặt · Kết nối & API", hint: "Sheets, Drive, Gemini AI", kw: "sheets drive gemini api key webhook" },
+        { tab: "settings", sub: "security", label: "Cài đặt · Bảo mật cá nhân", hint: "Passkey & Mật khẩu", kw: "bao mat passkey mat khau" },
+      ];
+
+      navEntries.forEach((n) => {
+        const permTab = n.tab === "timeline" ? "tasks" : n.tab;
+        if (!canTab(permTab)) return;
+        out.push({
+          group: "Điều hướng",
+          label: n.label,
+          hint: n.hint,
+          search: normText(`${n.label} ${n.hint} ${n.kw}`),
+          run: () => {
+            if (n.tab === "settings" && n.sub) {
+              state.setSubtab = n.sub;
+              switchSubtab("data-set-subtab", "data-set-panel", n.sub);
+              switchTab("settings");
+            } else {
+              switchTab(n.tab);
+            }
+          },
+        });
+      });
+
+      if (canPerm("media.read")) {
+        out.push({
+          group: "Điều hướng",
+          label: "Mở Cổng Kho Ảnh (/media/) ↗",
+          hint: "Ban Hình Ảnh · Safeguarding",
+          search: normText("kho anh media portal safeguarding album"),
+          run: () => {
+            window.location.href = "/media/";
+          },
+        });
+      }
+
+      if (canPerm("events.write")) {
+        out.push({
+          group: "Thao tác nhanh",
+          label: "+ Đăng sự kiện mới",
+          hint: "Mở trình tạo sự kiện",
+          search: normText("tao dang su kien moi new event"),
+          run: () => openEventDialog(null),
+        });
+      }
+      if (canPerm("posts.draft")) {
+        out.push({
+          group: "Thao tác nhanh",
+          label: "+ Viết bài Hành trình mới",
+          hint: "Mở trình soạn thảo bài viết",
+          search: normText("viet bai moi hanh trinh new post"),
+          run: () => openPostDialog(null),
+        });
+      }
+      if (canPerm("tasks.write")) {
+        out.push({
+          group: "Thao tác nhanh",
+          label: "+ Giao nhiệm vụ mới",
+          hint: "Phân công cho 4 Ban / CTV",
+          search: normText("giao nhiem vu viec moi new task"),
+          run: () => {
+            switchTab("tasks");
+            $("#btn-new-task")?.click();
+          },
+        });
+      }
+      if (canPerm("members.write") || canPerm("members.capabilities")) {
+        out.push({
+          group: "Thao tác nhanh",
+          label: "+ Thêm thành viên mới",
+          hint: "Tạo Thẻ Thành Viên Hola",
+          search: normText("them thanh vien moi new member"),
+          run: () => openMemberDialog(null),
+        });
+      }
+      if (isSuper) {
+        out.push({
+          group: "Thao tác nhanh",
+          label: "+ Mời nhân sự Ban qua link 48h",
+          hint: "Cài đặt · Nhân sự & Phân quyền",
+          search: normText("moi nhan su ban invite link 48h"),
+          run: () => {
+            state.setSubtab = "team";
+            switchSubtab("data-set-subtab", "data-set-panel", "team");
+            switchTab("settings");
+            $("#btn-new-invite")?.click();
+          },
+        });
+      }
+
+      (state.events || []).slice(0, 12).forEach((ev) => {
+        out.push({
+          group: "Sự kiện",
+          label: ev.title || ev.slug,
+          hint: `${ev.dateDisplay || ev.date || ""} · Điều hành`,
+          search: normText(`${ev.title} ${ev.slug} ${ev.location || ""}`),
+          run: () => openEventCommand(ev.id, "attendees"),
+        });
+      });
+
+      (state.members || []).slice(0, 15).forEach((m) => {
+        out.push({
+          group: "Thành viên",
+          label: `${m.name} (${m.memberCode})`,
+          hint: m.phoneDisplay || m.email || m.organization || "Hồ sơ 360°",
+          search: normText(`${m.name} ${m.memberCode} ${m.phoneDisplay || ""} ${m.email || ""} ${m.organization || ""}`),
+          run: () => openMember360(m.id, "journey"),
+        });
+      });
+
+      return out;
+    }
+
+    function renderList() {
+      const q = normText(input.value.trim());
+      const all = buildCommandItems();
+      items = q ? all.filter((it) => it.search.includes(q)).slice(0, 14) : all.slice(0, 12);
+      if (activeIdx >= items.length) activeIdx = 0;
+
+      if (!items.length) {
+        listEl.innerHTML = `<div class="cmdk-empty">Không tìm thấy mục nào khớp “${esc(input.value.trim())}”.</div>`;
+        return;
+      }
+
+      let lastGroup = "";
+      listEl.innerHTML = items
+        .map((it, idx) => {
+          const groupHtml =
+            it.group !== lastGroup ? `<div class="cmdk-group-label">${esc(it.group)}</div>` : "";
+          lastGroup = it.group;
+          return `${groupHtml}<button type="button" class="cmdk-item ${idx === activeIdx ? "is-active" : ""}" role="option" aria-selected="${idx === activeIdx}" data-cmdk-idx="${idx}">
+            <span class="cmdk-item-label">${esc(it.label)}</span>
+            <span class="cmdk-item-hint">${esc(it.hint)}</span>
+          </button>`;
+        })
+        .join("");
+    }
+
+    function openPalette() {
+      window.__holariseManager?.closeMobileDrawer?.();
+      input.value = "";
+      activeIdx = 0;
+      renderList();
+      if (!dialog.open) dialog.showModal();
+      input.focus();
+    }
+
+    function executeIdx(idx) {
+      const item = items[idx];
+      if (!item) return;
+      dialog.close();
+      item.run();
+    }
+
+    openBtn?.addEventListener("click", openPalette);
+    $("#btn-open-cmdk-mobile")?.addEventListener("click", openPalette);
+
+    // Sync collapsible filter folds: open on desktop, folded on mobile for airy above-the-fold view
+    const desktopMq = window.matchMedia("(min-width: 769px)");
+    const syncFilterFolds = () => {
+      $$("details.mobile-filter-fold").forEach((d) => {
+        d.open = desktopMq.matches;
+      });
+    };
+    syncFilterFolds();
+    desktopMq.addEventListener?.("change", syncFilterFolds);
+
+    input.addEventListener("input", () => {
+      activeIdx = 0;
+      renderList();
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (items.length) {
+          activeIdx = (activeIdx + 1) % items.length;
+          renderList();
+          listEl.querySelector(".cmdk-item.is-active")?.scrollIntoView({ block: "nearest" });
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (items.length) {
+          activeIdx = (activeIdx - 1 + items.length) % items.length;
+          renderList();
+          listEl.querySelector(".cmdk-item.is-active")?.scrollIntoView({ block: "nearest" });
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        executeIdx(activeIdx);
+      }
+    });
+
+    listEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cmdk-idx]");
+      if (!btn) return;
+      executeIdx(Number(btn.getAttribute("data-cmdk-idx")));
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if ($("#admin-shell")?.hidden) return;
+        e.preventDefault();
+        if (dialog.open) dialog.close();
+        else openPalette();
+      }
+    });
   }
 
   function renderAiApiConfig(cfg) {
@@ -2831,11 +3105,10 @@
   }
 
   async function loadSettings() {
-    const [vRes, pRes, sRes, uRes, mInfo, aiRes] = await Promise.allSettled([
+    const [vRes, pRes, sRes, mInfo, aiRes] = await Promise.allSettled([
       api("/api/admin/visuals"),
       api("/api/admin/partners"),
       api("/api/admin/settings"),
-      api("/api/admin/users"),
       getMediaStorageInfo(),
       api("/api/admin/ai-config"),
     ]);
@@ -2868,12 +3141,11 @@
         `;
       }
     }
-    if (uRes.status === "fulfilled") {
-      state.users = uRes.value.items || [];
-      renderUsersList();
-    }
     if (aiRes.status === "fulfilled") {
       renderAiApiConfig(aiRes.value);
+    }
+    if (state.setSubtab === "team" || state.setSubtab === "audit") {
+      window.__holariseManager?.loadTeamAndAudit();
     }
   }
 
@@ -2887,19 +3159,19 @@
     });
 
     // Sub-tabs
-    $$("[data-comm-subtab]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.commSubtab = btn.getAttribute("data-comm-subtab");
-        switchSubtab("data-comm-subtab", "data-comm-panel", state.commSubtab);
-        syncUrlParams();
-      });
-    });
     $$("[data-set-subtab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.setSubtab = btn.getAttribute("data-set-subtab");
         switchSubtab("data-set-subtab", "data-set-panel", state.setSubtab);
+        syncUrlParams();
+        if (state.setSubtab === "team" || state.setSubtab === "audit") {
+          window.__holariseManager?.loadTeamAndAudit();
+        }
       });
     });
+
+    // Command Palette (Cmd/Ctrl + K — Linear/Twenty-style instant navigation)
+    initCommandPalette();
     $$("[data-post-mode]").forEach((btn) => {
       btn.addEventListener("click", () => setPostEditorMode(btn.getAttribute("data-post-mode")));
     });
@@ -3324,8 +3596,10 @@
       }
     });
 
-    // Community: Reflections & Members
-    $("#btn-refresh-community")?.addEventListener("click", () => loadCommunity());
+    // Independent modules: Reflections, Members & Feedbacks
+    $("#btn-refresh-reflections")?.addEventListener("click", () => loadAdminReflections());
+    $("#btn-refresh-members")?.addEventListener("click", () => loadAdminMembers());
+    $("#btn-refresh-feedbacks")?.addEventListener("click", () => loadAdminFeedbacks());
     $("#btn-new-reflection")?.addEventListener("click", () => openReflectionDialog(null));
     $("#btn-new-member")?.addEventListener("click", () => openMemberDialog(null));
 
@@ -3400,7 +3674,7 @@
           });
           toast("Đã gán thành viên vào sự kiện!", "success");
           await openMember360(state.m360.memberId, "journey");
-          if (state.activeTab === "community") loadAdminMembers();
+          if (state.activeTab === "members") loadAdminMembers();
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -3426,7 +3700,7 @@
           });
           toast("Đã cập nhật quyền xem Media cho thành viên!", "success");
           await openMember360(state.m360.memberId, "media");
-          if (state.activeTab === "community") loadAdminMembers();
+          if (state.activeTab === "members") loadAdminMembers();
         } catch (err) {
           toast(formatApiError(err), "error");
         } finally {
@@ -3592,7 +3866,7 @@
           toast("Đã thêm thành viên mới!", "success");
         }
         $("#member-dialog").close();
-        if (state.activeTab === "community") loadAdminMembers();
+        if (state.activeTab === "members") loadAdminMembers();
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -4109,8 +4383,7 @@
         });
         $("#media-user-dialog").close();
         toast("Đã cấp tài khoản thành viên Ban.", "success");
-        if (state.activeTab === "team") window.__holariseManager?.loadTeamAndAudit();
-        else loadSettings();
+        window.__holariseManager?.loadTeamAndAudit();
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
@@ -4128,7 +4401,8 @@
 
       const m360Id = btn.getAttribute("data-member-360");
       if (m360Id) {
-        openMember360(m360Id, "journey");
+        const preferredTab = btn.getAttribute("data-member-360-tab") || "journey";
+        openMember360(m360Id, preferredTab);
         return;
       }
 
@@ -4166,7 +4440,7 @@
           });
           toast("Đã gỡ lịch sử đăng ký.");
           openMember360(state.m360.memberId, "journey");
-          if (state.activeTab === "community") loadAdminMembers();
+          if (state.activeTab === "members") loadAdminMembers();
         } catch (err) {
           toast(err.message, "error");
         }
@@ -4203,7 +4477,7 @@
           });
           toast(nextActive ? "Đã mở khóa tài khoản thành viên." : "Đã khóa tài khoản thành viên.");
           openMember360(state.m360.memberId, "security");
-          if (state.activeTab === "community") loadAdminMembers();
+          if (state.activeTab === "members") loadAdminMembers();
         } catch (err) {
           toast(err.message, "error");
         }
@@ -4317,7 +4591,7 @@
           });
           toast(nextStatus === "resolved" ? "Đã đánh dấu Đã xử lý góp ý." : "Đã đánh dấu Đã đọc góp ý.", "success");
           if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks");
-          if (state.activeTab === "community") loadAdminFeedbacks();
+          if (state.activeTab === "feedbacks") loadAdminFeedbacks();
         } catch (err) {
           toast(err.message, "error");
         }
@@ -4343,7 +4617,7 @@
           });
           toast("Đã lưu ghi chú nội bộ.", "success");
           if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks");
-          if (state.activeTab === "community") loadAdminFeedbacks();
+          if (state.activeTab === "feedbacks") loadAdminFeedbacks();
         } catch (err) {
           toast(err.message, "error");
         }
@@ -4364,7 +4638,7 @@
           await api(`/api/admin/event-feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
           toast("Đã xóa góp ý.");
           if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks");
-          if (state.activeTab === "community") loadAdminFeedbacks();
+          if (state.activeTab === "feedbacks") loadAdminFeedbacks();
         } catch (err) {
           toast(err.message, "error");
         }
@@ -4372,17 +4646,18 @@
       }
 
       if (btn.dataset.goTab) {
-        if (btn.dataset.goTab === "registrations" && btn.dataset.goStatus !== undefined) {
+        let targetTab = btn.dataset.goTab;
+        if (targetTab === "registrations" && btn.dataset.goStatus !== undefined) {
           state.regFilter.status = btn.dataset.goStatus;
           $$("[data-reg-status]").forEach((c) =>
             c.classList.toggle("is-active", (c.getAttribute("data-reg-status") || "") === state.regFilter.status)
           );
         }
-        if (btn.dataset.goTab === "community" && btn.dataset.goSubtab) {
-          state.commSubtab = btn.dataset.goSubtab;
-          switchSubtab("data-comm-subtab", "data-comm-panel", state.commSubtab);
+        if (targetTab === "community") {
+          const sub = btn.dataset.goSubtab || "";
+          targetTab = sub === "members" ? "members" : sub === "feedbacks" ? "feedbacks" : "reflections";
         }
-        switchTab(btn.dataset.goTab);
+        switchTab(targetTab);
         return;
       }
 

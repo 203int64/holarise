@@ -160,11 +160,11 @@ test("POST /api/event-feedback (site/bug) stores in event_feedbacks (never regis
   const shotId = kvKey.replace(/^bugshot:/, "");
   assert.equal(db.insertedFeedbacks[0][7], `/api/admin/bug-screenshot/${shotId}`);
 
-  // 1) Admin email notification triggered to notify_email with direct link to feedbacks subtab
+  // 1) Admin email notification triggered to notify_email with direct link to feedbacks tab
   assert.equal(sentEmails.length, 1);
   assert.equal(sentEmails[0].to, "ops@holarise.org");
   assert.match(sentEmails[0].subject, /HolaRise Góp ý/);
-  assert.match(sentEmails[0].html, /\/admin\/\?tab=community&amp;subtab=feedbacks/);
+  assert.match(sentEmails[0].html, /\/admin\/\?tab=feedbacks/);
 
   // 2) Unauthenticated access to attached image MUST be blocked (401)
   const unauthRes = await bugScreenshotGet({

@@ -177,7 +177,7 @@ export async function notifyAdminNewFeedback(
         ? feedback?.eventTitle || feedback?.event_title || "Sự kiện HolaRise"
         : feedback?.pageUrl || feedback?.page_url || "/";
     const hasAttachment = Boolean(feedback?.attachmentUrl || feedback?.attachment_url);
-    const inboxUrl = `${ORIGIN}/admin/?tab=community&subtab=feedbacks`;
+    const inboxUrl = `${ORIGIN}/admin/?tab=feedbacks`;
 
     const subject = `[HolaRise Góp ý] ${sourceLabel} · ${topicLabel}`;
     const bodyHtml = `

@@ -1,10 +1,15 @@
 import { ensureDeepControlSchema } from "../../../../_lib/media-access.js";
+import { roleHasPermission } from "../../../../_lib/rbac.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../../_lib/security.js";
 import { cleanStr, VALID_REG_STATUSES } from "../../../../_lib/validation.js";
 
 export async function onRequestPost(context) {
-  const auth = await requireAdmin(context);
+  const auth = await requireAdmin(context, {
+    anyPermissions: ["members.write", "members.capabilities", "members.album_grant", "registrations.write"],
+  });
   if (!auth.ok) return auth.response;
+
+  const canPerm = (p) => auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, p, auth.isSoleAdmin);
 
   const db = context.env.DB;
   await ensureDeepControlSchema(db);
@@ -22,6 +27,9 @@ export async function onRequestPost(context) {
   const now = new Date().toISOString();
 
   if (action === "revoke_sessions") {
+    if (!canPerm("members.write")) {
+      return errorResponse(403, "FORBIDDEN", "Chỉ Quản trị chính mới có quyền thu hồi phiên đăng nhập.");
+    }
     const res = await db.prepare("DELETE FROM member_sessions WHERE member_id = ?").bind(memberId).run();
     return jsonResponse({
       ok: true,
@@ -32,6 +40,9 @@ export async function onRequestPost(context) {
   }
 
   if (action === "assign_event") {
+    if (!canPerm("registrations.write") && !canPerm("members.write")) {
+      return errorResponse(403, "FORBIDDEN", "Vai trò của bạn chưa có quyền gán sự kiện cho thành viên.");
+    }
     const eventId = cleanStr(d.eventId || d.event_id, 120);
     if (!eventId) {
       return errorResponse(400, "MISSING_EVENT", "Vui lòng chọn sự kiện cần gán.");
@@ -86,6 +97,9 @@ export async function onRequestPost(context) {
   }
 
   if (action === "remove_registration") {
+    if (!canPerm("registrations.write") && !canPerm("members.write")) {
+      return errorResponse(403, "FORBIDDEN", "Vai trò của bạn chưa có quyền gỡ đơn đăng ký.");
+    }
     const regId = cleanStr(d.registrationId || d.registration_id, 80);
     if (!regId) return errorResponse(400, "MISSING_REG_ID", "Thiếu mã đơn đăng ký.");
     const res = await db
@@ -96,6 +110,9 @@ export async function onRequestPost(context) {
   }
 
   if (action === "set_album_grants") {
+    if (!canPerm("members.album_grant") && !canPerm("members.write")) {
+      return errorResponse(403, "FORBIDDEN", "Vai trò của bạn chưa có quyền cấp quyền xem Media.");
+    }
     const canViewAllMedia =
       d.canViewAllMedia !== undefined ? (Boolean(d.canViewAllMedia) ? 1 : 0) : Number(member.can_view_all_media || 0);
     const canAccessMediaPortal =
