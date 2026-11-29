@@ -2852,7 +2852,10 @@
               <h3 style="margin:0;">Điều hành Đội hình 5 Vai &amp; Chân dung khách hôm nay</h3>
               <span class="cell-sub">Chọn người vào từng vai bên dưới — hệ thống tự mở đúng quyền &amp; Checklist trên điện thoại CTV.</span>
             </div>
-            <button type="button" class="btn btn--primary btn--sm" data-evcmd-crew-copy-zalo>📋 Copy bảng phân vai gửi Zalo</button>
+            <div class="btn-row">
+              ${canWriteEv && crewList.length ? `<button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-notify-all>✉️ Gửi thư phân vai</button>` : ""}
+              <button type="button" class="btn btn--primary btn--sm" data-evcmd-crew-copy-zalo>📋 Copy gửi Zalo</button>
+            </div>
           </div>
           <div class="mini-kpi-row">
             <div class="mini-kpi"><span>Tổng đăng ký</span><strong>${Number(pStats.total || 0)}</strong></div>
@@ -5298,7 +5301,7 @@
     // Global delegated click handler
     document.addEventListener("click", async (e) => {
       const btn = e.target.closest(
-        "button[data-go-tab], button[data-copy-url], button[data-invite-personal], button[data-open-crop], button[data-quick-reg-status], button[data-open-reg], button[data-event-command], button[data-dup-event], button[data-edit-event], button[data-delete-event], button[data-edit-post], button[data-delete-post], button[data-mod-ref], button[data-pin-ref], button[data-edit-ref], button[data-delete-ref], button[data-fb-status-set], button[data-fb-note], button[data-fb-delete], button[data-member-360], button[data-m360-checkin-reg], button[data-m360-remove-reg], button[data-m360-revoke-sessions], button[data-m360-toggle-active], button[data-m360-edit-profile], button[data-evcmd-reg-status], button[data-evcmd-revoke-member], button[data-evcmd-email-action], button[data-evcmd-crew-tpl], button[data-evcmd-crew-edit], button[data-evcmd-crew-cancel-edit], button[data-evcmd-crew-delete], button[data-evcmd-crew-arrived], button[data-evcmd-crew-lead], button[data-evcmd-reveal-post-tabs], button[data-evcmd-crew-copy-zalo], button[data-evcmd-fill-brief-tpl], button[data-evcmd-copy-qm], button[data-edit-member], button[data-toggle-member], button[data-reset-member-pw], button[data-delete-member], button[data-toggle-partner], button[data-edit-partner], button[data-delete-partner], button[data-toggle-user], button[data-reset-user-pw], button[data-delete-user], button[data-retry], button[data-empty-cta]"
+        "button[data-go-tab], button[data-copy-url], button[data-invite-personal], button[data-open-crop], button[data-quick-reg-status], button[data-open-reg], button[data-event-command], button[data-dup-event], button[data-edit-event], button[data-delete-event], button[data-edit-post], button[data-delete-post], button[data-mod-ref], button[data-pin-ref], button[data-edit-ref], button[data-delete-ref], button[data-fb-status-set], button[data-fb-note], button[data-fb-delete], button[data-member-360], button[data-m360-checkin-reg], button[data-m360-remove-reg], button[data-m360-revoke-sessions], button[data-m360-toggle-active], button[data-m360-edit-profile], button[data-evcmd-reg-status], button[data-evcmd-revoke-member], button[data-evcmd-email-action], button[data-evcmd-crew-tpl], button[data-evcmd-crew-edit], button[data-evcmd-crew-cancel-edit], button[data-evcmd-crew-delete], button[data-evcmd-crew-arrived], button[data-evcmd-crew-lead], button[data-evcmd-reveal-post-tabs], button[data-evcmd-crew-notify-all], button[data-evcmd-crew-copy-zalo], button[data-evcmd-fill-brief-tpl], button[data-evcmd-copy-qm], button[data-edit-member], button[data-toggle-member], button[data-reset-member-pw], button[data-delete-member], button[data-toggle-partner], button[data-edit-partner], button[data-delete-partner], button[data-toggle-user], button[data-reset-user-pw], button[data-delete-user], button[data-retry], button[data-empty-cta]"
       );
       if (!btn) return;
       const parentMenu = btn.closest("details.action-menu");
@@ -5342,6 +5345,29 @@
           if ($("#evcmd-brief-speaker")) $("#evcmd-brief-speaker").value = def.speakerNotes || "";
           if ($("#evcmd-brief-meeting")) $("#evcmd-brief-meeting").value = def.meetingPoint || "";
           toast("Đã điền mẫu kịch bản — hãy chỉnh khớp giờ buổi gặp rồi bấm Lưu.", "success");
+        }
+        return;
+      }
+
+      if (btn.hasAttribute("data-evcmd-crew-notify-all")) {
+        if (!state.evCmd.eventId) return;
+        const ok = await openConfirmDialog({
+          title: "Gửi thư phân vai & kịch bản cho đội CTV",
+          message: "Hệ thống sẽ gửi email chi tiết vai trò, giờ có mặt, đồng đội cùng ban và kịch bản tới tất cả CTV có email trong sự kiện này.",
+          confirmLabel: "Gửi thư ngay",
+        });
+        if (!ok) return;
+        btn.disabled = true;
+        try {
+          const res = await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+            method: "POST",
+            body: { action: "notify_all" },
+          });
+          toast(res.message || `Đã gửi ${res.sentCount || 0} thư phân vai.`, res.sentCount > 0 ? "success" : "info");
+        } catch (err) {
+          toast(formatApiError(err), "error");
+        } finally {
+          btn.disabled = false;
         }
         return;
       }

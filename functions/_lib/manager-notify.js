@@ -206,3 +206,79 @@ export async function notifyAdminNewFeedback(
     return { ok: false, status: "failed", error: String(err?.message || err) };
   }
 }
+
+/**
+ * Sends a clean, actionable Shift Assignment & Run-of-Show email to an event CTV / Staff member.
+ */
+export async function notifyCrewAssigned(
+  env,
+  { recipientEmail, recipientName, event, shift, brief = null, teammates = [], fetchImpl = fetch }
+) {
+  if (!recipientEmail) return { ok: false, status: "skipped" };
+  try {
+    const timeRange = [shift.callTime, shift.endTime].filter(Boolean).join(" – ");
+    const leadTag = shift.isLead ? "★ Trưởng ban · " : "";
+    const targetUrl = `${ORIGIN}/tham-gia/#hop-thoai`;
+    const subject = `[HolaRise] Phân vai ${leadTag}${shift.roleTitle} · ${event.title}`;
+
+    const checklistHtml =
+      Array.isArray(shift.checklist) && shift.checklist.length
+        ? `<p style="margin:14px 0 6px;"><strong>Phần việc của bạn:</strong></p>
+           <ul style="padding-left:18px;margin:0 0 12px;">
+             ${shift.checklist.map((it) => `<li>${escapeHtml(it.text || it)}</li>`).join("")}
+           </ul>`
+        : "";
+
+    const teammatesHtml =
+      Array.isArray(teammates) && teammates.length > 1
+        ? `<p style="margin:12px 0;"><strong>Đồng đội cùng ban (${teammates.length} người):</strong> ${teammates
+            .map((tm) => (tm.isLead ? `★ ${escapeHtml(tm.name)} (Trưởng ban)` : escapeHtml(tm.name)))
+            .join(", ")}</p>`
+        : "";
+
+    const briefHtml =
+      brief?.programOutline || brief?.meetingPoint
+        ? `<div style="margin:14px 0;padding:12px 14px;border-radius:10px;background:#f7f8f5;border:1px solid #e5e7eb;">
+             ${brief.meetingPoint ? `<p style="margin:0 0 8px;"><strong>Điểm tập trung CTV:</strong> ${escapeHtml(brief.meetingPoint)}</p>` : ""}
+             ${brief.programOutline ? `<p style="margin:0 0 4px;"><strong>Kịch bản buổi gặp:</strong></p><div style="white-space:pre-line;font-size:13px;line-height:1.55;">${escapeHtml(brief.programOutline)}</div>` : ""}
+           </div>`
+        : "";
+
+    const bodyHtml = `
+      <p>Chào <strong>${escapeHtml(recipientName || "bạn")}</strong>,</p>
+      <p>Ban Điều Hành phân công bạn đồng hành trong <strong>${escapeHtml(event.title)}</strong>:</p>
+      <ul style="padding-left:18px;margin:10px 0;">
+        <li><strong>Vị trí:</strong> ${escapeHtml(leadTag + shift.roleTitle)}</li>
+        ${timeRange ? `<li><strong>Giờ có mặt &amp; ca trực:</strong> ${escapeHtml(timeRange)}</li>` : ""}
+        ${event.dateDisplay || event.date ? `<li><strong>Ngày &amp; giờ G:</strong> ${escapeHtml([event.dateDisplay || event.date, event.time].filter(Boolean).join(" · "))}</li>` : ""}
+        ${event.location ? `<li><strong>Địa điểm:</strong> ${escapeHtml(event.location)}</li>` : ""}
+      </ul>
+      ${shift.note ? `<p><strong>Ghi chú phân khu:</strong> ${escapeHtml(shift.note)}</p>` : ""}
+      ${teammatesHtml}
+      ${checklistHtml}
+      ${briefHtml}
+      ${event.zaloGroupUrl ? `<p>Trao đổi nhanh tại <a href="${escapeHtml(event.zaloGroupUrl)}">Nhóm Zalo buổi gặp</a>.</p>` : ""}
+    `;
+
+    const html = wrapCard({
+      kicker: `HolaRise · Ca trực ${shift.isLead ? "Trưởng ban" : "CTV"}`,
+      heading: `${leadTag}${shift.roleTitle}`,
+      bodyHtml,
+      ctaUrl: targetUrl,
+      ctaLabel: shift.canCheckin ? "Mở Phiếu trực & Danh sách Check-in →" : "Mở Phiếu ca trực & Kịch bản →",
+    });
+
+    const text = [
+      `Chào ${recipientName || "bạn"}, bạn được phân vai ${leadTag}${shift.roleTitle} tại ${event.title}.`,
+      timeRange ? `Giờ có mặt: ${timeRange}` : "",
+      event.location ? `Địa điểm: ${event.location}` : "",
+      `Mở Phiếu ca trực, đồng đội & Kịch bản tại: ${targetUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    return await sendTransactionalEmail(env, { to: recipientEmail, subject, html, text, fetchImpl });
+  } catch (err) {
+    return { ok: false, status: "failed", error: String(err?.message || err) };
+  }
+}

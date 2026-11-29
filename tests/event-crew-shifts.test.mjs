@@ -566,4 +566,19 @@ test("Event-Scoped Crew Shifts: Self-heal D1, Run-of-Show for MC, Coordinator Au
   });
   const finalRosterJson = await finalRosterRes.json();
   assert.match(finalRosterJson.zaloRosterText, /★ Ngọc Ánh \(Trưởng ban\)/);
+
+  // 12. Blast notify_all action runs cleanly and reports counts without throwing when email provider is unconfigured
+  const notifyAllRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: { action: "notify_all" },
+    }),
+    env,
+  });
+  assert.equal(notifyAllRes.status, 200);
+  const notifyAllJson = await notifyAllRes.json();
+  assert.equal(notifyAllJson.ok, true);
+  assert.ok(notifyAllJson.totalShifts >= 4);
 });

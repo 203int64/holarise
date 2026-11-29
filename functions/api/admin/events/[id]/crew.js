@@ -14,6 +14,7 @@ import {
   serializeCrewRow,
   syncMemberCapabilitiesFromCrew,
 } from "../../../../_lib/event-crew.js";
+import { notifyCrewAssigned } from "../../../../_lib/manager-notify.js";
 import { logAudit } from "../../../../_lib/rbac.js";
 import { serializeEventRow } from "../../../../_lib/render.js";
 import {
@@ -312,9 +313,11 @@ export async function onRequestPost(context) {
     }
 
     const createdItems = [];
+    const recipientEmails = new Map();
     for (const tgt of targets) {
       let assigneeName = "";
       let assigneeCode = "";
+      let assigneeEmail = "";
       if (tgt.type === "staff") {
         const st = await db
           .prepare("SELECT id, name, email, department FROM admin_users WHERE id = ?")
@@ -328,9 +331,10 @@ export async function onRequestPost(context) {
         }
         assigneeName = st.name || st.email;
         assigneeCode = st.department || "Ban";
+        assigneeEmail = st.email || "";
       } else {
         const m = await db
-          .prepare("SELECT id, name, member_code FROM members WHERE id = ? AND is_active = 1")
+          .prepare("SELECT id, name, email, member_code FROM members WHERE id = ? AND is_active = 1")
           .bind(tgt.id)
           .first();
         if (!m) {
@@ -341,6 +345,7 @@ export async function onRequestPost(context) {
         }
         assigneeName = m.name || m.member_code;
         assigneeCode = m.member_code || "";
+        assigneeEmail = m.email || "";
       }
 
       const id = `crw-${crypto.randomUUID().slice(0, 12)}`;
@@ -387,11 +392,50 @@ export async function onRequestPost(context) {
       }
 
       const created = await db.prepare("SELECT * FROM event_crew_assignments WHERE id = ?").bind(id).first();
-      if (created) createdItems.push(serializeCrewRow(created));
+      if (created) {
+        const ser = serializeCrewRow(created);
+        createdItems.push(ser);
+        if (assigneeEmail) recipientEmails.set(ser.id, assigneeEmail);
+      }
     }
 
     if (createdItems.length === 0) {
       return errorResponse(404, "ASSIGNEE_NOT_FOUND", "Không tìm thấy CTV hợp lệ để phân vai.");
+    }
+
+    // Best-effort email notification to each newly assigned CTV who has an email
+    let emailsSent = 0;
+    if (d.sendEmail !== false && recipientEmails.size > 0) {
+      const [briefRow, stationRows] = await Promise.all([
+        db.prepare("SELECT * FROM event_briefs WHERE event_id = ?").bind(ev.id).first().catch(() => null),
+        db
+          .prepare(
+            "SELECT assignee_name, is_lead FROM event_crew_assignments WHERE event_id = ? AND role_title = ? ORDER BY is_lead DESC"
+          )
+          .bind(ev.id, roleTitle)
+          .all()
+          .catch(() => ({ results: [] })),
+      ]);
+      const briefObj = serializeBriefRow(briefRow, ev.id);
+      const teammates = (stationRows.results || []).map((r) => ({
+        name: r.assignee_name,
+        isLead: Number(r.is_lead || 0) === 1,
+      }));
+      await Promise.all(
+        createdItems.map(async (item) => {
+          const email = recipientEmails.get(item.id);
+          if (!email) return;
+          const res = await notifyCrewAssigned(context.env, {
+            recipientEmail: email,
+            recipientName: item.assigneeName,
+            event: ev,
+            shift: item,
+            brief: briefObj,
+            teammates,
+          }).catch(() => ({ ok: false }));
+          if (res?.ok) emailsSent += 1;
+        })
+      );
     }
 
     await logAudit(db, auth.user, {
@@ -399,13 +443,92 @@ export async function onRequestPost(context) {
       targetType: "event_crew",
       targetId: createdItems[0].id,
       summary: `Phân vai ${createdItems.map((i) => (i.isLead ? `★ ${i.assigneeName}` : i.assigneeName)).join(", ")} → "${roleTitle}" tại "${ev.title}"`,
-      meta: { eventId: ev.id, count: createdItems.length, canCheckin, canCompanion, canOverview, canMedia },
+      meta: { eventId: ev.id, count: createdItems.length, emailsSent, canCheckin, canCompanion, canOverview, canMedia },
     });
 
     return jsonResponse(
-      { ok: true, action, item: createdItems[0], items: createdItems, count: createdItems.length },
+      { ok: true, action, item: createdItems[0], items: createdItems, count: createdItems.length, emailsSent },
       201
     );
+  }
+
+  // 4. BLAST COMPLETE ROSTER & RUN-OF-SHOW EMAIL TO ALL ASSIGNED CREW MEMBERS
+  if (action === "notify_all") {
+    const [briefRow, crewRes] = await Promise.all([
+      db.prepare("SELECT * FROM event_briefs WHERE event_id = ?").bind(ev.id).first().catch(() => null),
+      db
+        .prepare("SELECT * FROM event_crew_assignments WHERE event_id = ? ORDER BY is_lead DESC, call_time ASC")
+        .bind(ev.id)
+        .all()
+        .catch(() => ({ results: [] })),
+    ]);
+    const allCrew = (crewRes.results || []).map(serializeCrewRow);
+    if (!allCrew.length) {
+      return errorResponse(400, "NO_CREW", "Chưa có CTV nào trong đội hình sự kiện này.");
+    }
+    const briefObj = serializeBriefRow(briefRow, ev.id);
+
+    // Resolve emails for all unique assignees
+    const emailMap = new Map();
+    for (const c of allCrew) {
+      const key = `${c.assigneeType}:${c.assigneeId}`;
+      if (emailMap.has(key)) continue;
+      const row =
+        c.assigneeType === "staff"
+          ? await db.prepare("SELECT email FROM admin_users WHERE id = ?").bind(c.assigneeId).first().catch(() => null)
+          : await db.prepare("SELECT email FROM members WHERE id = ?").bind(c.assigneeId).first().catch(() => null);
+      emailMap.set(key, String(row?.email || "").trim().toLowerCase());
+    }
+
+    let sentCount = 0;
+    let skippedNoEmail = 0;
+    let failedCount = 0;
+    for (const c of allCrew) {
+      const email = emailMap.get(`${c.assigneeType}:${c.assigneeId}`);
+      if (!email) {
+        skippedNoEmail += 1;
+        continue;
+      }
+      const teammates = allCrew
+        .filter((x) =>
+          c.roleTemplate && c.roleTemplate !== "custom"
+            ? x.roleTemplate === c.roleTemplate
+            : x.roleTitle.toLowerCase() === c.roleTitle.toLowerCase()
+        )
+        .map((x) => ({ name: x.assigneeName, isLead: x.isLead }));
+      const res = await notifyCrewAssigned(context.env, {
+        recipientEmail: email,
+        recipientName: c.assigneeName,
+        event: ev,
+        shift: c,
+        brief: briefObj,
+        teammates,
+      }).catch(() => ({ ok: false, status: "failed" }));
+      if (res?.ok) sentCount += 1;
+      else if (res?.status === "skipped") skippedNoEmail += 1;
+      else failedCount += 1;
+    }
+
+    await logAudit(db, auth.user, {
+      action: "event.crew_notify_all",
+      targetType: "event",
+      targetId: ev.id,
+      summary: `Gửi thư phân vai & kịch bản cho đội CTV "${ev.title}" (${sentCount} đã gửi)`,
+      meta: { sentCount, skippedNoEmail, failedCount, totalShifts: allCrew.length },
+    });
+
+    return jsonResponse({
+      ok: true,
+      action,
+      sentCount,
+      skippedNoEmail,
+      failedCount,
+      totalShifts: allCrew.length,
+      message:
+        sentCount > 0
+          ? `Đã gửi ${sentCount} thư phân vai & kịch bản${skippedNoEmail ? ` (${skippedNoEmail} ca chưa có email — hãy gửi qua Zalo)` : ""}.`
+          : `Chưa gửi được thư tự động (${skippedNoEmail} CTV chưa có email hoặc chưa cấu hình dịch vụ gửi thư) — hãy bấm Copy bảng gửi Zalo.`,
+    });
   }
 
   return errorResponse(400, "UNKNOWN_ACTION", "Thao tác không được hỗ trợ.");

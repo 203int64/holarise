@@ -25,6 +25,141 @@ import { cleanStr, normalizePhone } from "./validation.js";
 export const GUEST_CHAT_COOKIE_NAME = "holarise_guest_chat";
 const GUEST_CHAT_MAX_AGE = 14 * 24 * 60 * 60; // 14 days
 const OFFLINE_EMAIL_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours per thread
+export const CHAT_ATTACHMENT_TTL_SECONDS = 14 * 24 * 60 * 60; // 14 days auto-expire (Decree 13)
+export const CHAT_ATTACHMENT_MAX_BYTES = Math.round(1.2 * 1024 * 1024); // 1.2 MB
+export const SAFE_CHAT_ATTACHMENT_ID_RE = /^ca_[a-f0-9]{16,40}$/;
+
+const VALID_PERSPECTIVES = new Set(["auto", "client", "member", "admin"]);
+
+export function normalizeChatPerspective(raw) {
+  const s = String(raw || "auto").trim().toLowerCase();
+  return VALID_PERSPECTIVES.has(s) ? s : "auto";
+}
+
+export function normalizeChatLocation(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const lat = Number(raw.lat);
+  const lng = Number(raw.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  if (lat === 0 && lng === 0) return null;
+  const rawAcc = Number(raw.accuracy);
+  const accuracy =
+    Number.isFinite(rawAcc) && rawAcc > 0 ? Math.min(50000, Math.round(rawAcc)) : 0;
+  const label = cleanStr(raw.label || "", 120);
+  return {
+    lat: Math.round(lat * 1e6) / 1e6,
+    lng: Math.round(lng * 1e6) / 1e6,
+    accuracy,
+    label,
+  };
+}
+
+export function detectImageMimeFromBytes(bytes) {
+  if (!bytes || bytes.length < 12) return "";
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return "";
+}
+
+export function buildActorOwnerKeys(actor) {
+  const keys = new Set();
+  if (actor?.adminUser?.id) keys.add(`adm:${actor.adminUser.id}`);
+  if (actor?.member?.id) keys.add(`mbr:${actor.member.id}`);
+  if (actor?.guestTokenHash) keys.add(`gst:${actor.guestTokenHash.slice(0, 24)}`);
+  return keys;
+}
+
+export function primaryActorOwnerKey(actor, perspective = "auto") {
+  const p = normalizeChatPerspective(perspective);
+  if (p === "client" || p === "member") {
+    if (actor?.member?.id) return `mbr:${actor.member.id}`;
+    if (actor?.guestTokenHash) return `gst:${actor.guestTokenHash.slice(0, 24)}`;
+    return "";
+  }
+  if (p === "admin") {
+    return actor?.adminUser?.id ? `adm:${actor.adminUser.id}` : "";
+  }
+  if (actor?.adminUser?.id) return `adm:${actor.adminUser.id}`;
+  if (actor?.member?.id) return `mbr:${actor.member.id}`;
+  if (actor?.guestTokenHash) return `gst:${actor.guestTokenHash.slice(0, 24)}`;
+  return "";
+}
+
+export async function claimChatAttachmentForThread(env, attachmentId, { threadId, actor }) {
+  const cleanId = cleanStr(attachmentId || "", 64);
+  if (!cleanId) return { ok: true, attachment: null };
+  if (!SAFE_CHAT_ATTACHMENT_ID_RE.test(cleanId)) {
+    return { ok: false, status: 400, code: "INVALID_ATTACHMENT", message: "Mã ảnh đính kèm không hợp lệ." };
+  }
+  if (!env?.MEDIA_KV) {
+    return { ok: false, status: 503, code: "KV_UNAVAILABLE", message: "Kho lưu ảnh tạm thời chưa sẵn sàng." };
+  }
+  const res = await env.MEDIA_KV.getWithMetadata(`chatatt:${cleanId}`, { type: "arrayBuffer" }).catch(() => null);
+  if (!res || !res.value) {
+    return { ok: false, status: 404, code: "ATTACHMENT_NOT_FOUND", message: "Ảnh đính kèm đã hết hạn hoặc không tồn tại." };
+  }
+  const meta = res.metadata || {};
+  const ownerKeys = buildActorOwnerKeys(actor);
+  const ownedByActor = Boolean(meta.ownerKey && ownerKeys.has(meta.ownerKey));
+  const alreadyBoundHere = Boolean(meta.threadId && threadId && meta.threadId === threadId);
+
+  if (meta.threadId && threadId && meta.threadId !== threadId) {
+    return { ok: false, status: 403, code: "ATTACHMENT_FORBIDDEN", message: "Ảnh đính kèm thuộc về hộp thoại khác." };
+  }
+  if (!alreadyBoundHere && !ownedByActor) {
+    return { ok: false, status: 403, code: "ATTACHMENT_FORBIDDEN", message: "Bạn không có quyền sử dụng ảnh đính kèm này." };
+  }
+
+  // Bind threadId on KV metadata so only participants of this thread can view it
+  if (threadId && !meta.threadId) {
+    const nextMeta = { ...meta, threadId };
+    await env.MEDIA_KV.put(`chatatt:${cleanId}`, res.value, {
+      expirationTtl: CHAT_ATTACHMENT_TTL_SECONDS,
+      metadata: nextMeta,
+    }).catch(() => {});
+  }
+
+  return {
+    ok: true,
+    attachment: {
+      type: "image",
+      id: cleanId,
+      url: `/api/chat/attachment/${cleanId}`,
+      contentType: meta.contentType || "image/jpeg",
+      width: Number(meta.width || 0),
+      height: Number(meta.height || 0),
+    },
+  };
+}
 
 export function buildGuestChatCookie(token, request, clear = false) {
   const url = new URL(request.url);
@@ -167,29 +302,60 @@ export async function getOrCreateMemberDirectThread(db, member, now = new Date()
   return db.prepare("SELECT * FROM chat_threads WHERE id = ?").bind(id).first();
 }
 
-export async function canActorAccessThread(db, actor, thread) {
+export async function canActorAccessThread(db, actor, thread, options = {}) {
   if (!thread) return { allowed: false, role: "none" };
+  const perspective = normalizeChatPerspective(options?.perspective || "auto");
+
+  const checkMemberOwner = () =>
+    Boolean(actor.member && thread.member_id && thread.member_id === actor.member.id);
+
+  const checkCompanion = async () => {
+    if (!actor.member || thread.kind !== "event_support" || !thread.event_id) return false;
+    return (
+      actor.companionEventIds.includes(thread.event_id) ||
+      (await hasMemberCapability(db, actor.member.id, "event.companion", thread.event_id))
+    );
+  };
+
+  const checkGuest = () =>
+    Boolean(
+      actor.guestTokenHash &&
+        thread.guest_token_hash &&
+        timingSafeEqualHex(actor.guestTokenHash, thread.guest_token_hash)
+    );
+
+  // Explicit admin UI (/admin/#inbox)
+  if (perspective === "admin") {
+    if (actor.adminUser) return { allowed: true, role: "admin" };
+    return { allowed: false, role: "none" };
+  }
+
+  // Explicit public event modal (/su-kien/* or /en/events/*): NEVER hijack with admin session
+  if (perspective === "client") {
+    if (checkMemberOwner()) return { allowed: true, role: "member" };
+    if (checkGuest()) return { allowed: true, role: "guest" };
+    return { allowed: false, role: "none" };
+  }
+
+  // Explicit member portal desk (/tham-gia/ or /en/join/): NEVER hijack with admin session
+  if (perspective === "member") {
+    if (checkMemberOwner()) return { allowed: true, role: "member" };
+    if (await checkCompanion()) return { allowed: true, role: "companion" };
+    if (checkGuest()) return { allowed: true, role: "guest" };
+    return { allowed: false, role: "none" };
+  }
+
+  // Default "auto" (backward-compatible for legacy callers & attachment reads)
   if (actor.adminUser) {
     return { allowed: true, role: "admin" };
   }
-  if (actor.member) {
-    if (thread.member_id && thread.member_id === actor.member.id) {
-      return { allowed: true, role: "member" };
-    }
-    if (thread.kind === "event_support" && thread.event_id) {
-      const isCompanion =
-        actor.companionEventIds.includes(thread.event_id) ||
-        (await hasMemberCapability(db, actor.member.id, "event.companion", thread.event_id));
-      if (isCompanion) {
-        return { allowed: true, role: "companion" };
-      }
-    }
+  if (checkMemberOwner()) {
+    return { allowed: true, role: "member" };
   }
-  if (
-    actor.guestTokenHash &&
-    thread.guest_token_hash &&
-    timingSafeEqualHex(actor.guestTokenHash, thread.guest_token_hash)
-  ) {
+  if (await checkCompanion()) {
+    return { allowed: true, role: "companion" };
+  }
+  if (checkGuest()) {
     return { allowed: true, role: "guest" };
   }
   return { allowed: false, role: "none" };
@@ -295,7 +461,15 @@ export async function insertChatMessage(
     .run();
 
   if (updateThreadPreview && !isInternal) {
-    const preview = cleanBody.slice(0, 160);
+    const fallbackPreview =
+      payload?.attachment && payload?.location
+        ? "[Ảnh & Vị trí]"
+        : payload?.attachment
+          ? "[Ảnh đính kèm]"
+          : payload?.location
+            ? "[Vị trí đang đứng]"
+            : "";
+    const preview = (cleanBody || fallbackPreview).slice(0, 160);
     const isFromGuestOrMember = senderType === "guest" || senderType === "member";
     const nextStatus = isFromGuestOrMember ? "open" : "waiting_member";
     await db
