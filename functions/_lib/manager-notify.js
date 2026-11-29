@@ -258,6 +258,7 @@ export async function notifyCrewAssigned(
       ${checklistHtml}
       ${briefHtml}
       ${event.zaloGroupUrl ? `<p>Trao đổi nhanh tại <a href="${escapeHtml(event.zaloGroupUrl)}">Nhóm Zalo buổi gặp</a>.</p>` : ""}
+      <p style="margin:12px 0 0;font-size:13px;color:#475569;"><strong>Cách mở phiếu trực:</strong> Bấm nút bên dưới và đăng nhập bằng đúng email <strong>${escapeHtml(recipientEmail)}</strong> (qua Google hoặc SĐT/Email Thành viên tại <strong>holarise.org/tham-gia/#hop-thoai</strong>).</p>
     `;
 
     const html = wrapCard({

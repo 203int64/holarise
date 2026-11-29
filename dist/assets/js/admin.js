@@ -905,7 +905,7 @@
 
   const OAUTH_ERROR_MESSAGES = {
     google_not_staff:
-      "Email Google này chưa có trong danh sách nhân sự Ban. Hãy chọn đúng Gmail đã đăng ký hoặc liên hệ Chủ nhiệm.",
+      "Email Google này chưa thuộc Ban điều hành hoặc chưa có ca trực sự kiện. Nếu bạn là CTV/Thành viên, hãy đăng nhập tại /tham-gia/ — hoặc chọn đúng Gmail đã nhận thư mời / liên hệ Chủ nhiệm.",
     account_disabled: "Tài khoản này hiện đang bị tạm khóa. Vui lòng liên hệ Chủ nhiệm.",
     google_cancelled: "Bạn đã hủy đăng nhập Google.",
     google_not_configured: "Đăng nhập Google chưa được cấu hình trên máy chủ. Hãy dùng Email & Mật khẩu.",

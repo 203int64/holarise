@@ -5,6 +5,11 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
+import { onRequestGet as authGoogleStart } from "../functions/api/auth/google.js";
+import { onRequestGet as authInviteGet } from "../functions/api/auth/invite.js";
+import { onRequestPost as adminInvitesPost } from "../functions/api/admin/invites/index.js";
+import { onRequestPost as adminUsersPost } from "../functions/api/admin/users/index.js";
+import { onRequestGet as googleOAuthCallback } from "../functions/api/member/auth/google/callback.js";
 import { onRequestPost as memberRegister } from "../functions/api/member/auth/register.js";
 import { onRequestPost as memberLogin } from "../functions/api/member/auth/login.js";
 import { onRequestPost as publicRegPost } from "../functions/api/registrations.js";
@@ -581,4 +586,207 @@ test("Event-Scoped Crew Shifts: Self-heal D1, Run-of-Show for MC, Coordinator Au
   const notifyAllJson = await notifyAllRes.json();
   assert.equal(notifyAllJson.ok, true);
   assert.ok(notifyAllJson.totalShifts >= 4);
+});
+
+test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff Invite + dual-identity shift resolution", async () => {
+  const DB = createMockD1({ include0031: true });
+  const env = {
+    DB,
+    SOLE_ADMIN_PREFIX: "203int64",
+    GOOGLE_CLIENT_ID: "test-client-id",
+    GOOGLE_CLIENT_SECRET: "test-client-secret",
+  };
+  const eventId = "holaheart-cuoc-doi-cua-cha-2026-11-29";
+
+  // 1. Bootstrap sole admin
+  const bootRes = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      body: { name: "Chủ nhiệm HolaRise", email: "203int64@holarise.org", password: "SuperPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(bootRes.status, 201);
+  const adminCookie = extractCookie(bootRes);
+
+  // 2. Register a CTV member and assign them to an event shift
+  const ctvReg = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      body: { name: "Minh Quân CTV", email: "ctv.quan@gmail.com", phone: "0912345678", password: "MemberPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(ctvReg.status, 201);
+  const ctvMember = (await ctvReg.json()).member;
+
+  const assignCtvRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "member",
+        assigneeId: ctvMember.id,
+        roleTemplate: "checkin",
+        roleTitle: "Ban Lễ tân & Đón khách",
+        callTime: "18:30",
+        canCheckin: true,
+        sendEmail: false,
+      },
+    }),
+    env,
+  });
+  assert.equal(assignCtvRes.status, 201);
+
+  // 3. Create a pending 48h Staff Invite (not yet activated into admin_users)
+  const invRes = await adminInvitesPost({
+    request: makeReq("/api/admin/invites", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { name: "Thu Hà", email: "invited.ha@gmail.com", role: "event_ops", department: "Ban Sự Kiện" },
+    }),
+    env,
+  });
+  assert.equal(invRes.status, 201);
+
+  // 4. Create an active staff account + a member account with the SAME email, then assign as `staff`
+  const staffCreateRes = await adminUsersPost({
+    request: makeReq("/api/admin/users", {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        name: "Khánh Linh Ban SK",
+        email: "dual.linh@gmail.com",
+        role: "content_ctv",
+        department: "Ban Nội Dung",
+        password: "StaffPassword123!",
+      },
+    }),
+    env,
+  });
+  assert.equal(staffCreateRes.status, 201);
+  const staffUser = (await staffCreateRes.json()).item;
+
+  const dualMemberReg = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      body: { name: "Khánh Linh", email: "dual.linh@gmail.com", phone: "0988776655", password: "MemberPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(dualMemberReg.status, 201);
+  const dualMemberCookie = extractCookie(dualMemberReg);
+
+  const assignStaffRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "staff",
+        assigneeId: staffUser.id,
+        roleTemplate: "checkin",
+        roleTitle: "Ban Lễ tân & Đón khách",
+        callTime: "18:30",
+        canCheckin: true,
+        isLead: true,
+        sendEmail: false,
+      },
+    }),
+    env,
+  });
+  assert.equal(assignStaffRes.status, 201);
+  const staffShiftId = (await assignStaffRes.json()).item.id;
+
+  // Dual-identity check: logging into /tham-gia/ as Member (`dual.linh@gmail.com`) sees the `staff` shift + can accept consent & open check-in!
+  const dualCrewRes = await memberCrewGet({
+    request: makeReq("/api/member/crew", { cookie: dualMemberCookie }),
+    env,
+  });
+  assert.equal(dualCrewRes.status, 200);
+  const dualCrewJson = await dualCrewRes.json();
+  assert.equal(dualCrewJson.items.length, 1);
+  assert.equal(dualCrewJson.items[0].id, staffShiftId);
+  assert.equal(dualCrewJson.items[0].teammates.some((tm) => tm.isSelf && tm.isLead), true);
+
+  const consentRes = await memberCrewPost({
+    request: makeReq("/api/member/crew", {
+      method: "POST",
+      cookie: dualMemberCookie,
+      body: { crewId: staffShiftId, action: "accept_consent", consentAccepted: true },
+    }),
+    env,
+  });
+  assert.equal(consentRes.status, 200);
+
+  const checkinViaMemberRes = await memberCheckinGet({
+    request: makeReq(`/api/member/checkin?eventId=${encodeURIComponent(eventId)}`, { cookie: dualMemberCookie }),
+    env,
+  });
+  assert.equal(checkinViaMemberRes.status, 200);
+
+  // 5. Simulate Google OAuth on /admin/ for: (a) assigned CTV -> smart handoff to /tham-gia/#hop-thoai, (b) pending Staff Invite -> /admin/?invite=<token>
+  const startRes = await authGoogleStart({ request: makeReq("/api/auth/google"), env });
+  assert.equal(startRes.status, 302);
+  const stateParam = new URL(startRes.headers.get("Location")).searchParams.get("state");
+  const stateCookie = extractCookie(startRes);
+
+  const origFetch = globalThis.fetch;
+  try {
+    let mockEmail = "ctv.quan@gmail.com";
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("oauth2.googleapis.com/token")) {
+        return new Response(JSON.stringify({ access_token: "mock-access-token" }), { status: 200 });
+      }
+      if (String(url).includes("openidconnect.googleapis.com/v1/userinfo")) {
+        return new Response(JSON.stringify({ email: mockEmail, email_verified: true, name: "Mock User" }), {
+          status: 200,
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    // (a) Assigned Event CTV clicking "Tiếp tục với Google" on /admin/ gets signed in as Member and handed off to /tham-gia/#hop-thoai
+    mockEmail = "ctv.quan@gmail.com";
+    const ctvOauthRes = await googleOAuthCallback({
+      request: makeReq(`/api/member/auth/google/callback?code=c1&state=${encodeURIComponent(stateParam)}`, {
+        cookie: stateCookie,
+      }),
+      env,
+    });
+    assert.equal(ctvOauthRes.status, 302);
+    assert.equal(ctvOauthRes.headers.get("Location"), "https://holarise.org/tham-gia/#hop-thoai");
+    const ctvSetCookies = ctvOauthRes.headers.getSetCookie
+      ? ctvOauthRes.headers.getSetCookie().join("; ")
+      : ctvOauthRes.headers.get("Set-Cookie") || "";
+    assert.match(ctvSetCookies, /holarise_member_session=/);
+
+    // (b) Pending 48h Staff Invite clicking "Tiếp tục với Google" on /admin/ lands directly on their /admin/?invite=<token> screen
+    mockEmail = "invited.ha@gmail.com";
+    const invOauthRes = await googleOAuthCallback({
+      request: makeReq(`/api/member/auth/google/callback?code=c2&state=${encodeURIComponent(stateParam)}`, {
+        cookie: stateCookie,
+      }),
+      env,
+    });
+    assert.equal(invOauthRes.status, 302);
+    const invLoc = new URL(invOauthRes.headers.get("Location"));
+    assert.equal(invLoc.pathname, "/admin/");
+    const handedToken = invLoc.searchParams.get("invite");
+    assert.ok(handedToken && handedToken.length >= 24);
+
+    // Verify the handed-off token is valid on GET /api/auth/invite
+    const previewRes = await authInviteGet({
+      request: makeReq(`/api/auth/invite?token=${encodeURIComponent(handedToken)}`),
+      env,
+    });
+    assert.equal(previewRes.status, 200);
+    const previewJson = await previewRes.json();
+    assert.equal(previewJson.invite.email, "invited.ha@gmail.com");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

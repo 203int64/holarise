@@ -15,7 +15,7 @@ import {
   syncMemberCapabilitiesFromCrew,
 } from "../../../../_lib/event-crew.js";
 import { notifyCrewAssigned } from "../../../../_lib/manager-notify.js";
-import { logAudit } from "../../../../_lib/rbac.js";
+import { ensureManagerSchema, logAudit } from "../../../../_lib/rbac.js";
 import { serializeEventRow } from "../../../../_lib/render.js";
 import {
   ensureMemberSchema,
@@ -35,7 +35,7 @@ export async function onRequestGet(context) {
   if (!auth.ok) return auth.response;
 
   const db = context.env.DB;
-  await Promise.all([ensureEventCrewSchema(db), ensureMemberSchema(db)]);
+  await Promise.all([ensureEventCrewSchema(db), ensureMemberSchema(db), ensureManagerSchema(db)]);
 
   const eventId = cleanStr(context.params?.id, 120);
   const evRow = await db.prepare("SELECT * FROM events WHERE id = ?").bind(eventId).first();
@@ -60,7 +60,12 @@ export async function onRequestGet(context) {
     db
       .prepare("SELECT id, name, email, role, department FROM admin_users WHERE is_active = 1 ORDER BY name ASC LIMIT 80")
       .all()
-      .catch(() => ({ results: [] })),
+      .catch(() =>
+        db
+          .prepare("SELECT id, name, email, role FROM admin_users WHERE is_active = 1 ORDER BY name ASC LIMIT 80")
+          .all()
+          .catch(() => ({ results: [] }))
+      ),
     db
       .prepare("SELECT id, member_code, name, phone_display, email, organization FROM members WHERE is_active = 1 ORDER BY created_at DESC LIMIT 200")
       .all()

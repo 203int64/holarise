@@ -803,6 +803,8 @@
       }
       if (usersSilent) preserveScrollRender(usersBox, renderTeamUsers);
       else renderTeamUsers();
+    } else if (usersBox && !usersSilent) {
+      usersBox.innerHTML = `<div class="form-alert">Không tải được danh sách nhân sự: ${esc(uRes.reason?.message || "Lỗi kết nối.")}</div>`;
     }
     if (iRes.status === "fulfilled") {
       renderTeamInvites(iRes.value.items || []);

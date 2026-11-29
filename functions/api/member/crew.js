@@ -34,13 +34,45 @@ async function resolveShiftActor(db, request) {
     getSessionMember(db, request).catch(() => null),
     getSessionUser(db, request).catch(() => null),
   ]);
-  if (member) {
-    return { type: "member", id: member.id, name: member.name || member.member_code, code: member.member_code || "" };
+  if (!member && !staff) return null;
+
+  const identities = [];
+  const seen = new Set();
+  const addId = (type, id) => {
+    if (!id) return;
+    const key = `${type}:${id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    identities.push({ type, id });
+  };
+
+  if (member) addId("member", member.id);
+  if (staff) addId("staff", staff.id);
+
+  // Cross-link verified email between members <-> admin_users so a staff member
+  // assigned as `staff` still sees their shift on `/tham-gia/#hop-thoai` (and vice versa).
+  if (member && !staff && member.email) {
+    const linkedStaff = await db
+      .prepare("SELECT id FROM admin_users WHERE LOWER(email) = LOWER(?) AND is_active = 1 LIMIT 1")
+      .bind(member.email)
+      .first()
+      .catch(() => null);
+    if (linkedStaff?.id) addId("staff", linkedStaff.id);
   }
-  if (staff) {
-    return { type: "staff", id: staff.id, name: staff.name || staff.email, code: staff.department || "Ban" };
+  if (staff && !member && staff.email) {
+    const linkedMember = await db
+      .prepare("SELECT id FROM members WHERE LOWER(email) = LOWER(?) AND is_active = 1 LIMIT 1")
+      .bind(staff.email)
+      .first()
+      .catch(() => null);
+    if (linkedMember?.id) addId("member", linkedMember.id);
   }
-  return null;
+
+  const primary = member
+    ? { type: "member", id: member.id, name: member.name || member.member_code, code: member.member_code || "" }
+    : { type: "staff", id: staff.id, name: staff.name || staff.email, code: staff.department || "Ban" };
+
+  return { ...primary, identities, identitySet: seen };
 }
 
 export async function onRequestGet(context) {
@@ -56,6 +88,9 @@ export async function onRequestGet(context) {
 
   await ensureEventCrewSchema(env.DB);
 
+  const whereClauses = actor.identities.map(() => "(c.assignee_type = ? AND c.assignee_id = ?)").join(" OR ");
+  const bindParams = actor.identities.flatMap((idn) => [idn.type, idn.id]);
+
   const shiftsRes = await env.DB.prepare(
     `SELECT c.*,
             e.title AS ev_title,
@@ -67,11 +102,11 @@ export async function onRequestGet(context) {
             e.summary AS ev_summary
      FROM event_crew_assignments c
      LEFT JOIN events e ON e.id = c.event_id
-     WHERE c.assignee_type = ? AND c.assignee_id = ?
+     WHERE ${whereClauses}
      ORDER BY COALESCE(e.date, '9999-12-31') DESC, c.call_time ASC, c.created_at DESC
      LIMIT 30`
   )
-    .bind(actor.type, actor.id)
+    .bind(...bindParams)
     .all()
     .catch(() => ({ results: [] }));
 
@@ -155,7 +190,7 @@ export async function onRequestGet(context) {
         name: t.assigneeName,
         code: t.assigneeCode,
         isLead: t.isLead,
-        isSelf: t.assigneeType === actor.type && t.assigneeId === actor.id,
+        isSelf: actor.identitySet.has(`${t.assigneeType}:${t.assigneeId}`),
         callTime: t.callTime,
         status: t.status,
         arrivedAt: t.arrivedAt,
@@ -242,12 +277,10 @@ export async function onRequestPost(context) {
     return errorResponse(400, "MISSING_CREW_ID", "Thiếu mã ca trực.");
   }
 
-  const existing = await env.DB.prepare(
-    "SELECT * FROM event_crew_assignments WHERE id = ? AND assignee_type = ? AND assignee_id = ?"
-  )
-    .bind(crewId, actor.type, actor.id)
+  const existing = await env.DB.prepare("SELECT * FROM event_crew_assignments WHERE id = ?")
+    .bind(crewId)
     .first();
-  if (!existing) {
+  if (!existing || !actor.identitySet.has(`${existing.assignee_type}:${existing.assignee_id}`)) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy ca trực được phân công cho bạn.");
   }
 

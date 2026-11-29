@@ -1,6 +1,8 @@
+import { ensureChatAndCapabilitySchema } from "../../../../_lib/capabilities.js";
 import { sendMemberWelcomeEmail } from "../../../../_lib/email.js";
+import { ensureEventCrewSchema } from "../../../../_lib/event-crew.js";
 import { constantTimeStringEqual } from "../../../../_lib/gate-token.js";
-import { getRoleMeta, logAudit, normalizeRole } from "../../../../_lib/rbac.js";
+import { ensureManagerSchema, getRoleMeta, logAudit, normalizeRole } from "../../../../_lib/rbac.js";
 import {
   buildMemberSessionCookie,
   buildSessionCookie,
@@ -11,6 +13,8 @@ import {
   hashPassword,
   isSoleAdminAccount,
   parseCookies,
+  randomTokenHex,
+  sha256Hex,
 } from "../../../../_lib/security.js";
 
 function clearOauthStateCookie(isSecure) {
@@ -99,7 +103,11 @@ export async function onRequestGet(context) {
       return redirectWithError(url.origin, returnTo, "google_email_unavailable");
     }
 
-    // Admin / Staff Google Sign-In mode (strictly matches existing active admin_users — never auto-creates staff)
+    // Admin / Staff Google Sign-In mode:
+    // 1) Active admin_users -> sign into /admin/
+    // 2) Pending non-expired staff_invites -> hand off directly to /admin/?invite=<token> (preserving NĐ 13 consent)
+    // 3) Assigned Event CTV / NGV member -> sign into Member session & redirect to /tham-gia/#hop-thoai
+    // 4) Otherwise reject with google_not_staff (NEVER auto-create an admin_users account)
     if (mode === "admin") {
       const adminRow = await env.DB.prepare(
         "SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ?"
@@ -108,6 +116,85 @@ export async function onRequestGet(context) {
         .first();
 
       if (!adminRow) {
+        const now = new Date().toISOString();
+        await ensureManagerSchema(env.DB);
+        const pendingInvite = await env.DB.prepare(
+          `SELECT id, email, name, role, department, expires_at
+           FROM staff_invites
+           WHERE LOWER(email) = ? AND status = 'pending' AND (expires_at = '' OR expires_at > ?)
+           ORDER BY created_at DESC LIMIT 1`
+        )
+          .bind(email, now)
+          .first()
+          .catch(() => null);
+
+        if (pendingInvite) {
+          const freshToken = randomTokenHex(24);
+          const freshHash = await sha256Hex(freshToken);
+          await env.DB.prepare("UPDATE staff_invites SET token_hash = ?, updated_at = ? WHERE id = ?")
+            .bind(freshHash, now, pendingInvite.id)
+            .run()
+            .catch(() => {});
+          const inviteDest = new URL("/admin/", url.origin);
+          inviteDest.searchParams.set("invite", freshToken);
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: inviteDest.toString(),
+              "Set-Cookie": clearOauthStateCookie(url.protocol === "https:"),
+              "Cache-Control": "no-store",
+            },
+          });
+        }
+
+        // Smart Handoff for Event Crew CTVs / NGV Members who clicked Google Login on /admin/
+        await Promise.all([
+          ensureMemberSchema(env.DB),
+          ensureEventCrewSchema(env.DB),
+          ensureChatAndCapabilitySchema(env.DB),
+        ]);
+        const crewMember = await env.DB.prepare(
+          "SELECT * FROM members WHERE LOWER(email) = ? AND is_active = 1 LIMIT 1"
+        )
+          .bind(email)
+          .first()
+          .catch(() => null);
+
+        if (crewMember) {
+          const [hasShift, hasCap] = await Promise.all([
+            env.DB.prepare(
+              "SELECT id FROM event_crew_assignments WHERE assignee_type = 'member' AND assignee_id = ? LIMIT 1"
+            )
+              .bind(crewMember.id)
+              .first()
+              .catch(() => null),
+            env.DB.prepare(
+              "SELECT id FROM member_capabilities WHERE member_id = ? AND status IN ('active', 'pending_accept') LIMIT 1"
+            )
+              .bind(crewMember.id)
+              .first()
+              .catch(() => null),
+          ]);
+
+          if (hasShift || hasCap) {
+            const [{ rawToken: memberToken }] = await Promise.all([
+              createMemberSession(env.DB, crewMember.id),
+              env.DB.prepare("UPDATE members SET last_login_at = ?, updated_at = ? WHERE id = ?")
+                .bind(now, now, crewMember.id)
+                .run()
+                .catch(() => {}),
+            ]);
+            const crewDest = new URL("/tham-gia/#hop-thoai", url.origin);
+            const headers = new Headers({
+              Location: crewDest.toString(),
+              "Cache-Control": "no-store",
+            });
+            headers.append("Set-Cookie", clearOauthStateCookie(url.protocol === "https:"));
+            headers.append("Set-Cookie", buildMemberSessionCookie(memberToken, request));
+            return new Response(null, { status: 302, headers });
+          }
+        }
+
         return redirectWithError(url.origin, "/admin/", "google_not_staff");
       }
       if (!adminRow.is_active) {

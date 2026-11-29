@@ -69,6 +69,30 @@ async function authorizeCheckinActor(db, request, eventId, eventDate = "") {
         isAdmin: false,
       };
     }
+    if (member.email) {
+      const linkedStaff = await db
+        .prepare("SELECT id FROM admin_users WHERE LOWER(email) = LOWER(?) AND is_active = 1 LIMIT 1")
+        .bind(member.email)
+        .first()
+        .catch(() => null);
+      if (linkedStaff?.id) {
+        const linkedCrew = await db
+          .prepare(
+            `SELECT can_checkin, consent_accepted_at FROM event_crew_assignments
+             WHERE assignee_type = 'staff' AND assignee_id = ? AND event_id = ? AND can_checkin = 1 LIMIT 1`
+          )
+          .bind(linkedStaff.id, eventId)
+          .first()
+          .catch(() => null);
+        if (isCrewShiftActiveForCheckin(linkedCrew, eventDate) && linkedCrew?.consent_accepted_at) {
+          return {
+            allowed: true,
+            actorLabel: `${member.name} (${member.member_code || member.id})`,
+            isAdmin: false,
+          };
+        }
+      }
+    }
   }
   return { allowed: false, actorLabel: "", isAdmin: false };
 }
