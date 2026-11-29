@@ -1,7 +1,7 @@
 import { ensureEventCrewSchema } from "../../../_lib/event-crew.js";
 import { ensureDeepControlSchema, getMemberGrantedAlbumIds } from "../../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../../_lib/media-approval-schema.js";
-import { DEPARTMENTS, ensureManagerSchema, getRoleMeta, listRolesCatalog, normalizeRole, parseExtraRoles } from "../../../_lib/rbac.js";
+import { DEPARTMENTS, ensureManagerSchema, getRoleMeta, listRolesCatalog, normalizeRole, resolveEffectiveRoles } from "../../../_lib/rbac.js";
 import {
   ensureReflectionsSchema,
   errorResponse,
@@ -170,9 +170,11 @@ export async function onRequestGet(context) {
   ]);
 
   const member = serializeAdminMember(row);
-  const linkedMgrRole = linkedStaff && Number(linkedStaff.is_active || 0) === 1 ? normalizeRole(linkedStaff.role) || linkedStaff.role : "";
-  const linkedExtraRoles = linkedMgrRole ? parseExtraRoles(linkedStaff?.extra_roles || "").filter((r) => r !== linkedMgrRole) : [];
-  const linkedMgrRoles = linkedMgrRole ? [linkedMgrRole, ...linkedExtraRoles] : [];
+  const linkedMgrRoles =
+    linkedStaff && Number(linkedStaff.is_active || 0) === 1
+      ? resolveEffectiveRoles(linkedStaff.role, linkedStaff?.extra_roles || "")
+      : [];
+  const linkedMgrRole = linkedMgrRoles[0] || "";
   const linkedMgrMeta = linkedMgrRole ? getRoleMeta(linkedMgrRole) : null;
   return jsonResponse({
     ok: true,

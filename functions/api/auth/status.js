@@ -13,6 +13,7 @@ import {
   getRolePermissions,
   listRolesCatalog,
   normalizeRole,
+  resolveEffectiveRoles,
 } from "../../_lib/rbac.js";
 import { errorResponse, getSessionMember, getSessionUser, isSoleAdminAccount, jsonResponse } from "../../_lib/security.js";
 
@@ -41,20 +42,23 @@ export async function onRequestGet({ request, env }) {
         hasPasskey: false,
       };
     isSole = isSoleAdminAccount(rawProfile, env);
-    const canonicalRole = normalizeRole(rawProfile.role) || rawProfile.role;
     const extraRoles = sessionUser.extra_roles || "";
+    const effectiveRoles = resolveEffectiveRoles(rawProfile.role, extraRoles);
+    const canonicalRole = effectiveRoles[0] || normalizeRole(rawProfile.role) || rawProfile.role;
     const roleMeta = getRoleMeta(canonicalRole);
-    permissions = getRolePermissions(canonicalRole, isSole, extraRoles);
+    const cleanExtraRoles = effectiveRoles.slice(1).join(",");
+    permissions = getRolePermissions(rawProfile.role, isSole, extraRoles);
     profile = {
       ...rawProfile,
+      role: canonicalRole,
       canonicalRole,
-      extraRoles,
-      roleLabel: roleMeta.label,
+      extraRoles: cleanExtraRoles,
+      roleLabel: effectiveRoles.length > 1 ? effectiveRoles.map((r) => getRoleMeta(r).label).join(" · ") : roleMeta.label,
       roleShortLabel: roleMeta.shortLabel,
       department: rawProfile.department || getDefaultDepartmentForRole(canonicalRole),
       permissions,
-      canAccessManager: canAccessManagerShell(canonicalRole, isSole, extraRoles),
-      canAccessMedia: canAccessMediaPortalRole(canonicalRole, isSole, extraRoles),
+      canAccessManager: canAccessManagerShell(rawProfile.role, isSole, extraRoles),
+      canAccessMedia: canAccessMediaPortalRole(rawProfile.role, isSole, extraRoles),
     };
   }
   let mediaContributor = null;

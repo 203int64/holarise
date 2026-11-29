@@ -14,13 +14,111 @@ import { errorResponse, hashPassword, isSoleAdminAccount, jsonResponse, readJson
 import { cleanStr, VALID_REG_STATUSES } from "../../../../_lib/validation.js";
 import { ensureMemberProfileColumns } from "../index.js";
 
+function isSchemaColumnError(err) {
+  const msg = String(err?.message || err || "").toLowerCase();
+  return msg.includes("no such column") || msg.includes("has no column named") || msg.includes("no such table");
+}
+
+function isRoleCheckConstraintError(err) {
+  const msg = String(err?.message || err || "").toLowerCase();
+  return msg.includes("check constraint failed") || (msg.includes("constraint") && msg.includes("role"));
+}
+
+function dbErrorDetail(err) {
+  const msg = String(err?.message || err || "Lỗi cơ sở dữ liệu").replace(/\s+/g, " ").trim();
+  return msg.slice(0, 180);
+}
+
+async function upsertLinkedAdminUserRole(db, { existingStaff, memberEmail, memberName, memberPhone, primaryRole, extraRolesStr, requestedRolesList, dept, pwHash, pwSalt, now }) {
+  const safeName = cleanStr(memberName, 120) || memberEmail.split("@")[0] || "NGV";
+  const safePhone = cleanStr(memberPhone, 40);
+
+  const runWrite = async (roleValue, extraValue, minimalCols = false) => {
+    if (existingStaff) {
+      if (minimalCols) {
+        await db
+          .prepare("UPDATE admin_users SET role = ?, extra_roles = ?, name = ?, is_active = 1 WHERE id = ?")
+          .bind(roleValue, extraValue, safeName, existingStaff.id)
+          .run();
+      } else {
+        await db
+          .prepare("UPDATE admin_users SET role = ?, department = ?, extra_roles = ?, name = ?, is_active = 1 WHERE id = ?")
+          .bind(roleValue, dept, extraValue, safeName, existingStaff.id)
+          .run();
+      }
+      return;
+    }
+    const staffId = crypto.randomUUID();
+    if (minimalCols) {
+      await db
+        .prepare(
+          `INSERT INTO admin_users
+           (id, email, name, role, extra_roles, password_hash, password_salt, is_active, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        )
+        .bind(staffId, memberEmail, safeName, roleValue, extraValue, pwHash, pwSalt, now)
+        .run();
+    } else {
+      await db
+        .prepare(
+          `INSERT INTO admin_users
+           (id, email, name, role, department, extra_roles, phone, password_hash, password_salt, is_active, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        )
+        .bind(staffId, memberEmail, safeName, roleValue, dept, extraValue, safePhone, pwHash, pwSalt, now)
+        .run();
+    }
+  };
+
+  try {
+    await runWrite(primaryRole, extraRolesStr, false);
+    return;
+  } catch (err) {
+    if (isSchemaColumnError(err)) {
+      await ensureManagerSchema(db, { force: true });
+      try {
+        await runWrite(primaryRole, extraRolesStr, false);
+        return;
+      } catch (err2) {
+        if (isRoleCheckConstraintError(err2)) {
+          await ensureManagerSchema(db, { force: true });
+          const overrideExtra = `override:${requestedRolesList.join(",")}`;
+          await runWrite("editor", overrideExtra, false).catch(() => runWrite("editor", overrideExtra, true));
+          return;
+        }
+        await runWrite(primaryRole, extraRolesStr, true);
+        return;
+      }
+    }
+    if (isRoleCheckConstraintError(err)) {
+      // Production D1 still has legacy CHECK(role IN ('super_admin', 'editor', 'media')) before migration 0026:
+      // Persist legacy-safe placeholder 'editor' in `role` and exact roles in `extra_roles = 'override:...'`
+      // so RBAC resolves ONLY the exact requested roles with zero privilege leakage.
+      await ensureManagerSchema(db, { force: true });
+      const overrideExtra = `override:${requestedRolesList.join(",")}`;
+      try {
+        await runWrite("editor", overrideExtra, false);
+      } catch (err2) {
+        if (isSchemaColumnError(err2)) {
+          await ensureManagerSchema(db, { force: true });
+          await runWrite("editor", overrideExtra, true);
+        } else {
+          throw err2;
+        }
+      }
+      return;
+    }
+    throw err;
+  }
+}
+
 export async function onRequestPost(context) {
   const auth = await requireAdmin(context, {
     anyPermissions: ["members.write", "members.capabilities", "members.album_grant", "registrations.write"],
   });
   if (!auth.ok) return auth.response;
 
-  const canPerm = (p) => auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, p, auth.isSoleAdmin);
+  const canPerm = (p) => auth.isSoleAdmin || roleHasPermission(auth.user?.role || auth.canonicalRole, p, auth.isSoleAdmin, auth.extraRoles || "");
 
   const db = context.env.DB;
   await ensureDeepControlSchema(db);
@@ -167,203 +265,216 @@ export async function onRequestPost(context) {
     if (!canPerm("members.write") && !canPerm("members.capabilities") && !canPerm("members.album_grant")) {
       return errorResponse(403, "FORBIDDEN", "Vai trò của bạn chưa có quyền quản lý thẻ NGV và phân quyền.");
     }
-    await Promise.all([ensureMemberProfileColumns(db), ensureManagerSchema(db)]);
+    try {
+      await Promise.all([ensureMemberProfileColumns(db), ensureManagerSchema(db)]);
 
-    const wasNgv = Number(member.is_ngv || 0) === 1 || Number(member.can_access_media_portal || 0) === 1;
-    const isNgv = d.isNgv !== undefined ? Boolean(d.isNgv) : wasNgv;
-    const ngvDepartment = cleanStr(d.ngvDepartment ?? d.department ?? member.ngv_department, 240);
-    const roleTitle = d.roleTitle !== undefined ? cleanStr(d.roleTitle, 180) : member.role_title || "";
-    const isPublicTeam =
-      d.isPublicTeam !== undefined ? (Boolean(d.isPublicTeam) ? 1 : 0) : Number(member.is_public_team || 0);
-    const canViewAllMedia =
-      d.canViewAllMedia !== undefined ? (Boolean(d.canViewAllMedia) ? 1 : 0) : Number(member.can_view_all_media || 0);
-    const canAccessMediaPortal =
-      d.canAccessMediaPortal !== undefined
-        ? Boolean(d.canAccessMediaPortal)
-          ? 1
-          : 0
-        : isNgv
-          ? Number(member.can_access_media_portal || 0)
-          : 0;
+      const wasNgv = Number(member.is_ngv || 0) === 1 || Number(member.can_access_media_portal || 0) === 1;
+      const isNgv = d.isNgv !== undefined ? Boolean(d.isNgv) : wasNgv;
+      const ngvDepartment = cleanStr(d.ngvDepartment ?? d.department ?? member.ngv_department, 240);
+      const roleTitle = d.roleTitle !== undefined ? cleanStr(d.roleTitle, 180) : member.role_title || "";
+      const isPublicTeam =
+        d.isPublicTeam !== undefined ? (Boolean(d.isPublicTeam) ? 1 : 0) : Number(member.is_public_team || 0);
+      const canViewAllMedia =
+        d.canViewAllMedia !== undefined ? (Boolean(d.canViewAllMedia) ? 1 : 0) : Number(member.can_view_all_media || 0);
+      const canAccessMediaPortal =
+        d.canAccessMediaPortal !== undefined
+          ? Boolean(d.canAccessMediaPortal)
+            ? 1
+            : 0
+          : isNgv
+            ? Number(member.can_access_media_portal || 0)
+            : 0;
 
-    const upgradedAt = isNgv ? member.ngv_upgraded_at || now : "";
-    const upgradedBy = isNgv ? member.ngv_upgraded_by || auth.user.name || auth.user.email : "";
+      const upgradedAt = isNgv ? member.ngv_upgraded_at || now : "";
+      const upgradedBy = isNgv ? member.ngv_upgraded_by || auth.user.name || auth.user.email : "";
 
-    const stmts = [
-      db
-        .prepare(
-          `UPDATE members
-           SET is_ngv = ?, ngv_department = ?, ngv_upgraded_at = ?, ngv_upgraded_by = ?,
-               role_title = ?, is_public_team = ?, can_view_all_media = ?, can_access_media_portal = ?, updated_at = ?
-           WHERE id = ?`
-        )
-        .bind(
-          isNgv ? 1 : 0,
-          isNgv ? ngvDepartment : "",
-          upgradedAt,
-          upgradedBy,
-          roleTitle,
-          isPublicTeam,
-          canViewAllMedia,
-          isNgv ? canAccessMediaPortal : 0,
-          now,
-          memberId
-        ),
-    ];
-
-    if (Array.isArray(d.albumIds)) {
-      const albumIds = Array.from(new Set(d.albumIds.map((x) => cleanStr(x, 80)).filter(Boolean))).slice(0, 100);
-      stmts.push(db.prepare("DELETE FROM member_album_grants WHERE member_id = ?").bind(memberId));
-      for (const albumId of albumIds) {
-        stmts.push(
+      const buildMemberBatch = () => {
+        const stmts = [
           db
             .prepare(
-              "INSERT OR IGNORE INTO member_album_grants (member_id, album_id, granted_by, note, created_at) VALUES (?, ?, ?, '', ?)"
+              `UPDATE members
+               SET is_ngv = ?, ngv_department = ?, ngv_upgraded_at = ?, ngv_upgraded_by = ?,
+                   role_title = ?, is_public_team = ?, can_view_all_media = ?, can_access_media_portal = ?, updated_at = ?
+               WHERE id = ?`
             )
-            .bind(memberId, albumId, auth.user.email, now)
-        );
-      }
-    }
+            .bind(
+              isNgv ? 1 : 0,
+              isNgv ? ngvDepartment : "",
+              upgradedAt,
+              upgradedBy,
+              roleTitle,
+              isPublicTeam,
+              canViewAllMedia,
+              isNgv ? canAccessMediaPortal : 0,
+              now,
+              memberId
+            ),
+        ];
 
-    await db.batch(stmts);
-
-    // Optional: Sole Admin can grant/update/revoke ONE OR MULTIPLE Ban Manager roles on `admin_users`
-    let appliedManagerRole = "";
-    let appliedManagerRoles = [];
-    let appliedManagerRoleLabel = "";
-    const hasMgrRoleField = d.managerRoles !== undefined || d.managerRole !== undefined;
-    const requestedRolesList = Array.isArray(d.managerRoles)
-      ? parseExtraRoles(d.managerRoles)
-      : d.managerRole !== undefined
-        ? parseExtraRoles([d.managerRole])
-        : [];
-    const memberEmail = String(member.email || "").trim().toLowerCase();
-    if (hasMgrRoleField) {
-      if (!auth.isSoleAdmin && requestedRolesList.length > 0) {
-        return errorResponse(403, "FORBIDDEN", "Chỉ Chủ nhiệm mới có quyền cấp vai Ban Điều hành trên /admin/.");
-      }
-      if (auth.isSoleAdmin && memberEmail) {
-        const existingStaff = await db
-          .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
-          .bind(memberEmail)
-          .first()
-          .catch(() => null);
-        const targetIsSole = existingStaff ? isSoleAdminAccount(existingStaff, context.env) : false;
-
-        if (!isNgv || requestedRolesList.length === 0) {
-          if (existingStaff && !targetIsSole && Number(existingStaff.is_active || 0) === 1) {
-            await db.prepare("UPDATE admin_users SET is_active = 0, extra_roles = '' WHERE id = ?").bind(existingStaff.id).run().catch(() =>
-              db.prepare("UPDATE admin_users SET is_active = 0 WHERE id = ?").bind(existingStaff.id).run()
+        if (Array.isArray(d.albumIds)) {
+          const albumIds = Array.from(new Set(d.albumIds.map((x) => cleanStr(x, 80)).filter(Boolean))).slice(0, 100);
+          stmts.push(db.prepare("DELETE FROM member_album_grants WHERE member_id = ?").bind(memberId));
+          for (const albumId of albumIds) {
+            stmts.push(
+              db
+                .prepare(
+                  "INSERT OR IGNORE INTO member_album_grants (member_id, album_id, granted_by, note, created_at) VALUES (?, ?, ?, '', ?)"
+                )
+                .bind(memberId, albumId, auth.user.email || "", now)
             );
-            await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(existingStaff.id).run().catch(() => {});
           }
-        } else {
-          const primaryRole = requestedRolesList[0];
-          const extraRolesStr = requestedRolesList.slice(1).join(",");
-          const dept = ngvDepartment || getDefaultDepartmentForRole(primaryRole);
-          appliedManagerRole = primaryRole;
-          appliedManagerRoles = [...requestedRolesList];
-          appliedManagerRoleLabel = requestedRolesList.map((r) => getRoleMeta(r).label).join(" · ");
+        }
+        return stmts;
+      };
 
-          if (existingStaff && !targetIsSole) {
-            await db
-              .prepare("UPDATE admin_users SET role = ?, department = ?, extra_roles = ?, name = ?, is_active = 1 WHERE id = ?")
-              .bind(primaryRole, dept, extraRolesStr, member.name, existingStaff.id)
-              .run()
-              .catch(() =>
-                db
-                  .prepare("UPDATE admin_users SET role = ?, department = ?, name = ?, is_active = 1 WHERE id = ?")
-                  .bind(primaryRole, dept, member.name, existingStaff.id)
-                  .run()
+      try {
+        await db.batch(buildMemberBatch());
+      } catch (err) {
+        if (isSchemaColumnError(err)) {
+          await Promise.all([
+            ensureDeepControlSchema(db, { force: true }),
+            ensureMemberProfileColumns(db),
+          ]);
+          await db.batch(buildMemberBatch());
+        } else {
+          console.error("[members/actions set_ngv_access] member batch failed:", err);
+          return errorResponse(500, "NGV_MEMBER_UPDATE_FAILED", `Không thể lưu Thẻ NGV (${dbErrorDetail(err)}).`);
+        }
+      }
+
+      // Optional: Sole Admin can grant/update/revoke ONE OR MULTIPLE Ban Manager roles on `admin_users`
+      let appliedManagerRole = "";
+      let appliedManagerRoles = [];
+      let appliedManagerRoleLabel = "";
+      const hasMgrRoleField = d.managerRoles !== undefined || d.managerRole !== undefined;
+      const requestedRolesList = Array.isArray(d.managerRoles)
+        ? parseExtraRoles(d.managerRoles)
+        : d.managerRole !== undefined
+          ? parseExtraRoles([d.managerRole])
+          : [];
+      const memberEmail = String(member.email || "").trim().toLowerCase();
+      if (hasMgrRoleField) {
+        if (!auth.isSoleAdmin && requestedRolesList.length > 0) {
+          return errorResponse(403, "FORBIDDEN", "Chỉ Chủ nhiệm mới có quyền cấp vai Ban Điều hành trên /admin/.");
+        }
+        if (auth.isSoleAdmin && memberEmail) {
+          const existingStaff = await db
+            .prepare("SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ? LIMIT 1")
+            .bind(memberEmail)
+            .first()
+            .catch(() => null);
+          const targetIsSole = existingStaff ? isSoleAdminAccount(existingStaff, context.env) : false;
+
+          if (!isNgv || requestedRolesList.length === 0) {
+            if (existingStaff && !targetIsSole && Number(existingStaff.is_active || 0) === 1) {
+              await db.prepare("UPDATE admin_users SET is_active = 0, extra_roles = '' WHERE id = ?").bind(existingStaff.id).run().catch(() =>
+                db.prepare("UPDATE admin_users SET is_active = 0 WHERE id = ?").bind(existingStaff.id).run()
               );
-          } else if (!existingStaff) {
-            const staffId = crypto.randomUUID();
-            let pwHash = member.password_hash || "";
-            let pwSalt = member.password_salt || "";
-            if (!pwHash || !pwSalt) {
-              const gen = await hashPassword(crypto.randomUUID() + crypto.randomUUID());
-              pwHash = gen.hash;
-              pwSalt = gen.salt;
+              await db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(existingStaff.id).run().catch(() => {});
             }
-            try {
-              await db
-                .prepare(
-                  `INSERT INTO admin_users
-                   (id, email, name, role, department, extra_roles, phone, password_hash, password_salt, is_active, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-                )
-                .bind(staffId, memberEmail, member.name, primaryRole, dept, extraRolesStr, member.phone_display || "", pwHash, pwSalt, now)
-                .run();
-            } catch {
-              await db
-                .prepare(
-                  `INSERT INTO admin_users
-                   (id, email, name, role, password_hash, password_salt, is_active, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
-                )
-                .bind(staffId, memberEmail, member.name, primaryRole, pwHash, pwSalt, now)
-                .run();
+          } else {
+            const primaryRole = requestedRolesList[0];
+            const extraRolesStr = requestedRolesList.slice(1).join(",");
+            const dept = ngvDepartment || getDefaultDepartmentForRole(primaryRole);
+            appliedManagerRole = primaryRole;
+            appliedManagerRoles = [...requestedRolesList];
+            appliedManagerRoleLabel = requestedRolesList.map((r) => getRoleMeta(r).label).join(" · ");
+
+            if (!targetIsSole) {
+              let pwHash = member.password_hash || "";
+              let pwSalt = member.password_salt || "";
+              if (!existingStaff && (!pwHash || !pwSalt)) {
+                const gen = await hashPassword(crypto.randomUUID() + crypto.randomUUID());
+                pwHash = gen.hash;
+                pwSalt = gen.salt;
+              }
+              try {
+                await upsertLinkedAdminUserRole(db, {
+                  existingStaff,
+                  memberEmail,
+                  memberName: member.name,
+                  memberPhone: member.phone_display || "",
+                  primaryRole,
+                  extraRolesStr,
+                  requestedRolesList,
+                  dept,
+                  pwHash,
+                  pwSalt,
+                  now,
+                });
+              } catch (err) {
+                console.error("[members/actions set_ngv_access] admin_users sync failed:", err);
+                return errorResponse(
+                  500,
+                  "NGV_MANAGER_ROLE_FAILED",
+                  `Đã lưu Thẻ NGV nhưng không thể đồng bộ quyền Ban trên /admin/ (${dbErrorDetail(err)}).`
+                );
+              }
             }
           }
         }
       }
-    }
 
-    // Best-effort notification email when upgrading to NGV or updating NGV permissions (unless sendEmail === false)
-    let emailStatus = "skipped";
-    if (isNgv && d.sendEmail !== false && memberEmail) {
-      const mailRes = await notifyNgvUpgraded(context.env, {
-        recipientEmail: memberEmail,
-        recipientName: member.name,
-        memberCode: member.member_code || "",
-        department: ngvDepartment,
-        roleTitle,
-        managerRoleLabel: appliedManagerRoleLabel,
-        canAccessMediaPortal: canAccessMediaPortal === 1,
-        canViewAllMedia: canViewAllMedia === 1,
-        actorName: auth.user.name || "Ban Điều Hành HolaRise",
-        isUpdate: wasNgv,
-      }).catch(() => ({ ok: false, status: "failed" }));
-      emailStatus = mailRes?.ok ? "sent" : mailRes?.status || "skipped";
-    }
+      // Best-effort notification email when upgrading to NGV or updating NGV permissions (unless sendEmail === false)
+      let emailStatus = "skipped";
+      if (isNgv && d.sendEmail !== false && memberEmail) {
+        const mailRes = await notifyNgvUpgraded(context.env, {
+          recipientEmail: memberEmail,
+          recipientName: member.name,
+          memberCode: member.member_code || "",
+          department: ngvDepartment,
+          roleTitle,
+          managerRoleLabel: appliedManagerRoleLabel,
+          canAccessMediaPortal: canAccessMediaPortal === 1,
+          canViewAllMedia: canViewAllMedia === 1,
+          actorName: auth.user.name || "Ban Điều Hành HolaRise",
+          isUpdate: wasNgv,
+        }).catch(() => ({ ok: false, status: "failed" }));
+        emailStatus = mailRes?.ok ? "sent" : mailRes?.status || "skipped";
+      }
 
-    await logAudit(db, auth.user, {
-      action: isNgv ? (wasNgv ? "member.ngv_update" : "member.ngv_upgrade") : "member.ngv_revoke",
-      targetType: "member",
-      targetId: memberId,
-      summary: isNgv
-        ? `${wasNgv ? "Cập nhật phân quyền NGV" : "Trao Thẻ NGV"} cho ${member.name} (${member.member_code}) · ${ngvDepartment || "NGV"}${appliedManagerRoleLabel ? ` · ${appliedManagerRoleLabel}` : ""}`
-        : `Thu hồi Thẻ NGV của ${member.name} (${member.member_code})`,
-      meta: {
+      await logAudit(db, auth.user, {
+        action: isNgv ? (wasNgv ? "member.ngv_update" : "member.ngv_upgrade") : "member.ngv_revoke",
+        targetType: "member",
+        targetId: memberId,
+        summary: isNgv
+          ? `${wasNgv ? "Cập nhật phân quyền NGV" : "Trao Thẻ NGV"} cho ${member.name} (${member.member_code}) · ${ngvDepartment || "NGV"}${appliedManagerRoleLabel ? ` · ${appliedManagerRoleLabel}` : ""}`
+          : `Thu hồi Thẻ NGV của ${member.name} (${member.member_code})`,
+        meta: {
+          isNgv,
+          ngvDepartment,
+          roleTitle,
+          managerRole: appliedManagerRole,
+          managerRoles: appliedManagerRoles,
+          canAccessMediaPortal: canAccessMediaPortal === 1,
+          canViewAllMedia: canViewAllMedia === 1,
+          emailStatus,
+        },
+      });
+
+      return jsonResponse({
+        ok: true,
+        action,
         isNgv,
-        ngvDepartment,
+        ngvDepartment: isNgv ? ngvDepartment : "",
         roleTitle,
-        managerRole: appliedManagerRole,
-        canAccessMediaPortal: canAccessMediaPortal === 1,
+        isPublicTeam: isPublicTeam === 1,
         canViewAllMedia: canViewAllMedia === 1,
+        canAccessMediaPortal: isNgv && canAccessMediaPortal === 1,
+        managerRole: appliedManagerRole,
+        managerRoles: appliedManagerRoles,
+        managerRoleLabel: appliedManagerRoleLabel,
         emailStatus,
-      },
-    });
-
-    return jsonResponse({
-      ok: true,
-      action,
-      isNgv,
-      ngvDepartment: isNgv ? ngvDepartment : "",
-      roleTitle,
-      isPublicTeam: isPublicTeam === 1,
-      canViewAllMedia: canViewAllMedia === 1,
-      canAccessMediaPortal: isNgv && canAccessMediaPortal === 1,
-      managerRole: appliedManagerRole,
-      managerRoles: appliedManagerRoles,
-      managerRoleLabel: appliedManagerRoleLabel,
-      emailStatus,
-      message: isNgv
-        ? emailStatus === "sent"
-          ? `Đã cập nhật Thẻ NGV cho ${member.name} và gửi thư mời vào /admin/.`
-          : `Đã cập nhật Thẻ NGV cho ${member.name} — có thể đăng nhập /admin/ ngay.`
-        : `Đã gỡ Thẻ NGV của ${member.name}.`,
-    });
+        message: isNgv
+          ? emailStatus === "sent"
+            ? `Đã cập nhật Thẻ NGV cho ${member.name} và gửi thư mời vào /admin/.`
+            : `Đã cập nhật Thẻ NGV cho ${member.name} — có thể đăng nhập /admin/ ngay.`
+          : `Đã gỡ Thẻ NGV của ${member.name}.`,
+      });
+    } catch (err) {
+      console.error("[members/actions set_ngv_access] unexpected error:", err);
+      return errorResponse(500, "NGV_ACCESS_FAILED", `Không thể cập nhật phân quyền NGV (${dbErrorDetail(err)}).`);
+    }
   }
 
   return errorResponse(400, "UNKNOWN_ACTION", "Thao tác không được hỗ trợ.");

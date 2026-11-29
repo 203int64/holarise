@@ -1,6 +1,6 @@
 import { ensureEventCrewSchema } from "../../../_lib/event-crew.js";
 import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
-import { getRoleMeta, normalizeRole } from "../../../_lib/rbac.js";
+import { ensureManagerSchema, getRoleMeta, normalizeRole, resolveEffectiveRoles } from "../../../_lib/rbac.js";
 import {
   errorResponse,
   generateSequentialMemberCode,
@@ -40,8 +40,15 @@ export function serializeAdminMember(row) {
   const canAccessMediaPortal = Number(row.can_access_media_portal || 0) === 1;
   const isNgv = Number(row.is_ngv || 0) === 1 || canAccessMediaPortal;
   const rawMgrRole = String(row.mgr_role || "").trim();
-  const canonicalMgrRole = rawMgrRole ? normalizeRole(rawMgrRole) || rawMgrRole : "";
+  const mgrRoles = rawMgrRole ? resolveEffectiveRoles(rawMgrRole, row.mgr_extra_roles || "") : [];
+  const canonicalMgrRole = mgrRoles[0] || (rawMgrRole ? normalizeRole(rawMgrRole) || rawMgrRole : "");
   const mgrMeta = canonicalMgrRole ? getRoleMeta(canonicalMgrRole) : null;
+  const mgrRoleLabel =
+    mgrRoles.length > 1
+      ? mgrRoles.map((r) => getRoleMeta(r).shortLabel).join(" · ")
+      : mgrMeta
+        ? mgrMeta.shortLabel
+        : "";
   return {
     id: row.id,
     memberCode: row.member_code,
@@ -61,7 +68,8 @@ export function serializeAdminMember(row) {
     ngvUpgradedAt: row.ngv_upgraded_at || "",
     ngvUpgradedBy: row.ngv_upgraded_by || "",
     managerRole: canonicalMgrRole,
-    managerRoleLabel: mgrMeta ? mgrMeta.shortLabel : "",
+    managerRoles: mgrRoles,
+    managerRoleLabel: mgrRoleLabel,
     managerDepartment: row.mgr_department || (mgrMeta ? mgrMeta.department : ""),
     canViewAllMedia: Number(row.can_view_all_media || 0) === 1,
     canAccessMediaPortal,
@@ -82,38 +90,48 @@ export async function onRequestGet(context) {
     ensureMemberProfileColumns(context.env.DB),
     ensureDeepControlSchema(context.env.DB),
     ensureEventCrewSchema(context.env.DB),
+    ensureManagerSchema(context.env.DB),
   ]);
 
   const url = new URL(context.request.url);
   const qRaw = (url.searchParams.get("q") || "").trim();
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "120", 10) || 120, 1), 200);
 
-  let stmt;
-  const selectSql = `SELECT m.*,
+  const buildQuery = (includeExtraRoles) => {
+    const selectSql = `SELECT m.*,
               (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
               (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
               (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count,
               (SELECT COUNT(*) FROM event_crew_assignments c WHERE c.assignee_type = 'member' AND c.assignee_id = m.id) AS shift_count,
-              (SELECT au.role FROM admin_users au WHERE m.email IS NOT NULL AND m.email != '' AND LOWER(au.email) = LOWER(m.email) AND au.is_active = 1 LIMIT 1) AS mgr_role
+              (SELECT au.role FROM admin_users au WHERE m.email IS NOT NULL AND m.email != '' AND LOWER(au.email) = LOWER(m.email) AND au.is_active = 1 LIMIT 1) AS mgr_role${
+                includeExtraRoles
+                  ? ",\n              (SELECT au.extra_roles FROM admin_users au WHERE m.email IS NOT NULL AND m.email != '' AND LOWER(au.email) = LOWER(m.email) AND au.is_active = 1 LIMIT 1) AS mgr_extra_roles"
+                  : ""
+              }
        FROM members m`;
-  if (qRaw) {
-    const safeQ = truncateUtf8Bytes(qRaw.replace(/[%_]/g, ""), 42);
-    const pat = `%${safeQ}%`;
-    stmt = context.env.DB.prepare(
-      `${selectSql}
+    if (qRaw) {
+      const safeQ = truncateUtf8Bytes(qRaw.replace(/[%_]/g, ""), 42);
+      const pat = `%${safeQ}%`;
+      return context.env.DB.prepare(
+        `${selectSql}
        WHERE m.name LIKE ? OR m.member_code LIKE ? OR m.email LIKE ? OR m.phone_display LIKE ? OR m.phone_norm LIKE ? OR m.role_title LIKE ? OR m.ngv_department LIKE ?
        ORDER BY m.is_ngv DESC, m.is_public_team DESC, m.created_at DESC
        LIMIT ?`
-    ).bind(pat, pat, pat, pat, pat, pat, pat, limit);
-  } else {
-    stmt = context.env.DB.prepare(
+      ).bind(pat, pat, pat, pat, pat, pat, pat, limit);
+    }
+    return context.env.DB.prepare(
       `${selectSql}
        ORDER BY m.is_ngv DESC, m.is_public_team DESC, m.created_at DESC
        LIMIT ?`
     ).bind(limit);
-  }
+  };
 
-  const { results } = await stmt.all();
+  let results = [];
+  try {
+    ({ results } = await buildQuery(true).all());
+  } catch {
+    ({ results } = await buildQuery(false).all());
+  }
   return jsonResponse({
     ok: true,
     items: (results || []).map(serializeAdminMember),

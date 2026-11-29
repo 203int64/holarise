@@ -248,9 +248,12 @@ export function getDefaultDepartmentForRole(rawRole) {
 }
 
 export function parseExtraRoles(rawExtraRoles) {
-  const parts = Array.isArray(rawExtraRoles)
-    ? rawExtraRoles
-    : String(rawExtraRoles || "")
+  const cleaned = typeof rawExtraRoles === "string" && rawExtraRoles.trim().startsWith("override:")
+    ? rawExtraRoles.trim().slice("override:".length)
+    : rawExtraRoles;
+  const parts = Array.isArray(cleaned)
+    ? cleaned
+    : String(cleaned || "")
         .split(",")
         .map((s) => s.trim());
   const out = [];
@@ -265,15 +268,44 @@ export function parseExtraRoles(rawExtraRoles) {
   return out;
 }
 
-export function getRolePermissions(rawRole, isSoleAdmin = false, extraRoles = "") {
+/**
+ * Resolves the exact canonical role list for an `admin_users` row.
+ * Supports legacy `CHECK(role IN ('super_admin', 'editor', 'media'))` databases where
+ * modern roles (`event_ops`, `media_manager`, etc.) are persisted via `extra_roles = 'override:...'`
+ * without inheriting permissions from the legacy placeholder column value.
+ */
+export function resolveEffectiveRoles(rawRole, extraRoles = "") {
   const canonical = normalizeRole(rawRole);
-  if (!canonical) return [];
-  if (canonical === "super_admin") {
+  if (canonical === "super_admin") return ["super_admin"];
+  const rawExtra = typeof extraRoles === "string" ? extraRoles.trim() : "";
+  if (rawExtra.startsWith("override:")) {
+    const overridden = parseExtraRoles(rawExtra.slice("override:".length));
+    if (overridden.length > 0) return overridden;
+  }
+  const out = [];
+  const seen = new Set();
+  if (canonical) {
+    seen.add(canonical);
+    out.push(canonical);
+  }
+  for (const er of parseExtraRoles(extraRoles)) {
+    if (!seen.has(er)) {
+      seen.add(er);
+      out.push(er);
+    }
+  }
+  return out;
+}
+
+export function getRolePermissions(rawRole, isSoleAdmin = false, extraRoles = "") {
+  const effective = resolveEffectiveRoles(rawRole, extraRoles);
+  if (!effective.length) return [];
+  if (effective.includes("super_admin")) {
     return isSoleAdmin ? ["*"] : [];
   }
-  const set = new Set(ROLE_PERMISSIONS[canonical] || []);
-  for (const er of parseExtraRoles(extraRoles)) {
-    for (const p of ROLE_PERMISSIONS[er] || []) {
+  const set = new Set();
+  for (const roleCode of effective) {
+    for (const p of ROLE_PERMISSIONS[roleCode] || []) {
       set.add(p);
     }
   }
@@ -318,8 +350,10 @@ const ensuredManagerDbs = new WeakSet();
  * Idempotent schema self-heal for ops_tasks, admin_audit_logs,
  * and posts Maker-Checker columns on drifted D1 instances or partial test DBs.
  */
-export async function ensureManagerSchema(db) {
-  if (!db || ensuredManagerDbs.has(db)) return;
+export async function ensureManagerSchema(db, { force = false } = {}) {
+  if (!db) return;
+  if (!force && ensuredManagerDbs.has(db)) return;
+  let allClean = true;
   try {
     await db
       .prepare(
@@ -453,17 +487,30 @@ export async function ensureManagerSchema(db) {
     }
 
     const userCols = await db.prepare("PRAGMA table_info(admin_users)").all().catch(() => ({ results: [] }));
-    const uColNames = new Set((userCols.results || []).map((c) => c.name));
-    if (uColNames.size > 0 && !uColNames.has("pillar_scope")) {
-      await db.prepare("ALTER TABLE admin_users ADD COLUMN pillar_scope TEXT NOT NULL DEFAULT 'all'").run().catch(() => {});
-    }
-    if (uColNames.size > 0 && !uColNames.has("extra_roles")) {
-      await db.prepare("ALTER TABLE admin_users ADD COLUMN extra_roles TEXT NOT NULL DEFAULT ''").run().catch(() => {});
+    const uColNames = new Set((userCols.results || []).map((c) => String(c.name || "").toLowerCase()));
+    const adminUserAlterDefs = [
+      ["phone", "ALTER TABLE admin_users ADD COLUMN phone TEXT NOT NULL DEFAULT ''"],
+      ["department", "ALTER TABLE admin_users ADD COLUMN department TEXT NOT NULL DEFAULT ''"],
+      ["pillar_scope", "ALTER TABLE admin_users ADD COLUMN pillar_scope TEXT NOT NULL DEFAULT 'all'"],
+      ["extra_roles", "ALTER TABLE admin_users ADD COLUMN extra_roles TEXT NOT NULL DEFAULT ''"],
+    ];
+    for (const [colName, alterSql] of adminUserAlterDefs) {
+      if (!force && uColNames.size > 0 && uColNames.has(colName)) continue;
+      try {
+        await db.prepare(alterSql).run();
+      } catch (err) {
+        const msg = String(err?.message || "").toLowerCase();
+        if (!msg.includes("duplicate column") && !msg.includes("already exists") && !msg.includes("no such table")) {
+          allClean = false;
+        }
+      }
     }
   } catch {
-    // Non-fatal on minimal DB mocks
+    allClean = false;
   }
-  ensuredManagerDbs.add(db);
+  if (allClean) {
+    ensuredManagerDbs.add(db);
+  }
 }
 
 /**

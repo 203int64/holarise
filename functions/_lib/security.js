@@ -2,7 +2,7 @@
  * Security, Auth (PBKDF2-SHA256 + D1 Sessions), CSRF Origin Check, Rate Limit & Media Sniffing.
  * Zero external dependencies — pure Web Crypto API (Cloudflare Workers + Node 20+ compatible).
  */
-import { getRolePermissions, normalizeRole, roleHasPermission } from "./rbac.js";
+import { getRolePermissions, normalizeRole, resolveEffectiveRoles, roleHasPermission } from "./rbac.js";
 
 export const SESSION_COOKIE_NAME = "holarise_session";
 export const MEMBER_SESSION_COOKIE_NAME = "holarise_member_session";
@@ -259,7 +259,8 @@ export async function getSessionUser(db, request) {
       // Legacy schema before 0010 may not have department/phone
     }
   }
-  return { ...row, department, phone, extra_roles, canonicalRole: normalizeRole(row.role) || row.role };
+  const effectiveRoles = resolveEffectiveRoles(row.role, extra_roles);
+  return { ...row, department, phone, extra_roles, effectiveRoles, canonicalRole: effectiveRoles[0] || normalizeRole(row.role) || row.role };
 }
 
 export function getSoleAdminPrefix(env) {
@@ -311,10 +312,10 @@ export async function requireAdmin(
     return { ok: false, response: errorResponse(401, "UNAUTHORIZED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.") };
   }
   const soleAdmin = isSoleAdminAccount(user, env);
-  const canonicalRole = normalizeRole(user.role);
+  const rawCanonical = normalizeRole(user.role);
 
   // Security invariant: a rogue `super_admin` row whose email prefix != SOLE_ADMIN_PREFIX is NEVER trusted.
-  if (canonicalRole === "super_admin" && !soleAdmin) {
+  if (rawCanonical === "super_admin" && !soleAdmin) {
     return {
       ok: false,
       response: errorResponse(
@@ -326,7 +327,9 @@ export async function requireAdmin(
   }
 
   const extraRoles = user.extra_roles || "";
-  const permissions = getRolePermissions(canonicalRole, soleAdmin, extraRoles);
+  const effectiveRoles = resolveEffectiveRoles(user.role, extraRoles);
+  const canonicalRole = effectiveRoles[0] || rawCanonical;
+  const permissions = getRolePermissions(user.role, soleAdmin, extraRoles);
 
   if (superAdminOnly) {
     if (!soleAdmin) {
@@ -339,11 +342,11 @@ export async function requireAdmin(
         ),
       };
     }
-    return { ok: true, user, canonicalRole, permissions, isSoleAdmin: true };
+    return { ok: true, user, canonicalRole, extraRoles, effectiveRoles, permissions, isSoleAdmin: true };
   }
 
   if (permission) {
-    if (!soleAdmin && !roleHasPermission(canonicalRole, permission, soleAdmin, extraRoles)) {
+    if (!soleAdmin && !roleHasPermission(user.role, permission, soleAdmin, extraRoles)) {
       return {
         ok: false,
         response: errorResponse(
@@ -353,11 +356,11 @@ export async function requireAdmin(
         ),
       };
     }
-    return { ok: true, user, canonicalRole, permissions, isSoleAdmin: soleAdmin };
+    return { ok: true, user, canonicalRole, extraRoles, effectiveRoles, permissions, isSoleAdmin: soleAdmin };
   }
 
   if (Array.isArray(anyPermissions) && anyPermissions.length > 0) {
-    const allowed = soleAdmin || anyPermissions.some((p) => roleHasPermission(canonicalRole, p, soleAdmin, extraRoles));
+    const allowed = soleAdmin || anyPermissions.some((p) => roleHasPermission(user.role, p, soleAdmin, extraRoles));
     if (!allowed) {
       return {
         ok: false,
@@ -368,11 +371,11 @@ export async function requireAdmin(
         ),
       };
     }
-    return { ok: true, user, canonicalRole, permissions, isSoleAdmin: soleAdmin };
+    return { ok: true, user, canonicalRole, extraRoles, effectiveRoles, permissions, isSoleAdmin: soleAdmin };
   }
 
   if (Array.isArray(allowedRoles) && allowedRoles.length > 0) {
-    if (!soleAdmin && !matchesAllowedRole(canonicalRole, allowedRoles)) {
+    if (!soleAdmin && !effectiveRoles.some((r) => matchesAllowedRole(r, allowedRoles))) {
       return {
         ok: false,
         response: errorResponse(
@@ -382,7 +385,7 @@ export async function requireAdmin(
         ),
       };
     }
-    return { ok: true, user, canonicalRole, permissions, isSoleAdmin: soleAdmin };
+    return { ok: true, user, canonicalRole, extraRoles, effectiveRoles, permissions, isSoleAdmin: soleAdmin };
   }
 
   // Fail-closed default: endpoints without explicit permission/allowedRoles stay locked to soleAdmin.

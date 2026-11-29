@@ -10,6 +10,7 @@ import {
   getRolePermissions,
   logAudit,
   normalizeRole,
+  resolveEffectiveRoles,
 } from "../../_lib/rbac.js";
 import {
   buildMemberSessionCookie,
@@ -65,7 +66,7 @@ export async function onRequestPost({ request, env }) {
   // 1. Check Ban Staff (`admin_users`) first when identifier is an email
   const user = isValidEmail(email)
     ? await env.DB.prepare(
-        "SELECT id, email, name, role, password_hash, password_salt, is_active FROM admin_users WHERE LOWER(email) = ?"
+        "SELECT id, email, name, role, password_hash, password_salt, is_active FROM admin_users WHERE LOWER(TRIM(email)) = ? ORDER BY is_active DESC LIMIT 1"
       )
         .bind(email)
         .first()
@@ -82,8 +83,6 @@ export async function onRequestPost({ request, env }) {
       ]);
 
       const isSole = isSoleAdminAccount(user, env);
-      const canonicalRole = normalizeRole(user.role) || user.role;
-      const roleMeta = getRoleMeta(canonicalRole);
       let department = "";
       let extraRoles = "";
       try {
@@ -96,7 +95,11 @@ export async function onRequestPost({ request, env }) {
           department = ext?.department || "";
         } catch {}
       }
-      const permissions = getRolePermissions(canonicalRole, isSole, extraRoles);
+      const effectiveRoles = resolveEffectiveRoles(user.role, extraRoles);
+      const canonicalRole = effectiveRoles[0] || normalizeRole(user.role) || user.role;
+      const roleMeta = getRoleMeta(canonicalRole);
+      const cleanExtraRoles = effectiveRoles.slice(1).join(",");
+      const permissions = getRolePermissions(user.role, isSole, extraRoles);
       await logAudit(env.DB, user, {
         action: "auth.login",
         targetType: "admin_user",
@@ -108,17 +111,17 @@ export async function onRequestPost({ request, env }) {
         {
           ok: true,
           isSoleAdmin: isSole,
-          canAccessManager: canAccessManagerShell(canonicalRole, isSole, extraRoles),
-          canAccessMedia: canAccessMediaPortalRole(canonicalRole, isSole, extraRoles),
+          canAccessManager: canAccessManagerShell(user.role, isSole, extraRoles),
+          canAccessMedia: canAccessMediaPortalRole(user.role, isSole, extraRoles),
           permissions,
           user: {
             id: user.id,
             email: user.email,
             name: user.name,
-            role: user.role,
+            role: canonicalRole,
             canonicalRole,
-            extraRoles,
-            roleLabel: roleMeta.label,
+            extraRoles: cleanExtraRoles,
+            roleLabel: effectiveRoles.length > 1 ? effectiveRoles.map((r) => getRoleMeta(r).label).join(" · ") : roleMeta.label,
             roleShortLabel: roleMeta.shortLabel,
             department: department || getDefaultDepartmentForRole(canonicalRole),
             permissions,
@@ -128,7 +131,7 @@ export async function onRequestPost({ request, env }) {
         { "Set-Cookie": buildSessionCookie(rawToken, request, false) }
       );
     }
-    return errorResponse(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng.");
+    // If password didn't match admin_users, fall through to check members (in case NGV has a separate Member password)
   }
 
   // 2. Fallback: Authenticate NGV (Người Giúp Việc) from `members` by Email or VN Phone (Zalo WebView friendly)
@@ -141,11 +144,15 @@ export async function onRequestPost({ request, env }) {
 
   let memberRow = null;
   if (isValidEmail(email)) {
-    memberRow = await env.DB.prepare("SELECT * FROM members WHERE LOWER(email) = ? LIMIT 1").bind(email).first();
+    memberRow = await env.DB.prepare("SELECT * FROM members WHERE LOWER(TRIM(email)) = ? ORDER BY is_active DESC, created_at DESC LIMIT 1")
+      .bind(email)
+      .first();
   } else {
     const ph = normalizePhone(identifier);
     if (ph.ok && ph.phoneNorm) {
-      memberRow = await env.DB.prepare("SELECT * FROM members WHERE phone_norm = ? LIMIT 1").bind(ph.phoneNorm).first();
+      memberRow = await env.DB.prepare("SELECT * FROM members WHERE phone_norm = ? ORDER BY is_active DESC, created_at DESC LIMIT 1")
+        .bind(ph.phoneNorm)
+        .first();
     }
   }
 

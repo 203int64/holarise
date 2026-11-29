@@ -1011,3 +1011,178 @@ test("Google Login on /admin/: smart handoff for Event Crew CTV & pending Staff 
     globalThis.fetch = origFetch;
   }
 });
+
+test("set_ngv_access self-heals legacy admin_users CHECK(role IN ('super_admin','editor','media')) & missing 0032 columns with zero privilege leak", async () => {
+  // Build a pre-0026 & pre-0032 D1 mock (exact drifted production schema where admin_users has legacy CHECK constraint)
+  const rawDb = new DatabaseSync(":memory:");
+  for (const file of [
+    "migrations/0001_init.sql",
+    "migrations/0002_seed.sql",
+    "migrations/0003_media_portal.sql",
+    "migrations/0006_member_auth_and_reflections.sql",
+    "migrations/0008_cms_members_and_reflections.sql",
+    "migrations/0010_admin_passkeys_and_profile.sql",
+    "migrations/0012_fix_media_role_and_tables.sql",
+    "migrations/0020_deep_member_media_event_control.sql",
+    "migrations/0025_companion_chat_and_capabilities.sql",
+  ]) {
+    rawDb.exec(fs.readFileSync(path.join(ROOT, file), "utf8"));
+  }
+  class Stmt {
+    constructor(sql, params = []) {
+      this.sql = sql;
+      this.params = params;
+    }
+    bind(...params) {
+      return new Stmt(this.sql, params);
+    }
+    async first() {
+      return rawDb.prepare(this.sql).get(...this.params) ?? null;
+    }
+    async all() {
+      return { results: rawDb.prepare(this.sql).all(...this.params) };
+    }
+    async run() {
+      const r = rawDb.prepare(this.sql).run(...this.params);
+      return { success: true, meta: { changes: Number(r.changes || 0) } };
+    }
+  }
+  const db = {
+    rawDb,
+    prepare: (sql) => new Stmt(sql),
+    async batch(stmts) {
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    },
+  };
+  const env = { DB: db, SOLE_ADMIN_PREFIX: "203int64" };
+
+  // Bootstrap sole admin
+  const bootRes = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      body: { email: "203int64@holarise.org", name: "Chủ nhiệm", password: "SuperSecretPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(bootRes.status, 201);
+  const adminCookie = extractCookie(bootRes);
+
+  // Register a member matching the production case
+  const regRes = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      body: {
+        name: "Vũ Thơm",
+        email: "thomvu0911@gmail.com",
+        phone: "0988776655",
+        password: "ThomPassword123!",
+        organization: "Hòa Lạc",
+      },
+    }),
+    env,
+  });
+  assert.equal(regRes.status, 201);
+  const memberId = (await regRes.json()).member.id;
+
+  // Assign NGV + modern Ban role `event_ops` (which violates legacy CHECK(role IN ('super_admin','editor','media')))
+  const grantRes = await adminMemberActions({
+    params: { id: memberId },
+    request: makeReq(`/api/admin/members/${memberId}/actions`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "set_ngv_access",
+        isNgv: true,
+        ngvDepartment: "Ban Sự Kiện",
+        roleTitle: "Điều phối hiện trường",
+        managerRoles: ["event_ops"],
+        canAccessMediaPortal: false,
+        canViewAllMedia: false,
+        albumIds: [],
+        sendEmail: false,
+      },
+    }),
+    env,
+  });
+  assert.equal(grantRes.status, 200);
+  const grantJson = await grantRes.json();
+  assert.equal(grantJson.ok, true);
+  assert.deepEqual(grantJson.managerRoles, ["event_ops"]);
+
+  // Verify Member 360 detail & directory list return exact `event_ops` (never placeholder `editor`)
+  const detailRes = await adminMemberDetail({
+    params: { id: memberId },
+    request: makeReq(`/api/admin/members/${memberId}`, { cookie: adminCookie }),
+    env,
+  });
+  assert.equal(detailRes.status, 200);
+  const detailJson = await detailRes.json();
+  assert.equal(detailJson.ngvAccess.managerRole, "event_ops");
+  assert.deepEqual(detailJson.ngvAccess.managerRoles, ["event_ops"]);
+
+  const listRes = await adminMembersList({
+    request: makeReq("/api/admin/members", { cookie: adminCookie }),
+    env,
+  });
+  assert.equal(listRes.status, 200);
+  const listJson = await listRes.json();
+  const listed = listJson.items.find((x) => x.id === memberId);
+  assert.equal(listed.managerRole, "event_ops");
+  assert.deepEqual(listed.managerRoles, ["event_ops"]);
+
+  // Verify logging in grants ONLY `event_ops` permissions (ZERO leakage from legacy `editor` placeholder!)
+  const loginRes = await authLogin({
+    request: makeReq("/api/auth/login", {
+      method: "POST",
+      body: { email: "thomvu0911@gmail.com", password: "ThomPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(loginRes.status, 200);
+  const loginJson = await loginRes.json();
+  assert.equal(loginJson.user.canonicalRole, "event_ops");
+  assert.equal(loginJson.permissions.includes("events.write"), true);
+  assert.equal(loginJson.permissions.includes("posts.publish"), false);
+  assert.equal(loginJson.permissions.includes("media.approve"), false);
+
+  const staffCookie = extractCookie(loginRes);
+  const statusRes = await authStatus({
+    request: makeReq("/api/auth/status", { cookie: staffCookie }),
+    env,
+  });
+  assert.equal(statusRes.status, 200);
+  const statusJson = await statusRes.json();
+  assert.equal(statusJson.user.canonicalRole, "event_ops");
+  assert.equal(statusJson.permissions.includes("events.write"), true);
+  assert.equal(statusJson.permissions.includes("posts.publish"), false);
+
+  // Updating existing legacy staff row to multi-role `['event_ops', 'media_manager']` also succeeds without 500
+  const updateRes = await adminMemberActions({
+    params: { id: memberId },
+    request: makeReq(`/api/admin/members/${memberId}/actions`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "set_ngv_access",
+        isNgv: true,
+        ngvDepartment: "Ban Sự Kiện, Ban Hình Ảnh",
+        roleTitle: "Điều phối · Quản lý ảnh",
+        managerRoles: ["event_ops", "media_manager"],
+        canAccessMediaPortal: true,
+        sendEmail: false,
+      },
+    }),
+    env,
+  });
+  assert.equal(updateRes.status, 200);
+  const statusRes2 = await authStatus({
+    request: makeReq("/api/auth/status", { cookie: staffCookie }),
+    env,
+  });
+  const statusJson2 = await statusRes2.json();
+  assert.equal(statusJson2.permissions.includes("events.write"), true);
+  assert.equal(statusJson2.permissions.includes("media.approve"), true);
+  assert.equal(statusJson2.permissions.includes("posts.publish"), false);
+});
