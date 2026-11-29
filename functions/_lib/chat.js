@@ -36,6 +36,22 @@ export function normalizeChatPerspective(raw) {
   return VALID_PERSPECTIVES.has(s) ? s : "auto";
 }
 
+export function resolveRequestChatPerspective(request, explicitRaw) {
+  const explicit = normalizeChatPerspective(explicitRaw);
+  if (explicit !== "auto") return explicit;
+  const referer = String(request?.headers?.get("Referer") || "").trim();
+  if (!referer) return "auto";
+  try {
+    const pathname = new URL(referer).pathname || "";
+    if (pathname.startsWith("/su-kien/") || pathname.startsWith("/en/events/")) return "client";
+    if (pathname.startsWith("/tham-gia") || pathname.startsWith("/en/join")) return "member";
+    if (pathname.startsWith("/admin")) return "admin";
+  } catch {
+    // Ignore malformed Referer
+  }
+  return "auto";
+}
+
 export function normalizeChatLocation(raw) {
   if (!raw || typeof raw !== "object") return null;
   const lat = Number(raw.lat);

@@ -13,9 +13,9 @@ import {
   CHAT_ATTACHMENT_TTL_SECONDS,
   createGuestChatToken,
   detectImageMimeFromBytes,
-  normalizeChatPerspective,
   primaryActorOwnerKey,
   resolveChatActor,
+  resolveRequestChatPerspective,
 } from "../../../_lib/chat.js";
 import {
   checkRateLimit,
@@ -60,7 +60,7 @@ export async function onRequestPost(context) {
   }
 
   const threadId = cleanStr(form.get("threadId") || "", 80);
-  const perspective = normalizeChatPerspective(form.get("perspective") || "auto");
+  const perspective = resolveRequestChatPerspective(request, form.get("perspective"));
   const width = Math.max(0, Math.min(4096, Math.round(Number(form.get("width") || 0) || 0)));
   const height = Math.max(0, Math.min(4096, Math.round(Number(form.get("height") || 0) || 0)));
 

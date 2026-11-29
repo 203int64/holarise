@@ -8,8 +8,8 @@ import {
   insertChatMessage,
   maybeSendOfflineChatEmail,
   normalizeChatLocation,
-  normalizeChatPerspective,
   resolveChatActor,
+  resolveRequestChatPerspective,
   serializeMessageRow,
   serializeThreadForActor,
 } from "../../_lib/chat.js";
@@ -34,7 +34,7 @@ export async function onRequestGet(context) {
   const threadId = cleanStr(url.searchParams.get("threadId") || "", 80);
   const since = cleanStr(url.searchParams.get("since") || "", 40);
   const peek = url.searchParams.get("peek") === "1";
-  const perspective = normalizeChatPerspective(url.searchParams.get("perspective") || "auto");
+  const perspective = resolveRequestChatPerspective(request, url.searchParams.get("perspective"));
 
   if (!threadId) {
     return errorResponse(400, "MISSING_THREAD_ID", "Thiếu mã hộp thoại.");
@@ -154,7 +154,7 @@ export async function onRequestPost(context) {
 
   const threadId = cleanStr(d.threadId || "", 80);
   const body = cleanStr(d.body || "", 2000);
-  const perspective = normalizeChatPerspective(d.perspective || "auto");
+  const perspective = resolveRequestChatPerspective(request, d.perspective);
   const attachmentId = cleanStr(d.attachmentId || "", 64);
   const location = d.location ? normalizeChatLocation(d.location) : null;
   if (d.location && !location) {

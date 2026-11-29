@@ -5677,7 +5677,10 @@
       if (!loadingPromise) {
         loadingPromise = new Promise(function (resolve, reject) {
           var s = document.createElement("script");
-          s.src = "/assets/js/event-chat.js";
+          var mainScript = document.querySelector('script[src*="/assets/js/main.js"]');
+          var vMatch = mainScript && mainScript.getAttribute("src") ? mainScript.getAttribute("src").match(/[?&]v=([^&]+)/) : null;
+          var ver = vMatch ? vMatch[1] : String(Date.now());
+          s.src = "/assets/js/event-chat.js?v=" + encodeURIComponent(ver);
           s.defer = true;
           s.onload = resolve;
           s.onerror = reject;
