@@ -508,7 +508,7 @@ export function renderWorkshopsHtml(upcoming) {
       const seatsLabel = compactSeatsLabel(ws.seats);
       const metaRight = [feeLabel, seatsLabel].filter(Boolean).join(" · ");
 
-      const mediaInner = `<img ${imageAttrs(ws.image, "(max-width: 820px) 84vw, 420px")} alt="${escHtml(ws.imageAlt || ws.title)}" width="640" height="420" loading="lazy" decoding="async">
+      const mediaInner = `<img ${imageAttrs(ws.image, "(max-width: 820px) calc(100vw - 40px), 420px")} alt="${escHtml(ws.imageAlt || ws.title)}" width="640" height="420" loading="lazy" decoding="async">
           <div class="event-card-badges">
             <span class="glass-badge">${escHtml(datePill)}</span>
           </div>`;
@@ -589,7 +589,7 @@ export function renderHomeUpcomingCardsHtml(upcoming, keepFullLocation = false, 
 
       return `<article class="event-card event-card--editorial" data-stagger-item${catAttr}>
         <div class="event-card-media" data-curtain>
-          <img ${imageAttrs(ws.image, "(max-width: 820px) 84vw, 560px")} alt="${escHtml(ws.imageAlt || displayTitle)}" width="640" height="420" loading="lazy" decoding="async">
+          <img ${imageAttrs(ws.image, "(max-width: 820px) calc(100vw - 40px), 560px")} alt="${escHtml(ws.imageAlt || displayTitle)}" width="640" height="420" loading="lazy" decoding="async">
           <div class="event-card-badges">
             <span class="glass-badge">${escHtml(datePill)}</span>
           </div>

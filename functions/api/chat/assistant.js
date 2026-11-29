@@ -61,8 +61,12 @@ export async function onRequestPost(context) {
     }
   }
 
+  let actorId = "";
+  let priorServerStrikes = 0;
+
   if (env?.DB) {
     const ipHash = await getClientIpHash(request);
+    actorId = sessionMember ? `mbr:${sessionMember.id}` : `ip:${ipHash}`;
     const rlKey = sessionMember ? `ai_chat_mbr:${sessionMember.id}` : `ai_chat_ip:${ipHash}`;
     const rlLimit = sessionMember ? 25 : 15;
     const rl = await checkRateLimit(env.DB, rlKey, rlLimit, 15 * 60 * 1000);
@@ -77,7 +81,22 @@ export async function onRequestPost(context) {
         { "Retry-After": String(rl.retryAfterSec) }
       );
     }
+
+    const strikeKey = `ai_offtopic:${actorId}`;
+    const nowMs = Date.now();
+    const strikeRow = await env.DB.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?")
+      .bind(strikeKey)
+      .first()
+      .catch(() => null);
+    if (strikeRow && nowMs - Number(strikeRow.window_start || 0) < 15 * 60 * 1000) {
+      priorServerStrikes = Number(strikeRow.count || 0);
+    }
   }
+
+  const recordOffTopicStrike = async () => {
+    if (!env?.DB || !actorId) return;
+    await checkRateLimit(env.DB, `ai_offtopic:${actorId}`, 100, 15 * 60 * 1000).catch(() => {});
+  };
 
   const rawPageUrl = cleanStr(body.pageUrl ?? body.page_url, 220);
   const pageUrl = rawPageUrl.startsWith("/") ? rawPageUrl : isEn ? "/en/" : "/";
@@ -98,6 +117,8 @@ export async function onRequestPost(context) {
       lang: isEn ? "en" : "vi",
       pageUrl,
       memberName,
+      priorServerStrikes,
+      onOffTopicStrike: recordOffTopicStrike,
     });
     return new Response(stream, {
       status: 200,
@@ -118,7 +139,12 @@ export async function onRequestPost(context) {
     lang: isEn ? "en" : "vi",
     pageUrl,
     memberName,
+    priorServerStrikes,
   });
+
+  if (result.offTopicBlocked) {
+    await recordOffTopicStrike();
+  }
 
   return jsonResponse({
     ok: true,

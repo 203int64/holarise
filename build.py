@@ -868,7 +868,7 @@ def render_home_upcoming_cards(upcoming: list, keep_full_location: bool = False,
         cards.append(
             f"""<article class="event-card event-card--editorial" data-stagger-item{cat_attr}>
         <div class="event-card-media" data-curtain>
-          <img {image_attrs(ws['image'], '(max-width: 820px) 84vw, 560px')} alt="{esc(img_alt)}" width="640" height="420" loading="lazy" decoding="async">
+          <img {image_attrs(ws['image'], '(max-width: 820px) calc(100vw - 40px), 560px')} alt="{esc(img_alt)}" width="640" height="420" loading="lazy" decoding="async">
           <div class="event-card-badges">
             <span class="glass-badge">{esc(date_pill)}</span>
           </div>

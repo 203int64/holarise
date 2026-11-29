@@ -4477,26 +4477,11 @@ dialog.club-dialog[open]:where(:not([data-closing]))::backdrop {
     font-size: 0.84rem;
   }
 
-  /* Horizontal Snap Carousel for Upcoming Events on Mobile */
+  /* Full-Width Vertical Stack for Upcoming Events on Mobile (Luma-style) */
   .events-rail {
-    display: flex;
-    gap: 14px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    margin-inline: -20px;
-    padding: 4px 20px 14px;
-    scrollbar-width: none;
-  }
-
-  .events-rail::-webkit-scrollbar {
-    display: none;
-  }
-
-  .events-rail .event-card {
-    flex: 0 0 84vw;
-    max-width: 340px;
-    scroll-snap-align: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
   }
 
   .section,
@@ -13234,6 +13219,11 @@ html.is-standalone .site-footer .footer-feedback-trigger {
   text-decoration: none;
 }
 
+.event-card--editorial .card-title a:hover,
+.event-card--editorial .card-title a:focus-visible {
+  text-decoration: none;
+}
+
 .event-card--editorial .card-link--btn {
   appearance: none;
   background: none;
@@ -13472,8 +13462,32 @@ html.is-standalone .site-footer .footer-feedback-trigger {
     gap: 20px;
   }
 
-  .events-rail--duo {
-    grid-template-columns: 1fr;
+  .events-rail--duo,
+  .events-rail--solo,
+  .events-rail:has(> :nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .section--editorial-upcoming {
+    padding-block: 44px 52px;
+  }
+
+  .section--editorial-pillars {
+    padding-block: 52px 56px;
+  }
+
+  .section-header--editorial {
+    gap: 12px 18px;
+    margin-bottom: 22px;
+  }
+
+  .events-rail,
+  .events-rail--duo,
+  .events-rail--solo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
   }
 }
 
