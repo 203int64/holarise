@@ -8,6 +8,7 @@ import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
 import { resolveEventHref, resolveEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { slugifyVi, validateEventInput } from "../../../_lib/validation.js";
+import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { permission: "events.read" });
@@ -247,6 +248,14 @@ export async function onRequestPost(context) {
       "UPDATE events SET reel_audio_url = ?, reel_audio_title = ? WHERE id = ?"
     )
       .bind(v.reel_audio_url, v.reel_audio_title, id)
+      .run()
+      .catch(() => {});
+  }
+
+  if (v.youtube_url) {
+    await ensureYoutubeColumns(context.env.DB);
+    await context.env.DB.prepare("UPDATE events SET youtube_url = ? WHERE id = ?")
+      .bind(v.youtube_url, id)
       .run()
       .catch(() => {});
   }

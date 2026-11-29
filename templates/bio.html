@@ -1,0 +1,85 @@
+<section class="bio-hub-section" aria-labelledby="bio-hub-heading">
+  <div class="container bio-hub-wrap">
+    <header class="bio-hub-hero">
+      <div class="bio-hub-mark">
+        <img src="/assets/images/logo-mark.png" alt="Biểu trưng HolaRise" width="56" height="56" fetchpriority="high" decoding="async">
+      </div>
+      <p class="bio-hub-handle">@holarise_org · Hòa Lạc, Hà Nội</p>
+      <h1 id="bio-hub-heading" class="bio-hub-title">HolaRise</h1>
+      <p class="bio-hub-lead">Cộng đồng sinh viên và người trẻ phi lợi nhuận khởi nguồn tại Hòa Lạc — lắng nghe thật (HolaHeart), giữ sạch không gian sống (HolaGreen) và sẻ chia tri thức (HolaConnect).</p>
+      <div class="bio-hub-pills" aria-label="Ba trụ cột HolaRise">
+        <a class="bio-pillar-chip" href="/lich-hoat-dong/?nhom=holaheart">HolaHeart · Lắng nghe</a>
+        <a class="bio-pillar-chip" href="/lich-hoat-dong/?nhom=holagreen">HolaGreen · Sống xanh</a>
+        <a class="bio-pillar-chip" href="/lich-hoat-dong/?nhom=holaconnect">HolaConnect · Tri thức</a>
+      </div>
+    </header>
+
+    <!-- LIVE NEXT EVENT FROM D1 -->
+    <div class="bio-bento-stack">
+      <!-- CMS:BIO_NEXT_EVENT:START -->
+      {{BIO_NEXT_EVENT_HTML}}
+      <!-- CMS:BIO_NEXT_EVENT:END -->
+
+      <!-- PRIMARY CHANNELS & QUICK ROUTES -->
+      <div class="bio-bento-grid" role="region" aria-label="Điểm chạm chính thức">
+        <article class="bio-card bio-card--zalo">
+          <span class="bio-card-kicker">Nhắc lịch &amp; Ghép xe</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="{{CONTACT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Nhóm Zalo Cộng đồng</a>
+          </h2>
+          <p class="bio-card-desc">Nhận định vị điểm hẹn, ghép xe từ ĐH FPT / ĐHQGHN và link ảnh gốc sau mỗi buổi gặp.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Tham gia nhóm ↗</span>
+        </article>
+
+        <article class="bio-card bio-card--member">
+          <span class="bio-card-kicker">Không mật khẩu</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="/tham-gia/">Thẻ Thành Viên &amp; Hợp tác</a>
+          </h2>
+          <p class="bio-card-desc">Lưu nhật ký tham dự, mở khóa kho ảnh gốc hoặc gửi đề xuất đồng tổ chức cùng HolaRise.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Mở cổng ↗</span>
+        </article>
+
+        <article class="bio-card bio-card--social">
+          <span class="bio-card-kicker">Kênh video chính thức</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="{{CONTACT_YOUTUBE}}" target="_blank" rel="noopener noreferrer me">YouTube · @holarise_org</a>
+          </h2>
+          <p class="bio-card-desc">Thước phim tổng kết, góc nhìn người trẻ và hành trình 3 trụ cột tại Hòa Lạc.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Mở YouTube ↗</span>
+        </article>
+
+        <article class="bio-card bio-card--social">
+          <span class="bio-card-kicker">Nhật ký khung hình</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="{{CONTACT_INSTAGRAM}}" target="_blank" rel="noopener noreferrer me">Instagram · @holarise_org</a>
+          </h2>
+          <p class="bio-card-desc">Ảnh thực địa, Reels ngắn và lịch hẹn cuối tuần cập nhật trực tiếp mỗi tuần.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Mở Instagram ↗</span>
+        </article>
+      </div>
+
+      <!-- LATEST YOUTUBE VIDEOS (AUTO-HIDDEN WHEN CHANNEL HAS 0 VIDEOS) -->
+      <!-- CMS:BIO_YOUTUBE:START -->
+      {{BIO_YOUTUBE_HTML}}
+      <!-- CMS:BIO_YOUTUBE:END -->
+
+      <!-- LATEST PUBLISHED STORY FROM D1 -->
+      <!-- CMS:BIO_LATEST_STORY:START -->
+      {{BIO_LATEST_STORY_HTML}}
+      <!-- CMS:BIO_LATEST_STORY:END -->
+
+      <nav class="bio-hub-foot-nav" aria-label="Khám phá thêm trên holarise.org">
+        <a href="/">Trang chủ</a>
+        <span aria-hidden="true">·</span>
+        <a href="/lich-hoat-dong/">Lịch hoạt động</a>
+        <span aria-hidden="true">·</span>
+        <a href="/hanh-trinh/">Hành trình</a>
+        <span aria-hidden="true">·</span>
+        <a href="/gioi-thieu/">Về HolaRise</a>
+        <span aria-hidden="true">·</span>
+        <a href="/en/bio/">English</a>
+      </nav>
+    </div>
+  </div>
+</section>

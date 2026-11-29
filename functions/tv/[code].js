@@ -810,7 +810,8 @@ export async function onRequestGet({ params, request, env }) {
 
     <div class="hp-actions">
       <button type="button" class="hp-btn hp-btn--primary" id="tv-share-btn">${isEn ? "Share Passport Link" : "Chia sẻ link Thẻ"}</button>
-      <button type="button" class="hp-btn hp-btn--gold" id="tv-png-btn">${isEn ? "Save Card Image (PNG)" : "Tải ảnh Thẻ (PNG)"}</button>
+      <button type="button" class="hp-btn hp-btn--gold" id="tv-story-btn">${isEn ? "IG Story (9:16)" : "Thẻ Story IG (9:16)"}</button>
+      <button type="button" class="hp-btn" id="tv-png-btn">${isEn ? "Save Card (4:5)" : "Tải ảnh Thẻ (4:5)"}</button>
       <button type="button" class="hp-btn" onclick="window.print()">${isEn ? "Print / PDF" : "In / Lưu PDF"}</button>
     </div>
 
@@ -856,6 +857,7 @@ export async function onRequestGet({ params, request, env }) {
   <script>
     (function () {
       var shareBtn = document.getElementById("tv-share-btn");
+      var storyBtn = document.getElementById("tv-story-btn");
       var pngBtn = document.getElementById("tv-png-btn");
       var shareUrl = ${JSON.stringify(canonicalUrl)};
       var shareTitle = ${JSON.stringify(`${isEn ? "HolaRise Member Passport" : "Thẻ Thành Viên HolaRise"} · ${member.name} (${member.member_code})`)};
@@ -1018,6 +1020,163 @@ export async function onRequestGet({ params, request, env }) {
           } catch (_err) {
             pngBtn.disabled = false;
             pngBtn.textContent = origText;
+          }
+        });
+      }
+
+      if (storyBtn) {
+        storyBtn.addEventListener("click", function () {
+          var origText = storyBtn.textContent;
+          storyBtn.disabled = true;
+          storyBtn.textContent = cardData.isEn ? "Creating 9:16..." : "Đang tạo 9:16...";
+          try {
+            var W = 1080, H = 1920;
+            var canvas = document.createElement("canvas");
+            canvas.width = W;
+            canvas.height = H;
+            var ctx = canvas.getContext("2d");
+
+            function rr(x, y, w, h, r) {
+              ctx.beginPath();
+              ctx.moveTo(x + r, y);
+              ctx.arcTo(x + w, y, x + w, y + h, r);
+              ctx.arcTo(x + w, y + h, x, y + h, r);
+              ctx.arcTo(x, y + h, x, y, r);
+              ctx.arcTo(x, y, x + w, y, r);
+              ctx.closePath();
+            }
+
+            var bg = ctx.createLinearGradient(0, 0, W, H);
+            bg.addColorStop(0, "#1A3B2A");
+            bg.addColorStop(0.55, "#13291E");
+            bg.addColorStop(1, "#0B1711");
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            rr(48, 48, W - 96, H - 96, 46);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "rgba(197, 155, 95, 0.5)";
+            ctx.stroke();
+
+            ctx.textAlign = "left";
+            ctx.fillStyle = "#D6C4A1";
+            ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.fillText("HOLARISE  ·  @HOLARISE_ORG", 96, 146);
+
+            ctx.fillStyle = "rgba(250, 248, 244, 0.72)";
+            ctx.font = "600 22px ui-monospace, Menlo, monospace";
+            ctx.fillText(cardData.code, 96, 206);
+
+            ctx.fillStyle = "#D6C4A1";
+            ctx.font = "600 24px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.fillText(String(cardData.pillar || "HolaRise").toUpperCase(), 96, 336);
+
+            ctx.fillStyle = "#FAF8F4";
+            ctx.font = "600 72px Georgia, serif";
+            ctx.fillText(String(cardData.name || "").slice(0, 22), 96, 424);
+
+            ctx.fillStyle = "rgba(250, 248, 244, 0.78)";
+            ctx.font = "400 32px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.fillText(String(cardData.role || "").slice(0, 44), 96, 484);
+
+            var stats = [
+              [cardData.count, cardData.isEn ? "GATHERINGS" : "HOẠT ĐỘNG"],
+              [cardData.reflections, cardData.isEn ? "REFLECTIONS" : "LƯU BÚT"],
+              [cardData.photos, cardData.isEn ? "PHOTOS" : "ẢNH ĐÓNG GÓP"],
+            ];
+            var boxW = (W - 192 - 44) / 3;
+            stats.forEach(function (st, idx) {
+              var bx = 96 + idx * (boxW + 22);
+              var by = 580;
+              rr(bx, by, boxW, 180, 26);
+              ctx.fillStyle = "rgba(250, 248, 244, 0.08)";
+              ctx.fill();
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = "rgba(197, 155, 95, 0.36)";
+              ctx.stroke();
+
+              ctx.fillStyle = "#FAF8F4";
+              ctx.font = "700 64px Georgia, serif";
+              ctx.fillText(st[0], bx + 30, by + 92);
+
+              ctx.fillStyle = "#D6C4A1";
+              ctx.font = "600 20px -apple-system, BlinkMacSystemFont, sans-serif";
+              ctx.fillText(st[1], bx + 30, by + 140);
+            });
+
+            ctx.fillStyle = "rgba(250, 248, 244, 0.85)";
+            ctx.font = "italic 400 34px Georgia, serif";
+            ctx.fillText("Together We Rise, Together We Serve.", 96, 878);
+
+            var qrBlob = new Blob([cardData.qrSvg], { type: "image/svg+xml;charset=utf-8" });
+            var qrUrl = URL.createObjectURL(qrBlob);
+            var qrImg = new Image();
+            qrImg.onload = function () {
+              var qrSize = 360;
+              var qx = (W - qrSize) / 2;
+              var qy = 1040;
+              rr(qx - 32, qy - 32, qrSize + 64, qrSize + 124, 36);
+              ctx.fillStyle = "#FAF8F4";
+              ctx.fill();
+              ctx.drawImage(qrImg, qx, qy, qrSize, qrSize);
+
+              ctx.textAlign = "center";
+              ctx.fillStyle = "#142A1F";
+              ctx.font = "600 28px ui-monospace, Menlo, monospace";
+              ctx.fillText(cardData.code, W / 2, qy + qrSize + 52);
+
+              ctx.fillStyle = "rgba(250, 248, 244, 0.78)";
+              ctx.font = "400 26px -apple-system, BlinkMacSystemFont, sans-serif";
+              ctx.fillText(
+                (cardData.isEn ? "Member since " : "Đồng hành từ ") + cardData.joined + "  ·  holarise.org/bio",
+                W / 2,
+                H - 116
+              );
+              URL.revokeObjectURL(qrUrl);
+
+              var filename = "HolaRise-Story-" + cardData.code + ".png";
+              var fallbackDl = function () {
+                var a = document.createElement("a");
+                a.download = filename;
+                a.href = canvas.toDataURL("image/png");
+                a.click();
+                storyBtn.disabled = false;
+                storyBtn.textContent = origText;
+              };
+
+              if (canvas.toBlob) {
+                canvas.toBlob(function (blob) {
+                  if (!blob) return fallbackDl();
+                  try {
+                    var file = new File([blob], filename, { type: "image/png" });
+                    if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+                      navigator
+                        .share({ files: [file], title: shareTitle })
+                        .catch(function (err) {
+                          if (!err || err.name !== "AbortError") fallbackDl();
+                        })
+                        .finally(function () {
+                          storyBtn.disabled = false;
+                          storyBtn.textContent = origText;
+                        });
+                      return;
+                    }
+                  } catch (_e) {}
+                  fallbackDl();
+                }, "image/png");
+              } else {
+                fallbackDl();
+              }
+            };
+            qrImg.onerror = function () {
+              URL.revokeObjectURL(qrUrl);
+              storyBtn.disabled = false;
+              storyBtn.textContent = origText;
+            };
+            qrImg.src = qrUrl;
+          } catch (_err) {
+            storyBtn.disabled = false;
+            storyBtn.textContent = origText;
           }
         });
       }

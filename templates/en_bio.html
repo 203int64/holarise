@@ -1,0 +1,85 @@
+<section class="bio-hub-section" aria-labelledby="bio-hub-heading">
+  <div class="container bio-hub-wrap">
+    <header class="bio-hub-hero">
+      <div class="bio-hub-mark">
+        <img src="/assets/images/logo-mark.png" alt="HolaRise emblem" width="56" height="56" fetchpriority="high" decoding="async">
+      </div>
+      <p class="bio-hub-handle">@holarise_org · Hoa Lac, Hanoi</p>
+      <h1 id="bio-hub-heading" class="bio-hub-title">HolaRise</h1>
+      <p class="bio-hub-lead">An independent non-profit youth community rooted in Hoa Lac — uniting young people through honest listening (HolaHeart), green action (HolaGreen), and shared knowledge (HolaConnect).</p>
+      <div class="bio-hub-pills" aria-label="HolaRise three pillars">
+        <a class="bio-pillar-chip" href="/en/schedule/?nhom=holaheart">HolaHeart · Listening</a>
+        <a class="bio-pillar-chip" href="/en/schedule/?nhom=holagreen">HolaGreen · Green Action</a>
+        <a class="bio-pillar-chip" href="/en/schedule/?nhom=holaconnect">HolaConnect · Knowledge</a>
+      </div>
+    </header>
+
+    <!-- LIVE NEXT EVENT FROM D1 -->
+    <div class="bio-bento-stack">
+      <!-- CMS:BIO_NEXT_EVENT:START -->
+      {{BIO_NEXT_EVENT_HTML}}
+      <!-- CMS:BIO_NEXT_EVENT:END -->
+
+      <!-- PRIMARY CHANNELS & QUICK ROUTES -->
+      <div class="bio-bento-grid" role="region" aria-label="Official channels and hubs">
+        <article class="bio-card bio-card--zalo">
+          <span class="bio-card-kicker">Carpool &amp; Reminders</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="{{CONTACT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">HolaRise Zalo Group</a>
+          </h2>
+          <p class="bio-card-desc">Location pins, carpool coordination from FPT &amp; VNU Hoa Lac, and original photo albums.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Join group ↗</span>
+        </article>
+
+        <article class="bio-card bio-card--member">
+          <span class="bio-card-kicker">Passwordless Access</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="/en/join/">Member Passport &amp; Partners</a>
+          </h2>
+          <p class="bio-card-desc">Keep your attendance log, unlock original galleries, or propose an institutional partnership.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Open portal ↗</span>
+        </article>
+
+        <article class="bio-card bio-card--social">
+          <span class="bio-card-kicker">Official Video Channel</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="{{CONTACT_YOUTUBE}}" target="_blank" rel="noopener noreferrer me">YouTube · @holarise_org</a>
+          </h2>
+          <p class="bio-card-desc">Gathering recap films, student voices, and community milestones across Hoa Lac.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Open YouTube ↗</span>
+        </article>
+
+        <article class="bio-card bio-card--social">
+          <span class="bio-card-kicker">Field Visual Diary</span>
+          <h2 class="bio-card-title">
+            <a class="card-link" href="{{CONTACT_INSTAGRAM}}" target="_blank" rel="noopener noreferrer me">Instagram · @holarise_org</a>
+          </h2>
+          <p class="bio-card-desc">Field photography, short reels, and weekly gathering announcements.</p>
+          <span class="bio-card-arrow" aria-hidden="true">Open Instagram ↗</span>
+        </article>
+      </div>
+
+      <!-- LATEST YOUTUBE VIDEOS (AUTO-HIDDEN WHEN CHANNEL HAS 0 VIDEOS) -->
+      <!-- CMS:BIO_YOUTUBE:START -->
+      {{BIO_YOUTUBE_HTML}}
+      <!-- CMS:BIO_YOUTUBE:END -->
+
+      <!-- LATEST PUBLISHED STORY FROM D1 -->
+      <!-- CMS:BIO_LATEST_STORY:START -->
+      {{BIO_LATEST_STORY_HTML}}
+      <!-- CMS:BIO_LATEST_STORY:END -->
+
+      <nav class="bio-hub-foot-nav" aria-label="Explore more on holarise.org">
+        <a href="/en/">Home</a>
+        <span aria-hidden="true">·</span>
+        <a href="/en/schedule/">Schedule</a>
+        <span aria-hidden="true">·</span>
+        <a href="/en/journey/">Journey</a>
+        <span aria-hidden="true">·</span>
+        <a href="/en/about/">About</a>
+        <span aria-hidden="true">·</span>
+        <a href="/en/privacy/">Transparency</a>
+      </nav>
+    </div>
+  </div>
+</section>

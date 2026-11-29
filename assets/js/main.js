@@ -2559,6 +2559,18 @@
       }
     }
 
+    function shouldAutoFocusInput() {
+      try {
+        return (
+          window.innerWidth > 768 &&
+          typeof window.matchMedia === "function" &&
+          window.matchMedia("(hover: hover) and (pointer: fine)").matches
+        );
+      } catch (_err) {
+        return false;
+      }
+    }
+
     function switchHubTab(tabName) {
       activeHubTab = tabName === "ask" ? "ask" : "feedback";
       for (var i = 0; i < hubTabBtns.length; i += 1) {
@@ -2571,8 +2583,10 @@
       if (feedbackPaneEl) feedbackPaneEl.hidden = activeHubTab !== "feedback";
       if (activeHubTab === "ask") {
         ensureAskWelcome();
-        if (askInputEl) setTimeout(function () { askInputEl.focus(); }, 50);
-      } else if (activeHubTab === "feedback" && noteEl) {
+        if (askInputEl && shouldAutoFocusInput()) {
+          setTimeout(function () { askInputEl.focus(); }, 50);
+        }
+      } else if (activeHubTab === "feedback" && noteEl && shouldAutoFocusInput()) {
         setTimeout(function () { noteEl.focus(); }, 50);
       }
     }
@@ -2859,7 +2873,7 @@
       appendAskBubble("bot", getAskWelcomeText());
       renderAskChips(getDefaultAskChips());
       syncAskResetVisibility();
-      if (askInputEl) askInputEl.focus();
+      if (askInputEl && shouldAutoFocusInput()) askInputEl.focus();
     }
 
     if (askResetBtn) {
@@ -2880,7 +2894,10 @@
       ensureAskWelcome();
       askInFlight = true;
       askAbortCtrl = typeof AbortController === "function" ? new AbortController() : null;
-      if (askInputEl) askInputEl.value = "";
+      if (askInputEl) {
+        askInputEl.value = "";
+        if (!shouldAutoFocusInput()) askInputEl.blur();
+      }
       setAskStreamingUi(true);
 
       appendAskBubble("user", q);
@@ -3061,7 +3078,9 @@
         askInFlight = false;
         askAbortCtrl = null;
         setAskStreamingUi(false);
-        if (askInputEl && activeHubTab === "ask" && !abortedByUser) askInputEl.focus();
+        if (askInputEl && activeHubTab === "ask" && !abortedByUser && shouldAutoFocusInput()) {
+          askInputEl.focus();
+        }
       }
     }
 
@@ -3402,6 +3421,16 @@
 
       if (typeof dialog.showModal === "function" && !dialog.open) {
         dialog.showModal();
+        if (!shouldAutoFocusInput()) {
+          var activeEl = document.activeElement;
+          if (activeEl && /^(INPUT|TEXTAREA)$/i.test(activeEl.tagName)) {
+            activeEl.blur();
+          }
+          var activeTabBtn = dialog.querySelector(".hola-hub-tab.is-active");
+          if (activeTabBtn && typeof activeTabBtn.focus === "function") {
+            try { activeTabBtn.focus({ preventScroll: true }); } catch (_e) {}
+          }
+        }
       }
       // Pre-warm lazy screenshot script silently while user types so 1-tap capture is instant
       loadModernScreenshot().catch(function () {});

@@ -1,9 +1,10 @@
 import { ensureAdminPasskeySchema, getAdminUserProfile } from "../../../_lib/admin-passkey-schema.js";
+import { ALL_VALID_ROLES } from "../../../_lib/rbac.js";
 import { errorResponse, jsonResponse, requireAdmin } from "../../../_lib/security.js";
 import { bytesToBase64Url, generateChallengeBase64Url, resolveRpId } from "../../../_lib/webauthn.js";
 
 export async function onRequestPost(context) {
-  const auth = await requireAdmin(context, { allowedRoles: ["super_admin", "editor", "media"] });
+  const auth = await requireAdmin(context, { allowedRoles: [...ALL_VALID_ROLES] });
   if (!auth.ok) return auth.response;
 
   const { request, env } = context;
@@ -41,7 +42,7 @@ export async function onRequestPost(context) {
     options: {
       challenge,
       rp: {
-        name: "HolaRise – Ban Hình Ảnh & Quản Trị",
+        name: "HolaRise Manager",
         id: resolveRpId(request),
       },
       user: {

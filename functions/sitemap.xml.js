@@ -6,6 +6,7 @@ const STATIC_PAIRS = [
   ["/lich-hoat-dong/", "/en/schedule/", "0.9", "0.9", "weekly"],
   ["/hanh-trinh/", "/en/journey/", "0.9", "0.8", "weekly"],
   ["/tham-gia/", "/en/join/", "0.9", "0.8", "monthly"],
+  ["/bio/", "/en/bio/", "0.7", "0.6", "weekly"],
   ["/chinh-sach/", "/en/privacy/", "0.5", "0.5", "yearly"],
 ];
 

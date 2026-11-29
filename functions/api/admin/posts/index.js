@@ -4,6 +4,7 @@ import { ensureManagerSchema, logAudit, roleHasPermission } from "../../../_lib/
 import { serializePostRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { cleanStr, validatePostInput } from "../../../_lib/validation.js";
+import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { permission: "posts.read" });
@@ -157,6 +158,14 @@ export async function onRequestPost(context) {
         actorName: auth.user.name || auth.user.email,
       });
     }
+  }
+
+  if (v.youtube_url) {
+    await ensureYoutubeColumns(context.env.DB);
+    await context.env.DB.prepare("UPDATE posts SET youtube_url = ? WHERE id = ?")
+      .bind(v.youtube_url, id)
+      .run()
+      .catch(() => {});
   }
 
   const created = await context.env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first();

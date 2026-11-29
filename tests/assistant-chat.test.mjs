@@ -184,9 +184,11 @@ test("runGeminiAssistant grounds D1 events, calls Interactions v1 with store=fal
   assert.equal(res.model, DEFAULT_GEMINI_CHAT_FALLBACK_MODEL);
   assert.match(res.reply, /Cuộc Đời Của Cha/);
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1/interactions");
+  assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/interactions");
   assert.equal(calls[0].body.model, DEFAULT_GEMINI_CHAT_MODEL);
   assert.equal(calls[0].body.store, false);
+  assert.equal(calls[0].body.generation_config.thinking_level, "low");
+  assert.ok(calls[0].body.generation_config.max_output_tokens >= 2048);
   assert.match(calls[0].body.system_instruction, /Workshop Cuộc Đời Của Cha/);
   assert.equal(calls[1].body.model, DEFAULT_GEMINI_CHAT_FALLBACK_MODEL);
   assert.ok(res.suggestedLinks.some((l) => l.href === "/su-kien/workshop-cuoc-doi-cua-cha/"));
@@ -475,6 +477,18 @@ test("Casual greetings and small-talk ('bạn ăn cơm chưa', 'chào Hola', 'b�
   assert.equal(mealRes.handoffSuggested, false);
   assert.match(mealRes.reply, /Hola/);
   assert.doesNotMatch(mealRes.reply, /077\.777\.1948/);
+
+  // Regression: "bạn giúp gì được cho tôi" must NEVER match "an gi" inside "ban giup"
+  const helpRes = await runGeminiAssistant({
+    env: {},
+    db: d1,
+    message: "bạn giúp gì được cho tôi",
+    lang: "vi",
+    pageUrl: "/",
+  });
+  assert.equal(helpRes.handoffSuggested, false);
+  assert.doesNotMatch(helpRes.reply, /nạp điện|ăn gì/i);
+  assert.match(helpRes.reply, /lịch gặp|HolaRise/i);
 
   const hiRes = await runGeminiAssistant({
     env: {},

@@ -1493,6 +1493,7 @@
     $("#ev-location").value = ev ? ev.location || "" : "Hòa Lạc, Hà Nội";
     $("#ev-fee").value = ev ? ev.fee || "" : "Miễn phí tham dự · Tự túc đồ uống";
     $("#ev-zalo-url").value = ev ? ev.zaloGroupUrl || "" : "";
+    if ($("#ev-youtube-url")) $("#ev-youtube-url").value = ev ? ev.youtubeUrl || "" : "";
 
     const savedAudioUrl = ev ? String(ev.reelAudioUrl || "").trim() : "";
     const savedAudioTitle = ev ? String(ev.reelAudioTitle || "").trim() : "";
@@ -1705,6 +1706,7 @@
     $("#post-image").value = imgUrl;
     $("#post-image-preview").src = imgUrl;
     $("#post-image-alt").value = post ? post.imageAlt || "" : "";
+    if ($("#post-youtube-url")) $("#post-youtube-url").value = post ? post.youtubeUrl || "" : "";
     $("#post-image-meta").textContent = "Khuyến nghị ảnh ngang 16:9 hoặc 3:2.";
 
     const filters = new Set(post?.filters || []);
@@ -3470,6 +3472,7 @@
         location: $("#ev-location").value.trim(),
         fee: $("#ev-fee").value.trim(),
         zaloGroupUrl: $("#ev-zalo-url").value.trim(),
+        youtubeUrl: $("#ev-youtube-url")?.value?.trim() || "",
         reelAudioUrl,
         reelAudioTitle,
         seats: $("#ev-seats").value.trim(),
@@ -3569,6 +3572,7 @@
         author: $("#post-author").value.trim(),
         image: $("#post-image").value.trim(),
         imageAlt: $("#post-image-alt").value.trim(),
+        youtubeUrl: $("#post-youtube-url")?.value?.trim() || "",
         excerpt: $("#post-excerpt").value.trim(),
         content: $("#post-content").value,
         reviewNote: $("#post-review-note")?.value?.trim() || "",

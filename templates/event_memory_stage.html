@@ -33,6 +33,23 @@
         </a>
 
         <button
+          class="apple-btn apple-btn--glass"
+          type="button"
+          data-story-card-trigger="memory"
+          data-story-title="{{EVENT_TITLE}}"
+          data-story-pillar="{{EVENT_PILLAR_LABEL}}"
+          data-story-date="{{EVENT_DATE_DISPLAY}}"
+          data-story-location="{{EVENT_LOCATION}}"
+          data-story-cover="{{MEMORY_COVER_IMAGE}}"
+          data-story-slug="{{EVENT_SLUG}}"
+          data-story-lang="vi"
+          aria-label="Xuất thẻ Instagram Story 9:16"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
+          <span>Thẻ Story 9:16</span>
+        </button>
+
+        <button
           class="apple-btn-icon"
           type="button"
           data-memory-share
@@ -44,8 +61,11 @@
           <span class="visually-hidden">Chia sẻ</span>
         </button>
       </div>
+      <template id="memory-story-qr">{{MEMORY_STORY_QR_SVG}}</template>
     </div>
   </section>
+
+  {{MEMORY_VIDEO_HTML}}
 
   <!-- =======================================================================
        ACT 2: APPLE PHOTOS GALLERY (PURE WHITE CANVAS, BORDERLESS PHOTOGRAPHY)

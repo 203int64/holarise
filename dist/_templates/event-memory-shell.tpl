@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=f9d68e2500">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0723c2d79f">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -206,6 +206,23 @@
         </a>
 
         <button
+          class="apple-btn apple-btn--glass"
+          type="button"
+          data-story-card-trigger="memory"
+          data-story-title="__SSR_EVENT_TITLE__"
+          data-story-pillar="__SSR_EVENT_PILLAR_LABEL__"
+          data-story-date="__SSR_EVENT_DATE_DISPLAY__"
+          data-story-location="__SSR_EVENT_LOCATION__"
+          data-story-cover="__SSR_MEMORY_COVER_IMAGE__"
+          data-story-slug="__SSR_EVENT_SLUG__"
+          data-story-lang="vi"
+          aria-label="Xuất thẻ Instagram Story 9:16"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
+          <span>Thẻ Story 9:16</span>
+        </button>
+
+        <button
           class="apple-btn-icon"
           type="button"
           data-memory-share
@@ -217,8 +234,11 @@
           <span class="visually-hidden">Chia sẻ</span>
         </button>
       </div>
+      <template id="memory-story-qr">__SSR_MEMORY_STORY_QR_SVG__</template>
     </div>
   </section>
+
+  __SSR_MEMORY_VIDEO_HTML__
 
   <!-- =======================================================================
        ACT 2: APPLE PHOTOS GALLERY (PURE WHITE CANVAS, BORDERLESS PHOTOGRAPHY)
@@ -1270,11 +1290,12 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/motion.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/main.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/join-pass.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/member.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/pwa.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/telemetry.js?v=f9d68e2500" defer></script>
+  <script src="/assets/js/motion.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/main.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/join-pass.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/member.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/pwa.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/story-card.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/telemetry.js?v=0723c2d79f" defer></script>
 </body>
 </html>

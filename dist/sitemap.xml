@@ -180,4 +180,22 @@
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
+  <url>
+    <loc>https://holarise.org/bio/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://holarise.org/bio/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://holarise.org/en/bio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://holarise.org/bio/"/>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://holarise.org/en/bio/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://holarise.org/bio/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://holarise.org/en/bio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://holarise.org/bio/"/>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
 </urlset>

@@ -1,3 +1,4 @@
+import { ALL_VALID_ROLES, logAudit } from "../../_lib/rbac.js";
 import {
   errorResponse,
   hashPassword,
@@ -8,7 +9,7 @@ import {
 } from "../../_lib/security.js";
 
 export async function onRequestPost(context) {
-  const auth = await requireAdmin(context, { allowedRoles: ["super_admin", "editor", "media"] });
+  const auth = await requireAdmin(context, { allowedRoles: [...ALL_VALID_ROLES] });
   if (!auth.ok) return auth.response;
 
   const parsed = await readJsonBody(context.request, 16 * 1024);
@@ -47,6 +48,13 @@ export async function onRequestPost(context) {
       auth.user.session_id
     ),
   ]);
+
+  await logAudit(context.env.DB, auth.user, {
+    action: "auth.change_password",
+    targetType: "admin_user",
+    targetId: auth.user.id,
+    summary: `${auth.user.name} tự đổi mật khẩu đăng nhập`,
+  });
 
   return jsonResponse({ ok: true, message: "Đã đổi mật khẩu thành công." });
 }

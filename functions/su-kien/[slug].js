@@ -17,7 +17,13 @@ import {
   resolveEventSlug,
   serializeEventRow,
 } from "../_lib/render.js";
+import { generateQrSvg } from "../_lib/qr.js";
 import { ensureReflectionsSchema } from "../_lib/security.js";
+import {
+  extractYoutubeVideoId,
+  renderLiteYoutubeHtml,
+  renderVideoObjectScriptTag,
+} from "../_lib/youtube.js";
 
 const DEFAULT_ZALO_GROUP = "https://zalo.me/g/7fock88aizzrdkmr9ggf";
 
@@ -172,6 +178,43 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
       </div>`
     : renderMemoryGalleryHtml(approvedPhotos, matched, albumId);
 
+  const ytVideoId = extractYoutubeVideoId(matched.youtubeUrl || "");
+  const memoryVideoHtml = ytVideoId
+    ? `<section class="apple-video-section" aria-label="Thước phim tổng kết buổi gặp">
+    <div class="container apple-stage-container">
+      ${renderLiteYoutubeHtml({
+        videoId: ytVideoId,
+        title: `${cleanDisplayTitle} · HolaRise`,
+        isEn: false,
+        kicker: "Thước phim YouTube chính thức",
+      })}
+    </div>
+  </section>`
+    : "";
+  const extraJsonLd =
+    buildEventsJsonLd([matched]) +
+    (ytVideoId
+      ? renderVideoObjectScriptTag({
+          videoId: ytVideoId,
+          title: `${cleanDisplayTitle} · HolaRise`,
+          description: matched.summary || `Tư liệu hoạt động ${cleanDisplayTitle} tại Hòa Lạc.`,
+          uploadDate: matched.date || "",
+          pageUrl: canonicalUrl,
+        })
+      : "");
+  let storyQrSvg = "";
+  try {
+    storyQrSvg = generateQrSvg(canonicalUrl, {
+      quietZone: 2,
+      fg: "#12251C",
+      bg: "#FFFFFF",
+      sizePx: 220,
+      label: `Mã QR ${cleanDisplayTitle}`,
+    });
+  } catch {
+    storyQrSvg = "";
+  }
+
   const replacements = {
     __SSR_PAGE_TITLE__: escHtml(pageTitle),
     __SSR_PAGE_DESCRIPTION__: escHtml(
@@ -179,7 +222,7 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     ),
     __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
     __SSR_OG_IMAGE_URL__: escHtml(absUrl(ogImage)),
-    __SSR_EXTRA_JSON_LD__: buildEventsJsonLd([matched]),
+    __SSR_EXTRA_JSON_LD__: extraJsonLd,
     __SSR_EVENT_ID__: escHtml(matched.id),
     __SSR_EVENT_SLUG__: escHtml(slug),
     __SSR_EVENT_PILLAR__: escHtml(pillarMeta.key),
@@ -196,6 +239,8 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     __SSR_MEMORY_COVER_IMAGE__: escHtml(coverImage),
     __SSR_MEMORY_STATS_INLINE_HTML__: statsInlineHtml,
     __SSR_MEMORY_GALLERY_HTML__: galleryHtml,
+    __SSR_MEMORY_VIDEO_HTML__: memoryVideoHtml,
+    __SSR_MEMORY_STORY_QR_SVG__: storyQrSvg,
     __SSR_MEMORY_REEL_AUDIO_URL__: escHtml(matched.reelAudioUrl || ""),
     __SSR_MEMORY_REEL_AUDIO_TITLE__: escHtml(matched.reelAudioTitle || ""),
   };

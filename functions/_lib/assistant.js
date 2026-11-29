@@ -16,15 +16,17 @@
  * - Privacy by design: `store: false` (Decree 13/2023/ND-CP), zero member PII sent to LLM.
  */
 
-import { resolveFullAiRuntime } from "./ai-retouch.js";
+import { GEMINI_API_REVISION, resolveFullAiRuntime } from "./ai-retouch.js";
 import { safeJsonParse, serializeEventRow, splitEventsByDate } from "./render.js";
 import { cleanStr } from "./validation.js";
 
-export const GEMINI_CHAT_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1/interactions";
-export const GEMINI_CHAT_INTERACTIONS_BETA_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+export const GEMINI_CHAT_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+export const GEMINI_CHAT_INTERACTIONS_FALLBACK_URL = "https://generativelanguage.googleapis.com/v1/interactions";
+export const GEMINI_CHAT_INTERACTIONS_BETA_URL = GEMINI_CHAT_INTERACTIONS_URL;
 export const DEFAULT_GEMINI_CHAT_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_GEMINI_CHAT_FALLBACK_MODEL = "gemini-4-hydrogen";
-export const DEFAULT_GEMINI_CHAT_TERTIARY_MODEL = "gemini-3.1-flash-lite";
+export const DEFAULT_GEMINI_CHAT_TERTIARY_MODEL = "gemini-3.6-flash";
+export const DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL = "gemini-2.5-flash";
 
 const ZALO_COMMUNITY_GROUP_URL = "https://zalo.me/g/7fock88aizzrdkmr9ggf";
 const ZALO_HOTLINE_URL = "https://zalo.me/0777771948";
@@ -1004,8 +1006,8 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   const citations = pickSourceCitations(message, grounding, lang);
   const followUps = pickFollowUps(message, grounding, lang);
 
-  // Natural everyday small-talk & greetings (witty, uplifting, warmly steers toward HolaRise)
-  if (/an com|an gi|an sang|an trua|an toi|doi bung|uong nuoc|uong tra|cafe chua|ca phe chua|have you eaten|had lunch|had dinner|hungry/i.test(q)) {
+  // Natural everyday small-talk & greetings (strict word boundaries so "ban giup" never matches "an gi")
+  if (/\b(an com|an gi|an sang|an trua|an toi|doi bung|uong nuoc|uong tra|cafe chua|ca phe chua|have you eaten|had lunch|had dinner|hungry)\b/i.test(q)) {
     return {
       reply: isEn
         ? "Hola runs on electrons and good vibes, so my battery is full — thanks for checking in. Have you grabbed a proper meal yet, or are you looking for a fresh excuse to get out and meet great people around Hoa Lac this week?"
@@ -1018,7 +1020,23 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
     };
   }
 
-  if (/ban la ai|ten gi|ten la gi|may tuoi|bao nhieu tuoi|gioi tinh|nam hay nu|who are you|your name|how old/i.test(q)) {
+  if (/\b(giup gi|giup duoc gi|lam duoc gi|ho tro gi|co the giup|what can you do|how can you help|help me)\b/i.test(q)) {
+    return {
+      reply: isEn
+        ? "Hola can help you with everything around HolaRise in seconds:\n• Live upcoming schedules & real open seat counts\n• First-time solo tips, fees, Member Pass, and bus/carpool routes to Hoa Lac\n• Stories, real participant reflections, and our 3 pillars (HolaHeart, HolaGreen, HolaConnect)\n• Volunteering and club/university collaboration"
+        : "Hola đồng hành cùng bạn mọi chuyện quanh nhà HolaRise:\n• Xem lịch gặp sắp tới và kiểm tra số chỗ trống thực tế\n• Gỡ rối cho người đi một mình lần đầu, chi phí, Thẻ Thành Viên và đường xe buýt/ghép xe lên Hòa Lạc\n• Chia sẻ câu chuyện Hành trình, cảm nhận thật và 3 trụ cột (HolaHeart, HolaGreen, HolaConnect)\n• Kết nối đăng ký CTV hoặc đồng tổ chức cùng CLB/nhà trường",
+      mode: "grounded_fallback",
+      handoffSuggested: false,
+      suggestedLinks: [
+        { label: isEn ? "Full Schedule" : "Xem Lịch hoạt động", href: isEn ? "/en/schedule/" : "/lich-hoat-dong/" },
+        { label: isEn ? "About HolaRise" : "Về HolaRise", href: isEn ? "/en/about/" : "/gioi-thieu/" },
+      ],
+      citations: [],
+      followUps,
+    };
+  }
+
+  if (/\b(ban la ai|ten gi|ten la gi|may tuoi|bao nhieu tuoi|gioi tinh|nam hay nu|who are you|your name|how old)\b/i.test(q)) {
     return {
       reply: isEn
         ? "I'm Hola — HolaRise's AI companion in Hoa Lac, powered by live schedules, open seat counts, and way too much enthusiasm for getting people off their screens. No age to count, always ready to help you find a gathering."
@@ -1031,7 +1049,7 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
     };
   }
 
-  if (/^(xin\s+)?(chao|hi|hello|hey|alo|yo)\b|khoe khong|khoe chu|the nao roi|hom nay sao|how are you|good morning|good afternoon|good evening/i.test(q)) {
+  if (/^(xin\s+)?(chao|hi|hello|hey|alo|yo)\b|\b(khoe khong|khoe chu|the nao roi|hom nay sao|how are you|good morning|good afternoon|good evening)\b/i.test(q)) {
     return {
       reply: isEn
         ? "Hey there, Hola is tuned in and fully charged. How is your day treating you? Need this week's schedule, transit tips to Hoa Lac, or a spark of energy for your weekend?"
@@ -1285,7 +1303,7 @@ export function resolveModelsToTry(env, message = "", history = []) {
 
   if (explicitPrimary) {
     return Array.from(
-      new Set([explicitPrimary, fallbackModel, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL].filter(Boolean))
+      new Set([explicitPrimary, fallbackModel, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL, DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL].filter(Boolean))
     );
   }
 
@@ -1299,13 +1317,30 @@ export function resolveModelsToTry(env, message = "", history = []) {
 
   if (isComplexAdvisory) {
     return Array.from(
-      new Set([fallbackModel, DEFAULT_GEMINI_CHAT_MODEL, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL].filter(Boolean))
+      new Set([fallbackModel, DEFAULT_GEMINI_CHAT_MODEL, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL, DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL].filter(Boolean))
     );
   }
 
   return Array.from(
-    new Set([DEFAULT_GEMINI_CHAT_MODEL, fallbackModel, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL].filter(Boolean))
+    new Set([DEFAULT_GEMINI_CHAT_MODEL, fallbackModel, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL, DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL].filter(Boolean))
   );
+}
+
+/**
+ * Builds valid Interactions REST generation_config without starving thinking tokens.
+ * Note: Per Gemini Interactions API docs, `max_output_tokens` includes thought tokens;
+ * setting a tiny cap (e.g. 480) causes thinking models to return empty output!
+ */
+function buildInteractionGenerationConfig(model) {
+  const cfg = {
+    temperature: 0.55,
+    max_output_tokens: 2048,
+  };
+  const m = String(model || "").toLowerCase();
+  if (m.includes("gemini-3") || m.includes("gemini-4")) {
+    cfg.thinking_level = "low";
+  }
+  return cfg;
 }
 
 export async function runGeminiAssistant({
@@ -1339,33 +1374,40 @@ export async function runGeminiAssistant({
   const systemInstruction = buildSystemInstruction(grounding, normLang, pageUrl, memberName);
   const inputPayload = buildInputPayload(history, message);
   const modelsToTry = resolveModelsToTry(env, message, history);
-  const endpoints = [GEMINI_CHAT_INTERACTIONS_URL, GEMINI_CHAT_INTERACTIONS_BETA_URL];
+  const endpoints = [GEMINI_CHAT_INTERACTIONS_URL, GEMINI_CHAT_INTERACTIONS_FALLBACK_URL];
 
   for (const model of modelsToTry) {
     for (const slot of keyPool) {
       for (const endpoint of endpoints) {
         try {
-          const res = await fetchImpl(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": slot.key,
-            },
-            signal: AbortSignal.timeout(14000),
-            body: JSON.stringify({
-              model,
-              system_instruction: systemInstruction,
-              input: inputPayload,
-              store: false,
-              generation_config: {
-                temperature: 0.55,
-                max_output_tokens: 480,
+          const makeReq = (genConfig) =>
+            fetchImpl(endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": slot.key,
+                "Api-Revision": GEMINI_API_REVISION,
               },
-            }),
-          });
+              signal: AbortSignal.timeout(14000),
+              body: JSON.stringify({
+                model,
+                system_instruction: systemInstruction,
+                input: inputPayload,
+                store: false,
+                generation_config: genConfig,
+              }),
+            });
+
+          const baseCfg = buildInteractionGenerationConfig(model);
+          let res = await makeReq(baseCfg);
+          // Retry once without thinking_level if a specific model rejects that field (HTTP 400)
+          if (!res.ok && res.status === 400 && baseCfg.thinking_level) {
+            const { thinking_level: _omit, ...plainCfg } = baseCfg;
+            res = await makeReq(plainCfg);
+          }
 
           if (!res.ok) {
-            if (res.status === 404 && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
+            if ((res.status === 404 || res.status === 400) && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
             if (isRetryableStatus(res.status)) break;
             break;
           }
@@ -1474,35 +1516,41 @@ export function createAssistantSseStream({
         const systemInstruction = buildSystemInstruction(grounding, normLang, pageUrl, memberName);
         const inputPayload = buildInputPayload(history, message);
         const modelsToTry = resolveModelsToTry(env, message, history);
-        const endpoints = [GEMINI_CHAT_INTERACTIONS_URL, GEMINI_CHAT_INTERACTIONS_BETA_URL];
+        const endpoints = [GEMINI_CHAT_INTERACTIONS_URL, GEMINI_CHAT_INTERACTIONS_FALLBACK_URL];
 
         for (const model of modelsToTry) {
           for (const slot of keyPool) {
             for (const endpoint of endpoints) {
               try {
-                const res = await fetchImpl(endpoint, {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    "Accept": "text/event-stream",
-                    "x-goog-api-key": slot.key,
-                  },
-                  signal: AbortSignal.timeout(22000),
-                  body: JSON.stringify({
-                    model,
-                    system_instruction: systemInstruction,
-                    input: inputPayload,
-                    store: false,
-                    stream: true,
-                    generation_config: {
-                      temperature: 0.35,
-                      max_output_tokens: 480,
+                const makeStreamReq = (genConfig) =>
+                  fetchImpl(endpoint, {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      "Accept": "text/event-stream",
+                      "x-goog-api-key": slot.key,
+                      "Api-Revision": GEMINI_API_REVISION,
                     },
-                  }),
-                });
+                    signal: AbortSignal.timeout(22000),
+                    body: JSON.stringify({
+                      model,
+                      system_instruction: systemInstruction,
+                      input: inputPayload,
+                      store: false,
+                      stream: true,
+                      generation_config: genConfig,
+                    }),
+                  });
+
+                const baseCfg = buildInteractionGenerationConfig(model);
+                let res = await makeStreamReq(baseCfg);
+                if (!res.ok && res.status === 400 && baseCfg.thinking_level) {
+                  const { thinking_level: _omit, ...plainCfg } = baseCfg;
+                  res = await makeStreamReq(plainCfg);
+                }
 
                 if (!res.ok) {
-                  if (res.status === 404 && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
+                  if ((res.status === 404 || res.status === 400) && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
                   if (isRetryableStatus(res.status)) break;
                   break;
                 }

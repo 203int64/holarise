@@ -3,6 +3,7 @@ import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
 import { resolveEventHref, resolveEventHrefEn, safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { validateEventInput } from "../../../_lib/validation.js";
+import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { permission: "events.read" });
@@ -75,6 +76,10 @@ export async function onRequestPut(context) {
       parsed.data.reelAudioTitle !== undefined || parsed.data.reel_audio_title !== undefined
         ? (parsed.data.reelAudioTitle ?? parsed.data.reel_audio_title)
         : (existing.reel_audio_title || ""),
+    youtubeUrl:
+      parsed.data.youtubeUrl !== undefined || parsed.data.youtube_url !== undefined
+        ? (parsed.data.youtubeUrl ?? parsed.data.youtube_url)
+        : (existing.youtube_url || ""),
   };
 
   const validated = validateEventInput(mergedBody);
@@ -249,6 +254,15 @@ export async function onRequestPut(context) {
       "UPDATE events SET reel_audio_url = ?, reel_audio_title = ?, updated_at = ? WHERE id = ?"
     )
       .bind(v.reel_audio_url, v.reel_audio_title, now, id)
+      .run()
+      .catch(() => {});
+  }
+
+  // Persist optional YouTube recap link safely (self-heals schema if migration 0030 not yet applied)
+  if (parsed.data.youtubeUrl !== undefined || parsed.data.youtube_url !== undefined) {
+    await ensureYoutubeColumns(context.env.DB);
+    await context.env.DB.prepare("UPDATE events SET youtube_url = ?, updated_at = ? WHERE id = ?")
+      .bind(v.youtube_url, now, id)
       .run()
       .catch(() => {});
   }

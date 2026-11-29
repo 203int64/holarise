@@ -7,6 +7,11 @@ import {
   renderSafeArticleBody,
   serializePostRow,
 } from "../../_lib/render.js";
+import {
+  extractYoutubeVideoId,
+  renderLiteYoutubeHtml,
+  renderVideoObjectScriptTag,
+} from "../../_lib/youtube.js";
 
 function renderNotFoundEn() {
   return new Response(
@@ -60,12 +65,33 @@ export async function onRequestGet({ request, env, params }) {
   const ogImageUrl = absUrl(article.image);
   const pageTitle = `${article.title} | HolaRise`;
 
+  const ytVideoId = extractYoutubeVideoId(article.youtubeUrl || "");
+  const articleVideoHtml = ytVideoId
+    ? `<div class="article-video-wrap">${renderLiteYoutubeHtml({
+        videoId: ytVideoId,
+        title: article.title,
+        isEn: true,
+        kicker: "YouTube Recap Video",
+      })}</div>`
+    : "";
+  const extraJsonLd =
+    buildArticleSchemas(article, "en") +
+    (ytVideoId
+      ? renderVideoObjectScriptTag({
+          videoId: ytVideoId,
+          title: article.title,
+          description: article.excerpt,
+          uploadDate: article.date,
+          pageUrl: canonicalUrl,
+        })
+      : "");
+
   const replacements = {
     __SSR_PAGE_TITLE__: escHtml(pageTitle),
     __SSR_PAGE_DESCRIPTION__: escHtml(article.excerpt),
     __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
     __SSR_OG_IMAGE_URL__: escHtml(ogImageUrl),
-    __SSR_EXTRA_JSON_LD__: buildArticleSchemas(article, "en"),
+    __SSR_EXTRA_JSON_LD__: extraJsonLd,
     __SSR_ARTICLE_SLUG__: escHtml(article.slug),
     __SSR_ARTICLE_CATEGORY__: escHtml(article.category),
     __SSR_ARTICLE_TITLE__: escHtml(article.title),
@@ -77,6 +103,7 @@ export async function onRequestGet({ request, env, params }) {
       article.image, "(min-width: 1280px) 1240px, calc(100vw - 40px)"
     ),
     __SSR_ARTICLE_IMAGE_ALT__: escHtml(article.imageAlt || article.title),
+    __SSR_ARTICLE_VIDEO_HTML__: articleVideoHtml,
     __SSR_ARTICLE_BODY__: renderSafeArticleBody(article.content),
     __SSR_RELATED_NEWS__: renderNewsCardsHtml(related, false, "en"),
   };

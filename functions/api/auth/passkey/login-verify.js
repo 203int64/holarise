@@ -1,5 +1,14 @@
 import { ensureAdminPasskeySchema, getAdminUserProfile } from "../../../_lib/admin-passkey-schema.js";
 import {
+  canAccessManagerShell,
+  canAccessMediaPortalRole,
+  getDefaultDepartmentForRole,
+  getRoleMeta,
+  getRolePermissions,
+  logAudit,
+  normalizeRole,
+} from "../../../_lib/rbac.js";
+import {
   buildSessionCookie,
   checkRateLimit,
   createSession,
@@ -71,8 +80,11 @@ export async function onRequestPost({ request, env }) {
     .bind(credentialId)
     .first();
 
-  if (!cred || !cred.is_active) {
-    return errorResponse(401, "PASSKEY_NOT_FOUND", "Không tìm thấy khóa sinh trắc học hợp lệ.");
+  if (!cred) {
+    return errorResponse(404, "PASSKEY_NOT_FOUND", "Không tìm thấy khóa sinh trắc học trên thiết bị này. Hãy đăng nhập bằng Email và Mật khẩu.");
+  }
+  if (!cred.is_active) {
+    return errorResponse(403, "ACCOUNT_DISABLED", "Tài khoản này hiện đang bị tạm khóa.");
   }
 
   try {
@@ -113,13 +125,41 @@ export async function onRequestPost({ request, env }) {
     createSession(env.DB, cred.user_id),
     getAdminUserProfile(env.DB, cred.user_id),
     env.DB.prepare("UPDATE admin_users SET last_login_at = ? WHERE id = ?").bind(nowIso, cred.user_id).run(),
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(nowIso).run(),
   ]);
+
+  const isSole = isSoleAdminAccount(profile, env);
+  const canonicalRole = normalizeRole(profile?.role) || profile?.role || "";
+  const roleMeta = getRoleMeta(canonicalRole);
+  const permissions = getRolePermissions(canonicalRole, isSole);
+  const canAccessManager = canAccessManagerShell(canonicalRole, isSole);
+  const canAccessMedia = canAccessMediaPortalRole(canonicalRole, isSole);
+  const enrichedUser = {
+    ...profile,
+    canonicalRole,
+    roleLabel: roleMeta.label,
+    roleShortLabel: roleMeta.shortLabel,
+    department: profile?.department || getDefaultDepartmentForRole(canonicalRole),
+    permissions,
+    canAccessManager,
+    canAccessMedia,
+  };
+
+  await logAudit(env.DB, enrichedUser, {
+    action: "auth.passkey_login",
+    targetType: "admin_user",
+    targetId: enrichedUser.id,
+    summary: `${enrichedUser.name} (${roleMeta.shortLabel}) đăng nhập bằng Passkey`,
+  });
 
   return jsonResponse(
     {
       ok: true,
-      isSoleAdmin: isSoleAdminAccount(profile, env),
-      user: profile,
+      isSoleAdmin: isSole,
+      canAccessManager,
+      canAccessMedia,
+      permissions,
+      user: enrichedUser,
     },
     200,
     { "Set-Cookie": buildSessionCookie(rawToken, request, false) }

@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=f9d68e2500">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0723c2d79f">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -204,6 +204,8 @@
     <figure class="article-cover">
       <img __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__" width="1200" height="675" fetchpriority="high" decoding="async">
     </figure>
+
+    __SSR_ARTICLE_VIDEO_HTML__
 
     <article class="article-body">
       __SSR_ARTICLE_BODY__
@@ -1057,13 +1059,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=f9d68e2500" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/motion.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/main.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/join-pass.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/member.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/pwa.js?v=f9d68e2500" defer></script>
-  <script src="/assets/js/telemetry.js?v=f9d68e2500" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=0723c2d79f" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/motion.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/main.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/join-pass.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/member.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/pwa.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/story-card.js?v=0723c2d79f" defer></script>
+  <script src="/assets/js/telemetry.js?v=0723c2d79f" defer></script>
 </body>
 </html>

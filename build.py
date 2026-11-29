@@ -209,6 +209,7 @@ def resolve_lang_pair(url_path: str) -> tuple[str | None, str | None]:
         ("/lich-hoat-dong/", "/en/schedule/"),
         ("/hanh-trinh/", "/en/journey/"),
         ("/tham-gia/", "/en/join/"),
+        ("/bio/", "/en/bio/"),
         ("/chinh-sach/", "/en/privacy/"),
     )
     for vi_p, en_p in static_pairs:
@@ -2855,6 +2856,8 @@ def build_site() -> list:
             "MEMORY_COVER_IMAGE": "__SSR_MEMORY_COVER_IMAGE__",
             "MEMORY_STATS_INLINE_HTML": "__SSR_MEMORY_STATS_INLINE_HTML__",
             "MEMORY_GALLERY_HTML": "__SSR_MEMORY_GALLERY_HTML__",
+            "MEMORY_VIDEO_HTML": "__SSR_MEMORY_VIDEO_HTML__",
+            "MEMORY_STORY_QR_SVG": "__SSR_MEMORY_STORY_QR_SVG__",
             "MEMORY_REEL_AUDIO_URL": "__SSR_MEMORY_REEL_AUDIO_URL__",
             "MEMORY_REEL_AUDIO_TITLE": "__SSR_MEMORY_REEL_AUDIO_TITLE__",
         },
@@ -2944,6 +2947,7 @@ def build_site() -> list:
                     article["image"], "(min-width: 1280px) 1240px, calc(100vw - 40px)"
                 ),
                 "ARTICLE_IMAGE_ALT": esc(article["imageAlt"]),
+                "ARTICLE_VIDEO_HTML": "",
                 "ARTICLE_PARAGRAPHS": paragraphs,
                 "RELATED_NEWS_HTML": render_news_cards(related, filterable=False),
             },
@@ -3007,6 +3011,7 @@ def build_site() -> list:
             "ARTICLE_AUTHOR": "__SSR_ARTICLE_AUTHOR__",
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
             "ARTICLE_IMAGE_ALT": "__SSR_ARTICLE_IMAGE_ALT__",
+            "ARTICLE_VIDEO_HTML": "__SSR_ARTICLE_VIDEO_HTML__",
             "ARTICLE_PARAGRAPHS": "__SSR_ARTICLE_BODY__",
             "RELATED_NEWS_HTML": "__SSR_RELATED_NEWS__",
         },
@@ -3368,6 +3373,8 @@ def build_site() -> list:
             "MEMORY_COVER_IMAGE": "__SSR_MEMORY_COVER_IMAGE__",
             "MEMORY_STATS_INLINE_HTML": "__SSR_MEMORY_STATS_INLINE_HTML__",
             "MEMORY_GALLERY_HTML": "__SSR_MEMORY_GALLERY_HTML__",
+            "MEMORY_VIDEO_HTML": "__SSR_MEMORY_VIDEO_HTML__",
+            "MEMORY_STORY_QR_SVG": "__SSR_MEMORY_STORY_QR_SVG__",
             "MEMORY_REEL_AUDIO_URL": "__SSR_MEMORY_REEL_AUDIO_URL__",
             "MEMORY_REEL_AUDIO_TITLE": "__SSR_MEMORY_REEL_AUDIO_TITLE__",
         },
@@ -3463,6 +3470,7 @@ def build_site() -> list:
                     article["image"], "(min-width: 1280px) 1240px, calc(100vw - 40px)"
                 ),
                 "ARTICLE_IMAGE_ALT": esc(article.get("imageAltEn") or article["imageAlt"]),
+                "ARTICLE_VIDEO_HTML": "",
                 "ARTICLE_PARAGRAPHS": en_paragraphs,
                 "RELATED_NEWS_HTML": render_news_cards(related, filterable=False, lang="en"),
             },
@@ -3524,6 +3532,7 @@ def build_site() -> list:
             "ARTICLE_AUTHOR": "__SSR_ARTICLE_AUTHOR__",
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
             "ARTICLE_IMAGE_ALT": "__SSR_ARTICLE_IMAGE_ALT__",
+            "ARTICLE_VIDEO_HTML": "__SSR_ARTICLE_VIDEO_HTML__",
             "ARTICLE_PARAGRAPHS": "__SSR_ARTICLE_BODY__",
             "RELATED_NEWS_HTML": "__SSR_RELATED_NEWS__",
         },
@@ -3637,6 +3646,104 @@ def build_site() -> list:
         ],
     )
     sitemap_urls.append(("/chinh-sach/", "0.5", "yearly"))
+
+    # 7a-3. Editorial Bio Hub (/bio/ and /en/bio/) for Instagram & YouTube link-in-bio
+    bio_next_vi = (
+        '<article class="bio-card bio-card--featured bio-card--quiet">'
+        '<span class="bio-card-kicker">Lịch gặp định kỳ</span>'
+        '<h2 class="bio-card-title"><a class="card-link" href="/lich-hoat-dong/">Xem Lịch hoạt động &amp; Kỷ niệm đã qua</a></h2>'
+        '<p class="bio-card-desc">Lịch buổi gặp mới được mở hằng tuần tại Hòa Lạc. Xem lịch hoặc vào Nhóm Zalo để nhận thông báo sớm.</p>'
+        '<span class="bio-card-arrow" aria-hidden="true">Xem lịch hoạt động →</span>'
+        "</article>"
+    )
+    bio_next_en = (
+        '<article class="bio-card bio-card--featured bio-card--quiet">'
+        '<span class="bio-card-kicker">Weekly Gatherings</span>'
+        '<h2 class="bio-card-title"><a class="card-link" href="/en/schedule/">See Upcoming Schedule &amp; Past Memories</a></h2>'
+        '<p class="bio-card-desc">New sessions open each week in Hoa Lac. Check the schedule or join our Zalo group for instant updates.</p>'
+        '<span class="bio-card-arrow" aria-hidden="true">Browse schedule →</span>'
+        "</article>"
+    )
+    latest_news_item = news[0] if news else None
+    bio_story_vi = ""
+    bio_story_en = ""
+    if latest_news_item:
+        bio_story_vi = (
+            '<article class="bio-card bio-card--story">'
+            f'<img {image_attrs(latest_news_item["image"], "(max-width: 720px) 92vw, 240px")} alt="{esc(latest_news_item["imageAlt"])}" width="480" height="320" loading="lazy" decoding="async" class="bio-story-img">'
+            '<div class="bio-story-body">'
+            f'<span class="bio-card-kicker">Hành trình mới ghi lại · {esc(latest_news_item["dateDisplay"])}</span>'
+            f'<h2 class="bio-card-title"><a class="card-link" href="/hanh-trinh/{esc(latest_news_item["slug"])}/">{esc(latest_news_item["title"])}</a></h2>'
+            f'<p class="bio-card-desc">{esc(latest_news_item["excerpt"])}</p>'
+            "</div></article>"
+        )
+        en_story_title = latest_news_item.get("titleEn") or latest_news_item["title"]
+        en_story_excerpt = latest_news_item.get("excerptEn") or latest_news_item["excerpt"]
+        en_story_alt = latest_news_item.get("imageAltEn") or latest_news_item["imageAlt"]
+        en_story_date = latest_news_item.get("dateDisplayEn") or latest_news_item["dateDisplay"]
+        bio_story_en = (
+            '<article class="bio-card bio-card--story">'
+            f'<img {image_attrs(latest_news_item["image"], "(max-width: 720px) 92vw, 240px")} alt="{esc(en_story_alt)}" width="480" height="320" loading="lazy" decoding="async" class="bio-story-img">'
+            '<div class="bio-story-body">'
+            f'<span class="bio-card-kicker">Latest Field Story · {esc(en_story_date)}</span>'
+            f'<h2 class="bio-card-title"><a class="card-link" href="/en/journey/{esc(latest_news_item["slug"])}/">{esc(en_story_title)}</a></h2>'
+            f'<p class="bio-card-desc">{esc(en_story_excerpt)}</p>'
+            "</div></article>"
+        )
+
+    bio_main_vi = render_template(
+        load_template("bio.html"),
+        {
+            "CONTACT_ZALO_GROUP": esc(c["zaloGroup"]),
+            "CONTACT_YOUTUBE": esc(c["youtube"]),
+            "CONTACT_INSTAGRAM": esc(c["instagram"]),
+            "BIO_NEXT_EVENT_HTML": bio_next_vi,
+            "BIO_YOUTUBE_HTML": "",
+            "BIO_LATEST_STORY_HTML": bio_story_vi,
+        },
+    )
+    write_page(
+        base_tpl,
+        site,
+        "bio/index.html",
+        "/bio/",
+        f"Kết nối nhanh | {b['brandName']} (@holarise_org)",
+        "Cổng kết nối nhanh chính thức của HolaRise tại Hòa Lạc: lịch gặp sắp tới, giữ chỗ miễn phí, Nhóm Zalo, YouTube và Instagram @holarise_org.",
+        bio_main_vi,
+        [
+            org_ld,
+            breadcrumb_schema(b["siteUrl"], [("Trang chủ", "/"), ("Kết nối nhanh", "/bio/")]),
+        ],
+        body_class="is-bio-hub",
+    )
+    sitemap_urls.append(("/bio/", "0.7", "weekly"))
+
+    bio_main_en = render_template(
+        load_template("en_bio.html"),
+        {
+            "CONTACT_ZALO_GROUP": esc(c["zaloGroup"]),
+            "CONTACT_YOUTUBE": esc(c["youtube"]),
+            "CONTACT_INSTAGRAM": esc(c["instagram"]),
+            "BIO_NEXT_EVENT_HTML": bio_next_en,
+            "BIO_YOUTUBE_HTML": "",
+            "BIO_LATEST_STORY_HTML": bio_story_en,
+        },
+    )
+    write_page(
+        base_en_tpl,
+        site,
+        "en/bio/index.html",
+        "/en/bio/",
+        f"Quick Hub | {b['brandName']} (@holarise_org)",
+        "Official quick hub for HolaRise in Hoa Lac, Hanoi: upcoming gatherings, free RSVP, Zalo group, YouTube and Instagram @holarise_org.",
+        bio_main_en,
+        [
+            org_ld_en,
+            breadcrumb_schema(b["siteUrl"], [("Home", "/en/"), ("Quick Hub", "/en/bio/")]),
+        ],
+        body_class="is-bio-hub",
+    )
+    sitemap_urls.append(("/en/bio/", "0.6", "weekly"))
 
     # 7b. Offline PWA fallback page (not indexed, not in sitemap.xml)
     offline_phone_raw = re.sub(r"[^0-9+]", "", c["phoneDisplay"])

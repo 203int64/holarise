@@ -1,4 +1,5 @@
 import { ensureAdminPasskeySchema } from "../../../_lib/admin-passkey-schema.js";
+import { ALL_VALID_ROLES, logAudit } from "../../../_lib/rbac.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { cleanStr } from "../../../_lib/validation.js";
 import {
@@ -9,7 +10,7 @@ import {
 } from "../../../_lib/webauthn.js";
 
 export async function onRequestPost(context) {
-  const auth = await requireAdmin(context, { allowedRoles: ["super_admin", "editor", "media"] });
+  const auth = await requireAdmin(context, { allowedRoles: [...ALL_VALID_ROLES] });
   if (!auth.ok) return auth.response;
 
   const { request, env } = context;
@@ -81,6 +82,13 @@ export async function onRequestPost(context) {
   } catch (err) {
     return errorResponse(400, "PASSKEY_VERIFY_FAILED", err?.message || "Không thể xác thực khóa sinh trắc học.");
   }
+
+  await logAudit(env.DB, auth.user, {
+    action: "auth.passkey_register",
+    targetType: "admin_user",
+    targetId: auth.user.id,
+    summary: `${auth.user.name} kích hoạt Passkey (${deviceLabel})`,
+  });
 
   return jsonResponse({ ok: true, credentialId, deviceLabel }, 201);
 }

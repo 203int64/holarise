@@ -47,7 +47,7 @@
   <div class="visually-hidden" id="aria-announcer" aria-live="polite"></div>
   <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 
-  <!-- AUTH SCREEN (SOLE ADMIN 203int64: PASSKEY OR EMAIL+PASSWORD) -->
+  <!-- AUTH SCREEN (UNIFIED MULTI-ROLE ENTRY FOR HOLARISE MANAGER) -->
   <section class="vault-screen" id="auth-screen" hidden>
     <div class="vault-shell">
       <aside class="vault-aside" aria-hidden="true">
@@ -55,17 +55,30 @@
         <div class="vault-aside-content">
           <div class="vault-aside-brand">
             <img src="/assets/images/logo-mark.png" alt="Logo HolaRise" width="40" height="40">
-            <span>HolaRise · Hòa Lạc</span>
+            <span>HolaRise · Điều Phối Nội Bộ</span>
           </div>
           <div class="vault-aside-copy">
             <p class="vault-kicker">HolaRise Manager</p>
-            <h2>Điều phối gọn gàng, minh bạch từng buổi gặp.</h2>
-            <p class="vault-quote">Một không gian thống nhất cho Timeline, Nhiệm vụ theo Ban, Phân quyền nội bộ, Thư mời sự kiện và Lưu bút thành viên.</p>
+            <h2>Một cửa làm việc cho mọi Ban.</h2>
+            <p class="vault-quote">Đăng nhập bằng tài khoản được phân công — không gian tự hiển thị đúng danh mục, lịch sự kiện và quyền thao tác của Ban bạn.</p>
           </div>
-          <ul class="vault-pillars">
-            <li>Phân quyền rõ ràng theo 4 Ban &amp; quy trình duyệt hai lớp</li>
-            <li>Timeline hợp nhất và bộ nhiệm vụ mẫu cho từng sự kiện</li>
-            <li>Liên thông trực tiếp với Cổng Ban Hình Ảnh (/media/) và CTV (/tham-gia/)</li>
+          <ul class="vault-role-list">
+            <li>
+              <strong>Ban Điều Hành</strong>
+              <span>Phân quyền nhân sự, cài đặt hệ thống, xuất danh sách gốc và Nhật ký thao tác</span>
+            </li>
+            <li>
+              <strong>Ban Sự Kiện</strong>
+              <span>Lịch sự kiện, đơn đăng ký, hộp thoại đón khách và nhiệm vụ hiện trường</span>
+            </li>
+            <li>
+              <strong>Ban Nội Dung</strong>
+              <span>Soạn thảo, gửi duyệt hai lớp bài Hành trình và kiểm duyệt lưu bút</span>
+            </li>
+            <li>
+              <strong>Ban Hình Ảnh</strong>
+              <span>Duyệt ảnh Safeguarding, quản lý album và liên thông Cổng Media (/media/)</span>
+            </li>
           </ul>
         </div>
       </aside>
@@ -75,30 +88,21 @@
           <div class="vault-mobile-brand">
             <img src="/assets/images/logo-mark.png" alt="Logo HR HolaRise" width="36" height="36">
             <div>
-              <strong>HolaRise CMS</strong>
-              <span>Cổng Quản trị chính</span>
+              <strong>HolaRise Manager</strong>
+              <span>Cổng điều phối 4 Ban</span>
             </div>
           </div>
 
-          <!-- SIGN-IN VIEW (INITIALIZED DB) -->
-          <div id="auth-signin-box">
-            <span class="vault-step-badge vault-step-badge--ok">HolaRise Manager</span>
+          <!-- SIGN-IN VIEW (UNIFIED EMAIL+PASSWORD FIRST, PASSKEY FAST-PATH BELOW) -->
+          <div id="auth-signin-box" class="vault-view">
+            <span class="vault-step-badge vault-step-badge--ok">Cổng Nội Bộ · 4 Ban</span>
             <h1 class="vault-title" id="auth-heading">Đăng nhập HolaRise Manager</h1>
-            <p class="vault-subtitle">Dành cho Ban Điều Hành, Ban Sự Kiện, Ban Nội Dung và Ban Hình Ảnh — giao diện tự hiển thị đúng phạm vi công việc của bạn.</p>
-
-            <button class="btn btn--primary btn--full btn--lg" type="button" id="btn-passkey-login">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H5a2 2 0 0 0-2 2v2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M9 10v.01"/><path d="M15 10v.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
-              <span>Đăng nhập bằng Face ID / Passkey</span>
-            </button>
-
-            <div class="form-alert" id="passkey-alert" role="alert" hidden style="margin-top: 12px;"></div>
-
-            <div class="auth-divider"><span>hoặc dùng Email &amp; Mật khẩu</span></div>
+            <p class="vault-subtitle">Dùng email và mật khẩu Ban của bạn. Không gian làm việc sẽ tự mở đúng vai trò được phân quyền.</p>
 
             <form class="admin-form" id="login-form" aria-labelledby="auth-heading" novalidate>
               <div class="field">
-                <label for="login-email">Email quản trị <span aria-hidden="true">*</span></label>
-                <input id="login-email" name="email" type="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="203int64@..." required data-error="login-email-err" enterkeyhint="next">
+                <label for="login-email">Email tài khoản Ban <span aria-hidden="true">*</span></label>
+                <input id="login-email" name="email" type="email" autocomplete="username webauthn" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="tenban@holarise.org" aria-describedby="auth-heading" required data-error="login-email-err" enterkeyhint="next">
                 <div id="login-email-err" class="field-error">Vui lòng nhập địa chỉ email hợp lệ.</div>
               </div>
 
@@ -112,12 +116,30 @@
               </div>
 
               <div class="form-alert" id="login-alert" role="alert" hidden></div>
-              <button class="btn btn--outline btn--full btn--lg" type="submit">Đăng nhập bằng Email</button>
+              <button class="btn btn--primary btn--full btn--lg" type="submit">Đăng nhập</button>
             </form>
+
+            <div id="auth-passkey-wrap" class="vault-passkey-wrap">
+              <div class="auth-divider"><span>hoặc đăng nhập nhanh</span></div>
+              <button class="btn btn--outline btn--full btn--lg" type="button" id="btn-passkey-login">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H5a2 2 0 0 0-2 2v2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M9 10v.01"/><path d="M15 10v.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
+                <span>Dùng Face ID / Passkey trên thiết bị này</span>
+              </button>
+              <div class="form-alert" id="passkey-alert" role="alert" hidden style="margin-top: 10px;"></div>
+            </div>
+
+            <details class="vault-help">
+              <summary>Lần đầu vào Ban, quên mật khẩu hoặc vào nhầm cổng?</summary>
+              <ul class="vault-help-list">
+                <li><strong>Nhân sự Ban mới:</strong> Mở link kích hoạt 48 giờ do Chủ nhiệm gửi qua nhóm Zalo để tự đặt mật khẩu riêng.</li>
+                <li><strong>Quên mật khẩu:</strong> Nhắn Chủ nhiệm trong nhóm Ban để đặt lại mật khẩu và đổi lại ngay sau khi đăng nhập.</li>
+                <li><strong>CTV Hiện trường / Đón khách / NGV:</strong> Đăng nhập bằng tài khoản Thành viên tại <a href="/tham-gia/">Thẻ Thành Viên (/tham-gia/)</a> hoặc <a href="/media/">Cổng Media (/media/)</a>.</li>
+              </ul>
+            </details>
           </div>
 
           <!-- INVITE ACCEPTANCE VIEW (?invite=<token>) -->
-          <div id="auth-invite-box" hidden>
+          <div id="auth-invite-box" class="vault-view" hidden>
             <span class="vault-step-badge vault-step-badge--ok">Lời mời vào HolaRise Manager</span>
             <h1 class="vault-title" id="invite-accept-heading">Kích hoạt tài khoản Ban</h1>
             <p class="vault-subtitle" id="invite-accept-meta">Đang kiểm tra link mời...</p>
@@ -125,7 +147,7 @@
               <input type="hidden" id="inv-acc-token">
               <div class="field">
                 <label for="inv-acc-name">Họ và tên hiển thị</label>
-                <input id="inv-acc-name" name="name" type="text" required minlength="2">
+                <input id="inv-acc-name" name="name" type="text" autocomplete="name" required minlength="2">
               </div>
               <div class="field">
                 <label for="inv-acc-password">Tự đặt mật khẩu của bạn (tối thiểu 8 ký tự) <span aria-hidden="true">*</span></label>
@@ -134,24 +156,39 @@
                   <button type="button" class="pw-toggle" data-pw-toggle="inv-acc-password" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button>
                 </div>
               </div>
-              <label style="display:flex;gap:8px;align-items:flex-start;font-size:0.84rem;line-height:1.45;cursor:pointer;">
-                <input type="checkbox" id="inv-acc-consent" required style="margin-top:3px;">
+              <label class="vault-consent-check">
+                <input type="checkbox" id="inv-acc-consent" required>
                 <span>Tôi cam kết bảo mật dữ liệu cá nhân người tham dự theo <strong>Nghị định 13/2023/NĐ-CP</strong> và tuân thủ quy tắc an toàn cộng đồng (<strong>Safeguarding</strong>) của HolaRise.</span>
               </label>
               <div class="form-alert" id="inv-acc-alert" role="alert" hidden></div>
               <button class="btn btn--primary btn--full btn--lg" type="submit">Kích hoạt &amp; Vào làm việc →</button>
             </form>
             <div class="form-alert" id="inv-acc-error" role="alert" hidden></div>
+            <button class="vault-link-btn" type="button" id="btn-invite-back-login">← Quay lại màn đăng nhập</button>
           </div>
 
-          <!-- ACCESS DENIED VIEW (AUTHENTICATED AS NON-SOLE-ADMIN) -->
-          <div id="auth-forbidden-box" hidden>
-            <span class="vault-step-badge">Không đủ quyền truy cập</span>
-            <h1 class="vault-title">Khu vực dành riêng cho Quản trị chính</h1>
-            <p class="vault-subtitle" id="auth-forbidden-msg">Tài khoản hiện tại không có quyền mở cổng Quản trị CMS.</p>
-            <div class="btn-row">
-              <a class="btn btn--primary" href="/media/">Mở Cổng Ban Hình Ảnh</a>
-              <button class="btn btn--outline" type="button" id="btn-forbidden-logout">Đăng xuất</button>
+          <!-- SMART PORTAL HANDOFF VIEW (e.g. media_ctv -> /media/) -->
+          <div id="auth-handoff-box" class="vault-view" hidden>
+            <span class="vault-step-badge vault-step-badge--ok" id="auth-handoff-badge">Đã nhận diện vai trò</span>
+            <h1 class="vault-title" id="auth-handoff-title">Chuyển tới Cổng Ban Hình Ảnh</h1>
+            <p class="vault-subtitle" id="auth-handoff-msg">Đang chuẩn bị không gian làm việc phù hợp với vai trò của bạn...</p>
+            <div class="vault-handoff-actions">
+              <a class="btn btn--primary btn--full btn--lg" id="auth-handoff-link" href="/media/">Mở Cổng Ban Hình Ảnh ngay →</a>
+              <button class="btn btn--outline btn--full" type="button" id="btn-handoff-logout">Đăng nhập tài khoản khác</button>
+            </div>
+          </div>
+
+          <!-- ACCESS DENIED VIEW (AUTHENTICATED WITHOUT MANAGER ACCESS) -->
+          <div id="auth-forbidden-box" class="vault-view" hidden>
+            <span class="vault-step-badge">Chưa mở quyền truy cập</span>
+            <h1 class="vault-title">Tài khoản chưa vào được HolaRise Manager</h1>
+            <p class="vault-subtitle" id="auth-forbidden-msg">Tài khoản hiện tại chưa được phân vai trò trong HolaRise Manager.</p>
+            <div class="vault-handoff-actions">
+              <a class="btn btn--primary btn--full" href="/media/">Mở Cổng Ban Hình Ảnh</a>
+              <div class="btn-row">
+                <a class="btn btn--outline" style="flex:1;" href="/tham-gia/">Thẻ Thành Viên</a>
+                <button class="btn btn--outline" style="flex:1;" type="button" id="btn-forbidden-logout">Đăng xuất</button>
+              </div>
             </div>
           </div>
 
@@ -170,7 +207,7 @@
 
             <div class="field">
               <label for="boot-email">Email quản trị chính <span aria-hidden="true">*</span></label>
-              <input id="boot-email" name="email" type="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="203int64@holarise.org" required data-error="boot-email-err" enterkeyhint="next">
+              <input id="boot-email" name="email" type="email" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="admin@holarise.org" required data-error="boot-email-err" enterkeyhint="next">
               <div id="boot-email-err" class="field-error">Vui lòng nhập email hợp lệ.</div>
             </div>
 
@@ -189,9 +226,11 @@
           </form>
 
           <div class="vault-footer">
-            <a href="/">← Quay về trang chủ HolaRise</a>
+            <a href="/">← Trang chủ</a>
             <span aria-hidden="true"> · </span>
-            <a href="/media/">Cổng Ban Hình Ảnh ↗</a>
+            <a href="/tham-gia/">Thẻ Thành Viên</a>
+            <span aria-hidden="true"> · </span>
+            <a href="/media/">Cổng Media ↗</a>
           </div>
         </div>
       </div>
@@ -1436,6 +1475,12 @@
           <input id="ev-zalo-url" name="zaloGroupUrl" type="url" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://zalo.me/g/...">
         </div>
 
+        <div class="field">
+          <label for="ev-youtube-url">Video YouTube / Shorts tổng kết (tùy chọn)</label>
+          <span class="field-hint">Dán link YouTube bất kỳ (watch, shorts, youtu.be) để nhúng trình phát nhẹ kèm schema VideoObject trên Sân khấu Kỷ niệm.</span>
+          <input id="ev-youtube-url" name="youtubeUrl" type="url" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/...">
+        </div>
+
         <fieldset class="chip-fieldset">
           <legend>Nhạc nền Thước phim Kỷ niệm (sau sự kiện)</legend>
           <div class="form-row-2" style="margin-top: 8px;">
@@ -1646,6 +1691,12 @@
         <div class="field">
           <label for="post-excerpt">Mô tả tóm tắt (1–2 câu, hiện trên Zalo/Google) <span aria-hidden="true">*</span></label>
           <textarea id="post-excerpt" name="excerpt" rows="2" required minlength="10" placeholder="Tóm tắt kết quả nổi bật của buổi hoạt động trong 1–2 câu ngắn gọn..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="post-youtube-url">Video YouTube đính kèm bài viết (tùy chọn)</label>
+          <span class="field-hint">Hiển thị trình phát click-to-load siêu nhẹ kèm dữ liệu VideoObject cho Google Video Search.</span>
+          <input id="post-youtube-url" name="youtubeUrl" type="url" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://www.youtube.com/watch?v=... hoặc https://youtu.be/...">
         </div>
 
         <div class="field">

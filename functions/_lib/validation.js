@@ -2,6 +2,8 @@
  * Boundary validation, Vietnamese slugification, date formatting, and safe CSV export.
  */
 
+import { extractYoutubeVideoId, normalizeYoutubeUrl } from "./youtube.js";
+
 export const VALID_FILTERS = new Set([
   "holaheart",
   "holagreen",
@@ -209,6 +211,11 @@ export function validatePostInput(body) {
   if (content.length === 0) fields.content = "Nội dung bài viết không được để trống.";
 
   const readTime = cleanStr(body.readTime || body.read_time, 30) || estimateReadTime(content);
+  const rawYoutubeUrl = cleanStr(body.youtubeUrl ?? body.youtube_url, 500);
+  const youtubeUrl = rawYoutubeUrl ? normalizeYoutubeUrl(rawYoutubeUrl) : "";
+  if (rawYoutubeUrl && !extractYoutubeVideoId(rawYoutubeUrl)) {
+    fields.youtubeUrl = "Link YouTube chưa hợp lệ (hỗ trợ youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...).";
+  }
   const status = cleanStr(body.status, 24) || "published";
   if (!VALID_POST_STATUSES.has(status)) {
     fields.status = "Trạng thái bài viết chỉ nhận 'published', 'pending_review', 'changes_requested' hoặc 'draft'.";
@@ -234,6 +241,7 @@ export function validatePostInput(body) {
       image_alt: imageAlt,
       excerpt,
       content,
+      youtube_url: youtubeUrl,
       status,
     },
   };
@@ -296,6 +304,11 @@ export function validateEventInput(body) {
     ? rawReelAudioUrl.toLowerCase()
     : rawReelAudioUrl;
   const reelAudioTitle = cleanStr(body.reelAudioTitle ?? body.reel_audio_title, 120);
+  const rawYoutubeUrl = cleanStr(body.youtubeUrl ?? body.youtube_url, 500);
+  const youtubeUrl = rawYoutubeUrl ? normalizeYoutubeUrl(rawYoutubeUrl) : "";
+  if (rawYoutubeUrl && !extractYoutubeVideoId(rawYoutubeUrl)) {
+    fields.youtubeUrl = "Link YouTube chưa hợp lệ (hỗ trợ youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...).";
+  }
   const status = cleanStr(body.status, 20) || "published";
   if (!VALID_EVENT_STATUSES.has(status)) fields.status = "Trạng thái sự kiện chỉ nhận 'published' hoặc 'draft'.";
 
@@ -333,6 +346,7 @@ export function validateEventInput(body) {
       zalo_group_url: zaloGroupUrl,
       reel_audio_url: reelAudioUrl,
       reel_audio_title: reelAudioTitle,
+      youtube_url: youtubeUrl,
       status,
       sort_order: sortOrder,
     },

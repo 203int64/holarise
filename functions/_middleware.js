@@ -52,6 +52,9 @@ function buildLegacyRedirectPath(pathname, search) {
   if (cleanPath === "/manager") {
     return `/admin/${search}`;
   }
+  if (cleanPath === "/go") {
+    return `/bio/${search}`;
+  }
   if (cleanPath === "/tin-tuc") {
     return `/hanh-trinh/${search}`;
   }
