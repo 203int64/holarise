@@ -6848,3 +6848,87 @@ body[data-role-theme="media_manager"] { --role-accent: #0f766e; }
     justify-content: flex-end;
   }
 }
+
+
+/* NGV Multi-Tab Tasks-First Dashboard Grid */
+.ngv-sanctuary--compact {
+  padding: 22px 24px 18px;
+}
+
+.ngv-metric-tile--btn {
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ngv-metric-tile--btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(134, 197, 169, 0.35);
+}
+
+.ngv-dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ngv-dash-col {
+  display: grid;
+  gap: 16px;
+}
+
+.ngv-dash-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+}
+
+.ngv-dash-card--work {
+  border-top: 3px solid var(--accent);
+}
+
+.ngv-dash-card--ros {
+  background: #faf8f4;
+  border-color: #d9e5de;
+}
+
+.ngv-dash-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ngv-dash-card-head h2 {
+  margin: 0 0 2px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ngv-dash-card-head p {
+  margin: 0;
+}
+
+.ngv-dash-work-group {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.ngv-dash-work-group:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 960px) {
+  .ngv-dash-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -273,6 +273,18 @@
     // 1. Toggle NGV-specific sidebar links & Editorial media link before computing empty nav groups
     const editorialMediaLink = $('[data-nav-group="editorial"] a.nav-item[href="/media/"]');
     if (editorialMediaLink) editorialMediaLink.hidden = isNgvMode;
+    $$('[data-nav-group="ngv"] [data-ngv-nav]').forEach((btn) => {
+      const navKey = btn.getAttribute("data-ngv-nav");
+      if (navKey === "dashboard") return; // controlled by data-tab="ngv-home"
+      if (navKey === "checkin") {
+        btn.hidden = !(isNgvMode && Boolean(state.user?.canCheckin));
+      } else {
+        btn.hidden = !isNgvMode;
+      }
+    });
+    $$(".mobile-bottom-nav [data-ngv-nav]").forEach((btn) => {
+      btn.hidden = !isNgvMode;
+    });
     const ngvPassportLink = $("#ngv-nav-passport");
     if (ngvPassportLink) ngvPassportLink.hidden = !isNgvMode;
     const ngvMediaLink = $("#ngv-nav-media");
@@ -1221,7 +1233,7 @@
     $("#btn-mobile-more")?.addEventListener("click", () => openMobileDrawer());
     $("#sidebar-backdrop")?.addEventListener("click", () => closeMobileDrawer());
     $("#admin-sidebar")?.addEventListener("click", (e) => {
-      if (e.target.closest("[data-tab], a.nav-item")) closeMobileDrawer();
+      if (e.target.closest("[data-tab], [data-ngv-nav], a.nav-item")) closeMobileDrawer();
     });
 
     $("#task-filter-dept")?.addEventListener("change", (e) => {
