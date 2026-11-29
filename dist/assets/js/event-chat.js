@@ -36,6 +36,7 @@
     zaloGroup: "",
     companionNames: "",
     isMember: false,
+    memberName: "",
     threadId: "",
     lastCreatedAt: "",
     messages: [],
@@ -62,6 +63,19 @@
     return dt.toLocaleTimeString(isEn ? "en-GB" : "vi-VN", {
       hour: "2-digit",
       minute: "2-digit",
+    });
+  }
+
+  function autoResizeInput() {
+    if (!msgInput) return;
+    msgInput.style.height = "auto";
+    msgInput.style.height = Math.min(112, Math.max(24, msgInput.scrollHeight)) + "px";
+  }
+
+  function scrollMessagesToBottom() {
+    if (!msgsEl) return;
+    requestAnimationFrame(function () {
+      msgsEl.scrollTop = msgsEl.scrollHeight;
     });
   }
 
@@ -94,11 +108,7 @@
           URL.revokeObjectURL(objUrl);
           canvas.toBlob(
             function (blob) {
-              if (blob && blob.size > 0) {
-                resolve({ blob: blob, width: tw, height: th });
-              } else {
-                resolve({ blob: file, width: tw, height: th });
-              }
+              resolve({ blob: blob && blob.size > 0 ? blob : file, width: tw, height: th });
             },
             "image/jpeg",
             0.82
@@ -119,17 +129,20 @@
   function renderRichPayload(m) {
     var p = (m && m.payload) || {};
     var html = "";
-    if (p.attachment && p.attachment.url && String(p.attachment.url).indexOf("/api/chat/attachment/") === 0) {
-      var safeUrl = esc(p.attachment.url);
-      html +=
-        '<a class="chat-att-link" href="' +
-        safeUrl +
-        '" target="_blank" rel="noopener noreferrer">' +
-        '<img class="chat-att-img" src="' +
-        safeUrl +
-        '" alt="' +
-        esc(t("Ảnh đính kèm trong hội thoại", "Chat photo attachment")) +
-        '" loading="lazy"></a>';
+    if (p.attachment && p.attachment.url) {
+      var rawUrl = String(p.attachment.url);
+      if (rawUrl.indexOf("/api/chat/attachment/") === 0 || rawUrl.indexOf("blob:") === 0) {
+        var safeUrl = esc(rawUrl);
+        html +=
+          '<a class="chat-att-link" href="' +
+          safeUrl +
+          '" target="_blank" rel="noopener noreferrer">' +
+          '<img class="chat-att-img" src="' +
+          safeUrl +
+          '" alt="' +
+          esc(t("Ảnh đính kèm trong hội thoại", "Chat photo attachment")) +
+          '" loading="lazy"></a>';
+      }
     }
     if (p.location && Number.isFinite(Number(p.location.lat)) && Number.isFinite(Number(p.location.lng))) {
       var latStr = Number(p.location.lat).toFixed(6);
@@ -242,30 +255,73 @@
   function renderMessages() {
     if (!msgsEl) return;
     if (!state.messages.length) {
+      var starters = isEn
+        ? ["Coming solo for the first time", "Where can I park?", "I am arriving now"]
+        : ["Mình đi một mình lần đầu", "Gửi xe ở đâu tiện nhất?", "Mình đang tới gần điểm hẹn"];
       msgsEl.innerHTML =
         '<div class="evchat-empty">' +
         esc(
           t(
-            "Chưa có tin nhắn nào. Bạn cứ hỏi thoải mái về đường đi, chỗ gửi xe, hoặc chụp nhanh góc đường / gửi vị trí đang đứng — người đón bạn sẽ hỗ trợ ngay.",
-            "No messages yet. Ask about directions, parking, or share a quick photo or location pin — your welcoming host will help right here."
+            "Bạn cứ hỏi thoải mái về đường đi, chỗ gửi xe, hoặc chụp góc đường / gửi vị trí đang đứng — người đón bạn sẽ hỗ trợ ngay.",
+            "Ask about directions, parking, or share a quick street photo or location pin — your welcoming host will help right here."
           )
         ) +
-        "</div>";
+        '<div class="evchat-quick-chips">' +
+        starters
+          .map(function (q) {
+            return '<button type="button" class="evchat-quick-chip" data-evchat-starter="' + esc(q) + '">' + esc(q) + "</button>";
+          })
+          .join("") +
+        "</div></div>";
       return;
     }
 
+    var prevKey = "";
     msgsEl.innerHTML = state.messages
       .map(function (m) {
-        var isMine = m.senderType === "guest" || m.senderType === "member";
         var isSys = m.senderType === "system";
-        var cls = isSys ? "evchat-bubble is-system" : isMine ? "evchat-bubble is-mine" : "evchat-bubble is-staff";
-        var senderTag = isSys ? "" : '<div class="evchat-sender">' + esc(m.senderName || "") + " · " + esc(formatTime(m.createdAt)) + "</div>";
+        var isMine = m.senderType === "guest" || m.senderType === "member";
+        var sideCls = isSys ? "is-system" : isMine ? "is-mine" : "is-staff";
+        var senderKey = isSys ? "sys" : sideCls + ":" + String(m.senderName || "");
+        var isGrouped = senderKey === prevKey;
+        prevKey = senderKey;
+
+        var labelHtml =
+          isSys || isGrouped
+            ? ""
+            : '<div class="evchat-sender-label">' + esc(m.senderName || (isMine ? t("Bạn", "You") : t("Người đón bạn", "Host"))) + "</div>";
         var bodyHtml = m.body ? '<div class="evchat-body">' + esc(m.body).replace(/\n/g, "<br>") + "</div>" : "";
         var richHtml = renderRichPayload(m);
-        return '<div class="' + cls + '">' + senderTag + bodyHtml + richHtml + "</div>";
+        var timeHtml = isSys
+          ? ""
+          : '<div class="evchat-time">' +
+            esc(m._optimistic ? t("Đang gửi...", "Sending...") : formatTime(m.createdAt)) +
+            "</div>";
+
+        return (
+          '<div class="evchat-msg-row ' +
+          sideCls +
+          (isGrouped ? " is-grouped" : "") +
+          '">' +
+          labelHtml +
+          '<div class="evchat-bubble ' +
+          sideCls +
+          (m._optimistic ? " is-sending" : "") +
+          '">' +
+          bodyHtml +
+          richHtml +
+          timeHtml +
+          "</div></div>"
+        );
       })
       .join("");
-    msgsEl.scrollTop = msgsEl.scrollHeight;
+
+    msgsEl.querySelectorAll("img.chat-att-img").forEach(function (img) {
+      if (!img.complete) {
+        img.addEventListener("load", scrollMessagesToBottom, { once: true });
+      }
+    });
+    scrollMessagesToBottom();
   }
 
   function stopPolling() {
@@ -331,6 +387,7 @@
           return;
         }
         state.isMember = Boolean(data.isMember);
+        state.memberName = data.memberName || "";
         if (guestFieldsEl) {
           guestFieldsEl.hidden = state.isMember || Boolean(data.thread);
         }
@@ -371,21 +428,47 @@
     state.companionNames = (triggerBtn && triggerBtn.getAttribute("data-companion-names")) || "";
 
     if (titleEl) {
-      titleEl.textContent = state.companionNames
-        ? t("Nhắn cho " + state.companionNames, "Message " + state.companionNames)
-        : t("Hỏi nhanh trước buổi gặp", "Ask before the gathering");
+      titleEl.textContent = state.eventTitle || t("Hỏi nhanh trước buổi gặp", "Ask before the gathering");
     }
     if (zaloLink && state.zaloGroup) {
       zaloLink.href = state.zaloGroup;
     }
-    if (subEl && state.eventTitle) {
-      subEl.firstChild && (subEl.firstChild.nodeValue = t("Về buổi: " + state.eventTitle + ". Đang đi ngoài đường cần gấp? Mở ", "About: " + state.eventTitle + ". On your way? Open "));
+    if (subEl) {
+      var hostText = state.companionNames
+        ? t("Người đón: " + state.companionNames, "Host: " + state.companionNames)
+        : t("Ban Điều phối HolaRise", "HolaRise Coordinator");
+      subEl.textContent = hostText;
+      subEl.title = hostText;
     }
 
     if (typeof dlg.showModal === "function" && !dlg.open) {
       dlg.showModal();
     }
+    autoResizeInput();
     loadInitialThread();
+  }
+
+  if (msgsEl) {
+    msgsEl.addEventListener("click", function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest("[data-evchat-starter]") : null;
+      if (!chip || !msgInput) return;
+      msgInput.value = chip.getAttribute("data-evchat-starter") || "";
+      autoResizeInput();
+      msgInput.focus();
+    });
+  }
+
+  if (msgInput) {
+    msgInput.addEventListener("input", autoResizeInput);
+    msgInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (formEl) {
+          if (typeof formEl.requestSubmit === "function") formEl.requestSubmit();
+          else formEl.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+      }
+    });
   }
 
   if (pendingBar) {
@@ -479,7 +562,7 @@
       if (state.locating || state.sending) return;
       if (!navigator.geolocation) {
         setStatusMessage(
-          t("Trình duyệt không hỗ trợ định vị. Bạn có thể chụp ảnh góc đường hoặc mở ", "Location is unavailable in this browser. Share a street photo or open "),
+          t("Trình duyệt không hỗ trợ định vị. Bạn có thể gửi ảnh góc đường hoặc mở ", "Location is unavailable in this browser. Share a street photo or open "),
           true
         );
         return;
@@ -507,7 +590,7 @@
           setStatusMessage(
             denied
               ? t(
-                  "Trình duyệt chưa được cấp quyền vị trí. Bạn có thể chụp ảnh góc đường hoặc gửi định vị qua ",
+                  "Trình duyệt chưa cấp quyền vị trí. Bạn có thể chụp ảnh góc đường hoặc gửi định vị qua ",
                   "Location permission was blocked. Share a quick photo or send your pin via "
                 )
               : t(
@@ -527,7 +610,8 @@
       e.preventDefault();
       if (state.sending || state.uploadingPhoto) return;
       var body = String((msgInput && msgInput.value) || "").trim();
-      var attachmentId = state.pendingAttachment ? state.pendingAttachment.id : "";
+      var pendingAtt = state.pendingAttachment;
+      var attachmentId = pendingAtt ? pendingAtt.id : "";
       var location = state.pendingLocation || null;
 
       if (!body && !attachmentId && !location) {
@@ -535,9 +619,29 @@
         return;
       }
 
+      var tempId = "opt_" + Date.now();
+      var optimisticMsg = {
+        id: tempId,
+        senderType: state.isMember ? "member" : "guest",
+        senderName: state.memberName || (guestNameInput && guestNameInput.value.trim()) || t("Bạn", "You"),
+        body: body,
+        payload: {
+          attachment: pendingAtt ? { type: "image", url: pendingAtt.previewUrl || pendingAtt.url } : undefined,
+          location: location || undefined,
+        },
+        createdAt: new Date().toISOString(),
+        _optimistic: true,
+      };
+
       state.sending = true;
       if (sendBtn) sendBtn.disabled = true;
-      setStatusMessage(t("Đang gửi...", "Sending..."));
+      if (msgInput) {
+        msgInput.value = "";
+        autoResizeInput();
+      }
+      setStatusMessage("");
+      state.messages.push(optimisticMsg);
+      renderMessages();
 
       var endpoint = state.threadId ? "/api/chat/messages" : "/api/chat/threads";
       var payload = state.threadId
@@ -570,13 +674,20 @@
           });
         })
         .then(function (res) {
+          state.messages = state.messages.filter(function (x) {
+            return x.id !== tempId;
+          });
           if (!res.ok || !res.data || !res.data.ok) {
+            if (msgInput && body) {
+              msgInput.value = body;
+              autoResizeInput();
+            }
+            renderMessages();
             setStatusMessage(
               (res.data && res.data.message) || t("Không gửi được tin nhắn, vui lòng thử lại.", "Could not send message.")
             );
             return;
           }
-          if (msgInput) msgInput.value = "";
           clearPending();
           setStatusMessage("");
           if (res.data.thread && res.data.thread.id) {
@@ -586,11 +697,19 @@
           if (res.data.message) {
             state.messages.push(res.data.message);
             state.lastCreatedAt = res.data.message.createdAt || state.lastCreatedAt;
-            renderMessages();
           }
+          renderMessages();
           startPolling();
         })
         .catch(function () {
+          state.messages = state.messages.filter(function (x) {
+            return x.id !== tempId;
+          });
+          if (msgInput && body) {
+            msgInput.value = body;
+            autoResizeInput();
+          }
+          renderMessages();
           setStatusMessage(t("Mất kết nối tạm thời, vui lòng thử lại.", "Network error, please retry."));
         })
         .finally(function () {

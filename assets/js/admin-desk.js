@@ -777,6 +777,23 @@
     });
   }
 
+  if (inputEl) {
+    var autoResizeAdmin = function () {
+      inputEl.style.height = "auto";
+      inputEl.style.height = Math.min(112, Math.max(24, inputEl.scrollHeight)) + "px";
+    };
+    inputEl.addEventListener("input", autoResizeAdmin);
+    inputEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (formEl) {
+          if (typeof formEl.requestSubmit === "function") formEl.requestSubmit();
+          else formEl.dispatchEvent(new Event("submit", { cancelable: true }));
+        }
+      }
+    });
+  }
+
   if (formEl) {
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();

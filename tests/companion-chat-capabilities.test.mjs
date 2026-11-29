@@ -670,6 +670,19 @@ test("Dual-session perspective isolation, private 14-day photo attachment RBAC &
   assert.equal(m2.message.senderType, "member");
   assert.equal(m2.message.senderName, "Space Music");
 
+  // 2b. Even WITHOUT explicit perspective param, Referer from /su-kien/* MUST infer client perspective (defense-in-depth vs stale caches)
+  const staleJsReq = makeReq("/api/chat/messages", {
+    method: "POST",
+    cookie: dualCookie,
+    body: { threadId: t1.thread.id, body: "tin từ cache cũ" },
+  });
+  staleJsReq.headers.set("Referer", "https://holarise.org/su-kien/ev-chat-media-1/");
+  const staleRes = await chatMessagesPost({ request: staleJsReq, env });
+  assert.equal(staleRes.status, 201);
+  const staleData = await staleRes.json();
+  assert.equal(staleData.message.senderType, "member", "Referer /su-kien/* must prevent admin hijack even if perspective omitted");
+  assert.equal(staleData.message.senderName, "Space Music");
+
   // Reading with perspective=client must report viewerRole="member" and NOT clear unread_admin
   const readClient = await chatMessagesGet({
     request: makeReq(`/api/chat/messages?perspective=client&threadId=${t1.thread.id}`, { cookie: dualCookie }),
@@ -678,7 +691,7 @@ test("Dual-session perspective isolation, private 14-day photo attachment RBAC &
   assert.equal(readClient.status, 200);
   const readClientData = await readClient.json();
   assert.equal(readClientData.viewerRole, "member");
-  assert.equal(readClientData.thread.unreadAdmin, 2, "Client view must not clear admin unread counter");
+  assert.equal(readClientData.thread.unreadAdmin, 3, "Client view must not clear admin unread counter");
 
   // 3. Replying from /admin/#inbox (perspective=admin) MUST post as admin ("Harmony")
   const admReplyRes = await chatMessagesPost({

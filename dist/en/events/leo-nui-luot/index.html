@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=a9879f32f5">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=5823d6bd08">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -357,11 +357,18 @@
 
 <dialog class="club-dialog club-dialog--chat" id="event-companion-chat-dialog" closedby="any" aria-labelledby="evchat-heading">
   <div class="dialog-inner evchat-dialog-inner">
-    <button class="modal-close" type="button" data-modal-close aria-label="Close conversation">×</button>
     <div class="evchat-head">
-      <span class="kicker">ASK YOUR WELCOMING HOST</span>
+      <div class="evchat-head-top">
+        <span class="evchat-live-kicker"><span class="evchat-live-dot" aria-hidden="true"></span>Ask your welcoming host</span>
+        <button class="evchat-close-btn" type="button" data-modal-close aria-label="Close conversation">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
       <h2 id="evchat-heading" class="evchat-title">Gathering Help Desk</h2>
-      <p class="evchat-sub" id="evchat-sub">Message the coordinator welcoming guests at this session. On your way? Open the <a id="evchat-zalo-escape" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Gathering Zalo Group ↗</a>.</p>
+      <div class="evchat-context-bar">
+        <span class="evchat-sub" id="evchat-sub">Message the coordinator welcoming guests at this session.</span>
+        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
+      </div>
     </div>
     <div class="evchat-messages" id="evchat-messages" role="log" aria-live="polite"></div>
     <form class="evchat-form" id="evchat-form" novalidate>
@@ -369,21 +376,28 @@
         <input type="text" id="evchat-guest-name" maxlength="80" placeholder="Your name" aria-label="Your name">
         <input type="text" id="evchat-guest-contact" maxlength="120" placeholder="Zalo phone or email" aria-label="Zalo phone or email">
       </div>
-      <div class="chat-pending-bar" id="evchat-pending-bar" hidden></div>
-      <div class="evchat-compose-row">
-        <div class="chat-tools">
-          <input type="file" id="evchat-photo-input" accept="image/*" hidden>
-          <button class="chat-tool-btn" type="button" id="evchat-photo-btn" title="Take or choose a photo" aria-label="Take or choose a photo">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          </button>
-          <button class="chat-tool-btn" type="button" id="evchat-loc-btn" title="Share current location" aria-label="Share current location">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      <div class="evchat-composer-box">
+        <div class="chat-pending-bar" id="evchat-pending-bar" hidden></div>
+        <textarea id="evchat-input" rows="1" maxlength="1200" placeholder="Ask about directions, parking, or share a photo..." aria-label="Your question"></textarea>
+        <div class="evchat-composer-foot">
+          <div class="chat-tools">
+            <input type="file" id="evchat-photo-input" accept="image/*" hidden>
+            <button class="chat-tool-pill" type="button" id="evchat-photo-btn" title="Take or choose a photo" aria-label="Take or choose a photo">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <span>Photo</span>
+            </button>
+            <button class="chat-tool-pill" type="button" id="evchat-loc-btn" title="Share current location" aria-label="Share current location">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>Location</span>
+            </button>
+          </div>
+          <button class="evchat-send-pill" type="submit" id="evchat-send-btn">
+            <span>Send</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
           </button>
         </div>
-        <textarea id="evchat-input" rows="2" maxlength="1200" placeholder="Example: Coming solo for the first time, where should I park?" aria-label="Your question"></textarea>
-        <button class="btn btn--primary btn--sm" type="submit" id="evchat-send-btn">Send</button>
       </div>
-      <div class="form-status" id="evchat-status" role="status" aria-live="polite"></div>
+      <div class="form-status evchat-status" id="evchat-status" role="status" aria-live="polite"></div>
     </form>
   </div>
 </dialog>
@@ -1204,14 +1218,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=a9879f32f5" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/motion.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/main.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/join-pass.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/member.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/pwa.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/story-card.js?v=a9879f32f5" defer></script>
-  <script src="/assets/js/telemetry.js?v=a9879f32f5" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=5823d6bd08" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/motion.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/main.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/join-pass.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/member.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/pwa.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/story-card.js?v=5823d6bd08" defer></script>
+  <script src="/assets/js/telemetry.js?v=5823d6bd08" defer></script>
 </body>
 </html>

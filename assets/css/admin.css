@@ -3245,18 +3245,37 @@ dialog.cms-dialog::backdrop {
 .admin-inbox-composer {
   padding: 12px 14px;
   border-top: 1px solid var(--line);
-  display: grid;
-  gap: 8px;
   background: var(--bg);
+}
+
+.admin-composer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 8px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface, #ffffff);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-composer-box:focus-within {
+  border-color: #1f4a33;
+  box-shadow: 0 0 0 3px rgba(31, 74, 51, 0.08);
 }
 
 .admin-inbox-composer textarea {
   width: 100%;
-  padding: 9px 11px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-strong);
+  min-height: 24px;
+  max-height: 112px;
+  padding: 2px 2px 4px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
   font: inherit;
   font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .admin-inbox-composer-bar {
@@ -3265,6 +3284,8 @@ dialog.cms-dialog::backdrop {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid rgba(25, 58, 43, 0.08);
 }
 
 .admin-inbox-tools-left {
@@ -3280,27 +3301,28 @@ dialog.cms-dialog::backdrop {
   gap: 6px;
 }
 
-.admin-inbox-composer .chat-tool-btn {
+.admin-inbox-composer .chat-tool-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 8px;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
   border: 1px solid var(--line-strong);
-  background: var(--surface, #ffffff);
-  color: var(--ink, #1b2620);
+  background: #f6f4ee;
+  color: #1f4a33;
+  font: inherit;
+  font-size: 0.77rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.admin-inbox-composer .chat-tool-btn:hover {
+.admin-inbox-composer .chat-tool-pill:hover {
   border-color: #1f4a33;
-  background: #edf4ef;
-  color: #1f4a33;
+  background: #e6f0e9;
 }
 
-.admin-inbox-composer .chat-tool-btn.is-active {
+.admin-inbox-composer .chat-tool-pill.is-active {
   background: #1f4a33;
   border-color: #1f4a33;
   color: #ffffff;
