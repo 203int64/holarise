@@ -11,6 +11,7 @@
 
   const state = {
     user: null,
+    googleEnabled: false,
     activeTab: "overview",
     setSubtab: "visuals",
     overview: null,
@@ -852,6 +853,23 @@
      ========================================================================= */
   let handoffRedirectTimer = null;
 
+  const OAUTH_ERROR_MESSAGES = {
+    google_not_staff:
+      "Email Google này chưa có trong danh sách nhân sự Ban. Hãy chọn đúng Gmail đã đăng ký hoặc liên hệ Chủ nhiệm.",
+    account_disabled: "Tài khoản này hiện đang bị tạm khóa. Vui lòng liên hệ Chủ nhiệm.",
+    google_cancelled: "Bạn đã hủy đăng nhập Google.",
+    google_not_configured: "Đăng nhập Google chưa được cấu hình trên máy chủ. Hãy dùng Email & Mật khẩu.",
+    google_state_invalid: "Phiên xác thực Google đã hết hạn. Vui lòng thử lại.",
+    google_token_failed: "Không thể kết nối máy chủ Google lúc này. Vui lòng thử lại sau.",
+    google_email_unavailable: "Tài khoản Google chưa xác minh địa chỉ email hợp lệ.",
+    google_exchange_error: "Đã xảy ra lỗi khi đăng nhập Google. Vui lòng thử lại hoặc dùng Email & Mật khẩu.",
+  };
+
+  function isInAppWebView() {
+    const ua = navigator.userAgent || "";
+    return /Zalo|FBAN|FBAV|Messenger|Instagram|Line\/|MicroMessenger/i.test(ua);
+  }
+
   function clearHandoffTimer() {
     if (handoffRedirectTimer) {
       clearTimeout(handoffRedirectTimer);
@@ -859,7 +877,7 @@
     }
   }
 
-  function showAuthScreen({ initialized = true, forbiddenMsg = "", handoffUser = null } = {}) {
+  function showAuthScreen({ initialized = true, forbiddenMsg = "", handoffUser = null, authError = "" } = {}) {
     clearHandoffTimer();
     $$("dialog[open]").forEach((d) => d.close());
     $("#boot-loader").hidden = true;
@@ -896,11 +914,19 @@
       if ($("#auth-forbidden-msg")) $("#auth-forbidden-msg").textContent = forbiddenMsg;
     } else if (initialized) {
       if (signinBox) signinBox.hidden = false;
+      const inWebView = isInAppWebView();
+      const showGoogle = Boolean(state.googleEnabled) && !inWebView;
+      const showWebViewNote = Boolean(state.googleEnabled) && inWebView;
       const pkSupported = Boolean(window.HolaPasskey?.isSupported?.());
-      if ($("#auth-passkey-wrap")) {
-        $("#auth-passkey-wrap").hidden = !pkSupported;
-      } else if (!pkSupported && $("#btn-passkey-login")) {
-        $("#btn-passkey-login").hidden = true;
+
+      if ($("#btn-google-login")) $("#btn-google-login").hidden = !showGoogle;
+      if ($("#auth-webview-note")) $("#auth-webview-note").hidden = !showWebViewNote;
+      if ($("#btn-passkey-login")) $("#btn-passkey-login").hidden = !pkSupported;
+      if ($("#auth-quick-wrap")) {
+        $("#auth-quick-wrap").hidden = !showGoogle && !showWebViewNote && !pkSupported;
+      }
+      if (authError) {
+        showAlert($("#login-alert"), OAUTH_ERROR_MESSAGES[authError] || "Đăng nhập Google không thành công. Vui lòng thử lại.");
       }
     } else {
       if (bootForm) bootForm.hidden = false;
@@ -5740,7 +5766,14 @@
     bindEvents();
 
     try {
-      const inviteParam = new URLSearchParams(window.location.search).get("invite");
+      const params = new URLSearchParams(window.location.search);
+      const inviteParam = params.get("invite");
+      const authError = params.get("auth_error") || "";
+      if (authError) {
+        params.delete("auth_error");
+        const cleanQs = params.toString();
+        history.replaceState(null, "", `/admin/${cleanQs ? `?${cleanQs}` : ""}`);
+      }
       if (inviteParam && window.__holariseManager?.openInviteOnboarding) {
         await window.__holariseManager.openInviteOnboarding(inviteParam, (res) => {
           handleAuthenticatedUser(res.user, Boolean(res.isSoleAdmin), res);
@@ -5748,10 +5781,11 @@
         return;
       }
       const status = await api("/api/auth/status");
+      state.googleEnabled = Boolean(status.googleEnabled);
       if (status.authenticated && status.user) {
         handleAuthenticatedUser(status.user, Boolean(status.isSoleAdmin), status);
       } else {
-        showAuthScreen({ initialized: Boolean(status.initialized) });
+        showAuthScreen({ initialized: Boolean(status.initialized), authError });
       }
     } catch (err) {
       $("#boot-loader").innerHTML = `<div class="auth-card">

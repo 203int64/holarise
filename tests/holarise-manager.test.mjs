@@ -8,6 +8,8 @@ import { onRequest as edgeMiddleware } from "../functions/_middleware.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
 import { onRequestPost as authLogin } from "../functions/api/auth/login.js";
 import { onRequestGet as authStatus } from "../functions/api/auth/status.js";
+import { onRequestGet as authGoogleStart } from "../functions/api/auth/google.js";
+import { onRequestGet as googleCallback } from "../functions/api/member/auth/google/callback.js";
 import { onRequestPost as authChangePw } from "../functions/api/auth/change-password.js";
 import { onRequestPost as pkRegOpts } from "../functions/api/auth/passkey/register-options.js";
 import { onRequestPost as pkRegVerify } from "../functions/api/auth/passkey/register-verify.js";
@@ -788,12 +790,119 @@ test("Multi-role Login Screen, Self-Service Password/Passkey for ALL roles & Ful
   assert.ok(actions.has("auth.passkey_register"), "audit log must capture auth.passkey_register");
   assert.ok(actions.has("auth.change_password"), "audit log must capture auth.change_password");
 
-  // 4. Built /admin/ HTML assertions (no sole-admin leak, unified multi-role UI, self-service security dialog)
+  // 4. Built /admin/ HTML & CSS assertions (no sole-admin leak, unified multi-role UI, Google button, anti-overflow CSS)
   const adminHtml = fs.readFileSync(path.join(ROOT, "dist/admin/index.html"), "utf8");
+  const adminCss = fs.readFileSync(path.join(ROOT, "dist/assets/css/admin.css"), "utf8");
   assert.ok(!adminHtml.includes("203int64"), "dist/admin/index.html must NEVER leak sole-admin prefix");
   assert.ok(adminHtml.includes('autocomplete="username webauthn"'), "email input must enable WebAuthn Conditional UI autofill");
+  assert.ok(adminHtml.includes('id="btn-google-login"'), "Google Sign-In button must exist on /admin/ login screen");
+  assert.ok(adminHtml.includes('href="/api/auth/google"'), "Google button must route to /api/auth/google");
   assert.ok(adminHtml.includes('id="auth-handoff-box"'), "smart handoff view for media_ctv must exist");
   assert.ok(adminHtml.includes('id="account-security-dialog"'), "self-service security dialog for all roles must exist");
   assert.ok(adminHtml.includes('id="btn-open-account-security"'), "sidebar trigger for self-service security must exist");
   assert.ok(adminHtml.includes('class="vault-help"'), "native <details> login help & portal guide must exist");
+  assert.match(adminCss, /overflow-x:\s*clip/, "admin.css must prevent horizontal overflow via overflow-x: clip");
+  assert.match(adminCss, /grid-template-columns:\s*minmax\(0,\s*1fr\)/, "mobile vault-shell grid must use minmax(0, 1fr)");
+});
+
+test("Admin Google OAuth (/api/auth/google -> shared callback): enforces existing active staff only & logs audit", async () => {
+  const d1 = createMockD1();
+  const env = { DB: d1, GOOGLE_CLIENT_ID: "test-client-id", GOOGLE_CLIENT_SECRET: "test-client-secret" };
+
+  // Status reports googleEnabled accurately
+  const stEnabled = await (await authStatus({ request: makeReq("/api/auth/status"), env })).json();
+  assert.equal(stEnabled.googleEnabled, true);
+  const stDisabled = await (await authStatus({ request: makeReq("/api/auth/status"), env: { DB: d1 } })).json();
+  assert.equal(stDisabled.googleEnabled, false);
+
+  // Bootstrap super_admin and add an active event_ops staff account
+  const boot = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      body: { email: "203int64@holarise.org", name: "Chủ nhiệm Hola", password: "SuperPassword123!" },
+    }),
+    env,
+  });
+  const superCookie = extractCookie(boot, "holarise_session");
+  await usersPost({
+    request: makeReq("/api/admin/users", {
+      method: "POST",
+      cookie: superCookie,
+      body: { email: "ops.gmail@gmail.com", name: "Linh Ban Sự Kiện", role: "event_ops", department: "Ban Sự Kiện", password: "InitPassword123!" },
+    }),
+    env,
+  });
+
+  // 1. Start Google OAuth for /admin/ -> reuses /api/member/auth/google/callback and stores mode:"admin"
+  const startRes = await authGoogleStart({
+    request: makeReq("/api/auth/google"),
+    env,
+  });
+  assert.equal(startRes.status, 302);
+  const authLoc = new URL(startRes.headers.get("Location"));
+  assert.equal(authLoc.origin, "https://accounts.google.com");
+  assert.equal(authLoc.searchParams.get("redirect_uri"), "https://holarise.org/api/member/auth/google/callback");
+  const stateParam = authLoc.searchParams.get("state");
+  const stateCookie = extractCookie(startRes, "holarise_oauth_state");
+  assert.ok(stateParam && stateCookie, "OAuth state param and HttpOnly state cookie must be set");
+
+  // Mock Google token + userinfo endpoints
+  const origFetch = globalThis.fetch;
+  let mockProfile = { email: "stranger@gmail.com", email_verified: true, name: "Stranger" };
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("oauth2.googleapis.com/token")) {
+      return new Response(JSON.stringify({ access_token: "mock-access-token" }), { status: 200 });
+    }
+    if (u.includes("openidconnect.googleapis.com/v1/userinfo")) {
+      return new Response(JSON.stringify(mockProfile), { status: 200 });
+    }
+    return origFetch(url);
+  };
+
+  try {
+    // 2. Non-staff Gmail is rejected with google_not_staff and NEVER creates an admin account
+    const strangerRes = await googleCallback({
+      request: makeReq(`/api/member/auth/google/callback?code=abc&state=${encodeURIComponent(stateParam)}`, {
+        cookie: stateCookie,
+      }),
+      env,
+    });
+    assert.equal(strangerRes.status, 302);
+    assert.equal(strangerRes.headers.get("Location"), "https://holarise.org/admin/?auth_error=google_not_staff");
+    const strangerRow = await d1.prepare("SELECT id FROM admin_users WHERE email = ?").bind("stranger@gmail.com").first();
+    assert.equal(strangerRow, null, "must NEVER auto-create admin_users on Google login");
+
+    // 3. Active event_ops staff Gmail signs in cleanly with holarise_session & audit log
+    mockProfile = { email: "ops.gmail@gmail.com", email_verified: true, name: "Linh Ban Sự Kiện" };
+    const staffRes = await googleCallback({
+      request: makeReq(`/api/member/auth/google/callback?code=xyz&state=${encodeURIComponent(stateParam)}`, {
+        cookie: stateCookie,
+      }),
+      env,
+    });
+    assert.equal(staffRes.status, 302);
+    assert.equal(staffRes.headers.get("Location"), "https://holarise.org/admin/");
+    const setCookies = staffRes.headers.getSetCookie ? staffRes.headers.getSetCookie().join("; ") : staffRes.headers.get("Set-Cookie") || "";
+    const sessionMatch = setCookies.match(/holarise_session=([^;]+)/);
+    assert.ok(sessionMatch && sessionMatch[1], "admin Google login must issue holarise_session cookie");
+    assert.ok(!setCookies.includes("holarise_member_session="), "admin Google login must NOT issue member session cookie");
+
+    // Verify session works on /api/auth/status
+    const stAfter = await (
+      await authStatus({
+        request: makeReq("/api/auth/status", { cookie: `holarise_session=${sessionMatch[1]}` }),
+        env,
+      })
+    ).json();
+    assert.equal(stAfter.authenticated, true);
+    assert.equal(stAfter.canAccessManager, true);
+    assert.equal(stAfter.user.canonicalRole, "event_ops");
+
+    // Verify audit log recorded auth.google_login
+    const auditJson = await (await auditGet({ request: makeReq("/api/admin/audit?limit=10", { cookie: superCookie }), env })).json();
+    assert.ok((auditJson.items || []).some((i) => i.action === "auth.google_login"), "audit log must record auth.google_login");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

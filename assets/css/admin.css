@@ -42,10 +42,14 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.55;
@@ -165,6 +169,9 @@ code {
 .btn--danger-ghost:hover:not(:disabled) {
   background: var(--danger-bg);
 }
+.btn svg {
+  flex: none;
+}
 .btn--sm {
   min-height: 36px;
   padding: 0 12px;
@@ -172,6 +179,11 @@ code {
 }
 .btn--full {
   width: 100%;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.32;
+  padding: 10px 16px;
 }
 
 .icon-btn {
@@ -196,12 +208,16 @@ code {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field label {
@@ -1515,12 +1531,12 @@ dialog.cms-dialog::backdrop {
   .form-row-3,
   .uploader-box,
   .detail-list {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .item-row,
   .item-row:has(> .item-thumb),
   .item-row:has(> .admin-ref-thumbs) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .item-thumb,
   .uploader-preview {
@@ -1662,16 +1678,20 @@ dialog.cms-dialog::backdrop {
    2-Step Split Editorial Vault Auth Screen (/media/ & /admin/)
    ========================================================================== */
 .vault-screen {
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--obsidian);
   display: flex;
   align-items: stretch;
   justify-content: center;
+  overflow-x: clip;
 }
 
 .vault-shell {
   width: 100%;
+  max-width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
@@ -1807,6 +1827,25 @@ dialog.cms-dialog::backdrop {
 
 .vault-passkey-wrap {
   margin-top: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.vault-quick-actions {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vault-webview-note {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 0.8rem;
+  line-height: 1.48;
+  overflow-wrap: break-word;
 }
 
 .vault-help {
@@ -1817,6 +1856,9 @@ dialog.cms-dialog::backdrop {
   padding: 10px 14px;
   font-size: 0.84rem;
   color: var(--ink-secondary);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .vault-help summary {
@@ -1964,10 +2006,13 @@ dialog.cms-dialog::backdrop {
   align-items: center;
   justify-content: center;
   padding: 40px 28px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .vault-panel-inner {
   width: 100%;
+  min-width: 0;
   max-width: 430px;
 }
 
@@ -2119,6 +2164,8 @@ dialog.cms-dialog::backdrop {
 }
 
 .vault-view {
+  min-width: 0;
+  max-width: 100%;
   animation: vaultFadeIn 0.24s var(--ease-expo);
 }
 
@@ -2194,6 +2241,11 @@ dialog.cms-dialog::backdrop {
   margin-top: 28px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
   text-align: center;
   font-size: 0.84rem;
   color: var(--ink-muted);
@@ -2205,13 +2257,13 @@ dialog.cms-dialog::backdrop {
 
 @media (max-width: 900px) {
   .vault-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .vault-aside {
     display: none;
   }
   .vault-panel {
-    padding: 28px 20px;
+    padding: 24px 16px;
     align-items: flex-start;
   }
   .vault-panel-inner {

@@ -11,6 +11,7 @@
 
   const state = {
     user: null,
+    googleEnabled: false,
     activeTab: "overview",
     setSubtab: "visuals",
     overview: null,
@@ -37,8 +38,8 @@
     users: [],
     visuals: {},
     slugTouched: false,
-    m360: { memberId: "", tab: "journey", data: null },
-    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null },
+    m360: { memberId: "", tab: "journey", data: null, seq: 0 },
+    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null, seq: 0, crewSeq: 0 },
   };
 
   const TAB_TITLES = {
@@ -828,6 +829,56 @@
       .join("")}</div>`;
   }
 
+  function captureContainerUi(container) {
+    if (!container) return null;
+    const dialog = container.closest("dialog");
+    const scroller = container.closest(".dialog-body, .admin-main") || container;
+    const detailsState = {};
+    $$("details", container).forEach((d, idx) => {
+      const key = d.dataset.detailsKey || d.id || `idx:${idx}`;
+      detailsState[key] = Boolean(d.open);
+    });
+    return {
+      winY: window.scrollY || 0,
+      scroller,
+      scrollerTop: scroller ? scroller.scrollTop : 0,
+      dialogTop: dialog ? dialog.scrollTop : 0,
+      detailsState,
+    };
+  }
+
+  function restoreContainerUi(container, snap, { keepDetails = true } = {}) {
+    if (!container || !snap) return;
+    if (keepDetails && snap.detailsState) {
+      $$("details", container).forEach((d, idx) => {
+        if (d.dataset.forceOpen === "1") return;
+        const key = d.dataset.detailsKey || d.id || `idx:${idx}`;
+        if (Object.prototype.hasOwnProperty.call(snap.detailsState, key)) {
+          d.open = snap.detailsState[key];
+        }
+      });
+    }
+    const applyScroll = () => {
+      if (snap.scroller && snap.scroller.isConnected) {
+        snap.scroller.scrollTop = snap.scrollerTop;
+      }
+      const dialog = container.closest("dialog");
+      if (dialog && dialog.open) {
+        dialog.scrollTop = snap.dialogTop;
+      } else {
+        window.scrollTo({ top: snap.winY, behavior: "instant" });
+      }
+    };
+    applyScroll();
+    requestAnimationFrame(applyScroll);
+  }
+
+  function renderPreservingUi(container, renderFn, opts = {}) {
+    const snap = captureContainerUi(container);
+    renderFn();
+    restoreContainerUi(container, snap, opts);
+  }
+
   function renderErrorState(container, msg, retryAction) {
     if (!container) return;
     container.innerHTML = `<div class="state-box">
@@ -852,6 +903,23 @@
      ========================================================================= */
   let handoffRedirectTimer = null;
 
+  const OAUTH_ERROR_MESSAGES = {
+    google_not_staff:
+      "Email Google này chưa có trong danh sách nhân sự Ban. Hãy chọn đúng Gmail đã đăng ký hoặc liên hệ Chủ nhiệm.",
+    account_disabled: "Tài khoản này hiện đang bị tạm khóa. Vui lòng liên hệ Chủ nhiệm.",
+    google_cancelled: "Bạn đã hủy đăng nhập Google.",
+    google_not_configured: "Đăng nhập Google chưa được cấu hình trên máy chủ. Hãy dùng Email & Mật khẩu.",
+    google_state_invalid: "Phiên xác thực Google đã hết hạn. Vui lòng thử lại.",
+    google_token_failed: "Không thể kết nối máy chủ Google lúc này. Vui lòng thử lại sau.",
+    google_email_unavailable: "Tài khoản Google chưa xác minh địa chỉ email hợp lệ.",
+    google_exchange_error: "Đã xảy ra lỗi khi đăng nhập Google. Vui lòng thử lại hoặc dùng Email & Mật khẩu.",
+  };
+
+  function isInAppWebView() {
+    const ua = navigator.userAgent || "";
+    return /Zalo|FBAN|FBAV|Messenger|Instagram|Line\/|MicroMessenger/i.test(ua);
+  }
+
   function clearHandoffTimer() {
     if (handoffRedirectTimer) {
       clearTimeout(handoffRedirectTimer);
@@ -859,7 +927,7 @@
     }
   }
 
-  function showAuthScreen({ initialized = true, forbiddenMsg = "", handoffUser = null } = {}) {
+  function showAuthScreen({ initialized = true, forbiddenMsg = "", handoffUser = null, authError = "" } = {}) {
     clearHandoffTimer();
     $$("dialog[open]").forEach((d) => d.close());
     $("#boot-loader").hidden = true;
@@ -896,11 +964,19 @@
       if ($("#auth-forbidden-msg")) $("#auth-forbidden-msg").textContent = forbiddenMsg;
     } else if (initialized) {
       if (signinBox) signinBox.hidden = false;
+      const inWebView = isInAppWebView();
+      const showGoogle = Boolean(state.googleEnabled) && !inWebView;
+      const showWebViewNote = Boolean(state.googleEnabled) && inWebView;
       const pkSupported = Boolean(window.HolaPasskey?.isSupported?.());
-      if ($("#auth-passkey-wrap")) {
-        $("#auth-passkey-wrap").hidden = !pkSupported;
-      } else if (!pkSupported && $("#btn-passkey-login")) {
-        $("#btn-passkey-login").hidden = true;
+
+      if ($("#btn-google-login")) $("#btn-google-login").hidden = !showGoogle;
+      if ($("#auth-webview-note")) $("#auth-webview-note").hidden = !showWebViewNote;
+      if ($("#btn-passkey-login")) $("#btn-passkey-login").hidden = !pkSupported;
+      if ($("#auth-quick-wrap")) {
+        $("#auth-quick-wrap").hidden = !showGoogle && !showWebViewNote && !pkSupported;
+      }
+      if (authError) {
+        showAlert($("#login-alert"), OAUTH_ERROR_MESSAGES[authError] || "Đăng nhập Google không thành công. Vui lòng thử lại.");
       }
     } else {
       if (bootForm) bootForm.hidden = false;
@@ -1097,19 +1173,19 @@
     }
     if (updateUrl) syncUrlParams();
 
-    if (tab === "overview") loadOverview();
+    if (tab === "overview") loadOverview({ silent: Boolean(state.overview) });
     else if (tab === "tasks") {
       const isTimelineView = document.getElementById("subtab-work-timeline")?.getAttribute("aria-selected") === "true";
-      if (isTimelineView) window.__holariseManager?.loadTimeline();
-      else window.__holariseManager?.loadTasks();
+      if (isTimelineView) window.__holariseManager?.loadTimeline({ silent: true });
+      else window.__holariseManager?.loadTasks({ silent: true });
     }
-    else if (tab === "registrations") loadRegistrations(false);
-    else if (tab === "events") loadEvents();
-    else if (tab === "posts") loadPosts();
+    else if (tab === "registrations") loadRegistrations(false, { silent: state.registrations.length > 0 });
+    else if (tab === "events") loadEvents({ silent: state.events.length > 0 });
+    else if (tab === "posts") loadPosts({ silent: state.posts.length > 0 });
     else if (tab === "inbox") window.__holariseAdminDesk?.open();
-    else if (tab === "reflections") loadAdminReflections();
-    else if (tab === "members") loadAdminMembers();
-    else if (tab === "feedbacks") loadAdminFeedbacks();
+    else if (tab === "reflections") loadAdminReflections({ silent: state.reflections.length > 0 });
+    else if (tab === "members") loadAdminMembers({ silent: state.members.length > 0 });
+    else if (tab === "feedbacks") loadAdminFeedbacks({ silent: state.feedbacks.length > 0 });
     else if (tab === "analytics") window.__holariseAnalytics?.open();
     else if (tab === "settings") loadSettings();
     if (tab !== "inbox") window.__holariseAdminDesk?.pause();
@@ -1132,9 +1208,10 @@
   /* =========================================================================
      TAB 0: OVERVIEW DASHBOARD
      ========================================================================= */
-  async function loadOverview() {
+  async function loadOverview({ silent = false } = {}) {
     const box = $("#overview-container");
-    renderSkeleton(box, 3);
+    const isSilent = Boolean(silent && state.overview && box && box.children.length);
+    if (!isSilent) renderSkeleton(box, 3);
     try {
       const data = await api("/api/admin/overview");
       state.overview = data;
@@ -1385,11 +1462,13 @@
     }
   }
 
-  async function loadRegistrations(append = false) {
+  async function loadRegistrations(append = false, { silent = false, preserveLoadedCount = false } = {}) {
     const box = $("#regs-container");
+    const keepCount = !append && preserveLoadedCount ? Math.max(50, state.registrations.length) : 50;
+    const isSilent = Boolean(!append && silent && state.registrations.length > 0 && box && box.children.length);
     if (!append) {
       state.regOffset = 0;
-      renderSkeleton(box, 3);
+      if (!isSilent) renderSkeleton(box, 3);
     }
     try {
       const qs = new URLSearchParams();
@@ -1397,7 +1476,7 @@
       if (state.regFilter.activity) qs.set("activity", state.regFilter.activity);
       if (state.regFilter.source) qs.set("source", state.regFilter.source);
       if (state.regFilter.q) qs.set("q", state.regFilter.q);
-      qs.set("limit", "50");
+      qs.set("limit", String(keepCount));
       qs.set("offset", String(state.regOffset));
 
       const data = await api(`/api/admin/registrations?${qs.toString()}`);
@@ -1420,9 +1499,10 @@
             .join("");
       }
 
-      renderRegistrationsTable();
+      if (isSilent) renderPreservingUi(box, renderRegistrationsTable);
+      else renderRegistrationsTable();
     } catch (err) {
-      if (!append) renderErrorState(box, err.message, "registrations");
+      if (!append && !isSilent) renderErrorState(box, err.message, "registrations");
       else toast(err.message, "error");
     }
   }
@@ -1534,15 +1614,18 @@
       .join("")}</div>`;
   }
 
-  async function loadEvents() {
+  async function loadEvents({ silent = false } = {}) {
     const box = $("#events-container");
-    renderSkeleton(box, 3);
+    const isSilent = Boolean(silent && state.events.length > 0 && box && box.children.length);
+    if (!isSilent) renderSkeleton(box, 3);
     try {
       const data = await api("/api/admin/events?limit=150");
       state.events = data.items || [];
-      renderEventsList();
+      if (isSilent) renderPreservingUi(box, renderEventsList);
+      else renderEventsList();
     } catch (err) {
-      renderErrorState(box, err.message, "events");
+      if (!isSilent) renderErrorState(box, err.message, "events");
+      else toast(err.message, "error");
     }
   }
 
@@ -1745,15 +1828,18 @@
       .join("")}</div>`;
   }
 
-  async function loadPosts() {
+  async function loadPosts({ silent = false } = {}) {
     const box = $("#posts-container");
-    renderSkeleton(box, 3);
+    const isSilent = Boolean(silent && state.posts.length > 0 && box && box.children.length);
+    if (!isSilent) renderSkeleton(box, 3);
     try {
       const data = await api("/api/admin/posts?limit=150");
       state.posts = data.items || [];
-      renderPostsList();
+      if (isSilent) renderPreservingUi(box, renderPostsList);
+      else renderPostsList();
     } catch (err) {
-      renderErrorState(box, err.message, "posts");
+      if (!isSilent) renderErrorState(box, err.message, "posts");
+      else toast(err.message, "error");
     }
   }
 
@@ -1809,10 +1895,73 @@
   /* =========================================================================
      TABS 4A / 4B / 4C: REFLECTIONS, MEMBERS & FEEDBACKS (INDEPENDENT MODULES)
      ========================================================================= */
-  async function loadAdminReflections() {
+  function renderAdminReflectionsList() {
     const box = $("#reflections-admin-container");
     if (!box) return;
-    renderSkeleton(box, 2);
+    if (!state.reflections.length) {
+      renderEmptyState(
+        box,
+        "Chưa có lưu bút nào trong mục này",
+        "Khi thành viên gửi cảm nhận hoặc bạn nhập mới, nội dung sẽ hiển thị tại đây để duyệt và ghim Trang chủ.",
+        "+ Nhập cảm nhận",
+        "new-reflection"
+      );
+      return;
+    }
+
+    box.innerHTML = `<div class="item-list">${state.reflections
+      .map((rf) => {
+        const photos =
+          Array.isArray(rf.photoUrls) && rf.photoUrls.length
+            ? rf.photoUrls
+            : rf.photoUrl
+              ? [rf.photoUrl]
+              : [];
+        const thumbsHtml = photos.length
+          ? `<div class="admin-ref-thumbs">${photos
+              .map((u, idx) => {
+                const isVid = /[?&]kind=video\b|\.(mp4|mov|webm)(?:[?#]|$)/i.test(String(u || ""));
+                return isVid
+                  ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem video ${idx + 1}"><video class="item-thumb" src="${esc(u)}" muted playsinline preload="metadata"></video></a>`
+                  : `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem ảnh ${idx + 1}"><img class="item-thumb" src="${esc(u)}" alt="Ảnh ${idx + 1} lưu bút của ${esc(rf.authorName)}" loading="lazy"></a>`;
+              })
+              .join("")}</div>`
+          : "";
+        const codePart = rf.authorMemberCode ? ` (${esc(rf.authorMemberCode)})` : "";
+        const isCommunity = rf.kind === "community";
+        return `<article class="item-row">
+          ${thumbsHtml}
+          <div class="item-body">
+            <div class="item-meta">
+              <span class="badge badge--${rf.status === "approved" ? "published" : rf.status === "rejected" ? "cancelled" : "pending"}">${
+                rf.status === "approved" ? "Đã duyệt" : rf.status === "rejected" ? "Đã ẩn" : "Chờ duyệt"
+              }</span>
+              ${isCommunity && rf.isFeaturedHome ? `<span class="badge badge--attended">Ghim Trang chủ</span>` : ""}
+              <span>${esc(rf.authorName)}${codePart}</span>
+              <span>· ${esc(rf.participantRole)}</span>
+              ${rf.authorOrg ? `<span>· ${esc(rf.authorOrg)}</span>` : ""}
+              ${rf.activitySlug ? `<span>· Bài: <code>${esc(rf.activitySlug)}</code></span>` : ""}
+            </div>
+            ${rf.pullQuote ? `<h3>“${esc(rf.pullQuote)}”</h3>` : ""}
+            <p class="item-excerpt">${esc(rf.content)}</p>
+          </div>
+          <div class="item-actions">
+            ${rf.status !== "approved" ? `<button class="btn btn--primary btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="approved">Duyệt</button>` : ""}
+            ${rf.status !== "rejected" ? `<button class="btn btn--outline btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="rejected">Ẩn</button>` : ""}
+            ${isCommunity ? `<button class="btn btn--ghost btn--sm" type="button" data-pin-ref="${esc(rf.id)}" data-pinned="${rf.isFeaturedHome ? "1" : "0"}">${rf.isFeaturedHome ? "Bỏ ghim" : "Ghim"}</button>` : ""}
+            <button class="btn btn--outline btn--sm" type="button" data-edit-ref="${esc(rf.id)}">Sửa</button>
+            <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-ref="${esc(rf.id)}">Xóa</button>
+          </div>
+        </article>`;
+      })
+      .join("")}</div>`;
+  }
+
+  async function loadAdminReflections({ silent = false } = {}) {
+    const box = $("#reflections-admin-container");
+    if (!box) return;
+    const isSilent = Boolean(silent && box.children.length);
+    if (!isSilent) renderSkeleton(box, 2);
     try {
       const qs = new URLSearchParams();
       if (state.refStatus) qs.set("status", state.refStatus);
@@ -1822,66 +1971,11 @@
         state.pendingRefsCount = Number(data.counts.pending || 0);
         syncCommunityBadges();
       }
-
-      if (!state.reflections.length) {
-        renderEmptyState(
-          box,
-          "Chưa có lưu bút nào trong mục này",
-          "Khi thành viên gửi cảm nhận hoặc bạn nhập mới, nội dung sẽ hiển thị tại đây để duyệt và ghim Trang chủ.",
-          "+ Nhập cảm nhận",
-          "new-reflection"
-        );
-        return;
-      }
-
-      box.innerHTML = `<div class="item-list">${state.reflections
-        .map((rf) => {
-          const photos =
-            Array.isArray(rf.photoUrls) && rf.photoUrls.length
-              ? rf.photoUrls
-              : rf.photoUrl
-                ? [rf.photoUrl]
-                : [];
-          const thumbsHtml = photos.length
-            ? `<div class="admin-ref-thumbs">${photos
-                .map((u, idx) => {
-                  const isVid = /[?&]kind=video\b|\.(mp4|mov|webm)(?:[?#]|$)/i.test(String(u || ""));
-                  return isVid
-                    ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem video ${idx + 1}"><video class="item-thumb" src="${esc(u)}" muted playsinline preload="metadata"></video></a>`
-                    : `<a href="${esc(u)}" target="_blank" rel="noopener" title="Xem ảnh ${idx + 1}"><img class="item-thumb" src="${esc(u)}" alt="Ảnh ${idx + 1} lưu bút của ${esc(rf.authorName)}" loading="lazy"></a>`;
-                })
-                .join("")}</div>`
-            : "";
-          const codePart = rf.authorMemberCode ? ` (${esc(rf.authorMemberCode)})` : "";
-          const isCommunity = rf.kind === "community";
-          return `<article class="item-row">
-            ${thumbsHtml}
-            <div class="item-body">
-              <div class="item-meta">
-                <span class="badge badge--${rf.status === "approved" ? "published" : rf.status === "rejected" ? "cancelled" : "pending"}">${
-                  rf.status === "approved" ? "Đã duyệt" : rf.status === "rejected" ? "Đã ẩn" : "Chờ duyệt"
-                }</span>
-                ${isCommunity && rf.isFeaturedHome ? `<span class="badge badge--attended">Ghim Trang chủ</span>` : ""}
-                <span>${esc(rf.authorName)}${codePart}</span>
-                <span>· ${esc(rf.participantRole)}</span>
-                ${rf.authorOrg ? `<span>· ${esc(rf.authorOrg)}</span>` : ""}
-                ${rf.activitySlug ? `<span>· Bài: <code>${esc(rf.activitySlug)}</code></span>` : ""}
-              </div>
-              ${rf.pullQuote ? `<h3>“${esc(rf.pullQuote)}”</h3>` : ""}
-              <p class="item-excerpt">${esc(rf.content)}</p>
-            </div>
-            <div class="item-actions">
-              ${rf.status !== "approved" ? `<button class="btn btn--primary btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="approved">Duyệt</button>` : ""}
-              ${rf.status !== "rejected" ? `<button class="btn btn--outline btn--sm" type="button" data-mod-ref="${esc(rf.id)}" data-mod-status="rejected">Ẩn</button>` : ""}
-              ${isCommunity ? `<button class="btn btn--ghost btn--sm" type="button" data-pin-ref="${esc(rf.id)}" data-pinned="${rf.isFeaturedHome ? "1" : "0"}">${rf.isFeaturedHome ? "Bỏ ghim" : "Ghim"}</button>` : ""}
-              <button class="btn btn--outline btn--sm" type="button" data-edit-ref="${esc(rf.id)}">Sửa</button>
-              <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-ref="${esc(rf.id)}">Xóa</button>
-            </div>
-          </article>`;
-        })
-        .join("")}</div>`;
+      if (isSilent) renderPreservingUi(box, renderAdminReflectionsList);
+      else renderAdminReflectionsList();
     } catch (err) {
-      renderErrorState(box, err.message, "reflections");
+      if (!isSilent) renderErrorState(box, err.message, "reflections");
+      else toast(err.message, "error");
     }
   }
 
@@ -1918,62 +2012,70 @@
     $("#reflection-dialog").showModal();
   }
 
-  async function loadAdminMembers() {
+  function renderAdminMembersList() {
     const box = $("#members-admin-container");
     if (!box) return;
-    renderSkeleton(box, 2);
+    if (!state.members.length) {
+      renderEmptyState(
+        box,
+        "Chưa có thành viên phù hợp",
+        "Thành viên đăng ký Thẻ Thành Viên Hola tại /tham-gia/ hoặc được thêm trực tiếp sẽ hiển thị tại đây.",
+        "+ Thêm thành viên",
+        "new-member"
+      );
+      return;
+    }
+
+    const mgr = window.__holariseManager;
+    const canWriteMembers = !mgr ? true : mgr.hasPerm("members.write") || mgr.hasPerm("members.capabilities");
+    const canDeleteMembers = !mgr ? true : mgr.hasPerm("members.write");
+
+    box.innerHTML = `<div class="item-list">${state.members
+      .map((m) => {
+        const contact = m.phoneDisplay || m.email || "Chưa có liên hệ";
+        const pillarLabel = PILLAR_LABEL[m.pillarChoice] || m.pillarChoice || "HolaHeart";
+        const countsLabel = `${m.registrationCount || 0} buổi · ${m.reflectionCount || 0} lưu bút`;
+        const defaultM360Tab = canWriteMembers ? "journey" : "media";
+        return `<div class="user-row">
+          <div class="user-row-main">
+            <div class="user-row-head">
+              <strong>${esc(m.name)}</strong>
+              <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
+              ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
+              ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
+              ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
+              ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
+              ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
+            </div>
+            <span class="cell-sub"><code>${esc(m.memberCode)}</code> · ${esc(contact)} · ${esc(m.organization || "Hòa Lạc")} · ${esc(pillarLabel)} · ${esc(countsLabel)}</span>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="${defaultM360Tab}">${canWriteMembers ? "Hồ sơ 360°" : "Quyền Media"}</button>
+            ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>` : ""}
+            <a class="btn btn--outline btn--sm" href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Thẻ ↗</a>
+            ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>` : ""}
+            ${canDeleteMembers ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>` : ""}
+          </div>
+        </div>`;
+      })
+      .join("")}</div>`;
+  }
+
+  async function loadAdminMembers({ silent = false } = {}) {
+    const box = $("#members-admin-container");
+    if (!box) return;
+    const isSilent = Boolean(silent && state.members.length > 0 && box.children.length);
+    if (!isSilent) renderSkeleton(box, 2);
     try {
       const qs = new URLSearchParams();
       if (state.memberSearch) qs.set("q", state.memberSearch);
       const data = await api(`/api/admin/members?${qs.toString()}`);
       state.members = data.items || [];
-
-      if (!state.members.length) {
-        renderEmptyState(
-          box,
-          "Chưa có thành viên phù hợp",
-          "Thành viên đăng ký Thẻ Thành Viên Hola tại /tham-gia/ hoặc được thêm trực tiếp sẽ hiển thị tại đây.",
-          "+ Thêm thành viên",
-          "new-member"
-        );
-        return;
-      }
-
-      const mgr = window.__holariseManager;
-      const canWriteMembers = !mgr ? true : mgr.hasPerm("members.write") || mgr.hasPerm("members.capabilities");
-      const canDeleteMembers = !mgr ? true : mgr.hasPerm("members.write");
-
-      box.innerHTML = `<div class="item-list">${state.members
-        .map((m) => {
-          const contact = m.phoneDisplay || m.email || "Chưa có liên hệ";
-          const pillarLabel = PILLAR_LABEL[m.pillarChoice] || m.pillarChoice || "HolaHeart";
-          const countsLabel = `${m.registrationCount || 0} buổi · ${m.reflectionCount || 0} lưu bút`;
-          const defaultM360Tab = canWriteMembers ? "journey" : "media";
-          return `<div class="user-row">
-            <div class="user-row-main">
-              <div class="user-row-head">
-                <strong>${esc(m.name)}</strong>
-                <span class="badge badge--${m.isActive ? "published" : "cancelled"}">${m.isActive ? "Hoạt động" : "Đã khóa"}</span>
-                ${m.isPublicTeam ? `<span class="badge badge--attended">Đội ngũ công khai</span>` : ""}
-                ${m.roleTitle ? `<span class="badge badge--past">${esc(m.roleTitle)}</span>` : ""}
-                ${m.canViewAllMedia ? `<span class="badge badge--attended">Xem mọi Media</span>` : ""}
-                ${m.canAccessMediaPortal ? `<span class="badge badge--new">NGV · Media</span>` : ""}
-                ${Number(m.albumGrantCount || 0) > 0 ? `<span class="badge badge--past">${Number(m.albumGrantCount)} album</span>` : ""}
-              </div>
-              <span class="cell-sub"><code>${esc(m.memberCode)}</code> · ${esc(contact)} · ${esc(m.organization || "Hòa Lạc")} · ${esc(pillarLabel)} · ${esc(countsLabel)}</span>
-            </div>
-            <div class="item-actions">
-              <button class="btn btn--primary btn--sm" type="button" data-member-360="${esc(m.id)}" data-member-360-tab="${defaultM360Tab}">${canWriteMembers ? "Hồ sơ 360°" : "Quyền Media"}</button>
-              ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-edit-member="${esc(m.id)}">Sửa</button>` : ""}
-              <a class="btn btn--outline btn--sm" href="/tv/${encodeURIComponent(m.memberCode)}" target="_blank" rel="noopener noreferrer">Thẻ ↗</a>
-              ${canWriteMembers ? `<button class="btn btn--outline btn--sm" type="button" data-toggle-member="${esc(m.id)}" data-active="${m.isActive ? "1" : "0"}">${m.isActive ? "Khóa" : "Mở khóa"}</button>` : ""}
-              ${canDeleteMembers ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-member="${esc(m.id)}">Xóa</button>` : ""}
-            </div>
-          </div>`;
-        })
-        .join("")}</div>`;
+      if (isSilent) renderPreservingUi(box, renderAdminMembersList);
+      else renderAdminMembersList();
     } catch (err) {
-      renderErrorState(box, err.message, "members");
+      if (!isSilent) renderErrorState(box, err.message, "members");
+      else toast(err.message, "error");
     }
   }
 
@@ -2054,10 +2156,25 @@
       .join("")}</div>`;
   }
 
-  async function loadAdminFeedbacks() {
+  function renderAdminFeedbacksList() {
     const box = $("#feedbacks-admin-container");
     if (!box) return;
-    renderSkeleton(box, 2);
+    if (!state.feedbacks.length) {
+      renderEmptyState(
+        box,
+        "Chưa có góp ý nào trong bộ lọc này",
+        "Mọi góp ý trên web, báo lỗi kỹ thuật và góp ý sau sự kiện sẽ tập trung gọn tại đây (kèm thông báo email về Ban Điều Phối)."
+      );
+      return;
+    }
+    box.innerHTML = renderFeedbackCards(state.feedbacks, "global");
+  }
+
+  async function loadAdminFeedbacks({ silent = false } = {}) {
+    const box = $("#feedbacks-admin-container");
+    if (!box) return;
+    const isSilent = Boolean(silent && box.children.length);
+    if (!isSilent) renderSkeleton(box, 2);
     try {
       const qs = new URLSearchParams();
       if (state.fbFilter.status) qs.set("status", state.fbFilter.status);
@@ -2084,17 +2201,11 @@
             .join("");
       }
 
-      if (!state.feedbacks.length) {
-        renderEmptyState(
-          box,
-          "Chưa có góp ý nào trong bộ lọc này",
-          "Mọi góp ý trên web, báo lỗi kỹ thuật và góp ý sau sự kiện sẽ tập trung gọn tại đây (kèm thông báo email về Ban Điều Phối)."
-        );
-        return;
-      }
-      box.innerHTML = renderFeedbackCards(state.feedbacks, "global");
+      if (isSilent) renderPreservingUi(box, renderAdminFeedbacksList);
+      else renderAdminFeedbacksList();
     } catch (err) {
-      renderErrorState(box, err.message, "feedbacks");
+      if (!isSilent) renderErrorState(box, err.message, "feedbacks");
+      else toast(err.message, "error");
     }
   }
 
@@ -2109,23 +2220,29 @@
     renderMember360Content();
   }
 
-  async function openMember360(memberId, tab = "journey") {
+  async function openMember360(memberId, tab = "journey", { silent = false } = {}) {
     const dialog = $("#member-360-dialog");
     const box = $("#m360-content");
     if (!dialog || !box) return;
+    const sameMember = state.m360.memberId === memberId && Boolean(state.m360.data);
+    const isSilent = Boolean(silent && sameMember);
+    const reqSeq = ++state.m360.seq;
     state.m360.memberId = memberId;
     state.m360.tab = tab;
-    state.m360.data = null;
     $$("[data-m360-tab]").forEach((btn) => {
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-m360-tab") === tab));
     });
-    $("#m360-title").textContent = "Đang tải hồ sơ Thành viên...";
-    $("#m360-subtitle").textContent = "—";
-    renderSkeleton(box, 3);
+    if (!isSilent) {
+      state.m360.data = null;
+      $("#m360-title").textContent = "Đang tải hồ sơ Thành viên...";
+      $("#m360-subtitle").textContent = "—";
+      renderSkeleton(box, 3);
+    }
     if (!dialog.open) dialog.showModal();
 
     try {
       const data = await api(`/api/admin/members/${encodeURIComponent(memberId)}`);
+      if (reqSeq !== state.m360.seq) return;
       state.m360.data = data;
       const m = data.member;
       $("#m360-title").textContent = `${m.name} (${m.memberCode})`;
@@ -2136,9 +2253,15 @@
       ]
         .filter(Boolean)
         .join(" · ");
-      renderMember360Content();
+      if (isSilent) renderPreservingUi(box, renderMember360Content);
+      else renderMember360Content();
     } catch (err) {
-      box.innerHTML = `<div class="state-box"><h3>Không tải được hồ sơ</h3><p>${esc(err.message)}</p></div>`;
+      if (reqSeq !== state.m360.seq) return;
+      if (!isSilent) {
+        box.innerHTML = `<div class="state-box"><h3>Không tải được hồ sơ</h3><p>${esc(err.message)}</p></div>`;
+      } else {
+        toast(err.message, "error");
+      }
     }
   }
 
@@ -2315,47 +2438,81 @@
     renderEventCommandContent();
   }
 
-  async function openEventCommand(eventId, tab = "attendees") {
+  let evCmdCrewSyncTimer = null;
+
+  function scheduleEvCmdCrewSync(eventId) {
+    if (evCmdCrewSyncTimer) clearTimeout(evCmdCrewSyncTimer);
+    evCmdCrewSyncTimer = setTimeout(() => {
+      if (state.evCmd.eventId === eventId && $("#event-command-dialog")?.open) {
+        openEventCommand(eventId, state.evCmd.tab, { silent: true, scope: "crew" });
+      }
+    }, 350);
+  }
+
+  async function openEventCommand(eventId, tab = "attendees", { silent = false, scope = "both" } = {}) {
     const dialog = $("#event-command-dialog");
     const box = $("#evcmd-content");
     if (!dialog || !box) return;
+    const sameEvent = state.evCmd.eventId === eventId && Boolean(state.evCmd.data);
+    const isSilent = Boolean(silent && sameEvent);
+    const reqSeq = scope === "crew" ? ++state.evCmd.crewSeq : ++state.evCmd.seq;
     state.evCmd.eventId = eventId;
     state.evCmd.tab = tab;
-    state.evCmd.search = "";
-    state.evCmd.data = null;
-    state.evCmd.crewData = null;
-    state.evCmd.editingCrewId = "";
     $$("[data-evcmd-tab]").forEach((btn) => {
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-evcmd-tab") === tab));
     });
-    $("#evcmd-title").textContent = "Đang tải Trung tâm điều hành...";
-    $("#evcmd-subtitle").textContent = "—";
-    renderSkeleton(box, 3);
+    if (!isSilent) {
+      state.evCmd.search = "";
+      state.evCmd.data = null;
+      state.evCmd.crewData = null;
+      state.evCmd.editingCrewId = "";
+      state.evCmd.quickMember = null;
+      $("#evcmd-title").textContent = "Đang tải Trung tâm điều hành...";
+      $("#evcmd-subtitle").textContent = "—";
+      renderSkeleton(box, 3);
+    }
     if (!dialog.open) dialog.showModal();
 
     try {
+      const fetchCmd = !isSilent || scope === "both" || scope === "command";
+      const fetchCrew = !isSilent || scope === "both" || scope === "crew";
       const [cmdRes, crewRes] = await Promise.allSettled([
-        api(`/api/admin/events/${encodeURIComponent(eventId)}/command`),
-        api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`),
+        fetchCmd ? api(`/api/admin/events/${encodeURIComponent(eventId)}/command`) : Promise.resolve(state.evCmd.data),
+        fetchCrew ? api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`) : Promise.resolve(state.evCmd.crewData),
       ]);
-      if (cmdRes.status !== "fulfilled") throw cmdRes.reason;
-      const data = cmdRes.value;
-      state.evCmd.data = data;
-      state.evCmd.crewData = crewRes.status === "fulfilled" ? crewRes.value : null;
-      const ev = data.event;
-      $("#evcmd-title").textContent = ev.title;
-      $("#evcmd-subtitle").textContent = [
-        ev.dateDisplay || ev.date,
-        ev.time,
-        ev.location,
-        ev.rsvpClosed ? "Đang khóa giữ chỗ" : "Đang mở giữ chỗ",
-        STAGE_LABEL[ev.stageOverride || "auto"],
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      renderEventCommandContent();
+      if (scope === "crew" ? reqSeq !== state.evCmd.crewSeq : reqSeq !== state.evCmd.seq) return;
+      if (fetchCmd && cmdRes.status !== "fulfilled") throw cmdRes.reason;
+      if (fetchCrew && scope === "crew" && crewRes.status !== "fulfilled") throw crewRes.reason;
+
+      if (fetchCmd && cmdRes.status === "fulfilled" && cmdRes.value) {
+        state.evCmd.data = cmdRes.value;
+      }
+      if (fetchCrew && crewRes.status === "fulfilled") {
+        state.evCmd.crewData = crewRes.value;
+      }
+
+      const ev = state.evCmd.data?.event;
+      if (ev) {
+        $("#evcmd-title").textContent = ev.title;
+        $("#evcmd-subtitle").textContent = [
+          ev.dateDisplay || ev.date,
+          ev.time,
+          ev.location,
+          ev.rsvpClosed ? "Đang khóa giữ chỗ" : "Đang mở giữ chỗ",
+          STAGE_LABEL[ev.stageOverride || "auto"],
+        ]
+          .filter(Boolean)
+          .join(" · ");
+      }
+      if (isSilent) renderPreservingUi(box, renderEventCommandContent);
+      else renderEventCommandContent();
     } catch (err) {
-      box.innerHTML = `<div class="state-box"><h3>Không tải được dữ liệu sự kiện</h3><p>${esc(err.message)}</p></div>`;
+      if (scope === "crew" ? reqSeq !== state.evCmd.crewSeq : reqSeq !== state.evCmd.seq) return;
+      if (!isSilent) {
+        box.innerHTML = `<div class="state-box"><h3>Không tải được dữ liệu sự kiện</h3><p>${esc(err.message)}</p></div>`;
+      } else {
+        toast(err.message, "error");
+      }
     }
   }
 
@@ -2402,7 +2559,7 @@
           </div>
         </div>
 
-        <details class="deep-card">
+        <details class="deep-card" data-details-key="add-attendee">
           <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">+ Thêm khách tại cửa / Gán thành viên vào sự kiện</summary>
           <form id="evcmd-add-attendee-form" class="admin-form" style="margin-top:12px;">
             <div class="form-row-2">
@@ -2524,7 +2681,7 @@
         if (c.canMedia) caps.push('<span class="mgr-chip">Kho /media/</span>');
         if (!caps.length) caps.push('<span class="mgr-chip">Zero PII</span>');
         const timeTxt = [c.callTime, c.endTime].filter(Boolean).join(" – ");
-        return `<div class="crew-roster-card">
+        return `<div class="crew-roster-card" data-crew-card="${esc(c.id)}">
           <div class="crew-roster-head">
             <div>
               <strong>${esc(c.assigneeName)}</strong>
@@ -2533,7 +2690,7 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
                 ${crewStatusBadge(c)}
                 ${timeTxt ? `<span class="mgr-chip">⏰ ${esc(timeTxt)}</span>` : ""}
-                <span class="mgr-chip">Việc: <strong>${c.checklistDone}/${c.checklistTotal}</strong></span>
+                <span class="mgr-chip">Việc: <strong data-crew-progress="${esc(c.id)}">${c.checklistDone}/${c.checklistTotal}</strong></span>
                 ${caps.join("")}
               </div>
               ${c.note ? `<p class="cell-sub" style="margin:6px 0 0;">Ghi chú: ${esc(c.note)}</p>` : ""}
@@ -2629,7 +2786,7 @@
 
         ${
           canWriteEv
-            ? `<details class="deep-card" ${quickMem ? "open" : ""}>
+            ? `<details class="deep-card" data-details-key="quick-member" ${quickMem ? 'open data-force-open="1"' : ""}>
                 <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">+ CTV chưa có trong danh sách? Tạo nhanh tài khoản CTV (10 giây)</summary>
                 <form id="evcmd-quick-member-form" class="admin-form" style="margin-top:10px;">
                   <div class="form-row-3">
@@ -2673,7 +2830,7 @@
 
         ${
           canWriteEv
-            ? `<details class="deep-card" ${editingItem ? "open" : ""}>
+            ? `<details class="deep-card" data-details-key="custom-crew" ${editingItem ? 'open data-force-open="1"' : ""}>
                 <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">${editingItem ? `✏️ Đang sửa phân vai: ${esc(editingItem.assigneeName)} (${esc(editingItem.roleTitle)})` : "+ Tùy chỉnh chi tiết / Thêm vai tự đặt khác"}</summary>
                 <div style="margin-top:12px;">
                   ${editingItem ? `<div style="margin-bottom:10px;"><button type="button" class="btn btn--ghost btn--sm" data-evcmd-crew-cancel-edit>← Hủy sửa</button></div>` : ""}
@@ -2738,7 +2895,7 @@
             : ""
         }
 
-        <details class="deep-card" ${brief.programOutline ? "" : "open"}>
+        <details class="deep-card" data-details-key="brief" ${brief.programOutline ? "" : "open"}>
           <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">📋 Nội dung &amp; Kịch bản buổi gặp (hiển thị cho MC &amp; toàn đội trên điện thoại)</summary>
           <form id="evcmd-brief-form" class="admin-form" style="margin-top:12px;">
             <div class="btn-row" style="margin-bottom:6px;">
@@ -5740,7 +5897,14 @@
     bindEvents();
 
     try {
-      const inviteParam = new URLSearchParams(window.location.search).get("invite");
+      const params = new URLSearchParams(window.location.search);
+      const inviteParam = params.get("invite");
+      const authError = params.get("auth_error") || "";
+      if (authError) {
+        params.delete("auth_error");
+        const cleanQs = params.toString();
+        history.replaceState(null, "", `/admin/${cleanQs ? `?${cleanQs}` : ""}`);
+      }
       if (inviteParam && window.__holariseManager?.openInviteOnboarding) {
         await window.__holariseManager.openInviteOnboarding(inviteParam, (res) => {
           handleAuthenticatedUser(res.user, Boolean(res.isSoleAdmin), res);
@@ -5748,10 +5912,11 @@
         return;
       }
       const status = await api("/api/auth/status");
+      state.googleEnabled = Boolean(status.googleEnabled);
       if (status.authenticated && status.user) {
         handleAuthenticatedUser(status.user, Boolean(status.isSoleAdmin), status);
       } else {
-        showAuthScreen({ initialized: Boolean(status.initialized) });
+        showAuthScreen({ initialized: Boolean(status.initialized), authError });
       }
     } catch (err) {
       $("#boot-loader").innerHTML = `<div class="auth-card">
