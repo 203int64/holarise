@@ -14,10 +14,19 @@ import {
   cleanStr,
   isSafeReelAudioUrl,
   isValidEmail,
-  VALID_POST_STATUSES,
+  VALID_EVENT_STATUSES,
   VALID_REG_STATUSES,
 } from "../../../../_lib/validation.js";
 import { serializeAdminEventFeedback } from "../../event-feedback/index.js";
+
+function isSchemaColumnError(err) {
+  const msg = String(err?.message || "").toLowerCase();
+  return msg.includes("no such column") || msg.includes("has no column");
+}
+
+function dbErrorDetail(err) {
+  return cleanStr(err?.message || "Lỗi cơ sở dữ liệu", 180);
+}
 
 async function findLinkedAlbum(db, ev) {
   let album = await db
@@ -194,7 +203,7 @@ export async function onRequestPatch(context) {
   const nextStageOverride =
     d.stageOverride !== undefined
       ? cleanStr(d.stageOverride, 20).toLowerCase()
-      : String(existing.stage_override || "auto");
+      : String(existing.stage_override || "auto").trim().toLowerCase() || "auto";
   if (!VALID_STAGE_OVERRIDES.has(nextStageOverride)) {
     return errorResponse(400, "INVALID_STAGE", "Chế độ hiển thị chỉ nhận auto, invite hoặc memory.");
   }
@@ -209,10 +218,12 @@ export async function onRequestPatch(context) {
       : Number(existing.external_booked || 0);
   const nextShowSeatBar =
     d.showSeatBar !== undefined ? (Boolean(d.showSeatBar) ? 1 : 0) : Number(existing.show_seat_bar || 0);
-  const nextStatus =
-    d.status !== undefined && VALID_POST_STATUSES.has(cleanStr(d.status, 20))
-      ? cleanStr(d.status, 20)
-      : existing.status;
+  const rawNextStatus = d.status !== undefined ? cleanStr(d.status, 20) : "";
+  const nextStatus = VALID_EVENT_STATUSES.has(rawNextStatus)
+    ? rawNextStatus
+    : VALID_EVENT_STATUSES.has(String(existing.status || ""))
+      ? existing.status
+      : "published";
 
   const nextReelAudioUrl =
     d.reelAudioUrl !== undefined
@@ -234,26 +245,52 @@ export async function onRequestPatch(context) {
       : String(existing.reel_audio_title || "");
 
   const now = new Date().toISOString();
-  await db
-    .prepare(
-      `UPDATE events
-       SET rsvp_closed = ?, stage_override = ?, seat_capacity = ?, external_booked = ?,
-           show_seat_bar = ?, status = ?, reel_audio_url = ?, reel_audio_title = ?, updated_at = ?
-       WHERE id = ?`
-    )
-    .bind(
-      nextRsvpClosed,
-      nextStageOverride,
-      nextSeatCap,
-      nextExtBooked,
-      nextShowSeatBar,
-      nextStatus,
-      normalizedReelAudioUrl,
-      nextReelAudioTitle,
-      now,
-      id
-    )
-    .run();
+  const runEventUpdate = () =>
+    db
+      .prepare(
+        `UPDATE events
+         SET rsvp_closed = ?, stage_override = ?, seat_capacity = ?, external_booked = ?,
+             show_seat_bar = ?, status = ?, reel_audio_url = ?, reel_audio_title = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(
+        nextRsvpClosed,
+        nextStageOverride,
+        nextSeatCap,
+        nextExtBooked,
+        nextShowSeatBar,
+        nextStatus,
+        normalizedReelAudioUrl,
+        nextReelAudioTitle,
+        now,
+        id
+      )
+      .run();
+
+  try {
+    await runEventUpdate();
+  } catch (err) {
+    if (isSchemaColumnError(err)) {
+      await ensureDeepControlSchema(db, { force: true });
+      try {
+        await runEventUpdate();
+      } catch (retryErr) {
+        console.error("[event-command PATCH] retry failed:", retryErr);
+        return errorResponse(
+          500,
+          "EVENT_UPDATE_FAILED",
+          `Không thể lưu cấu hình điều hành sự kiện (${dbErrorDetail(retryErr)}).`
+        );
+      }
+    } else {
+      console.error("[event-command PATCH] update failed:", err);
+      return errorResponse(
+        500,
+        "EVENT_UPDATE_FAILED",
+        `Không thể lưu cấu hình điều hành sự kiện (${dbErrorDetail(err)}).`
+      );
+    }
+  }
 
   if (d.albumId && (d.albumVisibility !== undefined || d.albumStatus !== undefined)) {
     const albumId = cleanStr(d.albumId, 80);
@@ -261,17 +298,35 @@ export async function onRequestPatch(context) {
     if (alb) {
       const nextVis =
         d.albumVisibility !== undefined ? cleanStr(d.albumVisibility, 24).toLowerCase() : alb.visibility || "public";
-      const nextAlbStatus =
-        d.albumStatus !== undefined && VALID_POST_STATUSES.has(cleanStr(d.albumStatus, 20))
-          ? cleanStr(d.albumStatus, 20)
-          : alb.status;
+      const rawAlbStatus = d.albumStatus !== undefined ? cleanStr(d.albumStatus, 20) : "";
+      const nextAlbStatus = VALID_EVENT_STATUSES.has(rawAlbStatus)
+        ? rawAlbStatus
+        : VALID_EVENT_STATUSES.has(String(alb.status || ""))
+          ? alb.status
+          : "published";
       if (!VALID_ALBUM_VISIBILITIES.has(nextVis)) {
         return errorResponse(400, "INVALID_VISIBILITY", "Chế độ quyền xem album không hợp lệ.");
       }
-      await db
-        .prepare("UPDATE media_albums SET visibility = ?, status = ?, updated_at = ? WHERE id = ?")
-        .bind(nextVis, nextAlbStatus, now, albumId)
-        .run();
+      const runAlbumUpdate = () =>
+        db
+          .prepare("UPDATE media_albums SET visibility = ?, status = ?, updated_at = ? WHERE id = ?")
+          .bind(nextVis, nextAlbStatus, now, albumId)
+          .run();
+      try {
+        await runAlbumUpdate();
+      } catch (err) {
+        if (isSchemaColumnError(err)) {
+          await ensureDeepControlSchema(db, { force: true });
+          await runAlbumUpdate();
+        } else {
+          console.error("[event-command PATCH] album update failed:", err);
+          return errorResponse(
+            500,
+            "ALBUM_UPDATE_FAILED",
+            `Không thể lưu cấu hình Album (${dbErrorDetail(err)}).`
+          );
+        }
+      }
     }
   }
 
@@ -327,28 +382,41 @@ export async function onRequestPost(context) {
     const adminNote = cleanStr(d.adminNote, 500) || "Thêm thủ công từ Trung tâm điều hành sự kiện";
 
     const regId = `REG-${now.slice(2, 10).replace(/-/g, "")}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
-    await db
-      .prepare(
-        `INSERT INTO registrations
-         (id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, sync_error, ip_hash, created_at, updated_at)
-         VALUES (?, ?, 'event_modal', ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'skipped', '', 'admin', ?, ?)`
-      )
-      .bind(
-        regId,
-        memberId,
-        ev.id,
-        ev.title,
-        fullName,
-        phone || "Tại cửa",
-        email,
-        roleLabel,
-        organization,
-        status,
-        adminNote,
-        now,
-        now
-      )
-      .run();
+    const runInsertReg = () =>
+      db
+        .prepare(
+          `INSERT INTO registrations
+           (id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, sync_error, ip_hash, created_at, updated_at)
+           VALUES (?, ?, 'event_modal', ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'skipped', '', 'admin', ?, ?)`
+        )
+        .bind(
+          regId,
+          memberId,
+          ev.id,
+          ev.title,
+          fullName,
+          phone || "Tại cửa",
+          email,
+          roleLabel,
+          organization,
+          status,
+          adminNote,
+          now,
+          now
+        )
+        .run();
+
+    try {
+      await runInsertReg();
+    } catch (err) {
+      if (isSchemaColumnError(err)) {
+        await ensureDeepControlSchema(db, { force: true });
+        await runInsertReg();
+      } else {
+        console.error("[event-command POST add_attendee] insert failed:", err);
+        return errorResponse(500, "ADD_ATTENDEE_FAILED", `Không thể thêm người tham dự (${dbErrorDetail(err)}).`);
+      }
+    }
 
     return jsonResponse({ ok: true, action, registrationId: regId }, 201);
   }

@@ -16,71 +16,77 @@ export const VALID_STAGE_OVERRIDES = new Set(["auto", "invite", "memory"]);
 
 const ensuredDeepDbs = new WeakSet();
 
-export async function ensureDeepControlSchema(db) {
-  if (!db || ensuredDeepDbs.has(db)) return;
+const DEEP_SCHEMA_COLUMNS = {
+  members: [
+    ["can_view_all_media", "ALTER TABLE members ADD COLUMN can_view_all_media INTEGER NOT NULL DEFAULT 0"],
+    ["can_access_media_portal", "ALTER TABLE members ADD COLUMN can_access_media_portal INTEGER NOT NULL DEFAULT 0"],
+  ],
+  media_albums: [
+    ["visibility", "ALTER TABLE media_albums ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'"],
+  ],
+  events: [
+    ["seat_capacity", "ALTER TABLE events ADD COLUMN seat_capacity INTEGER NOT NULL DEFAULT 0"],
+    ["external_booked", "ALTER TABLE events ADD COLUMN external_booked INTEGER NOT NULL DEFAULT 0"],
+    ["show_seat_bar", "ALTER TABLE events ADD COLUMN show_seat_bar INTEGER NOT NULL DEFAULT 0"],
+    ["rsvp_closed", "ALTER TABLE events ADD COLUMN rsvp_closed INTEGER NOT NULL DEFAULT 0"],
+    ["stage_override", "ALTER TABLE events ADD COLUMN stage_override TEXT NOT NULL DEFAULT 'auto'"],
+    ["reel_audio_url", "ALTER TABLE events ADD COLUMN reel_audio_url TEXT NOT NULL DEFAULT ''"],
+    ["reel_audio_title", "ALTER TABLE events ADD COLUMN reel_audio_title TEXT NOT NULL DEFAULT ''"],
+    ["zalo_group_url", "ALTER TABLE events ADD COLUMN zalo_group_url TEXT NOT NULL DEFAULT ''"],
+  ],
+  registrations: [
+    ["member_id", "ALTER TABLE registrations ADD COLUMN member_id TEXT NOT NULL DEFAULT ''"],
+  ],
+};
+
+async function ensureTableColumns(db, tableName, columnDefs, { force = false } = {}) {
+  let existingCols = null;
+  if (!force) {
+    try {
+      const res = await db.prepare(`PRAGMA table_info("${tableName}")`).all();
+      const rows = Array.isArray(res?.results) ? res.results : [];
+      if (rows.length > 0) {
+        existingCols = new Set(rows.map((c) => String(c.name || "").toLowerCase()));
+      }
+    } catch {
+      existingCols = null;
+    }
+  }
+
+  let addedAny = false;
+  let hadUnexpectedFailure = false;
+  for (const [colName, alterSql] of columnDefs) {
+    if (existingCols && existingCols.has(colName)) continue;
+    try {
+      await db.prepare(alterSql).run();
+      addedAny = true;
+    } catch (err) {
+      const msg = String(err?.message || "").toLowerCase();
+      if (!msg.includes("duplicate column") && !msg.includes("already exists") && !msg.includes("no such table")) {
+        hadUnexpectedFailure = true;
+      }
+    }
+  }
+  return { addedAny, hadUnexpectedFailure, inspected: existingCols !== null };
+}
+
+export async function ensureDeepControlSchema(db, { force = false } = {}) {
+  if (!db) return;
+  if (!force && ensuredDeepDbs.has(db)) return;
+  let allClean = true;
   try {
-    const [mColsRes, aColsRes, eColsRes, rColsRes] = await Promise.all([
-      db.prepare("PRAGMA table_info(members)").all().catch(() => ({ results: [] })),
-      db.prepare("PRAGMA table_info(media_albums)").all().catch(() => ({ results: [] })),
-      db.prepare("PRAGMA table_info(events)").all().catch(() => ({ results: [] })),
-      db.prepare("PRAGMA table_info(registrations)").all().catch(() => ({ results: [] })),
+    const [mRes, aRes, eRes, rRes] = await Promise.all([
+      ensureTableColumns(db, "members", DEEP_SCHEMA_COLUMNS.members, { force }),
+      ensureTableColumns(db, "media_albums", DEEP_SCHEMA_COLUMNS.media_albums, { force }),
+      ensureTableColumns(db, "events", DEEP_SCHEMA_COLUMNS.events, { force }),
+      ensureTableColumns(db, "registrations", DEEP_SCHEMA_COLUMNS.registrations, { force }),
     ]);
 
-    const mCols = new Set((mColsRes.results || []).map((c) => String(c.name || "").toLowerCase()));
-    if (mCols.size > 0) {
-      if (!mCols.has("can_view_all_media")) {
-        await db.prepare("ALTER TABLE members ADD COLUMN can_view_all_media INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
-      }
-      if (!mCols.has("can_access_media_portal")) {
-        await db.prepare("ALTER TABLE members ADD COLUMN can_access_media_portal INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
-      }
+    if (mRes.hadUnexpectedFailure || aRes.hadUnexpectedFailure || eRes.hadUnexpectedFailure || rRes.hadUnexpectedFailure) {
+      allClean = false;
     }
 
-    const aCols = new Set((aColsRes.results || []).map((c) => String(c.name || "").toLowerCase()));
-    if (aCols.size > 0 && !aCols.has("visibility")) {
-      await db
-        .prepare("ALTER TABLE media_albums ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'")
-        .run()
-        .catch(() => {});
-    }
-
-    const eCols = new Set((eColsRes.results || []).map((c) => String(c.name || "").toLowerCase()));
-    if (eCols.size > 0) {
-      if (!eCols.has("rsvp_closed")) {
-        await db.prepare("ALTER TABLE events ADD COLUMN rsvp_closed INTEGER NOT NULL DEFAULT 0").run().catch(() => {});
-      }
-      if (!eCols.has("stage_override")) {
-        await db
-          .prepare("ALTER TABLE events ADD COLUMN stage_override TEXT NOT NULL DEFAULT 'auto'")
-          .run()
-          .catch(() => {});
-      }
-      if (!eCols.has("reel_audio_url")) {
-        await db
-          .prepare("ALTER TABLE events ADD COLUMN reel_audio_url TEXT NOT NULL DEFAULT ''")
-          .run()
-          .catch(() => {});
-      }
-      if (!eCols.has("reel_audio_title")) {
-        await db
-          .prepare("ALTER TABLE events ADD COLUMN reel_audio_title TEXT NOT NULL DEFAULT ''")
-          .run()
-          .catch(() => {});
-      }
-      if (!eCols.has("zalo_group_url")) {
-        await db
-          .prepare("ALTER TABLE events ADD COLUMN zalo_group_url TEXT NOT NULL DEFAULT ''")
-          .run()
-          .catch(() => {});
-      }
-    }
-
-    const rCols = new Set((rColsRes.results || []).map((c) => String(c.name || "").toLowerCase()));
-    if (rCols.size > 0 && !rCols.has("member_id")) {
-      await db
-        .prepare("ALTER TABLE registrations ADD COLUMN member_id TEXT NOT NULL DEFAULT ''")
-        .run()
-        .catch(() => {});
+    if (rRes.addedAny || force) {
       await db
         .prepare("CREATE INDEX IF NOT EXISTS idx_registrations_member ON registrations(member_id, created_at DESC)")
         .run()
@@ -105,9 +111,11 @@ export async function ensureDeepControlSchema(db) {
       .run()
       .catch(() => {});
   } catch {
-    // Non-fatal on minimal DB mocks
+    allClean = false;
   }
-  ensuredDeepDbs.add(db);
+  if (allClean) {
+    ensuredDeepDbs.add(db);
+  }
 }
 
 export async function getMemberPermissions(db, memberId) {

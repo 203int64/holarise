@@ -733,3 +733,105 @@ test("Admin members list auto-heals missing registrations.member_id and events.z
   assert.ok(regCols.includes("member_id"));
   assert.ok(eventCols.includes("zalo_group_url"));
 });
+
+test("Event Command PATCH auto-heals missing event columns even when PRAGMA table_info fails & guards invalid event status", async () => {
+  const { env, d1, adminCookie } = await setupEnvAndActors();
+  const eventId = "holaheart-cuoc-doi-cua-cha-2026-11-29";
+
+  // Simulate legacy production D1 missing migrations 0011/0020/0023 columns on events
+  const existingEvCols = new Set(d1.rawDb.prepare("PRAGMA table_info(events)").all().map((c) => c.name));
+  for (const col of [
+    "reel_audio_url",
+    "reel_audio_title",
+    "rsvp_closed",
+    "stage_override",
+    "seat_capacity",
+    "external_booked",
+    "show_seat_bar",
+  ]) {
+    if (existingEvCols.has(col)) {
+      d1.rawDb.exec(`ALTER TABLE events DROP COLUMN ${col};`);
+    }
+  }
+
+  // Simulate D1 environment where PRAGMA table_info fails/returns empty (previously caused ensureDeepControlSchema to skip all ALTER TABLEs)
+  const pragmaFailingDb = {
+    prepare(sql) {
+      if (/^\s*PRAGMA\s+table_info/i.test(sql)) {
+        return {
+          all: async () => {
+            throw new Error("D1_ERROR: PRAGMA table_info unavailable");
+          },
+        };
+      }
+      return d1.prepare(sql);
+    },
+    batch: (stmts) => d1.batch(stmts),
+  };
+  const degradedEnv = { ...env, DB: pragmaFailingDb };
+
+  // Also send an invalid post-only status ("pending_review") to prove events.status CHECK constraint cannot trigger HTTP 500
+  const patchRes = await adminEventCmdPatch({
+    request: makeReq(`/api/admin/events/${eventId}/command`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: {
+        stageOverride: "invite",
+        rsvpClosed: true,
+        status: "pending_review",
+        seatCapacity: 25,
+        externalBooked: 2,
+        showSeatBar: true,
+        reelAudioUrl: "preset:holaheart",
+        reelAudioTitle: "Chiều rừng thông",
+      },
+    }),
+    params: { id: eventId },
+    env: degradedEnv,
+  });
+
+  assert.equal(patchRes.status, 200);
+  const patchData = await patchRes.json();
+  assert.equal(patchData.ok, true);
+  assert.equal(patchData.event.stageOverride, "invite");
+  assert.equal(patchData.event.rsvpClosed, true);
+  assert.equal(patchData.event.status, "published");
+  assert.equal(patchData.event.seatCapacity, 25);
+  assert.equal(patchData.event.externalBooked, 2);
+  assert.equal(patchData.event.showSeatBar, true);
+  assert.equal(patchData.event.reelAudioUrl, "preset:holaheart");
+  assert.equal(patchData.event.reelAudioTitle, "Chiều rừng thông");
+
+  // Verify unexpected DB write errors return structured JSON 500 instead of crashing into raw HTML 500
+  const failingUpdateDb = {
+    prepare(sql) {
+      if (/^\s*UPDATE\s+events\b/i.test(sql)) {
+        return {
+          bind() {
+            return {
+              run: async () => {
+                throw new Error("D1_ERROR: SQLITE_BUSY simulated");
+              },
+            };
+          },
+        };
+      }
+      return d1.prepare(sql);
+    },
+    batch: (stmts) => d1.batch(stmts),
+  };
+  const errRes = await adminEventCmdPatch({
+    request: makeReq(`/api/admin/events/${eventId}/command`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { seatCapacity: 30 },
+    }),
+    params: { id: eventId },
+    env: { ...env, DB: failingUpdateDb },
+  });
+  assert.equal(errRes.status, 500);
+  const errData = await errRes.json();
+  assert.equal(errData.ok, false);
+  assert.equal(errData.error.code, "EVENT_UPDATE_FAILED");
+  assert.match(errData.error.message, /SQLITE_BUSY simulated/);
+});
