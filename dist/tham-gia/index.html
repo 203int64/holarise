@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=30d6fa2966">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=13048d866b">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -755,6 +755,17 @@
       <!-- TAB 2: MESSAGES, CAPABILITIES & EVENT COMPANION DESK -->
       <div class="member-hub-pane" data-dash-pane="desk" id="hop-thoai" hidden>
         <div class="member-hub-stack">
+          <section class="member-panel-box" id="member-crew-section" hidden>
+            <div class="member-panel-head">
+              <div>
+                <span class="kicker">Ca trực sự kiện · Kịch bản &amp; Phân vai</span>
+                <h2>Ca trực của bạn</h2>
+              </div>
+              <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-member-crew">Làm mới</button>
+            </div>
+            <div id="member-crew-list" class="crew-shift-stack"></div>
+          </section>
+
           <section class="member-panel-box" id="member-capabilities-section">
             <div class="member-panel-head">
               <div>
@@ -801,6 +812,15 @@
             <div class="member-checkin-toolbar">
               <input type="search" id="member-checkin-search" placeholder="Tìm nhanh theo tên hoặc 4 số cuối..." aria-label="Tìm người tham dự">
             </div>
+            <details class="member-walkin-details" style="margin:10px 0;">
+              <summary style="cursor:pointer;font-weight:600;font-size:0.88rem;">+ Thêm khách tại cửa (chưa đăng ký trước / đi cùng bạn)</summary>
+              <form id="member-checkin-walkin-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+                <input type="text" id="member-walkin-name" required minlength="2" placeholder="Họ và tên *" style="flex:1 1 160px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(11,17,15,0.16);font:inherit;">
+                <input type="text" id="member-walkin-org" placeholder="Trường / Đơn vị (tùy chọn)" style="flex:1 1 150px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(11,17,15,0.16);font:inherit;">
+                <input type="tel" id="member-walkin-phone" placeholder="SĐT (tùy chọn)" style="flex:0 1 130px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(11,17,15,0.16);font:inherit;">
+                <button type="submit" class="btn btn--primary btn--sm">Check-in khách mới</button>
+              </form>
+            </details>
             <div id="member-checkin-list" class="member-checkin-list"></div>
           </section>
 
@@ -1703,14 +1723,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=30d6fa2966" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/motion.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/main.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/join-pass.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/member.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/pwa.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/story-card.js?v=30d6fa2966" defer></script>
-  <script src="/assets/js/telemetry.js?v=30d6fa2966" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=13048d866b" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=13048d866b" defer></script>
+  <script src="/assets/js/motion.js?v=13048d866b" defer></script>
+  <script src="/assets/js/main.js?v=13048d866b" defer></script>
+  <script src="/assets/js/join-pass.js?v=13048d866b" defer></script>
+  <script src="/assets/js/member.js?v=13048d866b" defer></script>
+  <script src="/assets/js/pwa.js?v=13048d866b" defer></script>
+  <script src="/assets/js/story-card.js?v=13048d866b" defer></script>
+  <script src="/assets/js/telemetry.js?v=13048d866b" defer></script>
 </body>
 </html>

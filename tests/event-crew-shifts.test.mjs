@@ -1,0 +1,496 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
+import { onRequestPost as memberRegister } from "../functions/api/member/auth/register.js";
+import { onRequestPost as memberLogin } from "../functions/api/member/auth/login.js";
+import { onRequestPost as publicRegPost } from "../functions/api/registrations.js";
+import {
+  onRequestGet as adminCrewGet,
+  onRequestPost as adminCrewPost,
+  onRequestPatch as adminCrewPatch,
+  onRequestDelete as adminCrewDelete,
+} from "../functions/api/admin/events/[id]/crew.js";
+import {
+  onRequestGet as memberCrewGet,
+  onRequestPost as memberCrewPost,
+} from "../functions/api/member/crew.js";
+import {
+  onRequestGet as memberCheckinGet,
+  onRequestPost as memberCheckinPost,
+} from "../functions/api/member/checkin.js";
+
+const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
+
+function createMockD1({ include0031 = false } = {}) {
+  const db = new DatabaseSync(":memory:");
+  const migrations = [
+    "migrations/0001_init.sql",
+    "migrations/0002_seed.sql",
+    "migrations/0003_media_portal.sql",
+    "migrations/0004_holaheart_first_event.sql",
+    "migrations/0005_cuoc_doi_cua_cha_event.sql",
+    "migrations/0006_member_auth_and_reflections.sql",
+    "migrations/0008_cms_members_and_reflections.sql",
+    "migrations/0010_admin_passkeys_and_profile.sql",
+    "migrations/0011_event_seats_and_slugs.sql",
+    "migrations/0012_fix_media_role_and_tables.sql",
+    "migrations/0016_media_approval_workflow.sql",
+    "migrations/0017_member_photo_contributions.sql",
+    "migrations/0018_event_zalo_url.sql",
+    "migrations/0019_event_memory_stage.sql",
+    "migrations/0020_deep_member_media_event_control.sql",
+    "migrations/0021_video_media_support.sql",
+    "migrations/0025_companion_chat_and_capabilities.sql",
+    "migrations/0026_holarise_manager_rbac_tasks_audit.sql",
+    "migrations/0027_manager_pro_invites_review_resources.sql",
+  ];
+  if (include0031) migrations.push("migrations/0031_event_crew_shifts.sql");
+  for (const file of migrations) {
+    db.exec(fs.readFileSync(path.join(ROOT, file), "utf8"));
+  }
+
+  class Stmt {
+    constructor(sql, params = []) {
+      this.sql = sql;
+      this.params = params;
+    }
+    bind(...params) {
+      return new Stmt(this.sql, params);
+    }
+    async first() {
+      return db.prepare(this.sql).get(...this.params) ?? null;
+    }
+    async all() {
+      return { results: db.prepare(this.sql).all(...this.params) };
+    }
+    async run() {
+      const r = db.prepare(this.sql).run(...this.params);
+      return { success: true, meta: { changes: Number(r.changes || 0) } };
+    }
+  }
+
+  return {
+    rawDb: db,
+    prepare: (sql) => new Stmt(sql),
+    async batch(stmts) {
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    },
+  };
+}
+
+function makeReq(urlPath, { method = "GET", body, cookie = "", ip = "10.0.2.1" } = {}) {
+  const headers = new Headers({
+    Origin: "https://holarise.org",
+    "CF-Connecting-IP": ip,
+  });
+  if (cookie) headers.set("Cookie", cookie);
+  if (body !== undefined) headers.set("Content-Type", "application/json");
+  return new Request(`https://holarise.org${urlPath}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+}
+
+function extractCookie(res) {
+  const raw = res.headers.get("Set-Cookie") || "";
+  return raw.split(";")[0] || "";
+}
+
+test("Event-Scoped Crew Shifts: Self-heal D1, Run-of-Show for MC, Coordinator Audience Profile, Masked Check-in & Auto-Revoke", async () => {
+  // Deliberately omit 0031 to prove idempotent self-heal works out of the box on prod D1!
+  const DB = createMockD1({ include0031: false });
+  const env = { DB, SOLE_ADMIN_PREFIX: "203int64" };
+  const eventId = "holaheart-cuoc-doi-cua-cha-2026-11-29";
+
+  // 1. Bootstrap sole admin
+  const bootRes = await authBootstrap({
+    request: makeReq("/api/auth/bootstrap", {
+      method: "POST",
+      body: { name: "Chủ nhiệm HolaRise", email: "203int64@holarise.org", password: "SuperPassword123!" },
+    }),
+    env,
+  });
+  assert.equal(bootRes.status, 201);
+  const adminCookie = extractCookie(bootRes);
+
+  // 2. Seed 2 public event registrations (different orgs & notes to verify Zero-PII Audience Profile)
+  const reg1 = await publicRegPost({
+    request: makeReq("/api/registrations", {
+      method: "POST",
+      ip: "10.1.1.1",
+      body: {
+        source: "event_modal",
+        eventId,
+        activityTitle: 'Workshop "Cuộc Đời Của Cha"',
+        fullName: "Nguyễn Minh Anh",
+        phone: "0988118392",
+        email: "minhanh@example.com",
+        role: "Sinh viên",
+        organization: "ĐH FPT Hòa Lạc",
+        note: "Mình đi một mình, mong có người đón ở cửa",
+      },
+    }),
+    env,
+  });
+  assert.equal(reg1.status, 201);
+
+  const reg2 = await publicRegPost({
+    request: makeReq("/api/registrations", {
+      method: "POST",
+      ip: "10.1.1.2",
+      body: {
+        source: "event_modal",
+        eventId,
+        activityTitle: 'Workshop "Cuộc Đời Của Cha"',
+        fullName: "Trần Quốc Bảo",
+        phone: "0977224107",
+        email: "baotq@example.com",
+        role: "Người đi làm",
+        organization: "KCNC Hòa Lạc",
+        note: "",
+      },
+    }),
+    env,
+  });
+  assert.equal(reg2.status, 201);
+
+  // 3. Admin saves Event Run-of-Show Brief (for MC & all crew)
+  const briefRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "save_brief",
+        programOutline: "19:15 · MC mở vòng tròn\n19:30 · Chia sẻ về Cha\n21:15 · Viết thư tri ân",
+        speakerNotes: "Giữ không gian đồng đẳng, không ép phát biểu.",
+        meetingPoint: "Mây Lang Thang Cafe, ngõ 2 TTGDQP — có mặt 18:30.",
+      },
+    }),
+    env,
+  });
+  assert.equal(briefRes.status, 200);
+  const briefJson = await briefRes.json();
+  assert.match(briefJson.brief.programOutline, /MC mở vòng tròn/);
+
+  // 4. Admin quick-creates CTV 1 (Lễ tân) right inside the Event Crew modal & verifies immediate login
+  const qmRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "quick_create_member",
+        name: "Ngọc Ánh",
+        phone: "0912345678",
+        organization: "ĐH FPT",
+      },
+    }),
+    env,
+  });
+  assert.equal(qmRes.status, 201);
+  const qmJson = await qmRes.json();
+  assert.ok(qmJson.member.id);
+  assert.ok(qmJson.tempPassword);
+
+  const ctv1LoginRes = await memberLogin({
+    request: makeReq("/api/member/auth/login", {
+      method: "POST",
+      ip: "10.2.0.1",
+      body: { identifier: "0912345678", password: qmJson.tempPassword },
+    }),
+    env,
+  });
+  assert.equal(ctv1LoginRes.status, 200);
+  const ctv1Cookie = extractCookie(ctv1LoginRes);
+
+  // Register CTV 2 (MC) & CTV 3 (Điều phối)
+  const mcRegRes = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      ip: "10.2.0.2",
+      body: { name: "Minh Khôi MC", phone: "0912000111", password: "Password123!" },
+    }),
+    env,
+  });
+  assert.equal(mcRegRes.status, 201);
+  const mcJson = await mcRegRes.json();
+  const mcCookie = extractCookie(mcRegRes);
+
+  const coordRegRes = await memberRegister({
+    request: makeReq("/api/member/auth/register", {
+      method: "POST",
+      ip: "10.2.0.3",
+      body: { name: "Lan Phương Điều phối", phone: "0912000222", password: "Password123!" },
+    }),
+    env,
+  });
+  assert.equal(coordRegRes.status, 201);
+  const coordJson = await coordRegRes.json();
+  const coordCookie = extractCookie(coordRegRes);
+
+  // 5. Admin assigns 3 roles with distinct permission boundaries
+  const assignCheckinRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "member",
+        assigneeId: qmJson.member.id,
+        roleTemplate: "checkin",
+        roleTitle: "Ban Lễ tân & Đón khách",
+        callTime: "18:30",
+        endTime: "21:45",
+        canCheckin: true,
+        canCompanion: true,
+        canOverview: false,
+        canMedia: false,
+        checklistText: "18:30 · Mở bàn lễ tân\n18:45 · Đón khách & check-in",
+      },
+    }),
+    env,
+  });
+  assert.equal(assignCheckinRes.status, 201);
+  const checkinCrewId = (await assignCheckinRes.json()).item.id;
+
+  const assignMcRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "member",
+        assigneeId: mcJson.member.id,
+        roleTemplate: "mc",
+        roleTitle: "MC / Dẫn chương trình",
+        callTime: "18:45",
+        endTime: "21:35",
+        canCheckin: false,
+        canCompanion: false,
+        canOverview: false,
+        canMedia: false,
+        checklistText: "18:45 · Test mic & rà kịch bản\n19:15 · Mở vòng tròn",
+      },
+    }),
+    env,
+  });
+  assert.equal(assignMcRes.status, 201);
+  const mcCrewId = (await assignMcRes.json()).item.id;
+
+  const assignCoordRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "member",
+        assigneeId: coordJson.member.id,
+        roleTemplate: "coordinator",
+        roleTitle: "Điều phối hiện trường",
+        callTime: "18:30",
+        endTime: "22:00",
+        canCheckin: true,
+        canCompanion: false,
+        canOverview: true,
+        canMedia: false,
+        checklistText: "18:30 · Brief toàn đội\n19:05 · Chốt sĩ số khai mạc",
+      },
+    }),
+    env,
+  });
+  assert.equal(assignCoordRes.status, 201);
+
+  // 6. Verify MC view: sees Run-of-Show brief + own checklist + headcount, NO audienceProfile, BLOCKED from check-in PII
+  const mcCrewRes = await memberCrewGet({
+    request: makeReq("/api/member/crew", { cookie: mcCookie }),
+    env,
+  });
+  assert.equal(mcCrewRes.status, 200);
+  const mcShifts = (await mcCrewRes.json()).items;
+  assert.equal(mcShifts.length, 1);
+  assert.equal(mcShifts[0].roleTitle, "MC / Dẫn chương trình");
+  assert.match(mcShifts[0].brief.programOutline, /MC mở vòng tròn/);
+  assert.equal(mcShifts[0].headcount.total, 2);
+  assert.equal(mcShifts[0].audienceProfile, undefined);
+  assert.equal(mcShifts[0].teamRoster, undefined);
+
+  // MC taps "I have arrived" & ticks checklist item 1
+  const mcArrived = await memberCrewPost({
+    request: makeReq("/api/member/crew", {
+      method: "POST",
+      cookie: mcCookie,
+      body: { crewId: mcCrewId, action: "check_in_shift" },
+    }),
+    env,
+  });
+  assert.equal(mcArrived.status, 200);
+  assert.equal((await mcArrived.json()).item.status, "checked_in");
+
+  const mcTick = await memberCrewPost({
+    request: makeReq("/api/member/crew", {
+      method: "POST",
+      cookie: mcCookie,
+      body: { crewId: mcCrewId, action: "toggle_item", itemId: "chk-1", done: true },
+    }),
+    env,
+  });
+  assert.equal(mcTick.status, 200);
+  assert.equal((await mcTick.json()).item.checklistDone, 1);
+
+  // MC MUST be 403 on check-in list (strict Nghị định 13)
+  const mcCheckinDenied = await memberCheckinGet({
+    request: makeReq(`/api/member/checkin?eventId=${encodeURIComponent(eventId)}`, { cookie: mcCookie }),
+    env,
+  });
+  assert.equal(mcCheckinDenied.status, 403);
+
+  // 7. Verify Lễ tân (CTV 1): opens privacy-masked Check-in list (only last 4 phone digits) + adds walk-in guest
+  const ctv1CheckinList = await memberCheckinGet({
+    request: makeReq(`/api/member/checkin?eventId=${encodeURIComponent(eventId)}`, { cookie: ctv1Cookie }),
+    env,
+  });
+  assert.equal(ctv1CheckinList.status, 200);
+  const ctv1CheckinJson = await ctv1CheckinList.json();
+  assert.equal(ctv1CheckinJson.attendees.length, 2);
+  const rawPayloadStr = JSON.stringify(ctv1CheckinJson);
+  assert.ok(!rawPayloadStr.includes("0988118392"), "Full phone number must NEVER leak to check-in CTV");
+  assert.ok(!rawPayloadStr.includes("minhanh@example.com"), "Email must NEVER leak to check-in CTV");
+  assert.ok(rawPayloadStr.includes("••••••8392"), "Last 4 digits should be shown masked");
+
+  // Lễ tân adds a walk-in guest at the door
+  const walkInRes = await memberCheckinPost({
+    request: makeReq("/api/member/checkin", {
+      method: "POST",
+      cookie: ctv1Cookie,
+      body: { eventId, walkInName: "Phạm Đức Huy", walkInOrg: "ĐHQGHN Hòa Lạc", walkInPhone: "0933442218" },
+    }),
+    env,
+  });
+  assert.equal(walkInRes.status, 201);
+  const walkInJson = await walkInRes.json();
+  assert.equal(walkInJson.checkedIn, true);
+  assert.equal(walkInJson.maskedPhone, "••••••2218");
+
+  // 8. Verify Điều phối (CTV 3): sees Zero-PII Audience Profile + full Team Roster progress (including MC's arrival & 1/2 checklist!)
+  const coordCrewRes = await memberCrewGet({
+    request: makeReq("/api/member/crew", { cookie: coordCookie }),
+    env,
+  });
+  assert.equal(coordCrewRes.status, 200);
+  const coordShift = (await coordCrewRes.json()).items[0];
+  assert.ok(coordShift.audienceProfile, "Coordinator must receive Zero-PII audienceProfile");
+  assert.equal(coordShift.audienceProfile.stats.total, 3);
+  assert.equal(coordShift.audienceProfile.stats.attended, 1);
+  assert.equal(coordShift.audienceProfile.withNotesCount, 1);
+  assert.ok(
+    coordShift.audienceProfile.byOrganization.some((o) => o.label === "ĐH FPT Hòa Lạc" && o.count === 1),
+    "Audience org breakdown must reflect real registrations"
+  );
+  const coordStr = JSON.stringify(coordShift);
+  assert.ok(!coordStr.includes("0988118392") && !coordStr.includes("minhanh@example.com"), "Coordinator overview must be Zero-PII");
+  assert.equal(coordShift.teamRoster.length, 3);
+  const mcInRoster = coordShift.teamRoster.find((t) => t.roleTitle === "MC / Dẫn chương trình");
+  assert.equal(mcInRoster.status, "checked_in");
+  assert.equal(mcInRoster.checklistDone, 1);
+
+  // 9. Verify Admin GET /crew returns complete roster + Zalo summary text
+  const adminListRes = await adminCrewGet({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, { cookie: adminCookie }),
+    env,
+  });
+  assert.equal(adminListRes.status, 200);
+  const adminListJson = await adminListRes.json();
+  assert.equal(adminListJson.crew.length, 3);
+  assert.match(adminListJson.zaloRosterText, /Ban Lễ tân & Đón khách/);
+  assert.match(adminListJson.zaloRosterText, /MC \/ Dẫn chương trình/);
+  assert.match(adminListJson.zaloRosterText, /\/tham-gia\/#hop-thoai/);
+
+  // 10. Multi-role per person in same event: CTV 1 also assigned to Điều phối (canCheckin=true, canOverview=true),
+  // removing Lễ tân MUST keep CTV 1's Check-in access active via the second role; removing the second role revokes it!
+  const assignSecondRoleRes = await adminCrewPost({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "POST",
+      cookie: adminCookie,
+      body: {
+        action: "assign",
+        assigneeType: "member",
+        assigneeId: qmJson.member.id,
+        roleTemplate: "coordinator",
+        roleTitle: "Điều phối phụ trách cửa",
+        callTime: "18:15",
+        endTime: "22:00",
+        canCheckin: true,
+        canCompanion: false,
+        canOverview: true,
+        canMedia: false,
+      },
+    }),
+    env,
+  });
+  assert.equal(assignSecondRoleRes.status, 201);
+  const secondCrewId = (await assignSecondRoleRes.json()).item.id;
+
+  const ctv1MultiShifts = await memberCrewGet({
+    request: makeReq("/api/member/crew", { cookie: ctv1Cookie }),
+    env,
+  });
+  assert.equal((await ctv1MultiShifts.json()).items.length, 2, "1 person can hold 2 roles in the same event");
+
+  const patchRes = await adminCrewPatch({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { crewId: checkinCrewId, status: "checked_in" },
+    }),
+    env,
+  });
+  assert.equal(patchRes.status, 200);
+
+  // Remove first role (Lễ tân) -> Check-in MUST stay active because second role still grants it
+  const delRes = await adminCrewDelete({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew?crewId=${encodeURIComponent(checkinCrewId)}`, {
+      method: "DELETE",
+      cookie: adminCookie,
+    }),
+    env,
+  });
+  assert.equal(delRes.status, 200);
+
+  const stillAllowedRes = await memberCheckinGet({
+    request: makeReq(`/api/member/checkin?eventId=${encodeURIComponent(eventId)}`, { cookie: ctv1Cookie }),
+    env,
+  });
+  assert.equal(stillAllowedRes.status, 200, "Removing 1 of 2 roles must preserve shared Check-in capability");
+
+  // Remove second role -> Now Check-in MUST be revoked (403)
+  const delSecondRes = await adminCrewDelete({
+    params: { id: eventId },
+    request: makeReq(`/api/admin/events/${eventId}/crew?crewId=${encodeURIComponent(secondCrewId)}`, {
+      method: "DELETE",
+      cookie: adminCookie,
+    }),
+    env,
+  });
+  assert.equal(delSecondRes.status, 200);
+
+  const revokedRes = await memberCheckinGet({
+    request: makeReq(`/api/member/checkin?eventId=${encodeURIComponent(eventId)}`, { cookie: ctv1Cookie }),
+    env,
+  });
+  assert.equal(revokedRes.status, 403);
+});

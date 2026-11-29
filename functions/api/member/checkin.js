@@ -11,6 +11,7 @@ import {
   hasMemberCapability,
   maskPhoneForCheckin,
 } from "../../_lib/capabilities.js";
+import { ensureEventCrewSchema, isCrewShiftActiveForCheckin } from "../../_lib/event-crew.js";
 import { resolveEventSlug } from "../../_lib/render.js";
 import {
   errorResponse,
@@ -22,8 +23,8 @@ import {
 } from "../../_lib/security.js";
 import { cleanStr } from "../../_lib/validation.js";
 
-async function authorizeCheckinActor(db, request, eventId) {
-  await ensureChatAndCapabilitySchema(db);
+async function authorizeCheckinActor(db, request, eventId, eventDate = "") {
+  await Promise.all([ensureChatAndCapabilitySchema(db), ensureEventCrewSchema(db)]);
   const [adminUser, member] = await Promise.all([
     getSessionUser(db, request).catch(() => null),
     getSessionMember(db, request).catch(() => null),
@@ -31,9 +32,37 @@ async function authorizeCheckinActor(db, request, eventId) {
   if (adminUser && (adminUser.role === "super_admin" || adminUser.role === "event_ops" || adminUser.role === "editor")) {
     return { allowed: true, actorLabel: `${adminUser.name || "BTC"} (${adminUser.role})`, isAdmin: true };
   }
+  if (adminUser) {
+    const staffCrew = await db
+      .prepare(
+        `SELECT can_checkin FROM event_crew_assignments
+         WHERE assignee_type = 'staff' AND assignee_id = ? AND event_id = ? AND can_checkin = 1 LIMIT 1`
+      )
+      .bind(adminUser.id, eventId)
+      .first()
+      .catch(() => null);
+    if (isCrewShiftActiveForCheckin(staffCrew, eventDate)) {
+      return { allowed: true, actorLabel: `${adminUser.name || "CTV"} (Ca trực)`, isAdmin: false };
+    }
+  }
   if (member) {
     const ok = await hasMemberCapability(db, member.id, "event.checkin", eventId);
     if (ok) {
+      return {
+        allowed: true,
+        actorLabel: `${member.name} (${member.member_code || member.id})`,
+        isAdmin: false,
+      };
+    }
+    const memberCrew = await db
+      .prepare(
+        `SELECT can_checkin, consent_accepted_at FROM event_crew_assignments
+         WHERE assignee_type = 'member' AND assignee_id = ? AND event_id = ? AND can_checkin = 1 LIMIT 1`
+      )
+      .bind(member.id, eventId)
+      .first()
+      .catch(() => null);
+    if (isCrewShiftActiveForCheckin(memberCrew, eventDate) && memberCrew?.consent_accepted_at) {
       return {
         allowed: true,
         actorLabel: `${member.name} (${member.member_code || member.id})`,
@@ -64,7 +93,7 @@ export async function onRequestGet(context) {
     return errorResponse(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện.");
   }
 
-  const auth = await authorizeCheckinActor(env.DB, request, ev.id);
+  const auth = await authorizeCheckinActor(env.DB, request, ev.id, ev.date || "");
   if (!auth.allowed) {
     return errorResponse(403, "CHECKIN_FORBIDDEN", "Bạn chưa được cấp quyền Check-in (hoặc quyền đã hết hạn) cho sự kiện này.");
   }
@@ -130,11 +159,15 @@ export async function onRequestPost(context) {
   const rawQr = cleanStr(d.qrCode || d.memberCode || "", 260);
   const checkedIn = d.checkedIn !== false;
 
-  if (!eventId || (!registrationId && !rawQr)) {
-    return errorResponse(400, "MISSING_PARAMS", "Thiếu mã sự kiện và mã đăng ký hoặc mã QR thẻ thành viên.");
+  const walkInName = cleanStr(d.walkInName || "", 120);
+  const walkInOrg = cleanStr(d.walkInOrg || "", 120);
+  const walkInPhone = cleanStr(d.walkInPhone || "", 32);
+
+  if (!eventId || (!registrationId && !rawQr && !walkInName)) {
+    return errorResponse(400, "MISSING_PARAMS", "Thiếu mã sự kiện và mã đăng ký, mã QR hoặc tên khách walk-in.");
   }
 
-  const ev = await env.DB.prepare("SELECT id, title FROM events WHERE id = ? LIMIT 1")
+  const ev = await env.DB.prepare("SELECT id, title, date FROM events WHERE id = ? LIMIT 1")
     .bind(eventId)
     .first()
     .catch(() => null);
@@ -142,9 +175,39 @@ export async function onRequestPost(context) {
     return errorResponse(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện.");
   }
 
-  const auth = await authorizeCheckinActor(env.DB, request, ev.id);
+  const auth = await authorizeCheckinActor(env.DB, request, ev.id, ev.date || "");
   if (!auth.allowed) {
     return errorResponse(403, "CHECKIN_FORBIDDEN", "Bạn chưa được cấp quyền Check-in (hoặc quyền đã hết hạn) cho sự kiện này.");
+  }
+
+  if (walkInName && !registrationId && !rawQr) {
+    if (walkInName.length < 2) {
+      return errorResponse(400, "VALIDATION_ERROR", "Vui lòng nhập họ tên khách tại cửa (tối thiểu 2 ký tự).");
+    }
+    const walkId = `reg-door-${crypto.randomUUID().slice(0, 10)}`;
+    const nowIso = new Date().toISOString();
+    const note = `Khách tại cửa check-in bởi ${auth.actorLabel} lúc ${nowIso.slice(11, 16)} UTC`;
+    await env.DB.prepare(
+      `INSERT INTO registrations
+       (id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, member_id, created_at, updated_at)
+       VALUES (?, 'event_modal', ?, ?, ?, ?, '', 'Khách tại cửa', ?, '', 'attended', ?, 'skipped', '', ?, ?)`
+    )
+      .bind(walkId, ev.id, ev.title, walkInName, walkInPhone || "Tại cửa", walkInOrg, note, nowIso, nowIso)
+      .run();
+    return jsonResponse(
+      {
+        ok: true,
+        registrationId: walkId,
+        fullName: walkInName,
+        organization: walkInOrg,
+        maskedPhone: maskPhoneForCheckin(walkInPhone),
+        status: "attended",
+        checkedIn: true,
+        isFirstTime: true,
+        walkInCreated: true,
+      },
+      201
+    );
   }
 
   let matchedMember = null;

@@ -19912,3 +19912,116 @@ body.is-bio-hub .site-footer {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* Event-Scoped CTV Shift Card, Run-of-Show Brief & Coordinator Desk (/tham-gia/) */
+.crew-shift-stack {
+  display: grid;
+  gap: 14px;
+}
+.crew-shift-card {
+  border: 1px solid rgba(18, 37, 28, 0.14);
+  border-radius: 14px;
+  padding: 16px;
+  background: #ffffff;
+  display: grid;
+  gap: 10px;
+}
+.crew-shift-card h3 {
+  margin: 0;
+  font-size: 1.06rem;
+}
+.crew-event-meta,
+.crew-shift-note {
+  margin: 0;
+  font-size: 0.88rem;
+  color: rgba(18, 37, 28, 0.72);
+}
+.crew-shift-brief {
+  border: 1px solid rgba(18, 37, 28, 0.12);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #faf8f4;
+  font-size: 0.88rem;
+}
+.crew-shift-brief summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.crew-brief-meta,
+.crew-brief-note {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.crew-brief-block {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(18, 37, 28, 0.08);
+  line-height: 1.55;
+  font-size: 0.86rem;
+}
+.crew-shift-checklist,
+.crew-coordinator-box {
+  border-top: 1px dashed rgba(18, 37, 28, 0.14);
+  padding-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.crew-subhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: rgba(18, 37, 28, 0.75);
+}
+.crew-chk-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #faf8f4;
+}
+.crew-chk-item input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.crew-chk-item.is-done span {
+  text-decoration: line-through;
+  color: rgba(18, 37, 28, 0.48);
+}
+.crew-consent-box {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  width: 100%;
+}
+.crew-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.crew-overview-list {
+  display: grid;
+  gap: 6px;
+}
+.crew-overview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #faf8f4;
+  font-size: 0.84rem;
+}

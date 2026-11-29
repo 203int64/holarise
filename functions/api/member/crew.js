@@ -1,0 +1,278 @@
+/**
+ * Member / CTV Event Shift Brief, Checklist & Coordinator Overview API
+ * Route: /api/member/crew
+ *
+ * Security & Nghị định 13/2023 Invariants:
+ * - Every assigned CTV receives ONLY their own shift(s), the shared Event Run-of-Show brief (for MC/team),
+ *   and Zero-PII live headcount (`{ total, attended, remaining }`).
+ * - ONLY shifts with `canOverview = 1` (Coordinator) receive the Zero-PII Audience Profile
+ *   (organization/role/first-timer breakdown) and Team Roster arrival/checklist progress.
+ * - NEVER exposes attendee phone numbers, emails, or personal notes.
+ */
+
+import {
+  buildEventAudienceProfile,
+  ensureEventCrewSchema,
+  normalizeChecklist,
+  serializeBriefRow,
+  serializeCrewRow,
+} from "../../_lib/event-crew.js";
+import { logAudit } from "../../_lib/rbac.js";
+import { resolveEventSlug } from "../../_lib/render.js";
+import {
+  errorResponse,
+  getSessionMember,
+  getSessionUser,
+  jsonResponse,
+  readJsonBody,
+  verifyCsrfOrigin,
+} from "../../_lib/security.js";
+import { cleanStr } from "../../_lib/validation.js";
+
+async function resolveShiftActor(db, request) {
+  const [member, staff] = await Promise.all([
+    getSessionMember(db, request).catch(() => null),
+    getSessionUser(db, request).catch(() => null),
+  ]);
+  if (member) {
+    return { type: "member", id: member.id, name: member.name || member.member_code, code: member.member_code || "" };
+  }
+  if (staff) {
+    return { type: "staff", id: staff.id, name: staff.name || staff.email, code: staff.department || "Ban" };
+  }
+  return null;
+}
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  if (!env?.DB) {
+    return errorResponse(503, "DB_UNAVAILABLE", "Cơ sở dữ liệu D1 chưa sẵn sàng.");
+  }
+
+  const actor = await resolveShiftActor(env.DB, request);
+  if (!actor) {
+    return errorResponse(401, "MEMBER_UNAUTHORIZED", "Vui lòng đăng nhập tài khoản Thành viên Hola.");
+  }
+
+  await ensureEventCrewSchema(env.DB);
+
+  const shiftsRes = await env.DB.prepare(
+    `SELECT c.*,
+            e.title AS ev_title,
+            e.date AS ev_date,
+            e.date_display AS ev_date_display,
+            e.time AS ev_time,
+            e.location AS ev_location,
+            e.zalo_group_url AS ev_zalo_url,
+            e.summary AS ev_summary
+     FROM event_crew_assignments c
+     LEFT JOIN events e ON e.id = c.event_id
+     WHERE c.assignee_type = ? AND c.assignee_id = ?
+     ORDER BY COALESCE(e.date, '9999-12-31') DESC, c.call_time ASC, c.created_at DESC
+     LIMIT 30`
+  )
+    .bind(actor.type, actor.id)
+    .all()
+    .catch(() => ({ results: [] }));
+
+  const rows = shiftsRes.results || [];
+  if (!rows.length) {
+    return jsonResponse({ ok: true, items: [] });
+  }
+
+  // Gather unique event IDs to hydrate briefs, headcount, and coordinator overview in batch
+  const eventIds = Array.from(new Set(rows.map((r) => r.event_id).filter(Boolean)));
+  const briefMap = new Map();
+  const profileMap = new Map();
+  const rosterMap = new Map();
+
+  await Promise.all(
+    eventIds.map(async (evId) => {
+      const sampleRow = rows.find((r) => r.event_id === evId);
+      const needsOverview = rows.some((r) => r.event_id === evId && Number(r.can_overview || 0) === 1);
+
+      const [briefRow, profile, teamRes] = await Promise.all([
+        env.DB.prepare("SELECT * FROM event_briefs WHERE event_id = ?").bind(evId).first().catch(() => null),
+        buildEventAudienceProfile(env.DB, evId, sampleRow?.ev_title || ""),
+        needsOverview
+          ? env.DB.prepare(
+              `SELECT id, assignee_name, assignee_code, role_title, call_time, end_time,
+                      checklist_json, status, arrived_at, can_checkin, can_companion, can_overview, can_media
+               FROM event_crew_assignments
+               WHERE event_id = ?
+               ORDER BY CASE WHEN call_time = '' THEN 1 ELSE 0 END ASC, call_time ASC`
+            )
+              .bind(evId)
+              .all()
+              .catch(() => ({ results: [] }))
+          : Promise.resolve({ results: [] }),
+      ]);
+
+      briefMap.set(evId, serializeBriefRow(briefRow, evId));
+      profileMap.set(evId, profile);
+      if (needsOverview) {
+        rosterMap.set(
+          evId,
+          (teamRes.results || []).map((t) => {
+            const chk = normalizeChecklist(t.checklist_json || "[]");
+            return {
+              id: t.id,
+              assigneeName: t.assignee_name || "",
+              assigneeCode: t.assignee_code || "",
+              roleTitle: t.role_title || "",
+              callTime: t.call_time || "",
+              endTime: t.end_time || "",
+              status: t.status || "assigned",
+              arrivedAt: t.arrived_at || "",
+              checklistDone: chk.filter((x) => x.done).length,
+              checklistTotal: chk.length,
+              canCheckin: Number(t.can_checkin || 0) === 1,
+              canCompanion: Number(t.can_companion || 0) === 1,
+              canOverview: Number(t.can_overview || 0) === 1,
+              canMedia: Number(t.can_media || 0) === 1,
+            };
+          })
+        );
+      }
+    })
+  );
+
+  const items = rows.map((row) => {
+    const base = serializeCrewRow(row);
+    const profile = profileMap.get(row.event_id) || { stats: { total: 0, attended: 0, remaining: 0 } };
+    const evSlug = resolveEventSlug({ id: row.event_id });
+    const out = {
+      ...base,
+      event: {
+        id: row.event_id,
+        slug: evSlug,
+        title: row.ev_title || row.event_id,
+        date: row.ev_date || "",
+        dateDisplay: row.ev_date_display || "",
+        time: row.ev_time || "",
+        location: row.ev_location || "",
+        zaloGroupUrl: row.ev_zalo_url || "",
+        summary: row.ev_summary || "",
+      },
+      brief: briefMap.get(row.event_id) || serializeBriefRow(null, row.event_id),
+      headcount: profile.stats,
+    };
+    if (base.canOverview) {
+      out.audienceProfile = profile;
+      out.teamRoster = rosterMap.get(row.event_id) || [];
+    }
+    return out;
+  });
+
+  return jsonResponse({ ok: true, items });
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!env?.DB) {
+    return errorResponse(503, "DB_UNAVAILABLE", "Cơ sở dữ liệu D1 chưa sẵn sàng.");
+  }
+  if (!verifyCsrfOrigin(request)) {
+    return errorResponse(403, "CSRF_BLOCKED", "Nguồn yêu cầu không hợp lệ.");
+  }
+
+  const actor = await resolveShiftActor(env.DB, request);
+  if (!actor) {
+    return errorResponse(401, "MEMBER_UNAUTHORIZED", "Vui lòng đăng nhập tài khoản Thành viên Hola.");
+  }
+
+  await ensureEventCrewSchema(env.DB);
+  const parsed = await readJsonBody(request, 16 * 1024);
+  if (!parsed.ok) return parsed.response;
+  const d = parsed.data || {};
+  const crewId = cleanStr(d.crewId ?? d.id, 80);
+  const action = cleanStr(d.action, 32).toLowerCase();
+
+  if (!crewId) {
+    return errorResponse(400, "MISSING_CREW_ID", "Thiếu mã ca trực.");
+  }
+
+  const existing = await env.DB.prepare(
+    "SELECT * FROM event_crew_assignments WHERE id = ? AND assignee_type = ? AND assignee_id = ?"
+  )
+    .bind(crewId, actor.type, actor.id)
+    .first();
+  if (!existing) {
+    return errorResponse(404, "NOT_FOUND", "Không tìm thấy ca trực được phân công cho bạn.");
+  }
+
+  const now = new Date().toISOString();
+
+  if (action === "check_in_shift") {
+    const arrivedAt = existing.arrived_at || now;
+    const nextStatus = existing.status === "done" ? "done" : "checked_in";
+    await env.DB.prepare(
+      "UPDATE event_crew_assignments SET status = ?, arrived_at = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(nextStatus, arrivedAt, now, crewId)
+      .run();
+
+    await logAudit(
+      env.DB,
+      { id: actor.id, email: actor.code, name: actor.name, role: actor.type === "staff" ? "staff" : "ctv_member" },
+      {
+        action: "crew.arrived",
+        targetType: "event_crew",
+        targetId: crewId,
+        summary: `${actor.name} điểm danh có mặt ca "${existing.role_title}"`,
+      }
+    );
+
+    const updated = await env.DB.prepare("SELECT * FROM event_crew_assignments WHERE id = ?").bind(crewId).first();
+    return jsonResponse({ ok: true, action, item: serializeCrewRow(updated) });
+  }
+
+  if (action === "accept_consent") {
+    if (d.consentAccepted !== true) {
+      return errorResponse(
+        400,
+        "CONSENT_REQUIRED",
+        "Vui lòng đánh dấu đồng ý cam kết bảo mật dữ liệu người tham dự theo Nghị định 13/2023."
+      );
+    }
+    await env.DB.prepare(
+      "UPDATE event_crew_assignments SET consent_accepted_at = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(now, now, crewId)
+      .run();
+
+    const updated = await env.DB.prepare("SELECT * FROM event_crew_assignments WHERE id = ?").bind(crewId).first();
+    return jsonResponse({ ok: true, action, item: serializeCrewRow(updated) });
+  }
+
+  if (action === "toggle_item") {
+    const itemId = cleanStr(d.itemId, 40);
+    if (!itemId) {
+      return errorResponse(400, "MISSING_ITEM_ID", "Thiếu mã đầu việc cần cập nhật.");
+    }
+    const checklist = normalizeChecklist(existing.checklist_json || "[]");
+    let matched = false;
+    const nextList = checklist.map((it) => {
+      if (it.id !== itemId) return it;
+      matched = true;
+      const nextDone = d.done !== undefined ? Boolean(d.done) : !it.done;
+      return { ...it, done: nextDone, doneAt: nextDone ? now : "" };
+    });
+    if (!matched) {
+      return errorResponse(404, "ITEM_NOT_FOUND", "Không tìm thấy mục công việc này trong checklist.");
+    }
+    const allDone = nextList.length > 0 && nextList.every((it) => it.done);
+    const nextStatus = allDone ? "done" : existing.arrived_at ? "checked_in" : "assigned";
+
+    await env.DB.prepare(
+      "UPDATE event_crew_assignments SET checklist_json = ?, status = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(JSON.stringify(nextList), nextStatus, now, crewId)
+      .run();
+
+    const updated = await env.DB.prepare("SELECT * FROM event_crew_assignments WHERE id = ?").bind(crewId).first();
+    return jsonResponse({ ok: true, action, item: serializeCrewRow(updated) });
+  }
+
+  return errorResponse(400, "UNKNOWN_ACTION", "Thao tác không được hỗ trợ.");
+}

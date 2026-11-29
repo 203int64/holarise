@@ -478,6 +478,17 @@
       <!-- TAB 2: MESSAGES, CAPABILITIES & EVENT COMPANION DESK -->
       <div class="member-hub-pane" data-dash-pane="desk" id="hop-thoai" hidden>
         <div class="member-hub-stack">
+          <section class="member-panel-box" id="member-crew-section" hidden>
+            <div class="member-panel-head">
+              <div>
+                <span class="kicker">Event Shift · Run-of-Show &amp; Checklist</span>
+                <h2>Your Assigned Shifts</h2>
+              </div>
+              <button type="button" class="btn btn--outline btn--sm" id="btn-refresh-member-crew">Refresh</button>
+            </div>
+            <div id="member-crew-list" class="crew-shift-stack"></div>
+          </section>
+
           <section class="member-panel-box" id="member-capabilities-section">
             <div class="member-panel-head">
               <div>
@@ -524,6 +535,15 @@
             <div class="member-checkin-toolbar">
               <input type="search" id="member-checkin-search" placeholder="Search by name or last 4 digits..." aria-label="Search attendees">
             </div>
+            <details class="member-walkin-details" style="margin:10px 0;">
+              <summary style="cursor:pointer;font-weight:600;font-size:0.88rem;">+ Add walk-in guest at the door</summary>
+              <form id="member-checkin-walkin-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;">
+                <input type="text" id="member-walkin-name" required minlength="2" placeholder="Full name *" style="flex:1 1 160px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(11,17,15,0.16);font:inherit;">
+                <input type="text" id="member-walkin-org" placeholder="University / Organization (optional)" style="flex:1 1 150px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(11,17,15,0.16);font:inherit;">
+                <input type="tel" id="member-walkin-phone" placeholder="Phone (optional)" style="flex:0 1 130px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(11,17,15,0.16);font:inherit;">
+                <button type="submit" class="btn btn--primary btn--sm">Check in walk-in</button>
+              </form>
+            </details>
             <div id="member-checkin-list" class="member-checkin-list"></div>
           </section>
 

@@ -73,9 +73,13 @@ export async function onRequestGet({ request, env }) {
       };
     }
   }
+  const googleEnabled = Boolean(
+    String(env?.GOOGLE_CLIENT_ID || "").trim() && String(env?.GOOGLE_CLIENT_SECRET || "").trim()
+  );
   return jsonResponse({
     ok: true,
     initialized,
+    googleEnabled,
     authenticated: Boolean(profile),
     isSoleAdmin: isSole,
     canAccessManager: Boolean(profile?.canAccessManager),

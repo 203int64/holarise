@@ -4706,3 +4706,87 @@ body[data-role-theme="media_manager"] { --role-accent: #0f766e; }
     animation: none;
   }
 }
+
+/* Event-Scoped Crew Roster Cards */
+.crew-roster-card {
+  border: 1px solid var(--line, rgba(11, 17, 15, 0.1));
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface, #fff);
+  display: grid;
+  gap: 10px;
+}
+.crew-roster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.crew-checklist-preview {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line, rgba(11, 17, 15, 0.1));
+}
+.crew-chk-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.crew-chk-row input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.crew-chk-row.is-done span {
+  text-decoration: line-through;
+  color: var(--muted, #667085);
+}
+.crew-station-grid {
+  display: grid;
+  gap: 12px;
+}
+.crew-station-box {
+  border: 1px solid var(--line-strong, rgba(11, 17, 15, 0.14));
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface, #fff);
+  display: grid;
+  gap: 10px;
+}
+.crew-station-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.crew-quick-assign-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.crew-quick-assign-row .crew-qa-select {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong, rgba(11, 17, 15, 0.16));
+  background: #fff;
+  font: inherit;
+  font-size: 0.86rem;
+}
+.crew-quick-assign-row .crew-qa-call {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong, rgba(11, 17, 15, 0.16));
+  background: #fff;
+  font: inherit;
+  font-size: 0.86rem;
+}

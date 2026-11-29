@@ -2469,6 +2469,302 @@
       return;
     }
 
+    if (tab === "crew") {
+      const crewData = state.evCmd.crewData;
+      if (!crewData) {
+        box.innerHTML = `<div class="state-box"><h3>Chưa tải được bảng phân vai</h3><p>Hãy bấm Làm mới hoặc mở lại sự kiện.</p></div>`;
+        return;
+      }
+      const brief = crewData.brief || {};
+      const crewList = crewData.crew || [];
+      const templates = crewData.templates || [];
+      const profile = crewData.audienceProfile || { stats: {}, byOrganization: [], byRole: [] };
+      const pStats = profile.stats || {};
+      const assignees = crewData.assignees || { members: [], staff: [] };
+      const editingItem = state.evCmd.editingCrewId
+        ? crewList.find((c) => c.id === state.evCmd.editingCrewId) || null
+        : null;
+      const quickMem = state.evCmd.quickMember;
+
+      const crewStatusBadge = (c) => {
+        if (c.status === "done") return '<span class="badge badge--published">Xong ca</span>';
+        if (c.status === "checked_in") return '<span class="badge badge--attended">Đã có mặt</span>';
+        return '<span class="badge badge--new">Chưa điểm danh</span>';
+      };
+
+      const orgChips = (profile.byOrganization || [])
+        .map((o) => `<span class="mgr-chip">${esc(o.label)}: <strong>${o.count}</strong></span>`)
+        .join("");
+      const roleChips = (profile.byRole || [])
+        .map((r) => `<span class="mgr-chip">${esc(r.label)}: <strong>${r.count}</strong></span>`)
+        .join("");
+
+      const memberOpts = (assignees.members || [])
+        .map(
+          (m) =>
+            `<option value="member:${esc(m.id)}" ${editingItem?.assigneeType === "member" && editingItem?.assigneeId === m.id ? "selected" : ""}>[CTV] ${esc(m.name)}${m.memberCode ? ` (${esc(m.memberCode)})` : ""}${m.phoneDisplay ? ` · ${esc(m.phoneDisplay)}` : ""}</option>`
+        )
+        .join("");
+      const staffOpts = (assignees.staff || [])
+        .map(
+          (s) =>
+            `<option value="staff:${esc(s.id)}" ${editingItem?.assigneeType === "staff" && editingItem?.assigneeId === s.id ? "selected" : ""}>[Ban] ${esc(s.name)} (${esc(s.department || s.role)})</option>`
+        )
+        .join("");
+
+      const editingChecklistText = editingItem
+        ? (editingItem.checklist || []).map((i) => i.text).join("\n")
+        : "";
+
+      const renderStationCrewRow = (c) => {
+        const caps = [];
+        if (c.canCheckin) caps.push('<span class="mgr-chip">Check-in (che SĐT)</span>');
+        if (c.canCompanion) caps.push('<span class="mgr-chip">Đón khách</span>');
+        if (c.canOverview) caps.push('<span class="mgr-chip">Điều phối đội</span>');
+        if (c.canMedia) caps.push('<span class="mgr-chip">Kho /media/</span>');
+        if (!caps.length) caps.push('<span class="mgr-chip">Zero PII</span>');
+        const timeTxt = [c.callTime, c.endTime].filter(Boolean).join(" – ");
+        return `<div class="crew-roster-card">
+          <div class="crew-roster-head">
+            <div>
+              <strong>${esc(c.assigneeName)}</strong>
+              ${c.assigneeCode ? `<span class="cell-sub" style="display:inline;margin-left:6px;">${esc(c.assigneeCode)}</span>` : ""}
+              ${c.roleTemplate === "custom" ? `<span class="mgr-chip" style="margin-left:6px;">${esc(c.roleTitle)}</span>` : ""}
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+                ${crewStatusBadge(c)}
+                ${timeTxt ? `<span class="mgr-chip">⏰ ${esc(timeTxt)}</span>` : ""}
+                <span class="mgr-chip">Việc: <strong>${c.checklistDone}/${c.checklistTotal}</strong></span>
+                ${caps.join("")}
+              </div>
+              ${c.note ? `<p class="cell-sub" style="margin:6px 0 0;">Ghi chú: ${esc(c.note)}</p>` : ""}
+            </div>
+            ${
+              canWriteEv
+                ? `<div class="item-actions">
+                    ${c.status !== "checked_in" ? `<button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-arrived="${esc(c.id)}">Đã có mặt</button>` : ""}
+                    <button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-edit="${esc(c.id)}">Sửa giờ/việc</button>
+                    <button type="button" class="btn btn--danger-ghost btn--sm" data-evcmd-crew-delete="${esc(c.id)}">Gỡ</button>
+                  </div>`
+                : ""
+            }
+          </div>
+          ${
+            (c.checklist || []).length
+              ? `<div class="crew-checklist-preview">${c.checklist
+                  .map(
+                    (it) => `<label class="crew-chk-row ${it.done ? "is-done" : ""}">
+                      <input type="checkbox" data-evcmd-crew-toggle="${esc(c.id)}" data-item-id="${esc(it.id)}" ${it.done ? "checked" : ""} ${canWriteEv ? "" : "disabled"}>
+                      <span>${esc(it.text)}</span>
+                    </label>`
+                  )
+                  .join("")}</div>`
+              : ""
+          }
+        </div>`;
+      };
+
+      const knownTplCodes = new Set(templates.map((t) => t.code));
+      const customCrewList = crewList.filter((c) => !knownTplCodes.has(c.roleTemplate));
+
+      const stationCardsHtml = templates
+        .map((tpl, idx) => {
+          const assigned = crewList.filter((c) => c.roleTemplate === tpl.code);
+          const permTags = [];
+          if (tpl.canCheckin) permTags.push("DS Check-in (che SĐT)");
+          if (tpl.canCompanion) permTags.push("Đón khách");
+          if (tpl.canOverview) permTags.push("Chân dung khách & Đội");
+          if (tpl.canMedia) permTags.push("Kho /media/");
+          if (!permTags.length) permTags.push("Đọc Kịch bản · Zero PII");
+
+          return `<section class="crew-station-box">
+            <div class="crew-station-top">
+              <div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <span class="badge badge--${assigned.length ? "published" : "new"}">${idx + 1}. ${esc(tpl.title)}</span>
+                  <span class="mgr-chip">⏰ ${esc(tpl.callTime)} – ${esc(tpl.endTime)}</span>
+                  <span class="cell-sub" style="display:inline;">${esc(permTags.join(" · "))}</span>
+                </div>
+                <p class="cell-sub" style="margin:6px 0 0;">${esc(tpl.summary || "")}</p>
+              </div>
+              <span class="badge badge--${assigned.length ? "attended" : "contacted"}">${assigned.length ? `${assigned.length} người` : "Chưa phân người"}</span>
+            </div>
+
+            ${
+              canWriteEv
+                ? `<form class="crew-quick-assign-row" data-evcmd-quick-assign="${esc(tpl.code)}">
+                    <select class="crew-qa-select" required aria-label="Chọn CTV cho ${esc(tpl.title)}">
+                      <option value="">— Chọn CTV / Thành viên vào ${esc(tpl.title)} —</option>
+                      ${memberOpts ? `<optgroup label="CTV / Thành viên (/tham-gia/)">${memberOpts}</optgroup>` : ""}
+                      ${staffOpts ? `<optgroup label="Ban chuyên môn (/admin)">${staffOpts}</optgroup>` : ""}
+                    </select>
+                    <input type="text" class="crew-qa-call" value="${esc(tpl.callTime)}" placeholder="Giờ đến" aria-label="Giờ có mặt" style="width:92px;">
+                    <button type="submit" class="btn btn--primary btn--sm">+ Gán ngay</button>
+                  </form>`
+                : ""
+            }
+
+            ${assigned.length ? `<div class="item-list" style="margin-top:8px;">${assigned.map(renderStationCrewRow).join("")}</div>` : ""}
+          </section>`;
+        })
+        .join("");
+
+      box.innerHTML = `<div class="deep-section">
+        <div class="deep-card">
+          <div class="panel-box-head panel-box-head--row" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;">Điều hành Đội hình 5 Vai &amp; Chân dung khách hôm nay</h3>
+              <span class="cell-sub">Chọn người vào từng vai bên dưới — hệ thống tự mở đúng quyền &amp; Checklist trên điện thoại CTV.</span>
+            </div>
+            <button type="button" class="btn btn--primary btn--sm" data-evcmd-crew-copy-zalo>📋 Copy bảng phân vai gửi Zalo</button>
+          </div>
+          <div class="mini-kpi-row">
+            <div class="mini-kpi"><span>Tổng đăng ký</span><strong>${Number(pStats.total || 0)}</strong></div>
+            <div class="mini-kpi"><span>Đã Check-in</span><strong>${Number(pStats.attended || 0)}</strong></div>
+            <div class="mini-kpi"><span>Đi lần đầu</span><strong>${Number(profile.firstTimersCount || 0)}</strong></div>
+            <div class="mini-kpi"><span>Đã phân vai</span><strong>${crewList.length} CTV</strong></div>
+          </div>
+          ${orgChips ? `<div style="margin-top:10px;"><span class="cell-sub" style="display:block;margin-bottom:4px;">Theo trường / đơn vị:</span><div class="btn-row" style="gap:6px;flex-wrap:wrap;">${orgChips}</div></div>` : ""}
+          ${roleChips ? `<div style="margin-top:8px;"><span class="cell-sub" style="display:block;margin-bottom:4px;">Nhóm đối tượng:</span><div class="btn-row" style="gap:6px;flex-wrap:wrap;">${roleChips}</div></div>` : ""}
+        </div>
+
+        ${
+          canWriteEv
+            ? `<details class="deep-card" ${quickMem ? "open" : ""}>
+                <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">+ CTV chưa có trong danh sách? Tạo nhanh tài khoản CTV (10 giây)</summary>
+                <form id="evcmd-quick-member-form" class="admin-form" style="margin-top:10px;">
+                  <div class="form-row-3">
+                    <div class="field">
+                      <label for="evcmd-qm-name">Họ tên CTV *</label>
+                      <input id="evcmd-qm-name" type="text" required minlength="2" placeholder="Nguyễn Ngọc Ánh">
+                    </div>
+                    <div class="field">
+                      <label for="evcmd-qm-phone">SĐT / Zalo *</label>
+                      <input id="evcmd-qm-phone" type="tel" required placeholder="09xx...">
+                    </div>
+                    <div class="field">
+                      <label for="evcmd-qm-org">Trường / Đơn vị</label>
+                      <input id="evcmd-qm-org" type="text" placeholder="ĐH FPT / ĐHQGHN">
+                    </div>
+                  </div>
+                  <button class="btn btn--primary btn--sm" type="submit">Tạo tài khoản CTV ngay</button>
+                </form>
+                ${
+                  quickMem
+                    ? `<div class="form-alert is-success" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span>Đã tạo <strong>${esc(quickMem.name)}</strong> (${esc(quickMem.memberCode)}) · SĐT: <code>${esc(quickMem.loginIdentifier)}</code> · MK tạm: <code>${esc(quickMem.tempPassword)}</code></span>
+                        <button type="button" class="btn btn--primary btn--sm" data-evcmd-copy-qm>Copy gửi Zalo</button>
+                      </div>`
+                    : ""
+                }
+              </details>`
+            : ""
+        }
+
+        <div class="crew-station-grid">${stationCardsHtml}</div>
+
+        ${
+          customCrewList.length
+            ? `<div class="deep-card">
+                <h3>Vai tùy chỉnh khác (${customCrewList.length})</h3>
+                <div class="item-list">${customCrewList.map(renderStationCrewRow).join("")}</div>
+              </div>`
+            : ""
+        }
+
+        ${
+          canWriteEv
+            ? `<details class="deep-card" ${editingItem ? "open" : ""}>
+                <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">${editingItem ? `✏️ Đang sửa phân vai: ${esc(editingItem.assigneeName)} (${esc(editingItem.roleTitle)})` : "+ Tùy chỉnh chi tiết / Thêm vai tự đặt khác"}</summary>
+                <div style="margin-top:12px;">
+                  ${editingItem ? `<div style="margin-bottom:10px;"><button type="button" class="btn btn--ghost btn--sm" data-evcmd-crew-cancel-edit>← Hủy sửa</button></div>` : ""}
+                  <div class="btn-row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+                    ${templates
+                      .map(
+                        (tpl) =>
+                          `<button type="button" class="btn btn--outline btn--sm" data-evcmd-crew-tpl="${esc(tpl.code)}">${esc(tpl.title)}</button>`
+                      )
+                      .join("")}
+                  </div>
+                  <form id="evcmd-crew-form" class="admin-form">
+                    <input type="hidden" id="evcmd-crew-id" value="${esc(editingItem?.id || "")}">
+                    <input type="hidden" id="evcmd-crew-tpl" value="${esc(editingItem?.roleTemplate || "custom")}">
+                    <div class="form-row-2">
+                      <div class="field">
+                        <label for="evcmd-crew-assignee">Người phụ trách (CTV hoặc Ban) *</label>
+                        <select id="evcmd-crew-assignee" ${editingItem ? "disabled" : ""} required>
+                          <option value="">— Chọn CTV / Thành viên —</option>
+                          ${memberOpts ? `<optgroup label="CTV / Thành viên (/tham-gia/)">${memberOpts}</optgroup>` : ""}
+                          ${staffOpts ? `<optgroup label="Ban chuyên môn (/admin)">${staffOpts}</optgroup>` : ""}
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="evcmd-crew-title">Tên vị trí / Ban trực *</label>
+                        <input id="evcmd-crew-title" type="text" required minlength="2" maxlength="120" value="${esc(editingItem?.roleTitle || "")}" placeholder="VD: Nhạc mộc / Âm thanh, Hỗ trợ Diễn giả...">
+                      </div>
+                    </div>
+                    <div class="form-row-3">
+                      <div class="field">
+                        <label for="evcmd-crew-call">Giờ có mặt (Call Time)</label>
+                        <input id="evcmd-crew-call" type="text" maxlength="40" value="${esc(editingItem?.callTime || "")}" placeholder="18:30">
+                      </div>
+                      <div class="field">
+                        <label for="evcmd-crew-end">Giờ hết ca</label>
+                        <input id="evcmd-crew-end" type="text" maxlength="40" value="${esc(editingItem?.endTime || "")}" placeholder="21:45">
+                      </div>
+                      <div class="field">
+                        <label for="evcmd-crew-note">Ghi chú phân khu (tùy chọn)</label>
+                        <input id="evcmd-crew-note" type="text" maxlength="300" value="${esc(editingItem?.note || "")}" placeholder="VD: Trực bàn cửa vào / Đầu ngõ 2...">
+                      </div>
+                    </div>
+                    <fieldset class="chip-fieldset">
+                      <legend>4 Công tắc quyền công cụ tự mở cho ca này (chuẩn Nghị định 13)</legend>
+                      <div style="display:grid;gap:8px;margin-top:8px;">
+                        <label class="check-chip"><input type="checkbox" id="evcmd-crew-checkin" ${editingItem?.canCheckin ? "checked" : ""}><span><strong>Mở Danh sách Check-in (che 6 số đầu SĐT + Quét QR + Walk-in)</strong> — Dành cho Lễ tân / Điều phối, tự khóa sau 24h.</span></label>
+                        <label class="check-chip"><input type="checkbox" id="evcmd-crew-companion" ${editingItem?.canCompanion ? "checked" : ""}><span><strong>Hiện ở mục Người đón khách &amp; Hộp thoại sự kiện</strong> — Hỗ trợ khách đi một mình.</span></label>
+                        <label class="check-chip"><input type="checkbox" id="evcmd-crew-overview" ${editingItem?.canOverview ? "checked" : ""}><span><strong>Bảng Điều phối toàn đội &amp; Chân dung khách (Zero-PII)</strong> — Xem đối tượng tham dự &amp; tiến độ checklist các ban.</span></label>
+                        <label class="check-chip"><input type="checkbox" id="evcmd-crew-media" ${editingItem?.canMedia ? "checked" : ""}><span><strong>Mở Kho Ảnh /media/</strong> — Tải ảnh vào hàng chờ duyệt Safeguarding.</span></label>
+                      </div>
+                    </fieldset>
+                    <div class="field">
+                      <label for="evcmd-crew-checklist">Phần việc cần làm (mỗi dòng 1 đầu việc — CTV bấm tick trên điện thoại)</label>
+                      <textarea id="evcmd-crew-checklist" rows="4" placeholder="18:30 · Chuẩn bị bàn lễ tân...&#10;18:45 · Đón khách &amp; điểm danh...">${esc(editingChecklistText)}</textarea>
+                    </div>
+                    <div class="btn-row">
+                      <button class="btn btn--primary btn--sm" type="submit">${editingItem ? "Lưu cập nhật vai" : "+ Gán vai tùy chỉnh"}</button>
+                    </div>
+                  </form>
+                </div>
+              </details>`
+            : ""
+        }
+
+        <details class="deep-card" ${brief.programOutline ? "" : "open"}>
+          <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">📋 Nội dung &amp; Kịch bản buổi gặp (hiển thị cho MC &amp; toàn đội trên điện thoại)</summary>
+          <form id="evcmd-brief-form" class="admin-form" style="margin-top:12px;">
+            <div class="btn-row" style="margin-bottom:6px;">
+              <button type="button" class="btn btn--outline btn--sm" data-evcmd-fill-brief-tpl>Điền mẫu kịch bản buổi gặp</button>
+            </div>
+            <div class="field">
+              <label for="evcmd-brief-outline">Mạch chương trình / Kịch bản theo mốc giờ (MC đọc trực tiếp trên app)</label>
+              <textarea id="evcmd-brief-outline" rows="5" maxlength="6000" placeholder="19:15 · Mở vòng tròn...&#10;19:30 · Chia sẻ chính...&#10;21:10 · Tổng kết &amp; mời Lưu bút...">${esc(brief.programOutline || "")}</textarea>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="evcmd-brief-speaker">Lưu ý nội dung, Diễn giả &amp; An toàn tâm lý</label>
+                <textarea id="evcmd-brief-speaker" rows="3" maxlength="3000" placeholder="Không gian đồng đẳng, không ép phát biểu, chủ đề trọng tâm...">${esc(brief.speakerNotes || "")}</textarea>
+              </div>
+              <div class="field">
+                <label for="evcmd-brief-meeting">Điểm tập trung CTV &amp; Gửi xe</label>
+                <textarea id="evcmd-brief-meeting" rows="3" maxlength="600" placeholder="VD: Đầu ngõ 2 TTGDQP, có mặt sớm theo ca để brief nhanh...">${esc(brief.meetingPoint || "")}</textarea>
+              </div>
+            </div>
+            ${canWriteEv ? `<div><button class="btn btn--primary btn--sm" type="submit">Lưu nội dung &amp; kịch bản</button></div>` : ""}
+          </form>
+        </details>
+      </div>`;
+      return;
+    }
+
     if (tab === "lifecycle") {
       const savedAudioUrl = String(ev.reelAudioUrl || "").trim();
       const savedAudioTitle = String(ev.reelAudioTitle || "").trim();
@@ -3768,7 +4064,52 @@
 
     document.addEventListener("submit", async (e) => {
       const form = e.target;
-      if (!form || !form.id) return;
+      if (!form) return;
+
+      const quickRoleCode = form.getAttribute?.("data-evcmd-quick-assign");
+      if (quickRoleCode && state.evCmd.eventId) {
+        e.preventDefault();
+        const tpl = (state.evCmd.crewData?.templates || []).find((t) => t.code === quickRoleCode);
+        const sel = form.querySelector(".crew-qa-select");
+        const callEl = form.querySelector(".crew-qa-call");
+        const btn = form.querySelector('button[type="submit"]');
+        const rawAssignee = sel?.value || "";
+        if (!tpl || !rawAssignee) {
+          toast("Vui lòng chọn CTV hoặc Thành viên trước khi bấm Gán ngay.", "error");
+          sel?.focus();
+          return;
+        }
+        const [assigneeType, assigneeId] = rawAssignee.split(":");
+        if (btn) btn.disabled = true;
+        try {
+          await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+            method: "POST",
+            body: {
+              action: "assign",
+              assigneeType: assigneeType || "member",
+              assigneeId: assigneeId || "",
+              roleTemplate: tpl.code,
+              roleTitle: tpl.title,
+              callTime: (callEl?.value || tpl.callTime || "").trim(),
+              endTime: tpl.endTime || "",
+              checklist: tpl.checklist || [],
+              canCheckin: Boolean(tpl.canCheckin),
+              canCompanion: Boolean(tpl.canCompanion),
+              canOverview: Boolean(tpl.canOverview),
+              canMedia: Boolean(tpl.canMedia),
+            },
+          });
+          toast(`Đã phân vai "${tpl.title}" — tự mở quyền & checklist trên điện thoại CTV!`, "success");
+          await openEventCommand(state.evCmd.eventId, "crew");
+        } catch (err) {
+          toast(formatApiError(err), "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+
+      if (!form.id) return;
 
       if (form.id === "m360-assign-form") {
         e.preventDefault();
@@ -3821,6 +4162,144 @@
             btn.disabled = false;
             btn.textContent = "Lưu quyền xem Media";
           }
+        }
+        return;
+      }
+
+      if (form.id === "evcmd-qr-form") {
+        e.preventDefault();
+        const inputEl = $("#evcmd-qr-input");
+        const statusEl = $("#evcmd-qr-status");
+        const rawCode = (inputEl?.value || "").trim();
+        if (!rawCode || !state.evCmd.eventId) return;
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+          const res = await api("/api/member/checkin", {
+            method: "POST",
+            body: { eventId: state.evCmd.eventId, qrCode: rawCode, allowWalkIn: true },
+          });
+          if (inputEl) inputEl.value = "";
+          toast(
+            `✓ Đã check-in ${res.fullName || res.memberCode}${res.isFirstTime ? " (Lần đầu tham dự!)" : ""}`,
+            "success"
+          );
+          await openEventCommand(state.evCmd.eventId, "attendees");
+        } catch (err) {
+          if (statusEl) {
+            statusEl.hidden = false;
+            statusEl.textContent = formatApiError(err);
+          }
+          toast(formatApiError(err), "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+
+      if (form.id === "evcmd-brief-form") {
+        e.preventDefault();
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+          await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+            method: "POST",
+            body: {
+              action: "save_brief",
+              programOutline: ($("#evcmd-brief-outline")?.value || "").trim(),
+              speakerNotes: ($("#evcmd-brief-speaker")?.value || "").trim(),
+              meetingPoint: ($("#evcmd-brief-meeting")?.value || "").trim(),
+            },
+          });
+          toast("Đã lưu Kịch bản & Nội dung buổi gặp cho MC và toàn đội!", "success");
+          await openEventCommand(state.evCmd.eventId, "crew");
+        } catch (err) {
+          toast(formatApiError(err), "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+
+      if (form.id === "evcmd-quick-member-form") {
+        e.preventDefault();
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+        try {
+          const res = await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+            method: "POST",
+            body: {
+              action: "quick_create_member",
+              name: ($("#evcmd-qm-name")?.value || "").trim(),
+              phone: ($("#evcmd-qm-phone")?.value || "").trim(),
+              organization: ($("#evcmd-qm-org")?.value || "").trim(),
+            },
+          });
+          state.evCmd.quickMember = res.existing
+            ? null
+            : {
+                name: res.member?.name,
+                memberCode: res.member?.memberCode,
+                loginIdentifier: res.loginIdentifier,
+                tempPassword: res.tempPassword,
+              };
+          toast(res.message || `Đã tạo tài khoản CTV ${res.member?.name}!`, "success");
+          await openEventCommand(state.evCmd.eventId, "crew");
+          const sel = $("#evcmd-crew-assignee");
+          if (sel && res.member?.id) sel.value = `member:${res.member.id}`;
+        } catch (err) {
+          toast(formatApiError(err), "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        return;
+      }
+
+      if (form.id === "evcmd-crew-form") {
+        e.preventDefault();
+        const btn = form.querySelector('button[type="submit"]');
+        const crewId = ($("#evcmd-crew-id")?.value || "").trim();
+        const rawAssignee = $("#evcmd-crew-assignee")?.value || "";
+        const [assigneeType, assigneeId] = rawAssignee.split(":");
+        const payload = {
+          crewId,
+          roleTemplate: $("#evcmd-crew-tpl")?.value || "custom",
+          roleTitle: ($("#evcmd-crew-title")?.value || "").trim(),
+          callTime: ($("#evcmd-crew-call")?.value || "").trim(),
+          endTime: ($("#evcmd-crew-end")?.value || "").trim(),
+          note: ($("#evcmd-crew-note")?.value || "").trim(),
+          checklistText: ($("#evcmd-crew-checklist")?.value || "").trim(),
+          canCheckin: Boolean($("#evcmd-crew-checkin")?.checked),
+          canCompanion: Boolean($("#evcmd-crew-companion")?.checked),
+          canOverview: Boolean($("#evcmd-crew-overview")?.checked),
+          canMedia: Boolean($("#evcmd-crew-media")?.checked),
+        };
+        if (btn) btn.disabled = true;
+        try {
+          if (crewId) {
+            await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+              method: "PATCH",
+              body: payload,
+            });
+            toast("Đã cập nhật phân vai CTV!", "success");
+          } else {
+            await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+              method: "POST",
+              body: {
+                action: "assign",
+                assigneeType: assigneeType || "member",
+                assigneeId: assigneeId || "",
+                ...payload,
+              },
+            });
+            toast("Đã phân vai CTV & tự động mở đúng quyền!", "success");
+          }
+          state.evCmd.editingCrewId = "";
+          await openEventCommand(state.evCmd.eventId, "crew");
+        } catch (err) {
+          toast(formatApiError(err), "error");
+        } finally {
+          if (btn) btn.disabled = false;
         }
         return;
       }
@@ -4525,10 +5004,31 @@
       }
     });
 
+    // Global delegated checkbox change for inline crew checklist toggling
+    document.addEventListener("change", async (e) => {
+      const chk = e.target?.closest?.("input[data-evcmd-crew-toggle]");
+      if (!chk || !state.evCmd.eventId) return;
+      const crewId = chk.getAttribute("data-evcmd-crew-toggle");
+      const itemId = chk.getAttribute("data-item-id");
+      chk.disabled = true;
+      try {
+        await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+          method: "PATCH",
+          body: { crewId, toggleItemId: itemId, done: chk.checked },
+        });
+        await openEventCommand(state.evCmd.eventId, "crew");
+      } catch (err) {
+        chk.checked = !chk.checked;
+        toast(err.message, "error");
+      } finally {
+        chk.disabled = false;
+      }
+    });
+
     // Global delegated click handler
     document.addEventListener("click", async (e) => {
       const btn = e.target.closest(
-        "button[data-go-tab], button[data-copy-url], button[data-invite-personal], button[data-open-crop], button[data-quick-reg-status], button[data-open-reg], button[data-event-command], button[data-dup-event], button[data-edit-event], button[data-delete-event], button[data-edit-post], button[data-delete-post], button[data-mod-ref], button[data-pin-ref], button[data-edit-ref], button[data-delete-ref], button[data-fb-status-set], button[data-fb-note], button[data-fb-delete], button[data-member-360], button[data-m360-checkin-reg], button[data-m360-remove-reg], button[data-m360-revoke-sessions], button[data-m360-toggle-active], button[data-m360-edit-profile], button[data-evcmd-reg-status], button[data-evcmd-revoke-member], button[data-evcmd-email-action], button[data-edit-member], button[data-toggle-member], button[data-reset-member-pw], button[data-delete-member], button[data-toggle-partner], button[data-edit-partner], button[data-delete-partner], button[data-toggle-user], button[data-reset-user-pw], button[data-delete-user], button[data-retry], button[data-empty-cta]"
+        "button[data-go-tab], button[data-copy-url], button[data-invite-personal], button[data-open-crop], button[data-quick-reg-status], button[data-open-reg], button[data-event-command], button[data-dup-event], button[data-edit-event], button[data-delete-event], button[data-edit-post], button[data-delete-post], button[data-mod-ref], button[data-pin-ref], button[data-edit-ref], button[data-delete-ref], button[data-fb-status-set], button[data-fb-note], button[data-fb-delete], button[data-member-360], button[data-m360-checkin-reg], button[data-m360-remove-reg], button[data-m360-revoke-sessions], button[data-m360-toggle-active], button[data-m360-edit-profile], button[data-evcmd-reg-status], button[data-evcmd-revoke-member], button[data-evcmd-email-action], button[data-evcmd-crew-tpl], button[data-evcmd-crew-edit], button[data-evcmd-crew-cancel-edit], button[data-evcmd-crew-delete], button[data-evcmd-crew-arrived], button[data-evcmd-crew-copy-zalo], button[data-evcmd-fill-brief-tpl], button[data-evcmd-copy-qm], button[data-edit-member], button[data-toggle-member], button[data-reset-member-pw], button[data-delete-member], button[data-toggle-partner], button[data-edit-partner], button[data-delete-partner], button[data-toggle-user], button[data-reset-user-pw], button[data-delete-user], button[data-retry], button[data-empty-cta]"
       );
       if (!btn) return;
 
@@ -4540,7 +5040,104 @@
       }
 
       if (btn.dataset.eventCommand) {
-        openEventCommand(btn.dataset.eventCommand, "attendees");
+        const targetTab = btn.getAttribute("data-event-command-tab") || "attendees";
+        openEventCommand(btn.dataset.eventCommand, targetTab);
+        return;
+      }
+
+      if (btn.dataset.evcmdCrewTpl) {
+        const code = btn.dataset.evcmdCrewTpl;
+        const tpl = (state.evCmd.crewData?.templates || []).find((t) => t.code === code);
+        if (tpl) {
+          if ($("#evcmd-crew-tpl")) $("#evcmd-crew-tpl").value = tpl.code;
+          if ($("#evcmd-crew-title")) $("#evcmd-crew-title").value = tpl.title;
+          if ($("#evcmd-crew-call")) $("#evcmd-crew-call").value = tpl.callTime || "";
+          if ($("#evcmd-crew-end")) $("#evcmd-crew-end").value = tpl.endTime || "";
+          if ($("#evcmd-crew-checkin")) $("#evcmd-crew-checkin").checked = Boolean(tpl.canCheckin);
+          if ($("#evcmd-crew-companion")) $("#evcmd-crew-companion").checked = Boolean(tpl.canCompanion);
+          if ($("#evcmd-crew-overview")) $("#evcmd-crew-overview").checked = Boolean(tpl.canOverview);
+          if ($("#evcmd-crew-media")) $("#evcmd-crew-media").checked = Boolean(tpl.canMedia);
+          if ($("#evcmd-crew-checklist")) $("#evcmd-crew-checklist").value = (tpl.checklist || []).join("\n");
+          toast(`Đã điền mẫu "${tpl.title}" — bạn có thể chỉnh tự do trước khi gán.`, "success");
+        }
+        return;
+      }
+
+      if (btn.hasAttribute("data-evcmd-fill-brief-tpl")) {
+        const def = state.evCmd.crewData?.defaultBriefTemplate;
+        if (def) {
+          if ($("#evcmd-brief-outline")) $("#evcmd-brief-outline").value = def.programOutline || "";
+          if ($("#evcmd-brief-speaker")) $("#evcmd-brief-speaker").value = def.speakerNotes || "";
+          if ($("#evcmd-brief-meeting")) $("#evcmd-brief-meeting").value = def.meetingPoint || "";
+          toast("Đã điền mẫu kịch bản — hãy chỉnh khớp giờ buổi gặp rồi bấm Lưu.", "success");
+        }
+        return;
+      }
+
+      if (btn.hasAttribute("data-evcmd-crew-copy-zalo")) {
+        const txt = state.evCmd.crewData?.zaloRosterText || "";
+        if (txt) await copyText(txt, "Đã copy Bảng phân vai — dán thẳng vào Nhóm Zalo CTV!");
+        return;
+      }
+
+      if (btn.hasAttribute("data-evcmd-copy-qm") && state.evCmd.quickMember) {
+        const qm = state.evCmd.quickMember;
+        const msg = [
+          `Chào ${qm.name}, tài khoản CTV HolaRise của bạn đã sẵn sàng:`,
+          `• Đăng nhập tại: ${SITE_ORIGIN}/tham-gia/#hop-thoai`,
+          `• Tài khoản (SĐT/Email): ${qm.loginIdentifier}`,
+          `• Mật khẩu tạm: ${qm.tempPassword}`,
+          "Đăng nhập xong mở mục Hộp thoại & Ca trực để xem lịch trực, kịch bản và check-in nhé!",
+        ].join("\n");
+        await copyText(msg, "Đã copy thông tin đăng nhập CTV gửi Zalo!");
+        return;
+      }
+
+      if (btn.dataset.evcmdCrewEdit) {
+        state.evCmd.editingCrewId = btn.dataset.evcmdCrewEdit;
+        renderEventCommandContent();
+        $("#evcmd-crew-title")?.focus();
+        return;
+      }
+
+      if (btn.hasAttribute("data-evcmd-crew-cancel-edit")) {
+        state.evCmd.editingCrewId = "";
+        renderEventCommandContent();
+        return;
+      }
+
+      if (btn.dataset.evcmdCrewArrived) {
+        try {
+          await api(`/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew`, {
+            method: "PATCH",
+            body: { crewId: btn.dataset.evcmdCrewArrived, status: "checked_in" },
+          });
+          toast("Đã đánh dấu CTV có mặt tại điểm hẹn!", "success");
+          await openEventCommand(state.evCmd.eventId, "crew");
+        } catch (err) {
+          toast(err.message, "error");
+        }
+        return;
+      }
+
+      if (btn.dataset.evcmdCrewDelete) {
+        const ok = await openConfirmDialog({
+          title: "Gỡ phân vai CTV",
+          message: "Gỡ phân công này khỏi đội hình sự kiện? (Các quyền tự động cấp cho buổi này sẽ được thu hồi tương ứng.)",
+          confirmLabel: "Gỡ phân vai",
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          await api(
+            `/api/admin/events/${encodeURIComponent(state.evCmd.eventId)}/crew?crewId=${encodeURIComponent(btn.dataset.evcmdCrewDelete)}`,
+            { method: "DELETE" }
+          );
+          toast("Đã gỡ phân vai CTV.", "success");
+          await openEventCommand(state.evCmd.eventId, "crew");
+        } catch (err) {
+          toast(err.message, "error");
+        }
         return;
       }
 

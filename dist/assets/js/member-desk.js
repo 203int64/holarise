@@ -33,6 +33,10 @@
   var checkinSearchEl = document.getElementById("member-checkin-search");
   var checkinListEl = document.getElementById("member-checkin-list");
   var closeCheckinBtn = document.getElementById("btn-close-member-checkin");
+  var crewSection = document.getElementById("member-crew-section");
+  var crewListEl = document.getElementById("member-crew-list");
+  var refreshCrewBtn = document.getElementById("btn-refresh-member-crew");
+  var walkinForm = document.getElementById("member-checkin-walkin-form");
   var tasksSection = document.getElementById("member-tasks-section");
   var tasksListEl = document.getElementById("member-tasks-list");
   var serviceSummaryEl = document.getElementById("member-service-summary");
@@ -50,6 +54,7 @@
     threads: [],
     companionThreads: [],
     capabilities: [],
+    crewShifts: [],
     assignedTasks: [],
     activeThreadId: "",
     activeMessages: [],
@@ -94,8 +99,261 @@
     state.assignedTasks.forEach(function (tk) {
       if (tk.status !== "done") unread += 1;
     });
+    state.crewShifts.forEach(function (sh) {
+      if (sh.status !== "done") unread += 1;
+    });
     badgeEl.hidden = unread <= 0;
     badgeEl.textContent = String(unread);
+  }
+
+  function renderCrewShifts() {
+    if (!crewSection || !crewListEl) return;
+    if (!state.crewShifts.length) {
+      crewSection.hidden = true;
+      crewListEl.innerHTML = "";
+      return;
+    }
+    crewSection.hidden = false;
+    crewListEl.innerHTML = state.crewShifts
+      .map(function (sh) {
+        var ev = sh.event || {};
+        var brief = sh.brief || {};
+        var hc = sh.headcount || { total: 0, attended: 0, remaining: 0 };
+        var timeRange = [sh.callTime, sh.endTime].filter(Boolean).join(" – ");
+        var stLabel =
+          sh.status === "done"
+            ? t("Hoàn thành ca", "Shift completed")
+            : sh.status === "checked_in"
+              ? t("Đã có mặt", "Checked in on-site")
+              : t("Chưa điểm danh có mặt", "Not arrived yet");
+
+        var briefHtml =
+          brief.programOutline || brief.speakerNotes || brief.meetingPoint
+            ? '<details class="crew-shift-brief" open>' +
+              "<summary>" +
+              esc(t("Nội dung & Kịch bản buổi gặp (dành cho MC & toàn đội)", "Session Run-of-Show & Brief")) +
+              "</summary>" +
+              (brief.meetingPoint
+                ? '<p class="crew-brief-meta"><strong>' +
+                  esc(t("Điểm tập trung: ", "Meeting point: ")) +
+                  "</strong>" +
+                  esc(brief.meetingPoint) +
+                  "</p>"
+                : "") +
+              (brief.programOutline
+                ? '<div class="crew-brief-block">' + esc(brief.programOutline).replace(/\n/g, "<br>") + "</div>"
+                : "") +
+              (brief.speakerNotes
+                ? '<p class="crew-brief-note"><strong>' +
+                  esc(t("Lưu ý nội dung & An toàn: ", "Content & Safety Notes: ")) +
+                  "</strong>" +
+                  esc(brief.speakerNotes) +
+                  "</p>"
+                : "") +
+              "</details>"
+            : "";
+
+        var checklistHtml = (sh.checklist || []).length
+          ? '<div class="crew-shift-checklist">' +
+            '<div class="crew-subhead"><span>' +
+            esc(t("Phần việc của bạn", "Your shift checklist")) +
+            "</span><strong>" +
+            Number(sh.checklistDone || 0) +
+            "/" +
+            Number(sh.checklistTotal || 0) +
+            "</strong></div>" +
+            sh.checklist
+              .map(function (it) {
+                return (
+                  '<label class="crew-chk-item' +
+                  (it.done ? " is-done" : "") +
+                  '">' +
+                  '<input type="checkbox" data-crew-toggle-id="' +
+                  esc(sh.id) +
+                  '" data-crew-item-id="' +
+                  esc(it.id) +
+                  '"' +
+                  (it.done ? " checked" : "") +
+                  ">" +
+                  "<span>" +
+                  esc(it.text) +
+                  "</span></label>"
+                );
+              })
+              .join("") +
+            "</div>"
+          : "";
+
+        var hasActiveCheckinCap = state.capabilities.some(function (c) {
+          return c.capability === "event.checkin" && c.scopeId === ev.id && c.status === "active";
+        });
+        var checkinActionHtml = "";
+        if (sh.canCheckin) {
+          if (sh.consentAcceptedAt || hasActiveCheckinCap) {
+            checkinActionHtml =
+              '<button type="button" class="btn btn--primary btn--sm" data-open-checkin="' +
+              esc(ev.id) +
+              '">' +
+              esc(t("Mở Danh sách Check-in & Quét QR", "Open Check-in & QR")) +
+              "</button>";
+          } else {
+            checkinActionHtml =
+              '<div class="crew-consent-box">' +
+              '<label class="cap-consent-row"><input type="checkbox" data-crew-consent-cb="' +
+              esc(sh.id) +
+              '"><span>' +
+              esc(
+                t(
+                  "Tôi cam kết chỉ dùng danh sách điểm danh cho buổi này và bảo mật dữ liệu người tham dự theo Nghị định 13/2023.",
+                  "I agree to use the masked check-in list solely for this gathering and protect attendee privacy."
+                )
+              ) +
+              "</span></label>" +
+              '<button type="button" class="btn btn--primary btn--sm" data-crew-accept-consent="' +
+              esc(sh.id) +
+              '" data-crew-event-id="' +
+              esc(ev.id) +
+              '">' +
+              esc(t("Xác nhận & Mở Check-in", "Confirm & Open Check-in")) +
+              "</button></div>";
+          }
+        }
+
+        var coordinatorHtml = "";
+        if (sh.canOverview && sh.audienceProfile) {
+          var prof = sh.audienceProfile;
+          var orgHtml = (prof.byOrganization || [])
+            .map(function (o) {
+              return '<span class="cap-scope-pill">' + esc(o.label) + ": <strong>" + Number(o.count || 0) + "</strong></span>";
+            })
+            .join("");
+          var roleHtml = (prof.byRole || [])
+            .map(function (r) {
+              return '<span class="cap-scope-pill">' + esc(r.label) + ": <strong>" + Number(r.count || 0) + "</strong></span>";
+            })
+            .join("");
+          var rosterRows = (sh.teamRoster || [])
+            .map(function (tm) {
+              var tmSt =
+                tm.status === "done"
+                  ? t("Xong", "Done")
+                  : tm.status === "checked_in"
+                    ? t("Đã có mặt", "Arrived")
+                    : t("Chưa tới", "Pending");
+              return (
+                '<div class="crew-overview-row"><div><strong>' +
+                esc(tm.roleTitle) +
+                "</strong> · " +
+                esc(tm.assigneeName) +
+                (tm.callTime ? " (" + esc(tm.callTime) + ")" : "") +
+                '</div><div><span class="cap-status-pill' +
+                (tm.status === "checked_in" || tm.status === "done" ? " is-active" : "") +
+                '">' +
+                esc(tmSt) +
+                "</span> <strong>" +
+                Number(tm.checklistDone || 0) +
+                "/" +
+                Number(tm.checklistTotal || 0) +
+                "</strong></div></div>"
+              );
+            })
+            .join("");
+
+          coordinatorHtml =
+            '<div class="crew-coordinator-box">' +
+            '<div class="crew-subhead"><span>' +
+            esc(t("Bảng Điều phối · Chân dung khách hôm nay (Zero-PII)", "Coordinator Desk · Audience Profile (Zero-PII)")) +
+            "</span><strong>" +
+            esc(t("Đi lần đầu: ", "First-timers: ")) +
+            Number(prof.firstTimersCount || 0) +
+            "</strong></div>" +
+            (orgHtml ? '<div class="crew-pill-row">' + orgHtml + "</div>" : "") +
+            (roleHtml ? '<div class="crew-pill-row">' + roleHtml + "</div>" : "") +
+            (rosterRows
+              ? '<div class="crew-subhead" style="margin-top:8px;"><span>' +
+                esc(t("Tiến độ toàn đội CTV", "Full Crew Progress")) +
+                "</span><strong>" +
+                (sh.teamRoster || []).length +
+                " " +
+                esc(t("ca", "shifts")) +
+                '</strong></div><div class="crew-overview-list">' +
+                rosterRows +
+                "</div>"
+              : "") +
+            "</div>";
+        }
+
+        return (
+          '<article class="crew-shift-card" data-crew-id="' +
+          esc(sh.id) +
+          '">' +
+          '<div class="member-cap-top">' +
+          '<span class="cap-status-pill' +
+          (sh.status === "checked_in" || sh.status === "done" ? " is-active" : " is-pending") +
+          '">' +
+          esc(stLabel) +
+          "</span>" +
+          (timeRange ? '<span class="cap-scope-pill">⏰ ' + esc(timeRange) + "</span>" : "") +
+          '<span class="cap-scope-pill">' +
+          esc(t("Sĩ số cửa: ", "Door count: ")) +
+          "<strong>" +
+          Number(hc.attended || 0) +
+          "/" +
+          Number(hc.total || 0) +
+          "</strong></span>" +
+          "</div>" +
+          "<h3>" +
+          esc(sh.roleTitle) +
+          "</h3>" +
+          '<p class="crew-event-meta">' +
+          esc(ev.title || "") +
+          (ev.dateDisplay || ev.date ? " · " + esc(ev.dateDisplay || ev.date) : "") +
+          (ev.time ? " (" + esc(ev.time) + ")" : "") +
+          (ev.location ? " · " + esc(ev.location) : "") +
+          "</p>" +
+          (sh.note ? '<p class="crew-shift-note">' + esc(sh.note) + "</p>" : "") +
+          '<div class="member-cap-actions">' +
+          (sh.status === "assigned"
+            ? '<button type="button" class="btn btn--outline btn--sm" data-crew-arrived="' +
+              esc(sh.id) +
+              '">' +
+              esc(t("✓ Tôi đã có mặt", "✓ I have arrived")) +
+              "</button>"
+            : "") +
+          checkinActionHtml +
+          (sh.canMedia
+            ? '<a class="btn btn--outline btn--sm" href="/media/">' + esc(t("Mở Kho Ảnh /media/ →", "Open Media Vault →")) + "</a>"
+            : "") +
+          (ev.zaloGroupUrl
+            ? '<a class="btn btn--outline btn--sm" href="' +
+              esc(ev.zaloGroupUrl) +
+              '" target="_blank" rel="noopener">' +
+              esc(t("Nhóm Zalo buổi gặp ↗", "Event Zalo Group ↗")) +
+              "</a>"
+            : "") +
+          "</div>" +
+          briefHtml +
+          checklistHtml +
+          coordinatorHtml +
+          "</article>"
+        );
+      })
+      .join("");
+  }
+
+  function loadCrewShifts() {
+    fetch("/api/member/crew", { credentials: "same-origin" })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (data) {
+        if (data && data.ok) {
+          state.crewShifts = data.items || [];
+          renderCrewShifts();
+          updateBadge();
+        }
+      })
+      .catch(function () {});
   }
 
   function renderAssignedTasks() {
@@ -849,6 +1107,64 @@
       return;
     }
 
+    var arrivedBtn = e.target.closest("[data-crew-arrived]");
+    if (arrivedBtn) {
+      var cId = arrivedBtn.getAttribute("data-crew-arrived");
+      arrivedBtn.disabled = true;
+      fetch("/api/member/crew", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ crewId: cId, action: "check_in_shift" }),
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          if (data && data.ok) loadCrewShifts();
+        })
+        .finally(function () {
+          arrivedBtn.disabled = false;
+        });
+      return;
+    }
+
+    var consentBtn = e.target.closest("[data-crew-accept-consent]");
+    if (consentBtn) {
+      var csId = consentBtn.getAttribute("data-crew-accept-consent");
+      var csEvId = consentBtn.getAttribute("data-crew-event-id");
+      var cb = deskPane.querySelector('[data-crew-consent-cb="' + csId + '"]');
+      if (cb && !cb.checked) {
+        window.alert(
+          t(
+            "Vui lòng đánh dấu đồng ý cam kết bảo mật dữ liệu người tham dự (Nghị định 13/2023) trước khi mở danh sách.",
+            "Please check the confidentiality agreement box first."
+          )
+        );
+        return;
+      }
+      consentBtn.disabled = true;
+      fetch("/api/member/crew", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ crewId: csId, action: "accept_consent", consentAccepted: true }),
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          if (data && data.ok) {
+            loadCrewShifts();
+            if (csEvId) openCheckinPanel(csEvId);
+          }
+        })
+        .finally(function () {
+          consentBtn.disabled = false;
+        });
+      return;
+    }
+
     var toggleCheckinBtn = e.target.closest("[data-toggle-checkin]");
     if (toggleCheckinBtn && state.checkinEventId) {
       var regId = toggleCheckinBtn.getAttribute("data-toggle-checkin");
@@ -893,13 +1209,91 @@
   if (checkinSearchEl) {
     checkinSearchEl.addEventListener("input", renderCheckinList);
   }
+  deskPane.addEventListener("change", function (e) {
+    var chk = e.target && e.target.closest ? e.target.closest("[data-crew-toggle-id]") : null;
+    if (!chk) return;
+    var cId = chk.getAttribute("data-crew-toggle-id");
+    var itemId = chk.getAttribute("data-crew-item-id");
+    var nextDone = Boolean(chk.checked);
+    chk.disabled = true;
+    fetch("/api/member/crew", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ crewId: cId, action: "toggle_item", itemId: itemId, done: nextDone }),
+    })
+      .then(function (r) {
+        return r.json();
+      })
+      .then(function (data) {
+        if (data && data.ok) loadCrewShifts();
+        else chk.checked = !nextDone;
+      })
+      .catch(function () {
+        chk.checked = !nextDone;
+      })
+      .finally(function () {
+        chk.disabled = false;
+      });
+  });
+
+  if (walkinForm) {
+    walkinForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!state.checkinEventId) return;
+      var nameEl = document.getElementById("member-walkin-name");
+      var orgEl = document.getElementById("member-walkin-org");
+      var phoneEl = document.getElementById("member-walkin-phone");
+      var btn = walkinForm.querySelector('button[type="submit"]');
+      var walkInName = String((nameEl && nameEl.value) || "").trim();
+      if (walkInName.length < 2) return;
+      if (btn) btn.disabled = true;
+      fetch("/api/member/checkin", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: state.checkinEventId,
+          walkInName: walkInName,
+          walkInOrg: String((orgEl && orgEl.value) || "").trim(),
+          walkInPhone: String((phoneEl && phoneEl.value) || "").trim(),
+        }),
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (data) {
+          if (data && data.ok) {
+            if (nameEl) nameEl.value = "";
+            if (orgEl) orgEl.value = "";
+            if (phoneEl) phoneEl.value = "";
+            openCheckinPanel(state.checkinEventId);
+          } else if (qrStatusEl) {
+            qrStatusEl.hidden = false;
+            qrStatusEl.style.background = "#fef3f2";
+            qrStatusEl.style.color = "#b42318";
+            qrStatusEl.textContent = (data && data.error && data.error.message) || t("Không thêm được khách walk-in.", "Could not add walk-in.");
+          }
+        })
+        .finally(function () {
+          if (btn) btn.disabled = false;
+        });
+    });
+  }
+
+  if (refreshCrewBtn) {
+    refreshCrewBtn.addEventListener("click", loadCrewShifts);
+  }
   if (closeCheckinBtn && checkinSection) {
     closeCheckinBtn.addEventListener("click", function () {
       checkinSection.hidden = true;
     });
   }
   if (refreshBtn) {
-    refreshBtn.addEventListener("click", loadDesk);
+    refreshBtn.addEventListener("click", function () {
+      loadDesk();
+      loadCrewShifts();
+    });
   }
 
   if (formEl) {
@@ -956,12 +1350,14 @@
   window.__holariseMemberDesk = {
     open: function () {
       loadDesk();
+      loadCrewShifts();
       loadAssignedTasks();
       startPoll();
     },
     pause: stopPoll,
     refreshBadge: function () {
       loadDesk();
+      loadCrewShifts();
       loadAssignedTasks();
     },
   };

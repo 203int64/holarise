@@ -1,11 +1,15 @@
 import { sendMemberWelcomeEmail } from "../../../../_lib/email.js";
 import { constantTimeStringEqual } from "../../../../_lib/gate-token.js";
+import { getRoleMeta, logAudit, normalizeRole } from "../../../../_lib/rbac.js";
 import {
   buildMemberSessionCookie,
+  buildSessionCookie,
   createMemberSession,
+  createSession,
   ensureMemberSchema,
   generateSequentialMemberCode,
   hashPassword,
+  isSoleAdminAccount,
   parseCookies,
 } from "../../../../_lib/security.js";
 
@@ -32,7 +36,8 @@ function redirectWithError(origin, returnTo, code) {
  * Exchanges Google OAuth code -> verifies email/profile -> signs in existing member
  * OR auto-creates a new member and redirects to step-by-step onboarding (?onboarding=1).
  */
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(context) {
+  const { request, env } = context;
   const url = new URL(request.url);
   const cookies = parseCookies(request);
   let stored = null;
@@ -42,10 +47,12 @@ export async function onRequestGet({ request, env }) {
     stored = null;
   }
 
+  const mode = stored?.mode === "admin" ? "admin" : "member";
+  const defaultReturn = mode === "admin" ? "/admin/" : "/tham-gia/";
   const returnTo =
     stored?.returnTo && stored.returnTo.startsWith("/") && !stored.returnTo.startsWith("//")
       ? stored.returnTo
-      : "/tham-gia/";
+      : defaultReturn;
 
   const oauthErr = url.searchParams.get("error");
   if (oauthErr) {
@@ -88,8 +95,54 @@ export async function onRequestGet({ request, env }) {
     });
     const profile = await userRes.json().catch(() => ({}));
     const email = String(profile.email || "").trim().toLowerCase();
-    if (!userRes.ok || !email || profile.email_verified === false) {
+    if (!userRes.ok || !email || profile.email_verified === false || (mode === "admin" && profile.email_verified !== true)) {
       return redirectWithError(url.origin, returnTo, "google_email_unavailable");
+    }
+
+    // Admin / Staff Google Sign-In mode (strictly matches existing active admin_users — never auto-creates staff)
+    if (mode === "admin") {
+      const adminRow = await env.DB.prepare(
+        "SELECT id, email, name, role, is_active FROM admin_users WHERE LOWER(email) = ?"
+      )
+        .bind(email)
+        .first();
+
+      if (!adminRow) {
+        return redirectWithError(url.origin, "/admin/", "google_not_staff");
+      }
+      if (!adminRow.is_active) {
+        return redirectWithError(url.origin, "/admin/", "account_disabled");
+      }
+
+      const canonicalRole = normalizeRole(adminRow.role) || adminRow.role;
+      const isSole = isSoleAdminAccount(adminRow, env);
+      if (canonicalRole === "super_admin" && !isSole) {
+        return redirectWithError(url.origin, "/admin/", "google_not_staff");
+      }
+
+      const now = new Date().toISOString();
+      const [{ rawToken }] = await Promise.all([
+        createSession(env.DB, adminRow.id),
+        env.DB.prepare("UPDATE admin_users SET last_login_at = ? WHERE id = ?").bind(now, adminRow.id).run(),
+        env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run(),
+      ]);
+
+      const roleMeta = getRoleMeta(canonicalRole);
+      await logAudit(env.DB, adminRow, {
+        action: "auth.google_login",
+        targetType: "admin_user",
+        targetId: adminRow.id,
+        summary: `${adminRow.name} (${roleMeta.shortLabel}) đăng nhập bằng Google`,
+      });
+
+      const dest = new URL("/admin/", url.origin);
+      const headers = new Headers({
+        Location: dest.toString(),
+        "Cache-Control": "no-store",
+      });
+      headers.append("Set-Cookie", clearOauthStateCookie(url.protocol === "https:"));
+      headers.append("Set-Cookie", buildSessionCookie(rawToken, request, false));
+      return new Response(null, { status: 302, headers });
     }
 
     const displayName = String(profile.name || email.split("@")[0] || "Thành viên Hola").trim().slice(0, 120);
