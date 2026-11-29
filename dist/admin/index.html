@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=3e9b98d41b">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=30d6fa2966">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Manager">
@@ -1838,6 +1838,47 @@
     </div>
   </dialog>
 
+  <!-- DIALOG 4A2: EDIT STAFF ROLE & DEPARTMENT (REPLACES window.prompt) -->
+  <dialog class="cms-dialog" id="edit-staff-dialog" closedby="any" aria-labelledby="edit-staff-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="edit-staff-dialog-title">Đổi Ban &amp; Vai trò nhân sự</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <form class="admin-form dialog-body" id="edit-staff-form" novalidate>
+        <input type="hidden" id="es-id">
+        <p class="field-hint" id="es-meta" style="margin:0;">Cập nhật vai trò và ban công tác — quyền truy cập áp dụng ngay lập tức.</p>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="es-role">Vai trò hệ thống <span aria-hidden="true">*</span></label>
+            <select id="es-role" name="role">
+              <option value="event_ops">Điều phối Sự kiện (Ban Sự Kiện)</option>
+              <option value="content_editor">Trưởng ban Nội dung (duyệt &amp; đăng bài)</option>
+              <option value="content_ctv">CTV Nội dung (soạn &amp; gửi duyệt)</option>
+              <option value="media_manager">Trưởng ban Hình ảnh (duyệt Safeguarding)</option>
+              <option value="media_ctv">CTV Hình ảnh (chỉ Cổng /media/)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="es-department">Ban công tác</label>
+            <select id="es-department" name="department">
+              <option value="Ban Sự Kiện">Ban Sự Kiện</option>
+              <option value="Ban Nội Dung">Ban Nội Dung</option>
+              <option value="Ban Hình Ảnh">Ban Hình Ảnh</option>
+              <option value="Ban Đối Ngoại">Ban Đối Ngoại</option>
+              <option value="Ban Điều Hành">Ban Điều Hành</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-alert" id="es-alert" role="alert" hidden></div>
+        <div class="dialog-foot">
+          <button class="btn btn--ghost" type="button" data-close-dialog>Hủy</button>
+          <button class="btn btn--primary" type="submit">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <!-- DIALOG 4B: CREATE / EDIT OPS TASK -->
   <dialog class="cms-dialog" id="task-dialog" closedby="any" aria-labelledby="task-dialog-title">
     <div class="dialog-shell">
@@ -2344,6 +2385,7 @@
       <div class="dialog-body">
         <div class="subtab-bar" role="tablist" aria-label="Mục con Điều hành sự kiện">
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-attendees" aria-selected="true" data-evcmd-tab="attendees">Khách &amp; Check-in</button>
+          <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-crew" aria-selected="false" data-evcmd-tab="crew">Đội hình &amp; Phân vai</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-lifecycle" aria-selected="false" data-evcmd-tab="lifecycle">Vòng đời &amp; Khóa giữ chỗ</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-media" aria-selected="false" data-evcmd-tab="media">Kho ảnh &amp; Quyền xem</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-feedbacks" aria-selected="false" data-evcmd-tab="feedbacks">Góp ý sau buổi</button>
@@ -2454,11 +2496,11 @@
 
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=3e9b98d41b" defer></script>
-  <script src="/assets/js/admin-manager.js?v=3e9b98d41b" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=3e9b98d41b" defer></script>
-  <script src="/assets/js/admin.js?v=3e9b98d41b" defer></script>
-  <script src="/assets/js/admin-desk.js?v=3e9b98d41b" defer></script>
-  <script src="/assets/js/pwa.js?v=3e9b98d41b" defer></script>
+  <script src="/assets/js/passkey-client.js?v=30d6fa2966" defer></script>
+  <script src="/assets/js/admin-manager.js?v=30d6fa2966" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=30d6fa2966" defer></script>
+  <script src="/assets/js/admin.js?v=30d6fa2966" defer></script>
+  <script src="/assets/js/admin-desk.js?v=30d6fa2966" defer></script>
+  <script src="/assets/js/pwa.js?v=30d6fa2966" defer></script>
 </body>
 </html>

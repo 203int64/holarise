@@ -38,7 +38,7 @@
     visuals: {},
     slugTouched: false,
     m360: { memberId: "", tab: "journey", data: null },
-    evCmd: { eventId: "", tab: "attendees", search: "", data: null },
+    evCmd: { eventId: "", tab: "attendees", search: "", data: null, crewData: null, editingCrewId: "", quickMember: null },
   };
 
   const TAB_TITLES = {
@@ -1173,8 +1173,9 @@
                   <span class="overview-row-sub">${esc(ev.dateDisplay || ev.date)} · ${esc(ev.time || "")} · ${esc(seatText)}</span>
                 </div>
                 <div class="btn-row">
-                  ${can("events.write") ? `<button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>` : ""}
-                  <button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(url)}">Copy link</button>
+                  ${can("events.write") ? `<button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}" data-event-command-tab="crew">Phân vai CTV</button>` : ""}
+                  ${can("events.write") ? `<button class="btn btn--outline btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>` : ""}
+                  <button class="btn btn--ghost btn--sm" type="button" data-copy-url="${esc(url)}">Copy link</button>
                 </div>
               </div>`;
             })
@@ -1519,7 +1520,8 @@
             <p class="item-excerpt">${esc(ev.location || "")}${ev.summary ? ` — ${esc(ev.summary)}` : ""}</p>
           </div>
           <div class="item-actions">
-            <button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>
+            <button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}" data-event-command-tab="crew">Phân vai CTV</button>
+            <button class="btn btn--outline btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>
             ${ev.status === "published" ? `<button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(inviteFullUrl)}">Copy link</button>` : ""}
             ${ev.status === "published" ? `<button class="btn btn--ghost btn--sm" type="button" data-invite-personal="${esc(inviteFullUrl)}" data-invite-title="${esc(ev.title)}">Mời tên</button>` : ""}
             ${ev.status === "published" ? `<a class="btn btn--ghost btn--sm" href="${esc(invitePath)}" target="_blank" rel="noopener">Xem ↗</a>` : ""}
@@ -2321,6 +2323,8 @@
     state.evCmd.tab = tab;
     state.evCmd.search = "";
     state.evCmd.data = null;
+    state.evCmd.crewData = null;
+    state.evCmd.editingCrewId = "";
     $$("[data-evcmd-tab]").forEach((btn) => {
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-evcmd-tab") === tab));
     });
@@ -2330,8 +2334,14 @@
     if (!dialog.open) dialog.showModal();
 
     try {
-      const data = await api(`/api/admin/events/${encodeURIComponent(eventId)}/command`);
+      const [cmdRes, crewRes] = await Promise.allSettled([
+        api(`/api/admin/events/${encodeURIComponent(eventId)}/command`),
+        api(`/api/admin/events/${encodeURIComponent(eventId)}/crew`),
+      ]);
+      if (cmdRes.status !== "fulfilled") throw cmdRes.reason;
+      const data = cmdRes.value;
       state.evCmd.data = data;
+      state.evCmd.crewData = crewRes.status === "fulfilled" ? crewRes.value : null;
       const ev = data.event;
       $("#evcmd-title").textContent = ev.title;
       $("#evcmd-subtitle").textContent = [
@@ -2356,6 +2366,8 @@
     const ev = data.event;
     const stats = data.stats || {};
     const tab = state.evCmd.tab;
+    const isSuper = !window.__holariseManager || window.__holariseManager.isEffectiveSuperAdmin();
+    const canWriteEv = !window.__holariseManager || window.__holariseManager.hasPerm("events.write");
 
     if (tab === "attendees") {
       const q = (state.evCmd.search || "").trim().toLowerCase();
@@ -2375,10 +2387,17 @@
           <div class="mini-kpi"><span>Đã Check-in</span><strong>${Number(stats.attended || 0)}</strong></div>
         </div>
 
+        <form id="evcmd-qr-form" class="deep-card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <strong style="font-size:0.86rem;white-space:nowrap;">Check-in nhanh mã Thẻ / QR:</strong>
+          <input id="evcmd-qr-input" type="text" placeholder="Nhập hoặc quét mã HR-YYMMDD-STT..." style="flex:1 1 200px;min-height:36px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;">
+          <button class="btn btn--primary btn--sm" type="submit">Check-in QR</button>
+          <span id="evcmd-qr-status" class="cell-sub" style="flex:1 1 100%;margin:0;" hidden></span>
+        </form>
+
         <div class="btn-row" style="justify-content:space-between;">
           <input id="evcmd-attendee-search" type="search" value="${esc(state.evCmd.search)}" placeholder="Tìm nhanh tên, SĐT, trường..." style="flex:1 1 220px;min-height:38px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;">
           <div class="btn-row">
-            <a class="btn btn--outline btn--sm" href="${esc(csvUrl)}">Xuất CSV buổi này</a>
+            ${isSuper ? `<a class="btn btn--outline btn--sm" href="${esc(csvUrl)}">Xuất CSV buổi này</a>` : ""}
             <a class="btn btn--ghost btn--sm" href="${esc(invitePath)}" target="_blank" rel="noopener">Mở trang sự kiện ↗</a>
           </div>
         </div>
@@ -3258,6 +3277,7 @@
 
     // Logout
     const handleLogout = async () => {
+      clearHandoffTimer();
       try {
         await api("/api/auth/logout", { method: "POST" });
       } finally {

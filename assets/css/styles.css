@@ -19501,6 +19501,7 @@ body.is-bio-hub .site-footer {
 }
 
 .bio-bento-stack {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -19519,7 +19520,6 @@ body.is-bio-hub .site-footer {
 }
 
 .bio-card {
-  container-type: inline-size;
   position: relative;
   display: grid;
   gap: 8px;
@@ -19606,20 +19606,22 @@ body.is-bio-hub .site-footer {
   gap: 8px;
 }
 
-@container (min-width: 520px) {
+@container (min-width: 540px) {
   .bio-card--featured:has(> img) {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
     align-items: center;
+    gap: 22px;
   }
 
   .bio-card--featured:has(> img) > img {
     height: 100%;
     min-height: 184px;
+    max-height: 220px;
     aspect-ratio: auto;
   }
 
   .bio-card--story:has(> img) {
-    grid-template-columns: 180px minmax(0, 1fr);
+    grid-template-columns: 184px minmax(0, 1fr);
     align-items: center;
     gap: 18px;
   }
@@ -19627,6 +19629,7 @@ body.is-bio-hub .site-footer {
   .bio-card--story:has(> img) > img {
     height: 100%;
     min-height: 132px;
+    max-height: 168px;
     aspect-ratio: auto;
   }
 }
