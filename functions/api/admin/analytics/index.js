@@ -40,10 +40,13 @@ export async function onRequestGet(context) {
   const nowMs = Date.now();
   const toDate = getTodayVnIso(nowMs);
   const fromDate = getDateOffsetVnIso(rangeDays - 1, nowMs);
+  const prevToDate = getDateOffsetVnIso(rangeDays, nowMs);
+  const prevFromDate = getDateOffsetVnIso(rangeDays * 2 - 1, nowMs);
   const fiveMinAgoIso = new Date(nowMs - 5 * 60 * 1000).toISOString();
 
   const [
     dailySeriesRes,
+    prevPeriodRes,
     pagesRes,
     dimsRes,
     onlineRes,
@@ -86,6 +89,19 @@ export async function onRequestGet(context) {
       .bind(fromDate, toDate)
       .all()
       .catch(() => ({ results: [] })),
+    db
+      .prepare(
+        `SELECT SUM(views) AS views,
+                SUM(sessions) AS sessions,
+                SUM(dwell_ms_sum) AS dwell_ms_sum,
+                SUM(dwell_count) AS dwell_count,
+                SUM(cta_clicks) AS cta_clicks
+         FROM analytics_daily_pages
+         WHERE date >= ? AND date <= ?`
+      )
+      .bind(prevFromDate, prevToDate)
+      .first()
+      .catch(() => null),
     db
       .prepare(
         `SELECT path,
@@ -301,13 +317,26 @@ export async function onRequestGet(context) {
     };
   });
 
+  const prevViews = Number(prevPeriodRes?.views || 0);
+  const prevSessions = Number(prevPeriodRes?.sessions || 0);
+  const prevDwellSec =
+    Number(prevPeriodRes?.dwell_count || 0) > 0
+      ? Math.round(Number(prevPeriodRes?.dwell_ms_sum || 0) / Number(prevPeriodRes.dwell_count) / 1000)
+      : 0;
+  const prevCta = Number(prevPeriodRes?.cta_clicks || 0);
+  const calcDelta = (cur, prev) => {
+    if (!prev || prev <= 0) return null;
+    return Math.round(((cur - prev) / prev) * 1000) / 10;
+  };
+  const curAvgDwellSec = dwellCount > 0 ? Math.round(dwellSum / dwellCount / 1000) : 0;
+
   const summary = {
     views: totalViews,
     uniques: siteUniques,
     sessions: totalSessions,
     viewsPerVisit: totalSessions > 0 ? Math.round((totalViews / totalSessions) * 10) / 10 : 0,
     bounceRate: pct(totalBounces, totalSessions),
-    avgDwellSec: dwellCount > 0 ? Math.round(dwellSum / dwellCount / 1000) : 0,
+    avgDwellSec: curAvgDwellSec,
     avgScrollPct: scrollCount > 0 ? Math.round(scrollSum / scrollCount) : 0,
     ctaClicks,
     memberViews,
@@ -317,6 +346,12 @@ export async function onRequestGet(context) {
     onlineNow: Number(onlineRes?.cnt || 0),
     todayViews: Number(todayRes?.views || 0),
     todaySessions: Number(todayRes?.sessions || 0),
+    deltas: {
+      viewsPct: calcDelta(totalViews, prevViews),
+      sessionsPct: calcDelta(totalSessions, prevSessions),
+      avgDwellPct: calcDelta(curAvgDwellSec, prevDwellSec),
+      ctaClicksPct: calcDelta(ctaClicks, prevCta),
+    },
   };
 
   // 2. Live Visits feed (sanitized)
@@ -528,6 +563,7 @@ export async function onRequestGet(context) {
     shortExcerptPosts,
     missingImageEvents,
     issues,
+    notFoundUrls: getDim("not_found", 15),
     endpoints: [
       { label: "Sitemap XML động (VI + EN hreflang)", url: "/sitemap.xml" },
       { label: "Robots.txt", url: "/robots.txt" },

@@ -1,5 +1,6 @@
+import { queueAutoIndexNow } from "../../../_lib/analytics.js";
 import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
-import { safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
+import { resolveEventHref, resolveEventHrefEn, safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { validateEventInput } from "../../../_lib/validation.js";
 
@@ -253,7 +254,11 @@ export async function onRequestPut(context) {
   }
 
   const updated = await context.env.DB.prepare("SELECT * FROM events WHERE id = ?").bind(id).first();
-  return jsonResponse({ ok: true, item: serializeEventRow(updated) });
+  const item = serializeEventRow(updated);
+  if (item.status === "published") {
+    queueAutoIndexNow(context, [resolveEventHref(item), resolveEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
+  }
+  return jsonResponse({ ok: true, item });
 }
 
 export async function onRequestDelete(context) {

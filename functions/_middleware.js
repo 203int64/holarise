@@ -10,7 +10,14 @@
  * - Ensures consistent baseline security headers on dynamic Function responses.
  */
 
-import { detectBotName, isTrackablePublicPath, loadAnalyticsSeoConfig, recordBotHit } from "./_lib/analytics.js";
+import {
+  detectBotName,
+  isScannerNoisePath,
+  isTrackablePublicPath,
+  loadAnalyticsSeoConfig,
+  recordBotHit,
+  recordNotFoundHit,
+} from "./_lib/analytics.js";
 
 const CANONICAL_ORIGIN = "https://holarise.org";
 
@@ -162,6 +169,18 @@ export async function onRequest(context) {
       if (typeof context.waitUntil === "function") context.waitUntil(task);
       else await task.catch(() => null);
     }
+  }
+
+  // Passive Real 404 Path Tracking (filters scanner noise like wp-login / .env / .php)
+  if (
+    context.request.method === "GET" &&
+    response.status === 404 &&
+    context.env?.DB &&
+    !isScannerNoisePath(url.pathname)
+  ) {
+    const task404 = recordNotFoundHit(context.env.DB, url.pathname);
+    if (typeof context.waitUntil === "function") context.waitUntil(task404);
+    else await task404.catch(() => null);
   }
 
   let finalResponse = new Response(response.body, {

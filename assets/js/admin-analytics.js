@@ -11,6 +11,7 @@
   const state = {
     days: 30,
     subtab: "audience",
+    visitFilter: "all",
     data: null,
     gsc: null,
     cf: null,
@@ -168,6 +169,14 @@
     }
   }
 
+  function fmtDelta(val) {
+    if (val === null || val === undefined || !Number.isFinite(Number(val))) return "";
+    const n = Number(val);
+    if (n === 0) return `<span class="an-badge an-badge--muted">0%</span>`;
+    const up = n > 0;
+    return `<span class="an-badge ${up ? "an-badge--good" : "an-badge--bad"}">${up ? `+${n}% ↑` : `${n}% ↓`}</span>`;
+  }
+
   function renderKpis(summary) {
     const onlineEl = $("#an-online-count");
     if (onlineEl) {
@@ -176,35 +185,42 @@
     const container = $("#an-kpis-container");
     if (!container) return;
 
+    const d = summary.deltas || {};
     const cards = [
       {
         label: "Lượt xem trang",
         value: fmtNum(summary.views),
+        delta: fmtDelta(d.viewsPct),
         sub: `Hôm nay: ${fmtNum(summary.todayViews)} · ${summary.viewsPerVisit} trang/phiên`,
       },
       {
         label: "Người xem duy nhất",
         value: fmtNum(summary.uniques),
+        delta: fmtDelta(d.sessionsPct),
         sub: `${fmtNum(summary.sessions)} phiên · Tỷ lệ thoát ${summary.bounceRate}%`,
       },
       {
         label: "Thời gian ở lại TB",
         value: fmtDwell(summary.avgDwellSec),
+        delta: fmtDelta(d.avgDwellPct),
         sub: `Đọc sâu trung bình ${summary.avgScrollPct}% trang`,
       },
       {
         label: "Nguồn từ Zalo",
         value: `${summary.zaloSharePct}%`,
+        delta: "",
         sub: `Bản tiếng Anh (/en/): ${summary.enSharePct}%`,
       },
       {
         label: "Phiên Thành viên",
         value: `${summary.memberSharePct}%`,
+        delta: "",
         sub: `${fmtNum(summary.memberViews)} lượt từ người đã kích hoạt thẻ`,
       },
       {
         label: "Nút CTA được bấm",
         value: fmtNum(summary.ctaClicks),
+        delta: fmtDelta(d.ctaClicksPct),
         sub: "Giữ chỗ, Nhóm Zalo, Lưu lịch, Chia sẻ",
       },
     ];
@@ -213,7 +229,10 @@
       .map(
         (c) => `
         <article class="an-kpi-card">
-          <span class="an-kpi-label">${esc(c.label)}</span>
+          <div class="an-kpi-head-row">
+            <span class="an-kpi-label">${esc(c.label)}</span>
+            ${c.delta || ""}
+          </div>
           <strong class="an-kpi-val">${esc(c.value)}</strong>
           <span class="an-kpi-sub">${esc(c.sub)}</span>
         </article>`
@@ -354,8 +373,19 @@
   function renderLiveVisits(visits) {
     const el = $("#an-live-visits-container");
     if (!el) return;
-    if (!visits || visits.length === 0) {
+    const allVisits = visits || [];
+    const filtered = allVisits.filter((v) => {
+      if (state.visitFilter === "member") return v.isMember;
+      if (state.visitFilter === "zalo") return String(v.sourceLabel || "").toLowerCase().includes("zalo") || String(v.browser || "").toLowerCase().includes("zalo");
+      if (state.visitFilter === "deep") return Number(v.dwellSec || 0) >= 30;
+      return true;
+    });
+    if (allVisits.length === 0) {
       el.innerHTML = `<p class="an-empty">Chưa có lượt truy cập công khai nào được ghi nhận. Mở trang chủ hoặc bất kỳ bài viết nào để thấy dữ liệu chạy trực tiếp.</p>`;
+      return;
+    }
+    if (filtered.length === 0) {
+      el.innerHTML = `<p class="an-empty">Không có phiên nào khớp bộ lọc đang chọn (trong ${allVisits.length} lượt gần nhất).</p>`;
       return;
     }
     el.innerHTML = `
@@ -372,7 +402,7 @@
           </tr>
         </thead>
         <tbody>
-          ${visits
+          ${filtered
             .map((v) => {
               const typeBadge = v.isMember
                 ? `<span class="an-badge an-badge--good">Thành viên</span>`
@@ -709,6 +739,17 @@
             </div>`
           : `<p class="an-ok-note">Toàn bộ bài viết và sự kiện công khai đều đã có mô tả và alt ảnh đầy đủ.</p>`;
 
+      const notFoundHtml =
+        seoAudit.notFoundUrls && seoAudit.notFoundUrls.length > 0
+          ? `<div class="an-issue-list" style="margin-top:12px;">
+              <h4>Đường dẫn bị lỗi 404 thật cần xử lý / gắn 301 (${seoAudit.notFoundUrls.length}):</h4>
+              <ul>${seoAudit.notFoundUrls
+                .slice(0, 10)
+                .map((u) => `<li><code>${esc(u.label)}</code> — <strong>${fmtNum(u.views)} lượt</strong></li>`)
+                .join("")}</ul>
+            </div>`
+          : `<p class="an-cell-sub" style="margin-top:10px;">Chưa ghi nhận đường dẫn 404 thật nào (đã tự động lọc bot dò quét rác).</p>`;
+
       healthEl.innerHTML = `
         <div class="an-seo-stats">
           <div><span>URL trong Sitemap</span><strong>${fmtNum(seoAudit.sitemapUrlCount)}</strong></div>
@@ -719,6 +760,7 @@
         ${cfg.last_indexnow_status ? `<p class="an-cell-sub" style="margin:8px 0 12px;">Kết quả IndexNow: <strong>${esc(cfg.last_indexnow_status)}</strong> (${fmtNum(cfg.last_indexnow_count)} URL)</p>` : ""}
         <div class="an-endpoints-row">${endpointsHtml}</div>
         ${issuesHtml}
+        ${notFoundHtml}
       `;
     }
 
@@ -801,6 +843,59 @@
       views: c.requests,
     }));
 
+    const daily = cf.daily || [];
+    let cfChartHtml = "";
+    if (daily.length > 0) {
+      const maxReq = Math.max(1, ...daily.map((d) => d.requests));
+      const w = 760;
+      const h = 180;
+      const pL = 44;
+      const pR = 14;
+      const pT = 14;
+      const pB = 28;
+      const cW = w - pL - pR;
+      const cH = h - pT - pB;
+      const barW = Math.max(6, Math.floor(cW / daily.length) - 4);
+      const step = Math.max(1, Math.ceil(daily.length / 6));
+      const bars = daily
+        .map((d, i) => {
+          const x = pL + (i * cW) / daily.length + 2;
+          const totalH = Math.round((d.requests / maxReq) * cH);
+          const cachedH = Math.round((d.cachedRequests / maxReq) * cH);
+          const tip = `${d.date}: ${fmtNum(d.requests)} req (${fmtNum(d.cachedRequests)} cached) · ${fmtNum(d.uniques)} uniques · ${fmtNum(d.threats)} threats`;
+          return `<g>
+            <rect x="${x.toFixed(1)}" y="${pT + cH - totalH}" width="${barW}" height="${Math.max(2, totalH)}" rx="3" fill="#cddbd4"><title>${esc(tip)}</title></rect>
+            <rect x="${x.toFixed(1)}" y="${pT + cH - cachedH}" width="${barW}" height="${Math.max(0, cachedH)}" rx="3" fill="#145a40"><title>${esc(tip)}</title></rect>
+          </g>`;
+        })
+        .join("");
+      const labels = daily
+        .map((d, i) => {
+          if (i % step !== 0 && i !== daily.length - 1) return "";
+          const x = pL + (i * cW) / daily.length + barW / 2 + 2;
+          return `<text x="${x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#66736d">${esc(d.date.slice(5))}</text>`;
+        })
+        .join("");
+      cfChartHtml = `
+        <div class="an-section-gap">
+          <div class="an-dim-head" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div><h3>Xu hướng Requests Cloudflare theo ngày (${cf.since} → ${cf.until})</h3><span>Xanh đậm: Phục vụ từ Edge Cache · Xanh nhạt: Gọi về Origin</span></div>
+          </div>
+          <div class="an-chart-wrap">
+            <svg viewBox="0 0 ${w} ${h}" class="an-chart-svg" role="img" aria-label="Biểu đồ Requests Cloudflare theo ngày">
+              <line x1="${pL}" y1="${pT}" x2="${w - pR}" y2="${pT}" stroke="#eef1ee" stroke-dasharray="3 3" />
+              <line x1="${pL}" y1="${pT + cH / 2}" x2="${w - pR}" y2="${pT + cH / 2}" stroke="#eef1ee" stroke-dasharray="3 3" />
+              <line x1="${pL}" y1="${pT + cH}" x2="${w - pR}" y2="${pT + cH}" stroke="#cdd3ce" />
+              <text x="${pL - 6}" y="${pT + 4}" text-anchor="end" font-size="10" fill="#66736d">${fmtNum(maxReq)}</text>
+              <text x="${pL - 6}" y="${pT + cH / 2 + 4}" text-anchor="end" font-size="10" fill="#66736d">${fmtNum(Math.round(maxReq / 2))}</text>
+              <text x="${pL - 6}" y="${pT + cH + 3}" text-anchor="end" font-size="10" fill="#66736d">0</text>
+              ${bars}
+              ${labels}
+            </svg>
+          </div>
+        </div>`;
+    }
+
     el.innerHTML = `
       <div class="an-kpi-grid">
         <article class="an-kpi-card">
@@ -835,6 +930,7 @@
         </article>
       </div>
       ${errRows ? `<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span class="an-kpi-label">Chi tiết lỗi 4xx/5xx:</span> ${errRows}</div>` : ""}
+      ${cfChartHtml}
       <div class="an-dims-grid an-section-gap">
         ${renderDimCard("Top Quốc gia (Tầng Cloudflare Edge)", "Tổng số requests theo quốc gia", countryList)}
         ${renderDimCard("Phân bổ loại tài nguyên (Content Type)", "HTML, ảnh WebP/JPEG, CSS, JS, API", typeList)}
@@ -944,9 +1040,41 @@
     }
   }
 
+  function ensureProControls() {
+    // Ensure "Copy báo cáo tuần" button exists even before admin.html is rebuilt separately
+    if (!$("#btn-copy-an-report")) {
+      const refreshBtn = $("#btn-refresh-analytics");
+      if (refreshBtn && refreshBtn.parentElement) {
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.id = "btn-copy-an-report";
+        copyBtn.className = "btn btn--outline";
+        copyBtn.textContent = "Copy báo cáo tuần";
+        refreshBtn.parentElement.insertBefore(copyBtn, refreshBtn);
+      }
+    }
+    // Ensure Live Visits 1-click filter pills exist
+    if ($$("[data-an-visit-filter]").length === 0) {
+      const liveHead = $("#an-live-visits-container")?.closest(".panel-box")?.querySelector(".panel-box-head");
+      if (liveHead) {
+        const grp = document.createElement("div");
+        grp.className = "pill-group";
+        grp.setAttribute("role", "group");
+        grp.setAttribute("aria-label", "Lọc nhanh danh sách người xem");
+        grp.innerHTML = `
+          <button class="pill-btn is-active" type="button" data-an-visit-filter="all">Tất cả</button>
+          <button class="pill-btn" type="button" data-an-visit-filter="member">Thành viên</button>
+          <button class="pill-btn" type="button" data-an-visit-filter="zalo">Zalo</button>
+          <button class="pill-btn" type="button" data-an-visit-filter="deep">Đọc sâu ≥ 30s</button>`;
+        liveHead.appendChild(grp);
+      }
+    }
+  }
+
   function bindOnce() {
     if (state.bound) return;
     state.bound = true;
+    ensureProControls();
 
     // Range pills (7 / 30 / 90 days)
     $$("[data-an-days]").forEach((btn) => {
@@ -973,6 +1101,47 @@
     });
 
     $("#btn-refresh-analytics")?.addEventListener("click", () => loadAnalytics(true));
+
+    // One-click Live Visits filter pills
+    $$("[data-an-visit-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.visitFilter = btn.getAttribute("data-an-visit-filter") || "all";
+        $$("[data-an-visit-filter]").forEach((b) =>
+          b.classList.toggle("is-active", (b.getAttribute("data-an-visit-filter") || "all") === state.visitFilter)
+        );
+        if (state.data) renderLiveVisits(state.data.liveVisits);
+      });
+    });
+
+    // Copy concise Vietnamese weekly executive summary for Zalo coordinator group
+    $("#btn-copy-an-report")?.addEventListener("click", async () => {
+      if (!state.data) return;
+      const d = state.data;
+      const s = d.summary || {};
+      const f = d.funnel?.totals || {};
+      const v = d.vitals || {};
+      const topPage = (d.topPages || [])[0];
+      const topRecs = (d.recommendations || []).slice(0, 3).map((r, i) => `${i + 1}. [${r.category}] ${r.title}`);
+      const cfLine = state.cf?.configured
+        ? `- Cloudflare Edge (${state.cf.days} ngày): ${fmtNum(state.cf.totals.requests)} requests · ${fmtNum(state.cf.totals.uniques)} Edge uniques · Cache Hit ${state.cf.totals.cacheHitRatePct}% · Threats chặn: ${fmtNum(state.cf.totals.threats)}`
+        : "";
+      const lines = [
+        `BÁO CÁO HOLARISE.ORG (${d.fromDate} → ${d.toDate})`,
+        `- Lưu lượng nội bộ: ${fmtNum(s.views)} lượt xem · ${fmtNum(s.uniques)} người xem duy nhất · Ở lại TB ${fmtDwell(s.avgDwellSec)} · Cuộn TB ${s.avgScrollPct}%`,
+        `- Kênh & Thành viên: Zalo ${s.zaloSharePct}% · Thành viên đã đăng nhập ${s.memberSharePct}% · Bản EN ${s.enSharePct}%`,
+        topPage ? `- Trang xem nhiều nhất: ${topPage.path} (${fmtNum(topPage.views)} lượt · ở lại TB ${fmtDwell(topPage.avgDwellSec)})` : "",
+        `- Phễu sự kiện: ${fmtNum(f.totalRegistrations)} giữ chỗ · ${fmtNum(f.attended)} check-in thật (Show-up ${f.overallShowupRate || 0}%) · ${fmtNum(f.activeMembers)} Thẻ Thành Viên`,
+        v.avgLcpMs > 0 ? `- Tốc độ thực địa: LCP ${(v.avgLcpMs / 1000).toFixed(2)}s · TTFB ${fmtNum(v.avgTtfbMs)}ms · CLS ${Number(v.avgCls || 0).toFixed(3)}` : "",
+        cfLine,
+        topRecs.length ? `\nƯu tiên tuần tới:\n${topRecs.join("\n")}` : "",
+      ].filter(Boolean);
+      try {
+        await navigator.clipboard.writeText(lines.join("\n"));
+        showAlert("#an-status-banner", "Đã sao chép báo cáo tuần — có thể dán thẳng vào nhóm Zalo Ban Điều Hành.", "success");
+      } catch {
+        showAlert("#an-status-banner", "Trình duyệt chặn tự động sao chép clipboard.", "error");
+      }
+    });
 
     // Generate random 32-char IndexNow key
     $("#btn-gen-indexnow")?.addEventListener("click", () => {

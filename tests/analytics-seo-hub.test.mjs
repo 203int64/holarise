@@ -378,6 +378,22 @@ test("Analytics, Audience Intelligence, Check-in Funnel, Speed & SEO Hub (Super 
   const adminHtml = await adminHtmlRes.text();
   assert.equal(adminHtml.includes("google-site-verification"), false);
 
+  // Passive 404 tracking: real broken path is recorded; scanner noise (/wp-login.php, /.env) is ignored
+  await middlewareOnRequest({
+    request: makeReq("/su-kien/duong-dan-cu-bi-hong/"),
+    env,
+    next: async () => new Response("Not Found", { status: 404 }),
+  });
+  await middlewareOnRequest({
+    request: makeReq("/wp-login.php"),
+    env,
+    next: async () => new Response("Not Found", { status: 404 }),
+  });
+  const dashAfter404 = await (await analyticsGet({ request: makeReq("/api/admin/analytics?days=30", { cookie: superCookie }), env })).json();
+  assert.ok(dashAfter404.seoAudit.notFoundUrls.some((u) => u.label === "/su-kien/duong-dan-cu-bi-hong/"));
+  assert.equal(dashAfter404.seoAudit.notFoundUrls.some((u) => u.label.includes("wp-login")), false);
+  assert.ok("deltas" in dashAfter404.summary);
+
   // 8. SSRF protection on PageSpeed + mocked PSI & IndexNow API execution
   const ssrfRes = await pagespeedPost({
     request: makeReq("/api/admin/analytics/pagespeed", {
@@ -415,7 +431,7 @@ test("Analytics, Audience Intelligence, Check-in Funnel, Speed & SEO Hub (Super 
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
       }
-      if (s.includes("api.indexnow.org/indexnow")) {
+      if (s.includes("bing.com/indexnow") || s.includes("api.indexnow.org/indexnow")) {
         return new Response("", { status: 200 });
       }
       if (s.includes("api.cloudflare.com/client/v4/graphql")) {

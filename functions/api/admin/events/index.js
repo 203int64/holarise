@@ -1,10 +1,11 @@
+import { queueAutoIndexNow } from "../../../_lib/analytics.js";
 import {
   buildEventFolderName,
   ensureCategorySubfolder,
   isDriveConfigured,
 } from "../../../_lib/drive.js";
 import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
-import { serializeEventRow } from "../../../_lib/render.js";
+import { resolveEventHref, resolveEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { slugifyVi, validateEventInput } from "../../../_lib/validation.js";
 
@@ -311,5 +312,9 @@ export async function onRequestPost(context) {
     // Graceful fallback if media_albums table is not present in a minimal DB
   }
 
-  return jsonResponse({ ok: true, item: serializeEventRow(created), mediaAlbum }, 201);
+  const item = serializeEventRow(created);
+  if (item.status === "published") {
+    queueAutoIndexNow(context, [resolveEventHref(item), resolveEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
+  }
+  return jsonResponse({ ok: true, item, mediaAlbum }, 201);
 }

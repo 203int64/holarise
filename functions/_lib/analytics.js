@@ -315,6 +315,115 @@ export async function recordBotHit(db, botName, nowMs = Date.now()) {
     .catch(() => null);
 }
 
+const SCANNER_404_RE =
+  /(\.php|\.asp|\.aspx|\.jsp|\.env|\.git|\.sql|\.bak|\.zip|\.tar|\.gz|\.ini|\.yml|\.yaml|\.xmlrpc|wp-admin|wp-login|wp-content|wp-includes|phpmyadmin|cgi-bin|actuator|boaform|vendor\/phpunit|autodiscover|well-known\/acme)/i;
+
+export function isScannerNoisePath(pathname) {
+  const p = String(pathname || "").toLowerCase();
+  if (!p || p === "/" || p.startsWith("/api/") || p.startsWith("/admin/") || p.startsWith("/_templates/")) return true;
+  if (p.length > 140) return true;
+  return SCANNER_404_RE.test(p);
+}
+
+export async function recordNotFoundHit(db, pathname, nowMs = Date.now()) {
+  if (!db || isScannerNoisePath(pathname)) return;
+  const cleanPath = normalizePath(pathname).slice(0, 120);
+  const date = getTodayVnIso(nowMs);
+  const nowIso = new Date(nowMs).toISOString();
+  await ensureAnalyticsSchema(db).catch(() => null);
+  await db
+    .prepare(
+      `INSERT INTO analytics_daily_dims (date, dim_type, dim_value, views, uniques, dwell_ms_sum, dwell_count, updated_at)
+       VALUES (?, 'not_found', ?, 1, 1, 0, 0, ?)
+       ON CONFLICT(date, dim_type, dim_value)
+       DO UPDATE SET views = views + 1, updated_at = excluded.updated_at`
+    )
+    .bind(date, cleanPath, nowIso)
+    .run()
+    .catch(() => null);
+}
+
+const INDEXNOW_ENDPOINTS = [
+  { name: "Bing IndexNow", url: "https://www.bing.com/indexnow" },
+  { name: "IndexNow Global", url: "https://api.indexnow.org/indexnow" },
+];
+
+export async function submitIndexNowUrls(db, env, rawUrls) {
+  await ensureAnalyticsSchema(db).catch(() => null);
+  const cfg = await loadAnalyticsSeoConfig(db, env);
+  if (!cfg.indexnow_key || !/^[A-Za-z0-9-]{8,128}$/.test(cfg.indexnow_key)) {
+    return { ok: false, error: "MISSING_INDEXNOW_KEY", message: "Chưa có mã IndexNow hợp lệ." };
+  }
+
+  const urlList = [...new Set((rawUrls || []).filter((u) => typeof u === "string" && u.startsWith("https://")))].slice(0, 500);
+  if (urlList.length === 0) {
+    return { ok: false, error: "EMPTY_URL_LIST", message: "Không có URL hợp lệ để gửi lên IndexNow." };
+  }
+
+  const payload = {
+    host: "holarise.org",
+    key: cfg.indexnow_key,
+    keyLocation: `${SITE_ORIGIN}/${cfg.indexnow_key}.txt`,
+    urlList,
+  };
+
+  let lastErr = "";
+  for (const ep of INDEXNOW_ENDPOINTS) {
+    try {
+      const resp = await fetch(ep.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          Accept: "application/json, text/plain, */*",
+          "User-Agent": "HolaRise-SEO-Bot/1.0 (+https://holarise.org)",
+        },
+        body: JSON.stringify(payload),
+      });
+      if (resp.status === 200 || resp.status === 202) {
+        const pingAt = new Date().toISOString();
+        const statusText = `Thành công (${ep.name} · HTTP ${resp.status})`;
+        await saveAnalyticsSeoConfig(db, env, {
+          last_indexnow_ping_at: pingAt,
+          last_indexnow_status: statusText,
+          last_indexnow_count: urlList.length,
+        }).catch(() => null);
+        return {
+          ok: true,
+          httpStatus: resp.status,
+          endpoint: ep.name,
+          status: statusText,
+          submittedCount: urlList.length,
+          pingAt,
+          keyLocation: payload.keyLocation,
+        };
+      }
+      const txt = await resp.text().catch(() => "");
+      lastErr = `${ep.name} HTTP ${resp.status}${txt ? `: ${txt.slice(0, 60)}` : ""}`;
+    } catch (err) {
+      lastErr = `${ep.name}: ${err?.message || "Network error"}`;
+    }
+  }
+
+  const failStatus = `Lỗi: ${lastErr || "Không kết nối được IndexNow"}`;
+  await saveAnalyticsSeoConfig(db, env, {
+    last_indexnow_ping_at: new Date().toISOString(),
+    last_indexnow_status: failStatus,
+    last_indexnow_count: urlList.length,
+  }).catch(() => null);
+  return { ok: false, error: "INDEXNOW_FAILED", message: failStatus };
+}
+
+export function queueAutoIndexNow(context, paths) {
+  if (!context?.env?.DB || typeof context.waitUntil !== "function" || !Array.isArray(paths) || paths.length === 0) {
+    return;
+  }
+  const fullUrls = paths
+    .filter(Boolean)
+    .map((p) => (p.startsWith("https://") ? p : `${SITE_ORIGIN}${p.startsWith("/") ? p : `/${p}`}`));
+  const task = submitIndexNowUrls(context.env.DB, context.env, fullUrls).catch(() => null);
+  context.waitUntil(task);
+}
+
 export function maskSecret(value) {
   const s = String(value || "").trim();
   if (!s) return "";
@@ -568,7 +677,20 @@ export function buildGrowthRecommendations({ summary, funnel, vitals, seoAudit, 
     });
   }
 
-  // 2. SEO Content Hygiene
+  // 2. SEO Content Hygiene & Real 404s
+  const top404 = (seoAudit?.notFoundUrls || [])[0];
+  if (top404 && top404.views >= 3) {
+    items.push({
+      id: "fix-404-links",
+      priority: "high",
+      category: "Lỗi 404 & Redirect",
+      title: `Phát hiện ${seoAudit.notFoundUrls.length} đường dẫn bị 404 (nhiều nhất: ${top404.label} · ${top404.views} lượt)`,
+      detail: "Kiểm tra danh sách URL 404 thật tại tab Cấu hình SEO & API Hub để sửa liên kết hỏng hoặc thêm chuyển hướng 301 giữ sức mạnh SEO.",
+      actionTab: "seo-api",
+      actionLabel: "Xem danh sách 404",
+    });
+  }
+
   if ((seoAudit?.missingAltPosts || 0) > 0 || (seoAudit?.shortExcerptPosts || 0) > 0) {
     items.push({
       id: "fix-post-meta",

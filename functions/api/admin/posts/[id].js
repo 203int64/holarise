@@ -1,3 +1,4 @@
+import { queueAutoIndexNow } from "../../../_lib/analytics.js";
 import { notifyPostReviewEvent } from "../../../_lib/manager-notify.js";
 import { ensureManagerSchema, logAudit, roleHasPermission } from "../../../_lib/rbac.js";
 import { serializePostRow } from "../../../_lib/render.js";
@@ -171,6 +172,9 @@ export async function onRequestPut(context) {
   }
 
   const updated = await context.env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first();
+  if (v.status === "published" && v.slug) {
+    queueAutoIndexNow(context, [`/hanh-trinh/${v.slug}/`, `/en/journey/${v.slug}/`, "/hanh-trinh/", "/en/journey/"]);
+  }
   return jsonResponse({ ok: true, item: serializePostRow(updated) });
 }
 
