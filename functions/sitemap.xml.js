@@ -11,20 +11,12 @@ const STATIC_PAIRS = [
   ["/chinh-sach/", "/en/privacy/", "0.5", "0.5", "yearly"],
 ];
 
-export async function onRequestGet({ request, env }) {
-  if (!env?.DB) {
-    return env?.ASSETS
-      ? env.ASSETS.fetch(new Request(new URL("/sitemap.xml", request.url)))
-      : new Response("Not Found", { status: 404 });
-  }
-
-  const data = await Promise.all([
+export async function getSitemapEntries({ request, env }) {
+  const [postsRes, eventsRes, catalog] = await Promise.all([
     env.DB.prepare("SELECT slug, updated_at, date FROM posts WHERE status = 'published' ORDER BY date DESC LIMIT 500").all(),
     env.DB.prepare("SELECT * FROM events WHERE status = 'published' ORDER BY sort_order ASC, date ASC LIMIT 100").all(),
     loadStoryTranslations(env, request),
-  ]).catch(() => null);
-  if (!data) return storyUnavailable();
-  const [postsRes, eventsRes, catalog] = data;
+  ]);
 
   const seen = new Set();
   const entries = [];
@@ -33,18 +25,7 @@ export async function onRequestGet({ request, env }) {
     const loc = absUrl(path);
     if (seen.has(loc)) return;
     seen.add(loc);
-    const altXml =
-      viPath && enPath
-        ? `\n    <xhtml:link rel="alternate" hreflang="vi" href="${escHtml(absUrl(viPath))}"/>` +
-          `\n    <xhtml:link rel="alternate" hreflang="en" href="${escHtml(absUrl(enPath))}"/>` +
-          `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${escHtml(absUrl(viPath))}"/>`
-        : "";
-    const lastmodXml = lastmod ? `\n    <lastmod>${escHtml(lastmod)}</lastmod>` : "";
-    entries.push(`  <url>
-    <loc>${escHtml(loc)}</loc>${altXml}${lastmodXml}
-    <changefreq>${freq}</changefreq>
-    <priority>${prio}</priority>
-  </url>`);
+    entries.push({ loc, lastmod, freq, prio, viPath, enPath });
   };
 
   for (const [viPath, enPath, viPrio, enPrio, freq] of STATIC_PAIRS) {
@@ -75,9 +56,36 @@ export async function onRequestGet({ request, env }) {
     }
   }
 
+  return entries;
+}
+
+export async function onRequestGet({ request, env }) {
+  if (!env?.DB) {
+    return env?.ASSETS
+      ? env.ASSETS.fetch(new Request(new URL("/sitemap.xml", request.url)))
+      : new Response("Not Found", { status: 404 });
+  }
+
+  const entries = await getSitemapEntries({ request, env }).catch(() => null);
+  if (!entries) return storyUnavailable();
+  const urlXml = entries.map(({ loc, lastmod, freq, prio, viPath, enPath }) => {
+    const altXml =
+      viPath && enPath
+        ? `\n    <xhtml:link rel="alternate" hreflang="vi" href="${escHtml(absUrl(viPath))}"/>` +
+          `\n    <xhtml:link rel="alternate" hreflang="en" href="${escHtml(absUrl(enPath))}"/>` +
+          `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${escHtml(absUrl(viPath))}"/>`
+        : "";
+    const lastmodXml = lastmod ? `\n    <lastmod>${escHtml(lastmod)}</lastmod>` : "";
+    return `  <url>
+    <loc>${escHtml(loc)}</loc>${altXml}${lastmodXml}
+    <changefreq>${freq}</changefreq>
+    <priority>${prio}</priority>
+  </url>`;
+  }).join("\n");
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${entries.join("\n")}
+${urlXml}
 </urlset>
 `;
 

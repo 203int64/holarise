@@ -17,6 +17,9 @@
     cf: null,
     loading: false,
     bound: false,
+    indexNowSending: false,
+    indexNowRetryAt: 0,
+    indexNowRetryTimer: null,
   };
 
   const GOAL_LABELS = {
@@ -141,11 +144,32 @@
       },
       ...opts,
     });
-    const data = await res.json().catch(() => ({}));
+    const data = (await res.json().catch(() => null)) || {};
     if (!res.ok || data.ok === false) {
-      throw new Error(data.message || data.error || `HTTP ${res.status}`);
+      const legacyError = typeof data.error === "string" ? data.error : "";
+      const err = new Error(data.message || data.error?.message || legacyError || `HTTP ${res.status}`);
+      err.code = data.error?.code;
+      err.status = res.status;
+      err.retryAfter = res.headers.get("Retry-After");
+      throw err;
     }
     return data;
+  }
+
+  function syncIndexNowButton() {
+    const btn = $("#btn-ping-indexnow");
+    if (!btn) return;
+    clearTimeout(state.indexNowRetryTimer);
+    const waitMs = state.indexNowRetryAt - Date.now();
+    btn.disabled = state.indexNowSending || waitMs > 0;
+    if (waitMs > 0 && !state.indexNowSending) {
+      const retryTime = fmtDateTime(new Date(state.indexNowRetryAt).toISOString());
+      showAlert("#an-indexnow-alert", `IndexNow đang giới hạn tần suất. Bạn có thể gửi lại từ ${retryTime}.`);
+      state.indexNowRetryTimer = setTimeout(() => {
+        showAlert("#an-indexnow-alert", "");
+        syncIndexNowButton();
+      }, Math.min(waitMs, 86_400_000));
+    }
   }
 
   function fmtBytes(bytes) {
@@ -721,6 +745,10 @@
   }
 
   function renderSeoAndConfig(seoAudit, cfg) {
+    const retryAt = Date.parse(cfg.last_indexnow_retry_at || "");
+    if (Number.isFinite(retryAt)) state.indexNowRetryAt = Math.max(state.indexNowRetryAt, retryAt);
+    syncIndexNowButton();
+
     const healthEl = $("#an-seo-health-container");
     if (healthEl) {
       const endpointsHtml = (seoAudit.endpoints || [])
@@ -755,9 +783,9 @@
           <div><span>URL trong Sitemap</span><strong>${seoAudit.sitemapUrlCount == null ? "—" : fmtNum(seoAudit.sitemapUrlCount)}</strong></div>
           <div><span>Bài Hành trình</span><strong>${fmtNum(seoAudit.publishedPosts)}</strong></div>
           <div><span>Sự kiện công khai</span><strong>${fmtNum(seoAudit.publishedEvents)}</strong></div>
-          <div><span>Ping IndexNow gần nhất</span><strong>${cfg.last_indexnow_ping_at ? esc(fmtRelTime(cfg.last_indexnow_ping_at)) : "Chưa ping"}</strong></div>
+          <div><span>Lần gửi IndexNow gần nhất</span><strong>${cfg.last_indexnow_ping_at ? esc(fmtRelTime(cfg.last_indexnow_ping_at)) : "Chưa gửi"}</strong></div>
         </div>
-        ${cfg.last_indexnow_status ? `<p class="an-cell-sub" style="margin:8px 0 12px;">Kết quả IndexNow: <strong>${esc(cfg.last_indexnow_status)}</strong> (${fmtNum(cfg.last_indexnow_count)} URL)</p>` : ""}
+        ${cfg.last_indexnow_status ? `<p class="an-cell-sub" style="margin:8px 0 12px;">Kết quả IndexNow: <strong>${esc(cfg.last_indexnow_status)}</strong> (${fmtNum(cfg.last_indexnow_count)} URL trong lần gửi)</p>` : ""}
         <div class="an-endpoints-row">${endpointsHtml}</div>
         ${issuesHtml}
         ${notFoundHtml}
@@ -1196,20 +1224,35 @@
       }
     });
 
-    // 1-Click IndexNow Ping
     $("#btn-ping-indexnow")?.addEventListener("click", async () => {
-      const btn = $("#btn-ping-indexnow");
-      if (btn) btn.disabled = true;
-      showAlert("#an-indexnow-alert", "Đang đẩy toàn bộ URL Sitemap lên IndexNow...", "info");
+      if (state.indexNowSending || state.indexNowRetryAt > Date.now()) return;
+      state.indexNowSending = true;
+      syncIndexNowButton();
+      showAlert("#an-indexnow-alert", "Đang gửi URL qua IndexNow…");
       try {
-        const res = await api("/api/admin/analytics/indexnow", { method: "POST" });
-        showAlert("#an-indexnow-alert", `Đã gửi ${res.submittedCount} URL lên IndexNow (${res.status}).`, "success");
-        await loadAnalytics(true);
+        const res = await api("/api/admin/analytics/indexnow", {
+          method: "POST",
+          signal: AbortSignal.timeout?.(20_000),
+        });
+        if (res.ok !== true) throw new Error("Chưa xác nhận được kết quả gửi qua IndexNow.");
+        const received = `IndexNow đã tiếp nhận ${fmtNum(res.submittedCount)} URL.`;
+        const pending = res.httpStatus === 202;
+        showAlert("#an-indexnow-alert", pending ? `${received} Đang chờ xác minh khóa.` : received, pending ? "info" : "success");
       } catch (err) {
-        showAlert("#an-indexnow-alert", err.message, "error");
+        if (err.status === 429 && /^\d+$/.test(err.retryAfter || "")) {
+          const delay = Math.min(Number(err.retryAfter), 86_400) * 1000;
+          state.indexNowRetryAt = Date.now() + delay;
+        }
+        let message = err.message;
+        if (err.name === "TimeoutError") message = "Quá thời gian chờ phản hồi từ IndexNow. Hãy kiểm tra kết quả gửi gần nhất.";
+        else if (err instanceof TypeError) message = "Kết nối bị gián đoạn khi gửi qua IndexNow. Hãy thử lại sau.";
+        else if (err.status >= 500 && !err.code) message = `Hệ thống gặp lỗi khi gửi qua IndexNow (HTTP ${err.status}). Hãy thử lại sau.`;
+        showAlert("#an-indexnow-alert", message, "error");
       } finally {
-        if (btn) btn.disabled = false;
+        state.indexNowSending = false;
+        syncIndexNowButton();
       }
+      await loadAnalytics(true);
     });
 
     // Run Google PageSpeed Insights v5

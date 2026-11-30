@@ -1,68 +1,40 @@
 /**
  * POST /api/admin/analytics/indexnow
- * Sole Super-Admin (203int64) 1-click IndexNow submission for all live sitemap URLs
- * (Bing, ChatGPT Search, Copilot, DuckDuckGo, Yandex, Naver).
- * Uses `bing.com/indexnow` primary with `api.indexnow.org/indexnow` fallback to avoid Workers 502s.
+ * Super-admin submission for URLs from the public sitemap.
  */
 
-import { ensureAnalyticsSchema, submitIndexNowUrls } from "../../../_lib/analytics.js";
+import { SITE_ORIGIN, submitIndexNowUrls } from "../../../_lib/analytics.js";
 import { logAudit } from "../../../_lib/rbac.js";
-import { absUrl, resolveEventHref, resolveEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, requireAdmin } from "../../../_lib/security.js";
-
-const STATIC_PATHS = [
-  "/",
-  "/en/",
-  "/gioi-thieu/",
-  "/en/about/",
-  "/lich-hoat-dong/",
-  "/en/schedule/",
-  "/hanh-trinh/",
-  "/en/journey/",
-  "/tham-gia/",
-  "/en/join/",
-  "/chinh-sach/",
-  "/en/privacy/",
-];
+import { getSitemapEntries } from "../../../sitemap.xml.js";
 
 export async function onRequestPost(context) {
   const auth = await requireAdmin(context, { superAdminOnly: true });
   if (!auth.ok) return auth.response;
+  if (new URL(context.request.url).origin !== SITE_ORIGIN) {
+    return errorResponse(400, "INDEXNOW_SITE_ONLY", "Chỉ có thể gửi URL qua IndexNow trên holarise.org.");
+  }
 
   const db = context.env.DB;
-  await ensureAnalyticsSchema(db);
-
-  const [postsRes, eventsRes] = await Promise.all([
-    db.prepare("SELECT slug FROM posts WHERE status = 'published' ORDER BY date DESC LIMIT 500").all().catch(() => ({ results: [] })),
-    db.prepare("SELECT * FROM events WHERE status = 'published' ORDER BY date DESC LIMIT 100").all().catch(() => ({ results: [] })),
-  ]);
-
-  const urlSet = new Set(STATIC_PATHS.map((p) => absUrl(p)));
-  for (const row of eventsRes.results || []) {
-    const ev = serializeEventRow(row);
-    const vi = resolveEventHref(ev);
-    const en = resolveEventHrefEn(ev);
-    if (vi) urlSet.add(absUrl(vi));
-    if (en) urlSet.add(absUrl(en));
-  }
-  for (const p of postsRes.results || []) {
-    if (p.slug) {
-      urlSet.add(absUrl(`/hanh-trinh/${p.slug}/`));
-      urlSet.add(absUrl(`/en/journey/${p.slug}/`));
-    }
+  const entries = await getSitemapEntries(context).catch(() => null);
+  if (!entries) {
+    return errorResponse(503, "SITEMAP_UNAVAILABLE", "Chưa đọc được danh sách URL công khai. Vui lòng thử lại sau.");
   }
 
-  const result = await submitIndexNowUrls(db, context.env, Array.from(urlSet));
+  const result = await submitIndexNowUrls(db, context.env, entries.map(({ loc }) => loc)).catch(() => null);
+  if (!result) {
+    return errorResponse(503, "INDEXNOW_STATUS_UNAVAILABLE", "Chưa đọc được trạng thái gửi IndexNow. Vui lòng thử lại sau.");
+  }
   if (!result.ok) {
-    const status = result.error === "MISSING_INDEXNOW_KEY" ? 400 : 502;
-    return errorResponse(status, result.error, result.message);
+    const headers = result.retryAfter ? { "Retry-After": String(result.retryAfter) } : {};
+    return errorResponse(result.statusCode, result.error, result.message, null, headers);
   }
 
   await logAudit(db, auth.user, {
     action: "analytics.indexnow.ping",
     targetType: "seo",
     targetId: "indexnow",
-    summary: `Đẩy ${result.submittedCount} URL lên IndexNow (${result.status})`,
+    summary: `Gửi ${result.submittedCount} URL qua IndexNow (HTTP ${result.httpStatus})`,
   }).catch(() => null);
 
   return jsonResponse(result);

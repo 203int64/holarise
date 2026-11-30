@@ -10,6 +10,7 @@
 import {
   ensureAnalyticsSchema,
   loadAnalyticsSeoConfig,
+  loadIndexNowState,
   saveAnalyticsSeoConfig,
   toPublicAnalyticsConfig,
 } from "../../../_lib/analytics.js";
@@ -21,8 +22,11 @@ export async function onRequestGet(context) {
   if (!auth.ok) return auth.response;
 
   await ensureAnalyticsSchema(context.env.DB);
-  const cfg = await loadAnalyticsSeoConfig(context.env.DB, context.env);
-  return jsonResponse({ ok: true, config: toPublicAnalyticsConfig(cfg) });
+  const [cfg, indexNowState] = await Promise.all([
+    loadAnalyticsSeoConfig(context.env.DB, context.env),
+    loadIndexNowState(context.env.DB).catch(() => ({})),
+  ]);
+  return jsonResponse({ ok: true, config: toPublicAnalyticsConfig(cfg, indexNowState) });
 }
 
 export async function onRequestPut(context) {
@@ -82,5 +86,6 @@ export async function onRequestPut(context) {
     summary: "Cập nhật cấu hình SEO, Telemetry & API theo dõi",
   }).catch(() => null);
 
-  return jsonResponse({ ok: true, config: toPublicAnalyticsConfig(saved) });
+  const indexNowState = await loadIndexNowState(context.env.DB).catch(() => ({}));
+  return jsonResponse({ ok: true, config: toPublicAnalyticsConfig(saved, indexNowState) });
 }

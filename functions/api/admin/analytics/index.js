@@ -10,6 +10,7 @@ import {
   getDateOffsetVnIso,
   getTodayVnIso,
   loadAnalyticsSeoConfig,
+  loadIndexNowState,
   toPublicAnalyticsConfig,
 } from "../../../_lib/analytics.js";
 import { resolveEventHref, resolveEventHrefEn, resolveEventSlug, serializeEventRow, splitEventsByDate } from "../../../_lib/render.js";
@@ -72,6 +73,7 @@ export async function onRequestGet(context) {
     membersRes,
     postsRes,
     seoCfg,
+    indexNowState,
     sitemapUrlCount,
   ] = await Promise.all([
     db
@@ -224,6 +226,7 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     loadAnalyticsSeoConfig(db, context.env),
+    loadIndexNowState(db).catch(() => ({})),
     readSitemapCount(context),
   ]);
 
@@ -588,7 +591,7 @@ export async function onRequestGet(context) {
     ],
   };
 
-  const publicCfg = toPublicAnalyticsConfig(seoCfg);
+  const publicCfg = toPublicAnalyticsConfig(seoCfg, indexNowState);
   const recommendations = buildGrowthRecommendations({
     summary,
     funnel,

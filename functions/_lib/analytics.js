@@ -347,30 +347,42 @@ const INDEXNOW_ENDPOINTS = [
   { name: "Bing IndexNow", url: "https://www.bing.com/indexnow" },
   { name: "IndexNow Global", url: "https://api.indexnow.org/indexnow" },
 ];
+const INDEXNOW_STATE_KEY = "analytics_indexnow_state";
+const INDEXNOW_RATE_LIMIT_MESSAGE = "IndexNow đang giới hạn lượt gửi. Vui lòng thử lại sau.";
 
-export async function submitIndexNowUrls(db, env, rawUrls) {
-  await ensureAnalyticsSchema(db).catch(() => null);
-  const cfg = await loadAnalyticsSeoConfig(db, env);
-  if (!cfg.indexnow_key || !/^[A-Za-z0-9-]{8,128}$/.test(cfg.indexnow_key)) {
-    return { ok: false, error: "MISSING_INDEXNOW_KEY", message: "Chưa có mã IndexNow hợp lệ." };
-  }
+export async function loadIndexNowState(db) {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = ? LIMIT 1").bind(INDEXNOW_STATE_KEY).first();
+  return row?.value ? JSON.parse(row.value) : {};
+}
 
-  const urlList = [...new Set((rawUrls || []).filter((u) => typeof u === "string" && u.startsWith("https://")))].slice(0, 500);
-  if (urlList.length === 0) {
-    return { ok: false, error: "EMPTY_URL_LIST", message: "Không có URL hợp lệ để gửi lên IndexNow." };
-  }
+function saveIndexNowState(db, result, count, now) {
+  const state = JSON.stringify({
+    last_indexnow_ping_at: now,
+    last_indexnow_status: result.status || result.message,
+    last_indexnow_count: count,
+    last_indexnow_retry_at: result.retryAt || "",
+  });
+  // A concurrent submission finishing later must preserve an active cooldown.
+  return db.prepare(`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    WHERE (settings.updated_at <= excluded.updated_at
+      AND COALESCE(json_extract(settings.value, '$.last_indexnow_retry_at'), '') <= excluded.updated_at)
+      OR COALESCE(json_extract(settings.value, '$.last_indexnow_retry_at'), '')
+        < json_extract(excluded.value, '$.last_indexnow_retry_at')`)
+    .bind(INDEXNOW_STATE_KEY, state, now).run();
+}
 
-  const payload = {
-    host: "holarise.org",
-    key: cfg.indexnow_key,
-    keyLocation: `${SITE_ORIGIN}/${cfg.indexnow_key}.txt`,
-    urlList,
-  };
+function retryAfterSeconds(header, now) {
+  if (!header) return 600;
+  const seconds = /^\d+$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - now) / 1000);
+  return Number.isNaN(seconds) ? 600 : Math.max(1, Math.min(seconds, 86400));
+}
 
-  let lastErr = "";
+async function postIndexNow(payload) {
   for (const ep of INDEXNOW_ENDPOINTS) {
+    let response;
     try {
-      const resp = await fetch(ep.url, {
+      response = await fetch(ep.url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json; charset=utf-8",
@@ -378,39 +390,71 @@ export async function submitIndexNowUrls(db, env, rawUrls) {
           "User-Agent": "HolaRise-SEO-Bot/1.0 (+https://holarise.org)",
         },
         body: JSON.stringify(payload),
+        redirect: "error",
+        signal: AbortSignal.timeout(4500),
       });
-      if (resp.status === 200 || resp.status === 202) {
-        const pingAt = new Date().toISOString();
-        const statusText = `Thành công (${ep.name} · HTTP ${resp.status})`;
-        await saveAnalyticsSeoConfig(db, env, {
-          last_indexnow_ping_at: pingAt,
-          last_indexnow_status: statusText,
-          last_indexnow_count: urlList.length,
-        }).catch(() => null);
-        return {
-          ok: true,
-          httpStatus: resp.status,
-          endpoint: ep.name,
-          status: statusText,
-          submittedCount: urlList.length,
-          pingAt,
-          keyLocation: payload.keyLocation,
-        };
-      }
-      const txt = await resp.text().catch(() => "");
-      lastErr = `${ep.name} HTTP ${resp.status}${txt ? `: ${txt.slice(0, 60)}` : ""}`;
-    } catch (err) {
-      lastErr = `${ep.name}: ${err?.message || "Network error"}`;
+    } catch {
+      continue;
+    }
+    void response.body?.cancel().catch(() => null);
+    if (response.status === 200 || response.status === 202) {
+      return {
+        ok: true,
+        httpStatus: response.status,
+        endpoint: ep.name,
+        status: response.status === 200 ? "IndexNow đã nhận URL." : "IndexNow đã nhận URL, đang xác minh mã.",
+        submittedCount: payload.urlList.length,
+        keyLocation: payload.keyLocation,
+      };
+    }
+    if (response.status === 429) {
+      const now = Date.now();
+      const retryAfter = retryAfterSeconds(response.headers.get("Retry-After"), now);
+      const retryAt = new Date(now + retryAfter * 1000).toISOString();
+      return { ok: false, error: "INDEXNOW_RATE_LIMITED", statusCode: 429, message: INDEXNOW_RATE_LIMIT_MESSAGE, retryAfter, retryAt };
+    }
+    if (response.status < 500) {
+      const message = response.status === 403
+        ? "IndexNow chưa xác minh được mã. Hãy kiểm tra liên kết xác minh trên tên miền."
+        : `IndexNow từ chối yêu cầu (HTTP ${response.status}). Hãy kiểm tra mã và danh sách URL.`;
+      return { ok: false, error: "INDEXNOW_REJECTED", statusCode: 422, message };
     }
   }
+  return { ok: false, error: "INDEXNOW_FAILED", statusCode: 502, message: "Chưa kết nối được với IndexNow. Vui lòng thử lại sau." };
+}
 
-  const failStatus = `Lỗi: ${lastErr || "Không kết nối được IndexNow"}`;
-  await saveAnalyticsSeoConfig(db, env, {
-    last_indexnow_ping_at: new Date().toISOString(),
-    last_indexnow_status: failStatus,
-    last_indexnow_count: urlList.length,
-  }).catch(() => null);
-  return { ok: false, error: "INDEXNOW_FAILED", message: failStatus };
+export async function submitIndexNowUrls(db, env, rawUrls) {
+  const [cfg, state] = await Promise.all([loadAnalyticsSeoConfig(db, env), loadIndexNowState(db)]);
+  const retryAfter = Math.ceil((Date.parse(state.last_indexnow_retry_at) - Date.now()) / 1000);
+  if (retryAfter > 0) {
+    return { ok: false, error: "INDEXNOW_RATE_LIMITED", statusCode: 429, message: INDEXNOW_RATE_LIMIT_MESSAGE, retryAfter };
+  }
+  if (!/^[A-Za-z0-9-]{8,128}$/.test(cfg.indexnow_key)) {
+    return { ok: false, error: "MISSING_INDEXNOW_KEY", statusCode: 400, message: "Chưa có mã IndexNow hợp lệ." };
+  }
+
+  const urls = new Set();
+  for (const value of rawUrls || []) {
+    if (typeof value !== "string" || !URL.canParse(value)) continue;
+    const url = new URL(value);
+    if (url.origin === SITE_ORIGIN && !url.username && !url.password && !url.search && !url.hash && isTrackablePublicPath(url.pathname)) {
+      urls.add(url.href);
+    }
+  }
+  const urlList = [...urls].slice(0, 10000);
+  if (urlList.length === 0) {
+    return { ok: false, error: "EMPTY_URL_LIST", statusCode: 400, message: "Không có URL hợp lệ để gửi lên IndexNow." };
+  }
+
+  const result = await postIndexNow({
+    host: new URL(SITE_ORIGIN).hostname,
+    key: cfg.indexnow_key,
+    keyLocation: `${SITE_ORIGIN}/${cfg.indexnow_key}.txt`,
+    urlList,
+  });
+  const pingAt = new Date().toISOString();
+  await saveIndexNowState(db, result, urlList.length, pingAt).catch(() => null);
+  return { ...result, pingAt };
 }
 
 export async function checkPublishedUrl(url, fetchPage = fetch) {
@@ -512,7 +556,7 @@ export async function loadAnalyticsSeoConfig(db, env = {}) {
   };
 }
 
-export function toPublicAnalyticsConfig(cfg) {
+export function toPublicAnalyticsConfig(cfg, indexNowState = {}) {
   return {
     telemetry_enabled: cfg.telemetry_enabled !== false,
     google_site_verification: cfg.google_site_verification || "",
@@ -527,9 +571,10 @@ export function toPublicAnalyticsConfig(cfg) {
     gsc_site_url: cfg.gsc_site_url || "sc-domain:holarise.org",
     gsc_client_email: cfg.gsc_client_email || "",
     has_gsc_credentials: Boolean(cfg.gsc_client_email && cfg.gsc_private_key),
-    last_indexnow_ping_at: cfg.last_indexnow_ping_at || "",
-    last_indexnow_status: cfg.last_indexnow_status || "",
-    last_indexnow_count: Number(cfg.last_indexnow_count || 0),
+    last_indexnow_ping_at: indexNowState.last_indexnow_ping_at ?? cfg.last_indexnow_ping_at ?? "",
+    last_indexnow_status: indexNowState.last_indexnow_status ?? cfg.last_indexnow_status ?? "",
+    last_indexnow_count: Number(indexNowState.last_indexnow_count ?? cfg.last_indexnow_count ?? 0),
+    last_indexnow_retry_at: indexNowState.last_indexnow_retry_at || "",
     updated_at: cfg.updated_at || "",
   };
 }
@@ -594,10 +639,6 @@ export async function saveAnalyticsSeoConfig(db, env, patch) {
       }
     }
   }
-  if (typeof patch.last_indexnow_ping_at === "string") next.last_indexnow_ping_at = patch.last_indexnow_ping_at;
-  if (typeof patch.last_indexnow_status === "string") next.last_indexnow_status = patch.last_indexnow_status;
-  if (typeof patch.last_indexnow_count === "number") next.last_indexnow_count = patch.last_indexnow_count;
-
   await db
     .prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)")
     .bind(ANALYTICS_CONFIG_KEY, JSON.stringify(next), now)
@@ -692,12 +733,12 @@ export function buildGrowthRecommendations({ summary, funnel, vitals, seoAudit, 
       id: "ping-indexnow",
       priority: "high",
       category: "AI Search & Bing",
-      title: "Gửi URL công khai đến các công cụ hỗ trợ IndexNow",
+      title: "Gửi URL công khai qua IndexNow",
       detail: seoAudit?.sitemapUrlCount == null
-        ? "Chưa ghi nhận lần gửi URL qua IndexNow từ bảng điều trị."
-        : `Sitemap công khai có ${seoAudit.sitemapUrlCount} URL. Chưa ghi nhận lần gửi qua IndexNow từ bảng điều trị.`,
+        ? "Bảng quản trị chưa ghi nhận lần gửi URL qua IndexNow."
+        : `Sitemap có ${seoAudit.sitemapUrlCount} URL công khai. Bảng quản trị chưa ghi nhận lần gửi qua IndexNow.`,
       actionTab: "seo-api",
-      actionLabel: "Ping IndexNow ngay",
+      actionLabel: "Gửi URL qua IndexNow",
     });
   }
 
@@ -856,9 +897,9 @@ export function buildGrowthRecommendations({ summary, funnel, vitals, seoAudit, 
       priority: "opportunity",
       category: "Tăng trưởng bền vững",
       title: "Nền tảng SEO & theo dõi đã thông suốt — duy trì nhịp xuất bản bài thực địa",
-      detail: "Sau mỗi buổi gặp, xuất bản bài Hành trình kèm ảnh thật, bấm Ping IndexNow 1 chạm và kiểm tra lại tỷ lệ Show-up + thời gian đọc sau 48 giờ.",
+      detail: "Sau mỗi buổi gặp, xuất bản bài Hành trình kèm ảnh thật. Sau 48 giờ, xem lại tỷ lệ có mặt và thời gian đọc.",
       actionTab: "seo-api",
-      actionLabel: "Ping IndexNow",
+      actionLabel: "Xem báo cáo SEO",
     });
   }
 

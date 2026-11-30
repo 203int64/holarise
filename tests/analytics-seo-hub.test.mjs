@@ -14,6 +14,7 @@ import { onRequestGet as analyticsGet } from "../functions/api/admin/analytics/i
 import { onRequestGet as configGet, onRequestPut as configPut } from "../functions/api/admin/analytics/config.js";
 import { onRequestPost as pagespeedPost } from "../functions/api/admin/analytics/pagespeed.js";
 import { onRequestPost as indexnowPost } from "../functions/api/admin/analytics/indexnow.js";
+import { onRequestGet as sitemapGet } from "../functions/sitemap.xml.js";
 import { onRequestGet as gscGet } from "../functions/api/admin/analytics/gsc.js";
 import { onRequestGet as cloudflareGet } from "../functions/api/admin/analytics/cloudflare.js";
 
@@ -406,8 +407,10 @@ test("Analytics, Audience Intelligence, Check-in Funnel, Speed & SEO Hub (Super 
   assert.equal(ssrfRes.status, 400);
 
   const origFetch = globalThis.fetch;
+  const indexNowRequests = [];
+  let indexNowResponse = () => new Response(null, { status: 200 });
   try {
-    globalThis.fetch = async (targetUrl) => {
+    globalThis.fetch = async (targetUrl, options) => {
       const s = String(targetUrl);
       if (s.includes("pagespeedonline/v5/runPagespeed")) {
         return new Response(
@@ -432,7 +435,8 @@ test("Analytics, Audience Intelligence, Check-in Funnel, Speed & SEO Hub (Super 
         );
       }
       if (s.includes("bing.com/indexnow") || s.includes("api.indexnow.org/indexnow")) {
-        return new Response("", { status: 200 });
+        indexNowRequests.push({ url: s, payload: JSON.parse(options.body) });
+        return indexNowResponse(s);
       }
       if (s.includes("api.cloudflare.com/client/v4/graphql")) {
         return new Response(
@@ -500,14 +504,74 @@ test("Analytics, Audience Intelligence, Check-in Funnel, Speed & SEO Hub (Super 
     assert.equal(psiData.snapshot.perfScore, 94);
     assert.equal(psiData.snapshot.seoScore, 100);
 
-    const idxRes = await indexnowPost({
+    const viOnlySlug = "seo-bai-tieng-viet";
+    const translatedSlug = "seo-bai-co-ban-dich";
+    const draftSlug = "seo-bai-nhap";
+    const addPost = d1.rawDb.prepare(`INSERT INTO posts
+      (id, slug, title, category, date, date_display, image, image_alt, excerpt, status, created_at, updated_at)
+      VALUES (?, ?, 'Bài kiểm thử', 'HolaHeart', '2026-11-29', '29/11/2026', '', '', '', ?, '2026-11-29', '2026-11-29')`);
+    addPost.run(viOnlySlug, viOnlySlug, "published");
+    addPost.run(translatedSlug, translatedSlug, "published");
+    addPost.run(draftSlug, draftSlug, "draft");
+    const indexNowEnv = { ...env, ASSETS: { fetch: async () => Response.json({ [translatedSlug]: { en: {} } }) } };
+    const sendIndexNow = () => indexnowPost({
       request: makeReq("/api/admin/analytics/indexnow", { method: "POST", cookie: superCookie }),
-      env,
+      env: indexNowEnv,
     });
+    const idxRes = await sendIndexNow();
     assert.equal(idxRes.status, 200);
     const idxData = await idxRes.json();
-    assert.ok(idxData.submittedCount >= 12);
+    assert.equal(idxData.httpStatus, 200);
     assert.ok(idxData.keyLocation.endsWith("/abcdef1234567890abcdef1234567890.txt"));
+
+    const sitemap = await sitemapGet({ request: makeReq("/sitemap.xml"), env: indexNowEnv });
+    const sitemapUrls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    const [{ payload }] = indexNowRequests;
+    assert.deepEqual(payload.urlList, sitemapUrls);
+    assert.equal(idxData.submittedCount, sitemapUrls.length);
+    assert.ok(sitemapUrls.includes("https://holarise.org/bio/"));
+    assert.ok(sitemapUrls.includes(`https://holarise.org/hanh-trinh/${viOnlySlug}/`));
+    assert.ok(sitemapUrls.includes(`https://holarise.org/en/journey/${translatedSlug}/`));
+    assert.equal(sitemapUrls.includes(`https://holarise.org/en/journey/${viOnlySlug}/`), false);
+    assert.equal(sitemapUrls.some((url) => url.includes(draftSlug)), false);
+
+    indexNowRequests.length = 0;
+    indexNowResponse = () => new Response("upstream-only content", { status: 403 });
+    const rejected = await sendIndexNow();
+    assert.equal(rejected.status, 422);
+    assert.equal(indexNowRequests.length, 1);
+    assert.doesNotMatch(await rejected.text(), /upstream-only content/);
+
+    indexNowRequests.length = 0;
+    indexNowResponse = () => indexNowRequests.length === 1
+      ? Promise.reject(new Error("upstream-only transport details"))
+      : new Response(null, { status: 202 });
+    const accepted = await sendIndexNow();
+    assert.equal(accepted.status, 200);
+    assert.equal((await accepted.json()).httpStatus, 202);
+    assert.equal(indexNowRequests.length, 2);
+    assert.notEqual(indexNowRequests[0].url, indexNowRequests[1].url);
+
+    indexNowRequests.length = 0;
+    indexNowResponse = () => new Response("upstream-only content", { status: 503 });
+    const unavailable = await sendIndexNow();
+    assert.equal(unavailable.status, 502);
+    assert.equal(indexNowRequests.length, 2);
+    assert.doesNotMatch(await unavailable.text(), /upstream-only content/);
+
+    indexNowRequests.length = 0;
+    indexNowResponse = () => new Response(null, { status: 429, headers: { "Retry-After": "120" } });
+    const limited = await sendIndexNow();
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get("Retry-After"), "120");
+    assert.equal((await limited.json()).error.code, "INDEXNOW_RATE_LIMITED");
+    assert.equal(indexNowRequests.length, 1, "Do not fall back after an upstream 429");
+
+    const blocked = await sendIndexNow();
+    assert.equal(blocked.status, 429);
+    assert.equal(indexNowRequests.length, 1, "The cooldown also applies to the next click");
+    const savedConfig = await configGet({ request: makeReq("/api/admin/analytics/config", { cookie: superCookie }), env });
+    assert.ok(Date.parse((await savedConfig.json()).config.last_indexnow_retry_at) > Date.now());
   } finally {
     globalThis.fetch = origFetch;
   }
