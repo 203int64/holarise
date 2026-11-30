@@ -1,14 +1,19 @@
-name: Build & Deploy HolaRise to Cloudflare Pages
+name: Verify HolaRise and Cloudflare Pages release
 
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    name: Build & Deploy
+    name: Build, test and verify release
+    permissions:
+      contents: read
+      checks: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,13 +23,47 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Build static site and verify SEO & internal links
-        run: python3 build.py --check
-
-      - name: Deploy to Cloudflare Pages (when CLOUDFLARE_API_TOKEN is configured)
-        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-        uses: cloudflare/wrangler-action@v3
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: "0b87fb3e05ac5239dbad3604a33179d1"
-          command: pages deploy dist --project-name=holarise --branch=main
+          node-version: "22"
+
+      - name: Build static site and verify SEO & internal links
+        run: python3 build.py --check --strict-copy
+
+      - name: Test the public rendering and CMS
+        run: node --test tests/*.test.mjs
+
+      - name: Check the served static sitemap and pages
+        run: |
+          python3 -m http.server 8788 --bind 127.0.0.1 --directory dist > /tmp/holarise-seo-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8788/robots.txt -o /dev/null
+          python3 scripts/check_public_seo.py http://127.0.0.1:8788 --preview
+
+      - name: Wait for the Cloudflare Pages Git deployment
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 40); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" --jq '[.check_runs[] | select(.name == "Cloudflare Pages")] | first | if . == null then "pending" elif .status != "completed" then "pending" else .conclusion end')
+            case "$result" in
+              success) exit 0 ;;
+              pending) sleep 15 ;;
+              *) echo "Cloudflare Pages check ended with $result"; exit 1 ;;
+            esac
+          done
+          echo "Timed out waiting for the Cloudflare Pages deployment"
+          exit 1
+
+      - name: Check public production URLs after deployment
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+        run: |
+          for attempt in 1 2 3; do
+            if python3 scripts/check_public_seo.py https://holarise.org; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1

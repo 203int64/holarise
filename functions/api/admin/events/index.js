@@ -4,8 +4,8 @@ import {
   ensureCategorySubfolder,
   isDriveConfigured,
 } from "../../../_lib/drive.js";
-import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
-import { resolveEventHref, resolveEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
+import { ensureDeepControlSchema, isRestrictedMediaUrl } from "../../../_lib/media-access.js";
+import { resolveEventHref, resolvePublicEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { slugifyVi, validateEventInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
@@ -97,6 +97,11 @@ export async function onRequestPost(context) {
   }
 
   const v = validated.value;
+  if (v.status === "published" && await isRestrictedMediaUrl(context.env, context.request, v.image)) {
+    return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", {
+      image: "Chọn ảnh đã được duyệt và có thể hiển thị công khai.",
+    });
+  }
   const baseSlug = slugifyVi(parsed.data.id || v.title).slice(0, 48);
   const id = `${baseSlug}-${crypto.randomUUID().slice(0, 6)}`;
   const now = new Date().toISOString();
@@ -323,7 +328,7 @@ export async function onRequestPost(context) {
 
   const item = serializeEventRow(created);
   if (item.status === "published") {
-    queueAutoIndexNow(context, [resolveEventHref(item), resolveEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
+    queueAutoIndexNow(context, [resolveEventHref(item), resolvePublicEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
   }
   return jsonResponse({ ok: true, item, mediaAlbum }, 201);
 }

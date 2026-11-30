@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -13,7 +14,8 @@ import {
   trashDriveFile,
   uploadImageToDrive,
 } from "../functions/_lib/drive.js";
-import { imageAttrs } from "../functions/_lib/render.js";
+import driveWebAssets from "../data/drive-web.js";
+import { applySiteVisualsSsr, imageAttrs } from "../functions/_lib/render.js";
 import { onRequestGet as mediaProxyGet, onRequestHead as mediaProxyHead } from "../functions/api/media/drive/[id].js";
 import { onRequestPost as adminMediaPost } from "../functions/api/admin/media.js";
 
@@ -769,8 +771,8 @@ test("Drive thumbnail proxy: serves resized WebP thumbnails, warms MEDIA_KV cach
   assert.equal(buildSizedDriveThumbnailUrl("http://evil.local/x=s220", 480), "");
 
   const attrs = imageAttrs(`/api/media/drive/${fileId}`, "480px");
-  assert.match(attrs, /src="\/api\/media\/drive\/1FastThumbDriveFileId1234\?w=960"/);
-  assert.match(attrs, /srcset="[^"]*\?w=480 480w[^"]*\?w=960 960w[^"]*\?w=1280 1280w"/);
+  assert.match(attrs, /src="\/api\/media\/drive\/1FastThumbDriveFileId1234\?w=960&amp;v=2"/);
+  assert.match(attrs, /srcset="[^"]*\?w=480&amp;v=2 480w[^"]*\?w=960&amp;v=2 960w[^"]*\?w=1280&amp;v=2 1280w"/);
 
   const fetchedUrls = [];
   const prevFetch = globalThis.fetch;
@@ -793,9 +795,10 @@ test("Drive thumbnail proxy: serves resized WebP thumbnails, warms MEDIA_KV cach
       );
     }
     if (s.startsWith("https://lh3.googleusercontent.com/drive-storage/mocked=s")) {
-      return new Response(TINY_WEBP, {
+      const thumbnail = s.endsWith("=s960-rw") ? new Uint8Array(300 * 1024) : TINY_WEBP;
+      return new Response(thumbnail, {
         status: 200,
-        headers: { "Content-Type": "image/webp", "Content-Length": String(TINY_WEBP.byteLength) },
+        headers: { "Content-Type": "image/webp", "Content-Length": String(thumbnail.byteLength) },
       });
     }
     if (s.includes(`/drive/v3/files/${fileId}?alt=media`)) {
@@ -855,11 +858,62 @@ test("Drive thumbnail proxy: serves resized WebP thumbnails, warms MEDIA_KV cach
     assert.equal(rRaw.headers.get("Content-Type"), "image/png");
     assert.equal(rRaw.headers.get("X-Media-Optimized"), null);
 
+    // Match the requested width without committing an oversized upstream thumbnail to the optimized cache.
+    const large = await mediaProxyGet({
+      request: new Request(`https://holarise.org/api/media/drive/${fileId}?w=960&v=2`, {
+        headers: { Accept: "image/webp,*/*" },
+      }),
+      env,
+      params: { id: fileId },
+      waitUntil,
+    });
+    await Promise.all(pendingTasks.splice(0));
+    assert.equal(large.status, 200);
+    assert.equal(large.headers.get("Cache-Control"), "public, max-age=0, must-revalidate");
+    assert.equal(large.headers.get("X-Media-Optimized"), "drive-thumb-960");
+    assert.equal(kv._store.has(`dthumb:${fileId}:960:webp:v2`), false);
+
     // 4. Purge cleans cached Drive thumbnails from KV
     await purgeDriveThumbCache(env, fileId);
     assert.equal(kv._store.has(`dthumb:${fileId}:480:webp`), false);
   } finally {
     globalThis.fetch = prevFetch;
+  }
+});
+
+test("Versioned Drive variants serve encoded 960px images and use the matching locale descriptions", async () => {
+  for (const [id, asset] of Object.entries(driveWebAssets)) {
+    const file = await readFile(new URL(`../data/drive-web/${id}-960.webp`, import.meta.url));
+    assert.ok(file.byteLength < 224 * 1024);
+    const mediaPath = `/api/media/drive/${id}`;
+    const env = {
+      ...DRIVE_ENV,
+      ASSETS: {
+        async fetch(request) {
+          assert.equal(new URL(request.url).pathname, `/_templates/drive-web/${id}-960.webp`);
+          return new Response(file, { headers: { "Content-Type": "image/webp" } });
+        },
+      },
+    };
+    const response = await mediaProxyGet({
+      request: new Request(`https://holarise.org${mediaPath}?w=960&v=2`, {
+        headers: { Accept: "image/webp,*/*" },
+      }), env, params: { id },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Media-Optimized"), "web-variant-960");
+    assert.equal(Number(response.headers.get("Content-Length")), file.byteLength);
+    const template = "<!-- CMS:HERO_MEDIA:START --><!-- CMS:HERO_MEDIA:END -->";
+    const payload = {
+      heroImage: mediaPath,
+      heroImageAlt: "Những người trẻ HolaRise cùng ngồi bên nhau đón bình minh trên đồi nhìn xuống mặt hồ Hòa Lạc.",
+      heroIsIllustration: false,
+    };
+    assert.ok(applySiteVisualsSsr(template, payload, "vi").includes(`alt="${asset.alt.vi}"`));
+    const en = applySiteVisualsSsr(template, payload, "en");
+    assert.ok(en.includes(`alt="${asset.alt.en}"`));
+    assert.ok(en.includes("?w=960&amp;v=2 960w"));
+    assert.ok(!en.includes("1280w"));
   }
 });
 

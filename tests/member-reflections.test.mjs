@@ -559,11 +559,13 @@ test("Editorial Guestbook Lifecycle (Create -> Pending -> Admin Approve -> Heart
       body: {
         heroImage: "/api/media/img-20261124-realhero01.jpg",
         heroImageAlt: "Ảnh chụp thật bình minh Hòa Lạc mới tải lên từ CMS",
+        heroImageAltEn: "A photograph of sunrise in Hoa Lac",
         heroIsIllustration: false,
         pillars: {
           holagreen: {
             image: "/api/media/img-20261124-realgreen1.jpg",
             imageAlt: "Buổi trồng cây thực tế đầu tiên của HolaGreen",
+            imageAltEn: "HolaGreen's first planting event",
             isIllustration: false,
           },
         },
@@ -574,7 +576,9 @@ test("Editorial Guestbook Lifecycle (Create -> Pending -> Admin Approve -> Heart
   assert.equal(putVisRes.status, 200);
   const getVis = await (await adminVisualsGet({ request: makeReq("/api/admin/visuals", { cookie: adminCookie }), env })).json();
   assert.equal(getVis.visuals.heroImage, "/api/media/img-20261124-realhero01.jpg");
+  assert.equal(getVis.visuals.heroImageAltEn, "A photograph of sunrise in Hoa Lac");
   assert.equal(getVis.visuals.pillars.holagreen.image, "/api/media/img-20261124-realgreen1.jpg");
+  assert.equal(getVis.visuals.pillars.holagreen.imageAltEn, "HolaGreen's first planting event");
   assert.equal(getVis.visuals.pillars.holagreen.isIllustration, false);
 
   // Admin member management: lock account & delete cleanup

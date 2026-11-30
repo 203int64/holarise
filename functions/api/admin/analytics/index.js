@@ -14,6 +14,7 @@ import {
 } from "../../../_lib/analytics.js";
 import { resolveEventHref, resolveEventHrefEn, resolveEventSlug, serializeEventRow, splitEventsByDate } from "../../../_lib/render.js";
 import { jsonResponse, requireAdmin } from "../../../_lib/security.js";
+import { onRequestGet as getPublicSitemap } from "../../../sitemap.xml.js";
 
 function inferPillar(typeStr = "", titleStr = "") {
   const s = `${typeStr} ${titleStr}`.toLowerCase();
@@ -25,6 +26,18 @@ function inferPillar(typeStr = "", titleStr = "") {
 function pct(num, den) {
   if (!den || den <= 0) return 0;
   return Math.round((num / den) * 1000) / 10;
+}
+
+async function readSitemapCount(context) {
+  try {
+    const request = new Request(new URL("/sitemap.xml", context.request.url));
+    const response = await getPublicSitemap({ request, env: context.env });
+    if (!response.ok) return null;
+    const xml = await response.text();
+    return /<urlset\b/.test(xml) ? Array.from(xml.matchAll(/<loc>[^<]+<\/loc>/g)).length : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function onRequestGet(context) {
@@ -59,6 +72,7 @@ export async function onRequestGet(context) {
     membersRes,
     postsRes,
     seoCfg,
+    sitemapUrlCount,
   ] = await Promise.all([
     db
       .prepare(
@@ -210,6 +224,7 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     loadAnalyticsSeoConfig(db, context.env),
+    readSitemapCount(context),
   ]);
 
   // 1. Totals & Daily Series
@@ -522,7 +537,9 @@ export async function onRequestGet(context) {
   // 5. Live SEO Audit directly from D1
   const allPosts = postsRes.results || [];
   const publishedPosts = allPosts.filter((p) => p.status === "published");
-  const issues = [];
+  const issues = sitemapUrlCount == null
+    ? [{ kind: "sitemap", title: "Sitemap công khai", path: "/sitemap.xml", issue: "Chưa đọc được sitemap" }]
+    : [];
   let missingAltPosts = 0;
   let shortExcerptPosts = 0;
   let missingImageEvents = 0;
@@ -551,8 +568,6 @@ export async function onRequestGet(context) {
     }
   }
 
-  // Static pairs (12) + published events VI/EN + published posts VI/EN
-  const sitemapUrlCount = 12 + publishedEvents.length * 2 + publishedPosts.length * 2;
   const seoAudit = {
     sitemapUrlCount,
     publishedPosts: publishedPosts.length,
@@ -564,6 +579,7 @@ export async function onRequestGet(context) {
     missingImageEvents,
     issues,
     notFoundUrls: getDim("not_found", 15),
+    publicationIssues: getDim("seo_publication", 15),
     endpoints: [
       { label: "Sitemap XML động (VI + EN hreflang)", url: "/sitemap.xml" },
       { label: "Robots.txt", url: "/robots.txt" },

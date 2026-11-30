@@ -5,8 +5,8 @@ import {
   renderPublicAlbumsHtml,
   replaceMarker,
   safeJsonParse,
-  serializePostRow,
 } from "../../_lib/render.js";
+import { filterStoryArchiveLinks, listPublishedStories, loadStoryTranslations, storyUnavailable } from "../../_lib/stories.js";
 
 export async function onRequestGet({ request, env }) {
   const staticAssetReq = new Request(new URL("/en/journey/index.html", request.url), { method: "GET" });
@@ -18,13 +18,9 @@ export async function onRequestGet({ request, env }) {
   await Promise.all([ensureMediaApprovalSchema(env.DB), ensureDeepControlSchema(env.DB)]);
   const actor = await resolveActorContext(env, request);
 
-  const [assetRes, postsRes, albumsRes, photosRes] = await Promise.all([
+  const [assetRes, posts, albumsRes, photosRes] = await Promise.all([
     env.ASSETS.fetch(staticAssetReq),
-    env.DB.prepare(
-      "SELECT * FROM posts WHERE status = 'published' ORDER BY date DESC, created_at DESC LIMIT 60"
-    )
-      .all()
-      .catch(() => null),
+    loadStoryTranslations(env, request).then((catalog) => listPublishedStories(env.DB, catalog, "en")).catch(() => null),
     env.DB.prepare(
       `SELECT * FROM media_albums
        WHERE status = 'published'
@@ -51,18 +47,10 @@ export async function onRequestGet({ request, env }) {
   if (!assetRes.ok) {
     return assetRes;
   }
+  if (!posts) return storyUnavailable("en");
 
-  let html = await assetRes.text();
-
-  // Only replace static EN stories if D1 contains posts beyond the 2 pre-translated seed stories
-  if (postsRes) {
-    const posts = (postsRes.results || []).map(serializePostRow);
-    const seedSlugs = new Set(["tinh-yeu-thuong-cua-me", "holaheart-musicspace"]);
-    const hasExtraDynamicPosts = posts.some((p) => !seedSlugs.has(p.slug));
-    if (hasExtraDynamicPosts) {
-      html = replaceMarker(html, "NEWS_LIST", renderNewsCardsHtml(posts, true, "en"));
-    }
-  }
+  let html = filterStoryArchiveLinks(await assetRes.text(), posts);
+  html = replaceMarker(html, "NEWS_LIST", renderNewsCardsHtml(posts, true, "en"));
 
   let renderedRestricted = false;
   if (albumsRes && photosRes) {

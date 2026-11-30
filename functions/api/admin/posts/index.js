@@ -1,7 +1,9 @@
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
+import { isRestrictedMediaUrl } from "../../../_lib/media-access.js";
 import { notifyPostReviewEvent } from "../../../_lib/manager-notify.js";
 import { ensureManagerSchema, logAudit, roleHasPermission } from "../../../_lib/rbac.js";
 import { serializePostRow } from "../../../_lib/render.js";
+import { loadStoryTranslations, publishedStoryPaths, storyContentDate } from "../../../_lib/stories.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { cleanStr, validatePostInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
@@ -59,6 +61,14 @@ export async function onRequestPost(context) {
       "PUBLISH_FORBIDDEN",
       "CTV Nội dung chỉ có thể lưu Nháp (draft) hoặc Gửi duyệt (pending_review). Trưởng ban Nội dung hoặc Chủ nhiệm sẽ duyệt xuất bản."
     );
+  }
+  if (v.status === "published") {
+    if (!storyContentDate(v.date)) {
+      return errorResponse(400, "VALIDATION_ERROR", "Vui lòng kiểm tra ngày đăng.", { date: "Ngày đăng không hợp lệ." });
+    }
+    if (await isRestrictedMediaUrl(context.env, context.request, v.image)) {
+      return errorResponse(400, "VALIDATION_ERROR", "Chọn ảnh bìa đã được duyệt công khai.", { image: "Ảnh bìa chưa có quyền hiển thị công khai." });
+    }
   }
 
   const dup = await context.env.DB.prepare("SELECT id FROM posts WHERE slug = ?").bind(v.slug).first();
@@ -169,8 +179,10 @@ export async function onRequestPost(context) {
   }
 
   const created = await context.env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first();
-  if (v.status === "published" && v.slug) {
-    queueAutoIndexNow(context, [`/hanh-trinh/${v.slug}/`, `/en/journey/${v.slug}/`, "/hanh-trinh/", "/en/journey/"]);
+  if (v.status === "published" && typeof context.waitUntil === "function") {
+    const catalog = await loadStoryTranslations(context.env, context.request).catch(() => ({}));
+    const paths = publishedStoryPaths(v.slug, catalog);
+    queueAutoIndexNow(context, [paths.vi, paths.en, "/hanh-trinh/", paths.en ? "/en/journey/" : ""]);
   }
   return jsonResponse({ ok: true, item: serializePostRow(created) }, 201);
 }

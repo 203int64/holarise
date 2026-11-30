@@ -5,8 +5,8 @@ import {
   renderPublicAlbumsHtml,
   replaceMarker,
   safeJsonParse,
-  serializePostRow,
 } from "../_lib/render.js";
+import { filterStoryArchiveLinks, listPublishedStories, loadStoryTranslations, storyUnavailable } from "../_lib/stories.js";
 
 export async function onRequestGet({ request, env }) {
   const staticAssetReq = new Request(new URL("/hanh-trinh/index.html", request.url), { method: "GET" });
@@ -17,13 +17,9 @@ export async function onRequestGet({ request, env }) {
 
   await Promise.all([ensureMediaApprovalSchema(env.DB), ensureDeepControlSchema(env.DB)]);
 
-  const [assetRes, postsRes, albumsRes, photosRes] = await Promise.all([
+  const [assetRes, posts, albumsRes, photosRes] = await Promise.all([
     env.ASSETS.fetch(staticAssetReq),
-    env.DB.prepare(
-      "SELECT * FROM posts WHERE status = 'published' ORDER BY date DESC, created_at DESC LIMIT 60"
-    )
-      .all()
-      .catch(() => null),
+    loadStoryTranslations(env, request).then((catalog) => listPublishedStories(env.DB, catalog)).catch(() => null),
     env.DB.prepare(
       `SELECT * FROM media_albums
        WHERE status = 'published'
@@ -50,14 +46,11 @@ export async function onRequestGet({ request, env }) {
   if (!assetRes.ok) {
     return assetRes;
   }
+  if (!posts) return storyUnavailable();
 
-  let html = await assetRes.text();
+  let html = filterStoryArchiveLinks(await assetRes.text(), posts);
   let hasPrivateAlbumRendered = false;
-
-  if (postsRes) {
-    const posts = (postsRes.results || []).map(serializePostRow);
-    html = replaceMarker(html, "NEWS_LIST", renderNewsCardsHtml(posts, true));
-  }
+  html = replaceMarker(html, "NEWS_LIST", renderNewsCardsHtml(posts, true));
 
   if (albumsRes && photosRes) {
     const rawAlbums = albumsRes.results || [];

@@ -1,6 +1,6 @@
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
-import { ensureDeepControlSchema } from "../../../_lib/media-access.js";
-import { resolveEventHref, resolveEventHrefEn, safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
+import { ensureDeepControlSchema, isRestrictedMediaUrl } from "../../../_lib/media-access.js";
+import { resolveEventHref, resolvePublicEventHrefEn, safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { validateEventInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
@@ -31,7 +31,11 @@ export async function onRequestPut(context) {
   if (!parsed.ok) return parsed.response;
 
   const mergedBody = {
+    ...existing,
     ...parsed.data,
+    dateDisplay: parsed.data.dateDisplay ?? parsed.data.date_display ??
+      (parsed.data.date === undefined || parsed.data.date === existing.date ? existing.date_display : ""),
+    filters: parsed.data.filters ?? safeJsonParse(existing.filters_json, []),
     highlights:
       parsed.data.highlights !== undefined
         ? parsed.data.highlights
@@ -82,12 +86,18 @@ export async function onRequestPut(context) {
         : (existing.youtube_url || ""),
   };
 
-  const validated = validateEventInput(mergedBody);
+  const validated = validateEventInput(mergedBody, existing);
   if (!validated.ok) {
     return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", validated.fields);
   }
 
   const v = validated.value;
+  if (v.status === "published" && (existing.status !== "published" || v.image !== existing.image) &&
+      await isRestrictedMediaUrl(context.env, context.request, v.image)) {
+    return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", {
+      image: "Chọn ảnh đã được duyệt và có thể hiển thị công khai.",
+    });
+  }
   const now = new Date().toISOString();
 
   try {
@@ -270,7 +280,7 @@ export async function onRequestPut(context) {
   const updated = await context.env.DB.prepare("SELECT * FROM events WHERE id = ?").bind(id).first();
   const item = serializeEventRow(updated);
   if (item.status === "published") {
-    queueAutoIndexNow(context, [resolveEventHref(item), resolveEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
+    queueAutoIndexNow(context, [resolveEventHref(item), resolvePublicEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
   }
   return jsonResponse({ ok: true, item });
 }

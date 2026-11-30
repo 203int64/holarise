@@ -3,7 +3,9 @@
  * Mirrors build.py markup pixel-for-pixel while preventing XSS via strict escaping.
  */
 
+import driveWebAssets from "../../data/drive-web.js";
 import imageWidths from "../../data/image-widths.js";
+import { DRIVE_WEB_VARIANT_VERSION } from "./drive.js";
 import { isSafeExternalHttpsUrl, isSafeMediaUrl } from "./validation.js";
 
 export const SITE_URL = "https://holarise.org";
@@ -17,6 +19,10 @@ const ICON_PIN =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const LEGACY_EVENT_SLUGS = {
+  "holaheart-cuoc-doi-cua-cha-2026-11-29": "cuoc-doi-cua-cha",
+  "holaconnect-leo-nui-lam-nghiep-2026-11-26": "leo-nui-luot",
+};
 
 export function resolveEventSlug(ws) {
   if (!ws) return "";
@@ -27,8 +33,7 @@ export function resolveEventSlug(ws) {
   const explicitSlug = String(ws.slug || "").trim().replace(/^\/+|\/+$/g, "");
   if (explicitSlug) return explicitSlug;
   const id = String(ws.id || "").trim().toLowerCase();
-  if (id === "holaheart-cuoc-doi-cua-cha-2026-11-29") return "cuoc-doi-cua-cha";
-  if (id === "holaconnect-leo-nui-lam-nghiep-2026-11-26") return "leo-nui-luot";
+  if (Object.hasOwn(LEGACY_EVENT_SLUGS, id)) return LEGACY_EVENT_SLUGS[id];
   return id.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
@@ -81,7 +86,12 @@ function isDriveImageUrl(src) {
 
 function driveSizedUrl(src, width) {
   const base = String(src || "").split("?")[0];
-  return `${base}?w=${width}`;
+  return `${base}?w=${width}&v=${DRIVE_WEB_VARIANT_VERSION}`;
+}
+
+function driveWebAsset(src) {
+  const id = isDriveImageUrl(src) ? String(src).split("?")[0].split("/").at(-1) : "";
+  return Object.hasOwn(driveWebAssets, id) ? driveWebAssets[id] : null;
 }
 
 export function fullImageUrl(src) {
@@ -98,7 +108,8 @@ export function imageAttrs(src, sizes) {
   }
   if (isDriveImageUrl(src)) {
     const fallbackSrc = driveSizedUrl(src, 960);
-    const srcset = [480, 960, 1280].map((w) => `${driveSizedUrl(src, w)} ${w}w`).join(", ");
+    const candidates = driveWebAsset(src)?.widths || [480, 960, 1280];
+    const srcset = candidates.map((w) => `${driveSizedUrl(src, w)} ${w}w`).join(", ");
     return `src="${escHtml(fallbackSrc)}" srcset="${escHtml(srcset)}" sizes="${escHtml(sizes)}"`;
   }
   return `src="${escHtml(src)}"`;
@@ -187,7 +198,9 @@ export function serializePostRow(row) {
 export function serializeEventRow(row) {
   if (!row) return null;
   const filters = safeJsonParse(row.filters_json, []);
-  const pillar = derivePillarFilter(row.type, filters);
+  const titlePillar = String(row.title || "").match(/^(holaheart|holagreen|holaconnect)\s+[·–—-]/i)?.[1];
+  const typePillar = String(row.type || "").match(/^(holaheart|holagreen|holaconnect)\b/i)?.[1];
+  const pillar = (titlePillar || typePillar)?.toLowerCase() || derivePillarFilter(row.type, filters);
   const slug = resolveEventSlug({ id: row.id, slug: row.slug, href: row.href });
   return {
     id: row.id,
@@ -309,6 +322,63 @@ export function renderHeroUpcomingBar(upcoming) {
 export function resolveEventHrefEn(ev) {
   const slug = resolveEventSlug(ev);
   return slug ? `/en/events/${slug}/` : "";
+}
+
+export function resolvePublicEventHrefEn(ev) {
+  return String(ev?.titleEn || "").trim() && String(ev?.summaryEn || "").trim()
+    ? resolveEventHrefEn(ev)
+    : "";
+}
+
+export async function findPublishedEvent(db, slug) {
+  const legacyId = Object.keys(LEGACY_EVENT_SLUGS).find((id) => LEGACY_EVENT_SLUGS[id] === slug) || slug;
+  const row = await db.prepare("SELECT * FROM events WHERE id = ? AND status = 'published'").bind(legacyId).first();
+  return serializeEventRow(row);
+}
+
+export function renderEventLocaleLinks(html, event, lang = "vi") {
+  if (lang === "en" || resolvePublicEventHrefEn(event)) return html;
+  return html
+    .replace(/\s*<link\b[^>]*\bhreflang="(?:vi|en|x-default)"[^>]*>/gi, "")
+    .replace(/(<a class="lang-switch" href=")[^"]*(" aria-label=")[^"]*"/g,
+      '$1/en/schedule/$2Xem lịch hoạt động bằng tiếng Anh"');
+}
+
+export function eventArchiveSummary(event, lang = "vi") {
+  const isEn = lang === "en";
+  const date = String(event?.date || "").trim();
+  const dateValue = new Date(`${date}T00:00:00Z`);
+  const dateLabel = ISO_DATE_RE.test(date) && Number.isFinite(dateValue.getTime())
+    ? (isEn ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(dateValue) : date.split("-").reverse().join("/"))
+    : "";
+  const location = String(event?.location || "").trim();
+  const title = String((isEn ? event?.titleEn : event?.title) || "").trim();
+  const facts = [title, dateLabel, location].filter(Boolean).join(" · ");
+  return isEn ? `Gathering archive. ${facts}` : `Tư liệu buổi gặp. ${facts}`;
+}
+
+export function getEventAdmissionPrice(fee) {
+  const value = String(fee || "").trim();
+  if (/^(?:miễn phí|free admission)(?:$|[\s·,.])/i.test(value) || /^free$/i.test(value)) return 0;
+  const amount = value.match(/^(?:phí tham dự\s*:?\s*)?(\d+(?:[., ]\d{3})*)\s*(?:vnd|vnđ|đ|₫)$/i)?.[1];
+  if (!amount) return null;
+  const price = Number(amount.replace(/[., ]/g, ""));
+  return Number.isSafeInteger(price) ? price : null;
+}
+
+export function formatEventFeeEn(event) {
+  const price = getEventAdmissionPrice(event?.fee);
+  if (price === 0) return "Free admission";
+  if (price !== null) return `${new Intl.NumberFormat("en").format(price)} VND`;
+  return "See admission details in the Vietnamese invitation";
+}
+
+export function getEventSeoImage(image) {
+  const url = String(image || "").trim();
+  const local = url.startsWith(`${SITE_URL}/`) ? url.slice(SITE_URL.length) : url;
+  return /^\/assets\/images\/(?:[a-z0-9_-]+\/)*[a-z0-9_.-]+\.(?:jpe?g|png|webp|avif)$/i.test(local)
+    ? absUrl(local)
+    : "";
 }
 
 function compactDatePill(dateDisplay, lang = "vi") {
@@ -636,16 +706,17 @@ export function renderHomeUpcomingCardsHtml(upcoming, keepFullLocation = false, 
     .map((ws) => {
       const pillar = ws.pillar || derivePillarFilter(ws.type, ws.filters);
       const tokenSet = new Set([pillar, ...(ws.filters || [])]);
-      const eventHref = isEn ? resolveEventHrefEn(ws) : resolveEventHref(ws);
+      const enHref = isEn ? resolvePublicEventHrefEn(ws) : "";
+      const eventHref = enHref || resolveEventHref(ws);
       const eventIdAttr = ws.id ? ` data-event-id="${escHtml(ws.id)}"` : "";
       const eventHrefAttr = eventHref ? ` data-event-href="${escHtml(eventHref)}"` : "";
       const catAttr = ` data-workshop-card data-pillar="${escHtml(pillar)}" data-category="${escHtml(Array.from(tokenSet).join(" "))}"${eventIdAttr}${eventHrefAttr}`;
-      const displayTitle = (isEn && ws.titleEn) ? ws.titleEn : ws.title;
+      const displayTitle = isEn ? ws.titleEn || "Gathering in Vietnamese" : ws.title;
       const datePill = compactDatePill(ws.dateDisplay, lang);
       const pillarLabel = compactPillarLabel(ws.type);
       const feeLabel = compactFeeLabel(ws.fee, lang);
       const seatsLabel = compactSeatsLabel(ws.seats, lang);
-      const langTag = isEn && !ws.titleEn ? "VI Session" : "";
+      const langTag = isEn && !enHref ? "Vietnamese event page" : "";
       const metaRight = [feeLabel, seatsLabel, langTag].filter(Boolean).join(" · ");
       const locText = keepFullLocation ? String(ws.location || "").trim() : compactLocation(ws.location);
       const infoLine = [ws.time || "", locText].filter(Boolean).join(" · ");
@@ -703,32 +774,31 @@ function resolveVoiceHref(slug, past = [], lang = "vi") {
   }
   const matched = (past || []).find((ev) => resolveEventSlug(ev) === cleanSlug);
   if (matched) {
-    const base = isEn ? `/en/events/${cleanSlug}/` : resolveEventHref(matched) || `/su-kien/${cleanSlug}/`;
-    return `${base}#${isEn ? "reflections" : "huong-khi"}`;
+    const enHref = isEn ? resolvePublicEventHrefEn(matched) : "";
+    const base = enHref || resolveEventHref(matched);
+    return `${base}#${enHref ? "reflections" : "huong-khi"}`;
   }
-  return isEn ? `/en/events/${cleanSlug}/#reflections` : `/su-kien/${cleanSlug}/#huong-khi`;
+  return isEn ? "/en/journey/" : "/hanh-trinh/";
 }
 
 export function renderHeroLivePillHtml(upcoming = [], past = [], lang = "vi") {
   const isEn = lang === "en";
   if (upcoming && upcoming.length > 0) {
     const ws = upcoming[0];
-    const slug = resolveEventSlug(ws);
     const href = isEn
-      ? ws.hrefEn || (slug ? `/en/events/${slug}/` : "/en/schedule/")
+      ? resolvePublicEventHrefEn(ws) || "/en/schedule/"
       : resolveEventHref(ws) || "/lich-hoat-dong/";
     const dateRaw = (isEn ? ws.dateDisplayEn : "") || ws.dateDisplay || ws.date || "";
     const datePill = compactDatePill(dateRaw, lang) || dateRaw;
-    const title = (isEn ? ws.shortTitleEn || ws.titleEn : "") || ws.shortTitle || ws.title || "";
+    const title = isEn ? ws.shortTitleEn || ws.titleEn || "Gathering in Vietnamese" : ws.shortTitle || ws.title || "";
     return `<a class="hero-live-pill" href="${escHtml(href)}"><span class="hero-live-dot" aria-hidden="true"></span><span class="hero-live-pill-text"><strong class="hero-live-pill-time">${escHtml(datePill)}</strong><span class="hero-live-pill-sep" aria-hidden="true">·</span><span class="hero-live-pill-title">${escHtml(title)}</span></span><span class="hero-live-pill-arrow" aria-hidden="true">→</span></a>`;
   }
   if (past && past.length > 0) {
     const ev = past[0];
-    const slug = resolveEventSlug(ev);
     const href = isEn
-      ? ev.hrefEn || (slug ? `/en/events/${slug}/` : "/en/journey/")
+      ? resolvePublicEventHrefEn(ev) || "/en/schedule/"
       : resolveEventHref(ev) || "/hanh-trinh/";
-    const title = (isEn ? ev.titleEn : "") || ev.title || "";
+    const title = isEn ? ev.titleEn || "Gathering in Vietnamese" : ev.title || "";
     const label = isEn ? "Just held" : "Vừa khép lại";
     return `<a class="hero-live-pill hero-live-pill--past" href="${escHtml(href)}"><span class="hero-live-pill-text"><strong class="hero-live-pill-time">${escHtml(label)}</strong><span class="hero-live-pill-sep" aria-hidden="true">·</span><span class="hero-live-pill-title">${escHtml(title)}</span></span><span class="hero-live-pill-arrow" aria-hidden="true">→</span></a>`;
   }
@@ -800,18 +870,18 @@ export function renderHeroVoiceCardHtml({ voices = [], past = [], lang = "vi" } 
 
   if (past && past.length > 0) {
     const ev = past[0];
-    const slug = resolveEventSlug(ev);
+    const enHref = isEn ? resolvePublicEventHrefEn(ev) : "";
     const href = isEn
-      ? ev.hrefEn || (slug ? `/en/events/${slug}/` : "/en/journey/")
+      ? enHref || "/en/schedule/"
       : resolveEventHref(ev) || "/hanh-trinh/";
     const dateLabel = (isEn ? ev.dateDisplayEn : "") || ev.dateDisplay || ev.date || "";
-    const title = (isEn ? ev.titleEn : "") || ev.title || "";
+    const title = isEn ? ev.titleEn || "Gathering in Vietnamese" : ev.title || "";
     const loc = compactLocation((isEn ? ev.locationEn : "") || ev.location || "");
     const rawImg = String(ev.image || "").trim();
     const img = rawImg && isSafeMediaUrl(rawImg) ? rawImg : "";
     const imgAlt = (isEn ? ev.imageAltEn : "") || ev.imageAlt || title;
     const eyebrow = isEn ? `Just held · ${dateLabel}` : `Vừa khép lại · ${dateLabel}`;
-    const cta = isEn ? "Browse photos & share a reflection" : "Xem ảnh thực tế & viết hương khí";
+    const cta = isEn ? (enHref ? "Browse photos & share a reflection" : "View the schedule") : "Xem ảnh thực tế & viết hương khí";
     const aria = isEn ? "Recent gathering" : "Buổi gặp vừa khép lại";
     const avatarHtml = img
       ? `<span class="hero-voice-avatar hero-voice-avatar--photo"><img src="${escHtml(img)}" alt="${escHtml(imgAlt)}" width="36" height="36" loading="lazy" decoding="async"></span>`
@@ -830,7 +900,7 @@ export function renderHomeUpcomingSectionHtml(upcoming, lang = "vi") {
   <div class="container">
     <div class="section-header--split section-header--editorial" data-reveal>
       <div>
-        <div class="kicker">${isEn ? "This Week" : "Lịch tuần này"}</div>
+        <div class="kicker">${isEn ? "Upcoming gatherings" : "Lịch sắp tới"}</div>
         <h2 class="section-title">${isEn ? "Upcoming in Hoa Lac" : "Sắp diễn ra tại Hòa Lạc"}</h2>
       </div>
       <a class="arrow-link" href="${isEn ? "/en/schedule/" : "/lich-hoat-dong/"}">
@@ -852,9 +922,9 @@ export function renderScheduleUpcomingContentHtml(upcoming, lang = "vi") {
     if (isEn) {
       return `<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Weekly Rhythm</span>
+        <span class="kicker">Schedule updates</span>
         <h3>Our coordinating team is preparing the next gatherings in Hoa Lac</h3>
-        <p>HolaHeart, HolaGreen, and HolaConnect sessions rotate 1–2 times per week on a non-profit basis.</p>
+        <p>Confirmed dates will be posted here.</p>
       </div>
       <div class="schedule-empty-actions">
         <a class="btn btn--primary" href="/en/join/">Get your Member Pass for updates →</a>
@@ -864,9 +934,9 @@ export function renderScheduleUpcomingContentHtml(upcoming, lang = "vi") {
     }
     return `<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Nhịp hoạt động định kỳ</span>
+        <span class="kicker">Cập nhật lịch</span>
         <h3>Ban Điều Phối đang chuẩn bị cho những cuộc gặp tiếp theo tại Hòa Lạc</h3>
-        <p>Các buổi HolaHeart, HolaGreen và HolaConnect diễn ra luân phiên 1–2 buổi mỗi tuần theo tinh thần phi lợi nhuận.</p>
+        <p>Lịch sẽ được cập nhật khi có ngày và điểm hẹn chính thức.</p>
       </div>
       <div class="schedule-empty-actions">
         <a class="btn btn--primary" href="/tham-gia/">Tạo Thẻ Thành Viên nhận lịch mới →</a>
@@ -880,7 +950,7 @@ export function renderScheduleUpcomingContentHtml(upcoming, lang = "vi") {
       ${renderHomeUpcomingCardsHtml(upcoming, true, lang)}
     </div>
     <div class="filter-empty" data-filter-empty="[data-workshop-card]" hidden>
-      <p>${isEn ? "No upcoming gathering in this pillar this week." : "Hiện chưa có buổi sắp tới nào thuộc nhóm này trong tuần."}</p>
+      <p>${isEn ? "No upcoming gathering in this pillar." : "Hiện chưa có buổi sắp tới thuộc trụ cột này."}</p>
       <button class="btn btn--outline btn--sm" type="button" data-filter-reset="[data-workshop-card]">${isEn ? "View all gatherings" : "Xem tất cả lịch hoạt động"}</button>
     </div>`;
 }
@@ -890,7 +960,7 @@ export function renderJoinEventOptionsHtml(upcoming, lang = "vi") {
   const cards = [];
   for (const ws of upcoming || []) {
     const safeId = escHtml(ws.id);
-    const title = (isEn && ws.titleEn) ? ws.titleEn : ws.title;
+    const title = isEn ? ws.titleEn || "Gathering in Vietnamese" : ws.title;
     cards.push(`<div class="join-event-option">
         <input class="visually-hidden" type="radio" name="eventChoice" id="join-ev-${safeId}" value="${safeId}" data-event-title="${escHtml(title)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-type="${escHtml(ws.type)}" data-event-seats="${escHtml(ws.seats)}">
         <label class="join-event-card" for="join-ev-${safeId}">
@@ -928,29 +998,16 @@ export function renderPastWorkshopsHtml(pastList, lang = "vi") {
   return pastList
     .map((item, idx) => {
       const photo = item.image || PAST_FALLBACK_IMAGES[idx % PAST_FALLBACK_IMAGES.length];
-      const title = (isEn && item.titleEn) ? item.titleEn : item.title;
+      const title = isEn ? item.titleEn || "Gathering in Vietnamese" : item.title;
       const alt = item.imageAlt || title;
-      const fallbackEventHref = isEn ? resolveEventHrefEn(item) : resolveEventHref(item);
-      const baseHref =
-        item.href && String(item.href).startsWith("/")
-          ? item.href
-          : fallbackEventHref ||
-            (item.id === "holaheart-first-event-2026" ? "/hanh-trinh/tinh-yeu-thuong-cua-me/" : "");
-      let href = baseHref;
-      if (isEn) {
-        if (baseHref.startsWith("/hanh-trinh/")) {
-          href = baseHref.replace(/^\/hanh-trinh\//, "/en/journey/");
-        } else if (baseHref.startsWith("/su-kien/")) {
-          href = baseHref.replace(/^\/su-kien\//, "/en/events/");
-        }
-      }
+      const href = (isEn ? resolvePublicEventHrefEn(item) : "") || resolveEventHref(item);
       const dateText = isEn
         ? compactDatePill(item.dateDisplay || item.date, "en")
         : item.dateDisplay || item.date;
       const actionHint = isEn
         ? href.startsWith("/en/events/")
           ? "View memories"
-          : "Read recap"
+          : "View Vietnamese event page"
         : item.participants;
       const meta = [item.time, item.location, actionHint]
         .filter(Boolean)
@@ -974,15 +1031,16 @@ export function renderNewsCardsHtml(articles, filterable = false, lang = "vi") {
     </div>`;
   }
   return articles
-    .map((a) => {
+    .map((a, index) => {
       const pillar = a.pillar || derivePillarFilter(a.category, a.filters, a.categorySlug);
       const tokenSet = new Set([pillar, ...(a.filters || [])]);
       if (a.categorySlug) tokenSet.add(a.categorySlug);
       const attr = filterable ? ` data-news-card data-category="${escHtml(Array.from(tokenSet).join(" "))}"` : "";
       const href = isEn ? `/en/journey/${escHtml(a.slug)}/` : `/hanh-trinh/${escHtml(a.slug)}/`;
+      const loading = filterable && index === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
       return `<article class="editorial-card editorial-card--clean" data-stagger-item${attr}>
         <div class="plate-media" data-curtain>
-          <img ${imageAttrs(a.image, "(max-width: 640px) calc(100vw - 40px), 560px")} alt="${escHtml(a.imageAlt || a.title)}" width="640" height="420" loading="lazy" decoding="async">
+          <img ${imageAttrs(a.image, "(max-width: 640px) calc(100vw - 40px), 560px")} alt="${escHtml(a.imageAlt || a.title)}" width="640" height="420" ${loading} decoding="async">
         </div>
         <div class="editorial-card-body">
           <div class="card-meta">
@@ -1074,14 +1132,14 @@ export function buildArticleSchemas(article, lang = "vi") {
   const orgId = `${SITE_URL}/#organization`;
   const articleSchema = {
     "@context": "https://schema.org",
-    "@type": "Article",
+    "@type": "BlogPosting",
     headline: article.title,
     description: article.excerpt,
     image: [absUrl(article.image)],
     datePublished: article.date,
-    dateModified: (article.updatedAt || article.date || "").slice(0, 10),
+    ...(article.updatedAt ? { dateModified: String(article.updatedAt).slice(0, 10) } : {}),
     inLanguage: isEn ? "en" : "vi-VN",
-    author: { "@type": "Organization", "@id": orgId, name: isEn ? "HolaRise Coordinating Team" : article.author },
+    author: { "@type": "Organization", name: article.author },
     publisher: {
       "@type": "Organization",
       "@id": orgId,
@@ -1108,40 +1166,34 @@ export function buildArticleSchemas(article, lang = "vi") {
   return `${safeJsonLdScript(articleSchema)}\n  ${safeJsonLdScript(breadcrumb)}`;
 }
 
-export function buildEventsJsonLd(upcoming, lang = "vi") {
+export function buildEventsJsonLd(events, lang = "vi", { booking = null, archive = false, image = "" } = {}) {
   const isEn = lang === "en";
   const orgId = `${SITE_URL}/#organization`;
-  return (upcoming || [])
+  return (events || [])
     .map((ws) => {
-      const eventHref = isEn ? resolveEventHrefEn(ws) : resolveEventHref(ws);
-      const eventUrl = eventHref ? absUrl(eventHref) : absUrl(isEn ? "/en/schedule/" : "/lich-hoat-dong/");
+      const eventHref = isEn ? resolvePublicEventHrefEn(ws) : resolveEventHref(ws);
       const times = buildEventIsoTimes(ws.date, ws.time);
+      const title = String((isEn ? ws.titleEn : ws.title) || "").trim();
+      const venue = String((isEn && ws.locationEn) || ws.location || "").trim();
+      if (!eventHref || !title || !times.startIso || !venue) return "";
+      const eventUrl = absUrl(eventHref);
+      const price = getEventAdmissionPrice(ws.fee);
+      const eventImage = getEventSeoImage(image) || getEventSeoImage(ws.image);
+      const finished = archive || isEventFinished(ws);
       const schemaObj = {
         "@context": "https://schema.org",
         "@type": "Event",
-        name: (isEn && ws.titleEn) ? ws.titleEn : ws.title,
-        startDate: times.startIso || ws.date,
+        "@id": `${eventUrl}#event`,
+        url: eventUrl,
+        name: title,
+        startDate: times.startIso,
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
         eventStatus: "https://schema.org/EventScheduled",
-        isAccessibleForFree: true,
-        image: [absUrl(ws.image)],
-        description: (isEn && ws.summaryEn) ? ws.summaryEn : ws.summary,
+        description: finished ? eventArchiveSummary(ws, lang) : (isEn ? ws.summaryEn : ws.summary),
         location: {
           "@type": "Place",
-          name: ws.location,
-          address: {
-            "@type": "PostalAddress",
-            addressLocality: isEn ? "Hoa Lac, Thach That" : "Hòa Lạc – Thạch Thất",
-            addressRegion: isEn ? "Hanoi" : "Hà Nội",
-            addressCountry: "VN",
-          },
-        },
-        offers: {
-          "@type": "Offer",
-          price: "0",
-          priceCurrency: "VND",
-          availability: "https://schema.org/InStock",
-          url: eventUrl,
+          name: venue,
+          address: venue,
         },
         organizer: {
           "@type": "NGO",
@@ -1150,14 +1202,21 @@ export function buildEventsJsonLd(upcoming, lang = "vi") {
           url: SITE_URL,
         },
       };
-      if (times.endIso) {
-        schemaObj.endDate = times.endIso;
-      }
-      if (eventHref) {
-        schemaObj.url = eventUrl;
+      if (eventImage) schemaObj.image = [eventImage];
+      if (times.endIso) schemaObj.endDate = times.endIso;
+      if (price !== null) schemaObj.isAccessibleForFree = price === 0;
+      if (!finished && price !== null && booking && (booking.canBook || booking.isFull)) {
+        schemaObj.offers = {
+          "@type": "Offer",
+          price,
+          priceCurrency: "VND",
+          availability: `https://schema.org/${booking.canBook ? "InStock" : "SoldOut"}`,
+          url: eventUrl,
+        };
       }
       return safeJsonLdScript(schemaObj);
     })
+    .filter(Boolean)
     .join("\n  ");
 }
 
@@ -1198,8 +1257,10 @@ export function renderHorizontalGalleryHtml(photos, lang = "vi") {
   const pad2 = (n) => (n < 10 ? `0${n}` : String(n));
   return photos
     .map((p, idx) => {
-      const caption = p.caption || p.albumTitle || (isEn ? "HolaRise Moment in Hoa Lac" : "Khoảnh khắc Hola tại Hòa Lạc");
-      const alt = p.alt || caption;
+      const caption = isEn
+        ? (p.captionEn || "Photograph from the HolaRise archive")
+        : (p.caption || p.albumTitle || "Khoảnh khắc Hola tại Hòa Lạc");
+      const alt = (isEn ? p.altEn : p.alt) || caption;
       const photographer = p.photographer ? (isEn ? ` · Photo: ${p.photographer}` : ` · Ảnh: ${p.photographer}`) : "";
       return `<button class="horizontal-card" type="button" data-lightbox-src="${escHtml(fullImageUrl(p.fullUrl || p.full_url || p.url))}" data-lightbox-alt="${escHtml(alt)}" data-lightbox-caption="${escHtml(caption + photographer)}">
         <div class="horizontal-frame">
@@ -1227,17 +1288,21 @@ export function renderPublicAlbumsHtml(albumsWithPhotos, lang = "vi") {
       if (photos.length === 0) return "";
       const filters = Array.isArray(album.filters) ? album.filters : [];
       const pillar = derivePillarFilter(album.title, filters);
+      const title = isEn
+        ? (album.titleEn || `${FILTER_LABELS_VI[pillar] || "HolaRise"} photo album`)
+        : album.title;
       const tokenSet = new Set([pillar, ...filters]);
       const filtersAttr = Array.from(tokenSet).join(" ");
 
       const previewList = [];
       if (album.coverUrl) {
-        previewList.push({ url: album.coverUrl, alt: album.title || (isEn ? "HolaRise album cover" : "Ảnh bìa bộ ảnh HolaRise") });
+        previewList.push({ url: album.coverUrl, alt: title || (isEn ? "HolaRise album cover" : "Ảnh bìa bộ ảnh HolaRise") });
       }
       for (const p of photos) {
         if (previewList.length >= 3) break;
         if (p.url && !previewList.some((item) => item.url === p.url)) {
-          previewList.push({ url: p.url, alt: p.alt || p.caption || album.title || (isEn ? "HolaRise moment" : "Khoảnh khắc HolaRise") });
+          const text = isEn ? (p.altEn || p.captionEn) : (p.alt || p.caption);
+          previewList.push({ url: p.url, alt: text || title || (isEn ? "HolaRise photo" : "Ảnh HolaRise") });
         }
       }
       const stackHtml = previewList
@@ -1249,13 +1314,14 @@ export function renderPublicAlbumsHtml(albumsWithPhotos, lang = "vi") {
         .reverse()
         .join("\n          ");
 
-      const metaParts = [album.dateDisplay || album.eventDate || "", album.location || ""].filter(Boolean);
+      const date = isEn ? (album.dateDisplayEn || album.eventDate) : (album.dateDisplay || album.eventDate);
+      const metaParts = [date, album.location || ""].filter(Boolean);
       const metaText = metaParts.join(" · ");
 
       const thumbsHtml = photos
         .map((p, idx) => {
-          const caption = p.caption || album.title || (isEn ? "HolaRise moment" : "Khoảnh khắc HolaRise");
-          const alt = p.alt || caption;
+          const caption = (isEn ? p.captionEn : p.caption) || title || (isEn ? "HolaRise photo" : "Ảnh HolaRise");
+          const alt = (isEn ? p.altEn : p.alt) || caption;
           const photographer = p.photographer ? (isEn ? ` · Photo: ${p.photographer}` : ` · Ảnh: ${p.photographer}`) : "";
           const fullCaption = `${caption}${photographer}`;
           return `<button class="archive-thumb" type="button" aria-label="${isEn ? "View photo" : "Xem ảnh"} ${pad2(idx + 1)}: ${escHtml(alt)}" data-lightbox-src="${escHtml(fullImageUrl(p.fullUrl || p.full_url || p.url))}" data-lightbox-alt="${escHtml(alt)}" data-lightbox-caption="${escHtml(fullCaption)}">
@@ -1266,7 +1332,8 @@ export function renderPublicAlbumsHtml(albumsWithPhotos, lang = "vi") {
         })
         .join("\n          ");
 
-      const descHtml = album.description ? `\n          <p class="archive-drawer-desc">${escHtml(album.description)}</p>` : "";
+      const description = isEn ? album.descriptionEn : album.description;
+      const descHtml = description ? `\n          <p class="archive-drawer-desc">${escHtml(description)}</p>` : "";
 
       return `<details class="archive-drawer" name="journey-gallery" data-album-card data-album-id="${escHtml(album.id)}" data-pillar="${escHtml(pillar)}" data-category="${escHtml(filtersAttr)}" data-lightbox-group>
       <summary class="archive-drawer-head">
@@ -1278,7 +1345,7 @@ export function renderPublicAlbumsHtml(albumsWithPhotos, lang = "vi") {
             ${metaText ? `<span class="archive-drawer-date">${escHtml(metaText)}</span>` : ""}
             <span class="archive-drawer-count">${photos.length} ${isEn ? "photos" : "ảnh"}</span>
           </div>
-          <h3 class="archive-drawer-title">${escHtml(album.title)}</h3>${descHtml}
+          <h3 class="archive-drawer-title">${escHtml(title)}</h3>${descHtml}
         </div>
         <span class="archive-drawer-toggle" aria-hidden="true">
           <span class="archive-toggle-closed">${isEn ? "Open album" : "Mở bộ ảnh"}</span>
@@ -1291,7 +1358,7 @@ export function renderPublicAlbumsHtml(albumsWithPhotos, lang = "vi") {
           ${thumbsHtml}
         </div>
         <div class="archive-drawer-foot">
-          <button class="btn btn--primary btn--sm" type="button" data-open-album-contribute="${escHtml(album.id)}" data-album-title="${escHtml(album.title)}">${isEn ? "Contribute photos" : "Góp ảnh vào bộ ảnh này"}</button>
+          <button class="btn btn--primary btn--sm" type="button" data-open-album-contribute="${escHtml(album.id)}" data-album-title="${escHtml(title)}">${isEn ? "Contribute photos" : "Góp ảnh vào bộ ảnh này"}</button>
           <button class="btn btn--outline btn--sm" type="button" data-drawer-close>${isEn ? "Collapse album ↑" : "Thu gọn bộ ảnh ↑"}</button>
         </div>
       </div>
@@ -1355,7 +1422,9 @@ export function applySiteVisualsSsr(html, rawVisualsJson, lang = "vi") {
 
   let out = html;
   if (parsed.heroImage && isSafeMediaUrl(parsed.heroImage)) {
-    const heroAlt = escHtml(parsed.heroImageAlt || (isEn ? "HolaRise in Hoa Lac" : "HolaRise tại Hòa Lạc"));
+    const inheritedAlt = !parsed.heroIsIllustration && parsed.heroImageAlt === "Những người trẻ HolaRise cùng ngồi bên nhau đón bình minh trên đồi nhìn xuống mặt hồ Hòa Lạc.";
+    const authoredAlt = isEn ? parsed.heroImageAltEn : inheritedAlt ? "" : parsed.heroImageAlt;
+    const heroAlt = escHtml(authoredAlt || driveWebAsset(parsed.heroImage)?.alt[lang] || (isEn ? "HolaRise in Hoa Lac" : "HolaRise tại Hòa Lạc"));
     const badgeHtml = parsed.heroIsIllustration
       ? `<span class="visual-orientation-chip">${orientLabel}</span>`
       : "";
@@ -1367,7 +1436,8 @@ export function applySiteVisualsSsr(html, rawVisualsJson, lang = "vi") {
   }
 
   if (parsed.aboutImage && isSafeMediaUrl(parsed.aboutImage)) {
-    const aboutAlt = escHtml(parsed.aboutImageAlt || (isEn ? "Sunrise over Hoa Lac" : "Bình minh tại Hòa Lạc"));
+    const authoredAlt = isEn ? parsed.aboutImageAltEn : parsed.aboutImageAlt;
+    const aboutAlt = escHtml(authoredAlt || driveWebAsset(parsed.aboutImage)?.alt[lang] || (isEn ? "HolaRise in Hoa Lac" : "HolaRise tại Hòa Lạc"));
     const badgeHtml = parsed.aboutIsIllustration
       ? `<span class="visual-orientation-chip">${orientLabel}</span>`
       : "";
@@ -1383,7 +1453,8 @@ export function applySiteVisualsSsr(html, rawVisualsJson, lang = "vi") {
   for (const [key, idx] of Object.entries(pillarIndices)) {
     const p = pillars[key];
     if (!p || !p.image || !isSafeMediaUrl(p.image)) continue;
-    const alt = escHtml(p.imageAlt || `${key} visual`);
+    const authoredAlt = isEn ? p.imageAltEn : p.imageAlt;
+    const alt = escHtml(authoredAlt || driveWebAsset(p.image)?.alt[lang] || key);
     const orientChip = p.isIllustration
       ? `<span class="visual-orientation-chip">${orientLabel}</span>`
       : "";

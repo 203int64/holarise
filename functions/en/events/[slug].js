@@ -7,8 +7,12 @@ import {
   buildEventIsoTimes,
   buildEventsJsonLd,
   escHtml,
+  eventArchiveSummary,
+  findPublishedEvent,
+  formatEventFeeEn,
   fullImageUrl,
   getEventBookingState,
+  getEventSeoImage,
   imageAttrs,
   isEventFinished,
   renderClosedHeroRsvpBtnHtml,
@@ -17,7 +21,7 @@ import {
   renderSeatBarHtml,
   replaceMarker,
   resolveEventSlug,
-  serializeEventRow,
+  resolvePublicEventHrefEn,
 } from "../../_lib/render.js";
 import { generateQrSvg } from "../../_lib/qr.js";
 import { ensureReflectionsSchema } from "../../_lib/security.js";
@@ -169,16 +173,15 @@ async function renderMemoryStageResponseEn({ request, env, matched, slug }) {
     matched.image ||
     "/assets/images/og-cover.jpg";
 
-  const rawTitleEn = String(matched.titleEn || matched.title || "").trim();
+  const ogImage = getEventSeoImage(coverImage) || getEventSeoImage(matched.image) || "/assets/images/og-cover.jpg";
+  const rawTitleEn = String(matched.titleEn || "").trim();
   const cleanDisplayTitle =
     rawTitleEn
       .replace(new RegExp(`^${pillarMeta.label}\\s*[·\\-–—:]\\s*`, "i"), "")
       .trim() || rawTitleEn;
-  const pageTitle = `Memories · ${cleanDisplayTitle} | HolaRise`;
-  const summaryEn =
-    matched.summaryEn ||
-    `Curated photos, videos, and reflections from ${cleanDisplayTitle} with the HolaRise community in Hoa Lac.`;
-  const dateDisplayEn = formatDateEn(matched.date, matched.dateDisplay || "Hoa Lac");
+  const pageTitle = `Memories · ${cleanDisplayTitle.replace(/^Workshop\s*["“:]+\s*(.+?)["”]$/i, "$1")} | HolaRise`;
+  const summaryEn = eventArchiveSummary(matched, "en");
+  const dateDisplayEn = formatDateEn(matched.date, matched.date);
 
   const statsParts = [];
   if (canViewGallery && approvedPhotos.length > 0) {
@@ -212,7 +215,7 @@ async function renderMemoryStageResponseEn({ request, env, matched, slug }) {
   </section>`
     : "";
   const extraJsonLd =
-    buildEventsJsonLd([matched], "en") +
+    buildEventsJsonLd([matched], "en", { archive: true, image: ogImage }) +
     (ytVideoId
       ? renderVideoObjectScriptTag({
           videoId: ytVideoId,
@@ -239,7 +242,7 @@ async function renderMemoryStageResponseEn({ request, env, matched, slug }) {
     __SSR_PAGE_TITLE__: escHtml(pageTitle),
     __SSR_PAGE_DESCRIPTION__: escHtml(summaryEn),
     __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
-    __SSR_OG_IMAGE_URL__: escHtml(absUrl(coverImage)),
+    __SSR_OG_IMAGE_URL__: escHtml(absUrl(ogImage)),
     __SSR_EXTRA_JSON_LD__: extraJsonLd,
     __SSR_EVENT_ID__: escHtml(matched.id),
     __SSR_EVENT_SLUG__: escHtml(slug),
@@ -248,10 +251,11 @@ async function renderMemoryStageResponseEn({ request, env, matched, slug }) {
     __SSR_EVENT_TITLE__: escHtml(cleanDisplayTitle),
     __SSR_EVENT_DATE__: escHtml(matched.date || ""),
     __SSR_EVENT_DATE_DISPLAY__: escHtml(dateDisplayEn),
-    __SSR_EVENT_LOCATION__: escHtml(matched.location || "Hoa Lac, Hanoi"),
+    __SSR_EVENT_LOCATION__: escHtml(matched.location),
     __SSR_EVENT_SUMMARY__: escHtml(summaryEn),
     __SSR_MEMORY_ALBUM_ID__: escHtml(albumId),
     __SSR_MEMORY_COVER_IMAGE__: escHtml(coverImage),
+    __SSR_MEMORY_COVER_IMAGE_ATTRS__: imageAttrs(coverImage, "100vw"),
     __SSR_MEMORY_STATS_INLINE_HTML__: statsInlineHtml,
     __SSR_MEMORY_GALLERY_HTML__: galleryHtml,
     __SSR_MEMORY_VIDEO_HTML__: memoryVideoHtml,
@@ -320,7 +324,24 @@ async function countWebRegistrations(db, eventId) {
     .bind(eventId)
     .first()
     .catch(() => null);
-  return Number(row?.cnt || 0);
+  return row ? Number(row.cnt) : null;
+}
+
+function eventNotFound(vietnameseEventHref = "") {
+  const vietnameseLink = vietnameseEventHref
+    ? `<p><a href="${escHtml(vietnameseEventHref)}">View the Vietnamese event page</a></p>`
+    : "";
+  return new Response(
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Event Not Found | HolaRise</title><link rel="stylesheet" href="/assets/css/styles.css"></head><body style="display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center;"><main><h1>Event page unavailable in English</h1>${vietnameseLink}<a href="/en/schedule/">Back to HolaRise Schedule</a></main></body></html>`,
+    { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
+  );
+}
+
+function eventTemporarilyUnavailable() {
+  return new Response("The gathering page is temporarily unavailable. Please try again shortly.", {
+    status: 503,
+    headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+  });
 }
 
 export async function onRequestGet({ request, env, params }) {
@@ -336,15 +357,17 @@ export async function onRequestGet({ request, env, params }) {
   // on the exact same /en/events/<slug>/ URL (even if a pre-rendered static invitation exists in dist/).
   let matchedEvent = null;
   if (env?.DB) {
-    const eventsRes = await env.DB.prepare(
-      "SELECT * FROM events WHERE status = 'published' ORDER BY sort_order ASC, date ASC LIMIT 100"
-    )
-      .all()
-      .catch(() => ({ results: [] }));
-    matchedEvent =
-      (eventsRes.results || [])
-        .map(serializeEventRow)
-        .find((ev) => ev && (resolveEventSlug(ev) === slug || ev.id.toLowerCase() === slug)) || null;
+    try {
+      matchedEvent = await findPublishedEvent(env.DB, slug);
+    } catch {
+      return eventTemporarilyUnavailable();
+    }
+    if (!matchedEvent) return eventNotFound();
+    const publicEnglishHref = resolvePublicEventHrefEn(matchedEvent);
+    if (!publicEnglishHref) return eventNotFound(`/su-kien/${matchedEvent.slug}/`);
+    if (matchedEvent.slug !== slug) {
+      return Response.redirect(absUrl(publicEnglishHref) + reqUrl.search, 301);
+    }
 
     if (matchedEvent && isEventFinished(matchedEvent) && env?.ASSETS) {
       const memoryRes = await renderMemoryStageResponseEn({
@@ -353,15 +376,16 @@ export async function onRequestGet({ request, env, params }) {
         matched: matchedEvent,
         slug,
       });
-      if (memoryRes) return memoryRes;
+      return memoryRes || eventTemporarilyUnavailable();
     }
   }
 
   // Serve pre-rendered static EN invitation if it exists, enriched with live D1 seat bar & personalized title
   if (env?.ASSETS) {
     const staticRes = await env.ASSETS.fetch(new Request(new URL(`/en/events/${slug}/index.html`, request.url)));
-    if (staticRes && staticRes.ok) {
-      let html = await staticRes.text();
+    const staticHtml = staticRes?.ok ? await staticRes.text() : "";
+    if (staticRes?.ok && (!matchedEvent || !staticHtml.includes('class="memory-stage-root'))) {
+      let html = staticHtml;
       if (recipientParam) {
         html = injectPersonalizedTitleTags(html, recipientParam);
       }
@@ -372,7 +396,10 @@ export async function onRequestGet({ request, env, params }) {
           listEventCompanions(env.DB, matchedEvent.id).catch(() => []),
         ]);
         const booking = getEventBookingState(matchedEvent, webBooked);
-        html = replaceMarker(html, "EVENT_SEAT_BAR", renderSeatBarHtml(matchedEvent, webBooked, "en"));
+        html = replaceMarker(html, "EVENT_SEAT_BAR", webBooked === null ? "" : renderSeatBarHtml(matchedEvent, webBooked, "en"));
+        html = replaceMarker(html, "EVENTS_JSON_LD", buildEventsJsonLd([matchedEvent], "en", {
+          booking: webBooked === null ? null : booking,
+        }));
         html = replaceMarker(html, "EVENT_COMPANIONS", renderEventCompanionsHtml(matchedEvent, companions, "en"));
         if (!booking.canBook) {
           html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, "en"));
@@ -392,28 +419,21 @@ export async function onRequestGet({ request, env, params }) {
   }
 
   if (!env?.DB || !env?.ASSETS) {
-    return new Response("Not Found", { status: 404 });
+    return eventNotFound();
   }
 
   const shellRes = await env.ASSETS.fetch(
     new Request(new URL("/_templates/en-event-invitation-shell.tpl", request.url))
   );
   if (!shellRes || !shellRes.ok) {
-    return new Response("Not Found", { status: 404 });
+    return eventTemporarilyUnavailable();
   }
 
   const matched = matchedEvent;
-  if (!matched) {
-    return new Response(
-      `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Event Not Found | HolaRise</title><link rel="stylesheet" href="/assets/css/styles.css"></head><body style="display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center;"><div><h1 style="margin:0 0 12px;font-size:1.6rem;">Event not found</h1><p style="margin:0 0 24px;color:#4c5853;">This gathering may have already ended or moved.</p><a class="btn btn--primary" href="/en/schedule/">Back to HolaRise Schedule</a></div></body></html>`,
-      { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
-    );
-  }
-
   const canonicalUrl = absUrl(`/en/events/${slug}/`);
   const times = buildEventIsoTimes(matched.date, matched.time);
-  const titleEn = matched.titleEn || matched.title;
-  const summaryEn = matched.summaryEn || matched.summary;
+  const titleEn = matched.titleEn;
+  const summaryEn = matched.summaryEn;
   const dateDisplayEn = formatDateEn(matched.date, matched.dateDisplay || matched.date);
   const timeLabel = [matched.time, dateDisplayEn].filter(Boolean).join(", ");
   const gcalParams = new URLSearchParams({
@@ -427,13 +447,8 @@ export async function onRequestGet({ request, env, params }) {
 
   const letterParts = [];
   if (summaryEn) letterParts.push(`<p>${escHtml(summaryEn)}</p>`);
-  if (matched.highlights && matched.highlights.length > 0) {
-    letterParts.push(
-      `<p>Highlights: ${matched.highlights.map((h) => escHtml(h)).join(" · ")}.</p>`
-    );
-  }
   letterParts.push(
-    `<p class="invite-closing">Reserve your seat below so our coordinators can prepare seating and share location pins in the session group. Note: regular gatherings in Hoa Lac are primarily conducted in Vietnamese, and English-speaking coordinators warmly welcome international guests.</p>`
+    `<p class="invite-closing">Reserve your seat below. After reserving, you can save the date and join the gathering group.</p>`
   );
 
   const needsCount = Boolean(matched.showSeatBar || Number(matched.seatCapacity || 0) > 0);
@@ -442,7 +457,7 @@ export async function onRequestGet({ request, env, params }) {
     listEventCompanions(env.DB, matched.id).catch(() => []),
   ]);
   const booking = getEventBookingState(matched, webBooked);
-  const seatBarHtml = renderSeatBarHtml(matched, webBooked, "en");
+  const seatBarHtml = webBooked === null ? "" : renderSeatBarHtml(matched, webBooked, "en");
   const companionsHtml = renderEventCompanionsHtml(matched, companions, "en");
   const pillarMeta = derivePillarMeta(matched);
   const shareTitle = formatEventShareTitleEn(matched, recipientParam);
@@ -452,7 +467,7 @@ export async function onRequestGet({ request, env, params }) {
     __SSR_PAGE_DESCRIPTION__: escHtml(summaryEn || titleEn),
     __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
     __SSR_OG_IMAGE_URL__: escHtml(absUrl(matched.image)),
-    __SSR_EXTRA_JSON_LD__: buildEventsJsonLd([matched], "en"),
+    __SSR_EXTRA_JSON_LD__: buildEventsJsonLd([matched], "en", { booking: webBooked === null ? null : booking }),
     __SSR_EVENT_ID__: escHtml(matched.id),
     __SSR_EVENT_SLUG__: escHtml(slug),
     __SSR_EVENT_PILLAR__: escHtml(pillarMeta.key),
@@ -463,7 +478,7 @@ export async function onRequestGet({ request, env, params }) {
     __SSR_EVENT_TITLE__: escHtml(titleEn),
     __SSR_EVENT_DATE_DISPLAY__: escHtml(dateDisplayEn),
     __SSR_EVENT_LOCATION__: escHtml(matched.location || "Hoa Lac, Hanoi"),
-    __SSR_EVENT_FEE__: escHtml("Free admission · Cover your own drink/supplies if any"),
+    __SSR_EVENT_FEE__: escHtml(formatEventFeeEn(matched)),
     __SSR_EVENT_SEATS__: escHtml(matched.seats || ""),
     __SSR_EVENT_SEAT_BAR_HTML__: seatBarHtml,
     __SSR_EVENT_COMPANIONS_HTML__: companionsHtml,
@@ -495,7 +510,7 @@ export async function onRequestGet({ request, env, params }) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Cache-Control": recipientParam ? "private, max-age=0, must-revalidate" : "public, max-age=0, must-revalidate",
     },
   });
 }

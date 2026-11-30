@@ -1,4 +1,5 @@
-import { absUrl, escHtml, resolveEventHref, resolveEventHrefEn, splitEventsByDate } from "./_lib/render.js";
+import { absUrl, escHtml, resolveEventHref, resolvePublicEventHrefEn, splitEventsByDate } from "./_lib/render.js";
+import { loadStoryTranslations, publishedStoryPaths, storyContentDate, storyUnavailable } from "./_lib/stories.js";
 
 const STATIC_PAIRS = [
   ["/", "/en/", "1.0", "0.9", "weekly"],
@@ -17,23 +18,18 @@ export async function onRequestGet({ request, env }) {
       : new Response("Not Found", { status: 404 });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const [postsRes, eventsRes] = await Promise.all([
-    env.DB.prepare(
-      "SELECT slug, updated_at, date FROM posts WHERE status = 'published' ORDER BY date DESC LIMIT 500"
-    )
-      .all()
-      .catch(() => ({ results: [] })),
-    env.DB.prepare(
-      "SELECT id, kind, date, updated_at, sort_order, created_at FROM events WHERE status = 'published' ORDER BY sort_order ASC, date ASC LIMIT 100"
-    )
-      .all()
-      .catch(() => ({ results: [] })),
-  ]);
+  const data = await Promise.all([
+    env.DB.prepare("SELECT slug, updated_at, date FROM posts WHERE status = 'published' ORDER BY date DESC LIMIT 500").all(),
+    env.DB.prepare("SELECT * FROM events WHERE status = 'published' ORDER BY sort_order ASC, date ASC LIMIT 100").all(),
+    loadStoryTranslations(env, request),
+  ]).catch(() => null);
+  if (!data) return storyUnavailable();
+  const [postsRes, eventsRes, catalog] = data;
 
   const seen = new Set();
   const entries = [];
   const pushUrl = (path, lastmod, freq, prio, { viPath = "", enPath = "" } = {}) => {
+    if (!path) return;
     const loc = absUrl(path);
     if (seen.has(loc)) return;
     seen.add(loc);
@@ -43,42 +39,40 @@ export async function onRequestGet({ request, env }) {
           `\n    <xhtml:link rel="alternate" hreflang="en" href="${escHtml(absUrl(enPath))}"/>` +
           `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${escHtml(absUrl(viPath))}"/>`
         : "";
+    const lastmodXml = lastmod ? `\n    <lastmod>${escHtml(lastmod)}</lastmod>` : "";
     entries.push(`  <url>
-    <loc>${escHtml(loc)}</loc>${altXml}
-    <lastmod>${escHtml(lastmod)}</lastmod>
+    <loc>${escHtml(loc)}</loc>${altXml}${lastmodXml}
     <changefreq>${freq}</changefreq>
     <priority>${prio}</priority>
   </url>`);
   };
 
   for (const [viPath, enPath, viPrio, enPrio, freq] of STATIC_PAIRS) {
-    pushUrl(viPath, today, freq, viPrio, { viPath, enPath });
-    pushUrl(enPath, today, freq, enPrio, { viPath, enPath });
+    pushUrl(viPath, "", freq, viPrio, { viPath, enPath });
+    pushUrl(enPath, "", freq, enPrio, { viPath, enPath });
   }
 
   const { upcoming, past } = splitEventsByDate(eventsRes.results || []);
-  for (const ev of upcoming) {
-    const evHref = resolveEventHref(ev);
-    const evHrefEn = resolveEventHrefEn(ev);
-    const lastmod = String(ev.updatedAt || ev.date || today).slice(0, 10);
-    if (evHref) pushUrl(evHref, lastmod, "weekly", "0.9", { viPath: evHref, enPath: evHrefEn });
-    if (evHrefEn) pushUrl(evHrefEn, lastmod, "weekly", "0.8", { viPath: evHref, enPath: evHrefEn });
-  }
-  // Include published past events (Memory Stage archives with galleries & reflections)
-  for (const ev of past) {
-    const evHref = resolveEventHref(ev);
-    const evHrefEn = resolveEventHrefEn(ev);
-    const lastmod = String(ev.updatedAt || ev.date || today).slice(0, 10);
-    if (evHref) pushUrl(evHref, lastmod, "monthly", "0.7", { viPath: evHref, enPath: evHrefEn });
-    if (evHrefEn) pushUrl(evHrefEn, lastmod, "monthly", "0.6", { viPath: evHref, enPath: evHrefEn });
+  for (const [events, frequency, viPriority, enPriority] of [
+    [upcoming, "weekly", "0.9", "0.8"],
+    [past, "monthly", "0.7", "0.6"],
+  ]) {
+    for (const ev of events) {
+      const viPath = resolveEventHref(ev);
+      const enPath = resolvePublicEventHrefEn(ev);
+      const lastmod = storyContentDate(ev.updatedAt);
+      pushUrl(viPath, lastmod, frequency, viPriority, { viPath, enPath });
+      pushUrl(enPath, lastmod, frequency, enPriority, { viPath, enPath });
+    }
   }
 
   for (const row of postsRes.results || []) {
-    const lastmod = String(row.updated_at || row.date || today).slice(0, 10);
-    const viPath = `/hanh-trinh/${row.slug}/`;
-    const enPath = `/en/journey/${row.slug}/`;
-    pushUrl(viPath, lastmod, "monthly", "0.7", { viPath, enPath });
-    pushUrl(enPath, lastmod, "monthly", "0.7", { viPath, enPath });
+    const { vi: viPath, en: enPath } = publishedStoryPaths(row.slug, catalog);
+    const publishedDate = storyContentDate(row.date);
+    pushUrl(viPath, storyContentDate(row.updated_at) || publishedDate, "monthly", "0.7", { viPath, enPath });
+    if (enPath) {
+      pushUrl(enPath, storyContentDate(catalog[row.slug].en.updatedAt) || publishedDate, "monthly", "0.7", { viPath, enPath });
+    }
   }
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -91,7 +85,7 @@ ${entries.join("\n")}
     status: 200,
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "public, max-age=0, must-revalidate",
     },
   });
 }

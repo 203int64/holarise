@@ -752,7 +752,7 @@
 
       healthEl.innerHTML = `
         <div class="an-seo-stats">
-          <div><span>URL trong Sitemap</span><strong>${fmtNum(seoAudit.sitemapUrlCount)}</strong></div>
+          <div><span>URL trong Sitemap</span><strong>${seoAudit.sitemapUrlCount == null ? "—" : fmtNum(seoAudit.sitemapUrlCount)}</strong></div>
           <div><span>Bài Hành trình</span><strong>${fmtNum(seoAudit.publishedPosts)}</strong></div>
           <div><span>Sự kiện công khai</span><strong>${fmtNum(seoAudit.publishedEvents)}</strong></div>
           <div><span>Ping IndexNow gần nhất</span><strong>${cfg.last_indexnow_ping_at ? esc(fmtRelTime(cfg.last_indexnow_ping_at)) : "Chưa ping"}</strong></div>
@@ -761,6 +761,7 @@
         <div class="an-endpoints-row">${endpointsHtml}</div>
         ${issuesHtml}
         ${notFoundHtml}
+        ${(seoAudit.publicationIssues || []).length ? `<div class="an-issue-list"><h4>Kiểm tra sau xuất bản</h4><ul>${seoAudit.publicationIssues.map((item) => `<li>${esc(item.label)} · ${fmtNum(item.views)} lần ghi nhận</li>`).join("")}</ul></div>` : ""}
       `;
     }
 

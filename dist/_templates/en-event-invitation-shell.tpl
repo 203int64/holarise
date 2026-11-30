@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=e753eeb0ab">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=b12509d9c2">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -927,7 +927,7 @@
       <div class="contribute-dlg-header">
         <div class="contribute-dlg-header-top">
           <div class="contribute-dlg-title-group">
-            <h1 id="contribute-dlg-title" class="contribute-dlg-title">Contribute to this gathering</h1>
+            <h2 id="contribute-dlg-title" class="contribute-dlg-title">Contribute to this gathering</h2>
             <p class="contribute-dlg-sub" id="contribute-dlg-event-label" hidden></p>
           </div>
           <form method="dialog" class="contribute-dlg-close-form">
@@ -1149,14 +1149,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/motion.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/main.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/join-pass.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/member.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/pwa.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/story-card.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/telemetry.js?v=e753eeb0ab" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=b12509d9c2" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/motion.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/main.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/join-pass.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/member.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/pwa.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/story-card.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/telemetry.js?v=b12509d9c2" defer></script>
 </body>
 </html>

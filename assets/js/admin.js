@@ -470,7 +470,7 @@
     return cachedMediaStorage;
   }
 
-  async function compressImageToJpeg(file, maxWidth = 1280, quality = 0.84) {
+  async function compressImageToJpeg(file, maxWidth = 1280, quality = 0.84, maxBytes = Infinity) {
     const bitmap = await new Promise((resolve, reject) => {
       const img = new Image();
       const objUrl = URL.createObjectURL(file);
@@ -500,18 +500,21 @@
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(bitmap, 0, 0, width, height);
 
-    const webpBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
-    if (webpBlob && webpBlob.type === "image/webp" && webpBlob.size > 0) {
-      return { blob: webpBlob, width, height, ext: "webp" };
+    const encode = (mime, q) => new Promise((resolve) => canvas.toBlob(resolve, mime, q));
+    let mime = "image/webp";
+    let blob = await encode(mime, quality);
+    if (!blob || blob.type !== mime || !blob.size) {
+      mime = "image/jpeg";
+      blob = await encode(mime, quality);
     }
-    const blob = await new Promise((resolve, reject) => {
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("Không thể nén ảnh trên trình duyệt."))),
-        "image/jpeg",
-        quality
-      );
-    });
-    return { blob, width, height, ext: "jpg" };
+    for (const lowerQuality of [0.72, 0.60]) {
+      if (!blob || blob.size <= maxBytes) break;
+      blob = await encode(mime, lowerQuality);
+    }
+    if (!blob || !blob.size || blob.size > maxBytes) {
+      throw new Error("Không thể tạo ảnh web đủ nhẹ. Hãy thử ảnh có kích thước nhỏ hơn.");
+    }
+    return { blob, width, height, ext: mime === "image/webp" ? "webp" : "jpg" };
   }
 
   function detectUploadSubfolder(category) {
@@ -533,22 +536,24 @@
     form.append("category", category);
     const subfolder = detectUploadSubfolder(category);
     if (subfolder) form.append("subfolder", subfolder);
+    const maxBytes = category === "giao-dien" ? 320 * 1024 : 1.45 * 1024 * 1024;
 
     if (storageInfo.driveConfigured) {
       form.append("file", file, file.name || (forceBlob ? "cropped.jpg" : "upload.jpg"));
       try {
-        const { blob: webBlob, ext } = await compressImageToJpeg(file, maxWidth, 0.84);
-        if (webBlob && webBlob.size > 0 && webBlob.size <= 1.45 * 1024 * 1024) {
+        const { blob: webBlob, ext } = await compressImageToJpeg(file, maxWidth, 0.84, maxBytes);
+        if (webBlob && webBlob.size > 0 && webBlob.size <= maxBytes) {
           form.append("webFile", webBlob, `web.${ext || "webp"}`);
           form.append("preferWebUrl", "1");
         }
-      } catch {
+      } catch (err) {
+        if (category === "giao-dien") throw err;
         // Best-effort: Drive thumbnail proxy will still resize on the fly
       }
-    } else if (forceBlob) {
+    } else if (forceBlob && category !== "giao-dien") {
       form.append("file", file, file.name || "cropped.jpg");
     } else {
-      const { blob, ext } = await compressImageToJpeg(file, maxWidth, 0.84);
+      const { blob, ext } = await compressImageToJpeg(file, maxWidth, 0.84, maxBytes);
       form.append("file", blob, `upload.${ext || "jpg"}`);
     }
     return api("/api/admin/media", { method: "POST", body: form });
@@ -1686,11 +1691,11 @@
     $("#ev-title").value = ev ? ev.title || "" : "";
     $("#ev-title-en").value = ev ? ev.titleEn || "" : "";
     $("#ev-type").value = ev ? ev.type || "HolaHeart · Giá trị sống" : "HolaHeart · Giá trị sống";
-    $("#ev-date").value = ev && /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : new Date().toISOString().slice(0, 10);
+    $("#ev-date").value = ev && /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : "";
     $("#ev-date-display").value = ev ? ev.dateDisplay || "" : "";
-    $("#ev-time").value = ev ? ev.time || "" : "07:30 – 10:30";
-    $("#ev-location").value = ev ? ev.location || "" : "Hòa Lạc, Hà Nội";
-    $("#ev-fee").value = ev ? ev.fee || "" : "Miễn phí tham dự · Tự túc đồ uống";
+    $("#ev-time").value = ev?.time || "";
+    $("#ev-location").value = ev?.location || "";
+    $("#ev-fee").value = ev?.fee || "";
     $("#ev-zalo-url").value = ev ? ev.zaloGroupUrl || "" : "";
     if ($("#ev-youtube-url")) $("#ev-youtube-url").value = ev ? ev.youtubeUrl || "" : "";
 
@@ -3615,10 +3620,16 @@
      ========================================================================= */
   function getVisualSlotData(visuals, key) {
     const v = visuals && typeof visuals === "object" ? visuals : {};
-    if (key === "hero") return { url: v.heroImage || "", alt: v.heroImageAlt || "", isIllustration: Boolean(v.heroIsIllustration) };
-    if (key === "about") return { url: v.aboutImage || "", alt: v.aboutImageAlt || "", isIllustration: Boolean(v.aboutIsIllustration) };
+    if (key === "hero" || key === "about") {
+      return {
+        url: v[`${key}Image`] || "",
+        alt: v[`${key}ImageAlt`] || "",
+        altEn: v[`${key}ImageAltEn`] || "",
+        isIllustration: Boolean(v[`${key}IsIllustration`]),
+      };
+    }
     const p = v.pillars && v.pillars[key] ? v.pillars[key] : {};
-    return { url: p.image || "", alt: p.imageAlt || "", isIllustration: Boolean(p.isIllustration) };
+    return { url: p.image || "", alt: p.imageAlt || "", altEn: p.imageAltEn || "", isIllustration: Boolean(p.isIllustration) };
   }
 
   function renderVisualsEditor() {
@@ -3650,8 +3661,12 @@
             <summary>Mô tả ảnh &amp; tùy chọn nâng cao</summary>
             <div class="visual-slot-more-body">
               <div class="field">
-                <label for="vis-alt-${esc(slot.key)}">Mô tả ảnh (Alt text)</label>
+                <label for="vis-alt-${esc(slot.key)}">Mô tả ảnh tiếng Việt</label>
                 <input type="text" id="vis-alt-${esc(slot.key)}" value="${esc(cur.alt || "")}" placeholder="Mô tả ngắn gọn nội dung ảnh">
+              </div>
+              <div class="field">
+                <label for="vis-alt-en-${esc(slot.key)}">Mô tả ảnh tiếng Anh</label>
+                <input type="text" id="vis-alt-en-${esc(slot.key)}" value="${esc(cur.altEn || "")}" placeholder="Describe what is visible in the photo" lang="en">
               </div>
               <div class="field">
                 <label for="vis-url-${esc(slot.key)}">Đường dẫn ảnh</label>
@@ -4443,10 +4458,10 @@
       try {
         if (id) {
           await api(`/api/admin/events/${encodeURIComponent(id)}`, { method: "PUT", body });
-          toast("Đã cập nhật sự kiện lên website!", "success");
+          toast(body.status === "draft" ? "Đã lưu bản nháp." : "Đã cập nhật sự kiện trên website.", "success");
         } else {
           await api("/api/admin/events", { method: "POST", body });
-          toast("Đã đăng sự kiện mới — hiển thị ngay trên web!", "success");
+          toast(body.status === "draft" ? "Đã lưu bản nháp." : "Đã xuất bản sự kiện.", "success");
         }
         $("#event-dialog").close();
         if (state.activeTab === "events") loadEvents({ silent: true });
@@ -5234,7 +5249,7 @@
       if (metaEl) metaEl.textContent = "Đang tải ảnh lên...";
       input.disabled = true;
       try {
-        const up = await uploadImageAsset({ file, category: "giao-dien", maxWidth: 1600 });
+        const up = await uploadImageAsset({ file, category: "giao-dien" });
         if (urlEl) urlEl.value = up.url;
         if (prevEl) prevEl.src = up.url;
         const resetBtn = document.querySelector(`button[data-visual-reset="${slot}"]`);
@@ -5420,18 +5435,19 @@
       const payload = { pillars: {} };
       VISUAL_SLOTS.forEach((slot) => {
         const url = (document.getElementById(`vis-url-${slot.key}`)?.value || "").trim() || slot.fallback;
-        const alt = (document.getElementById(`vis-alt-${slot.key}`)?.value || "").trim();
+        const previous = getVisualSlotData(state.visuals, slot.key);
+        const currentAlt = (document.getElementById(`vis-alt-${slot.key}`)?.value || "").trim();
+        const currentAltEn = (document.getElementById(`vis-alt-en-${slot.key}`)?.value || "").trim();
+        const alt = url !== previous.url && currentAlt === previous.alt ? "" : currentAlt;
+        const altEn = url !== previous.url && currentAltEn === previous.altEn ? "" : currentAltEn;
         const isReal = Boolean(document.getElementById(`vis-real-${slot.key}`)?.checked);
-        if (slot.key === "hero") {
-          payload.heroImage = url;
-          if (alt) payload.heroImageAlt = alt;
-          payload.heroIsIllustration = !isReal;
-        } else if (slot.key === "about") {
-          payload.aboutImage = url;
-          if (alt) payload.aboutImageAlt = alt;
-          payload.aboutIsIllustration = !isReal;
+        if (slot.key === "hero" || slot.key === "about") {
+          payload[`${slot.key}Image`] = url;
+          payload[`${slot.key}ImageAlt`] = alt;
+          payload[`${slot.key}ImageAltEn`] = altEn;
+          payload[`${slot.key}IsIllustration`] = !isReal;
         } else {
-          payload.pillars[slot.key] = { image: url, imageAlt: alt, isIllustration: !isReal };
+          payload.pillars[slot.key] = { image: url, imageAlt: alt, imageAltEn: altEn, isIllustration: !isReal };
         }
       });
       btn.disabled = true;

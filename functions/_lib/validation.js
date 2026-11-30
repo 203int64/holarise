@@ -247,24 +247,52 @@ export function validatePostInput(body) {
   };
 }
 
-export function validateEventInput(body) {
+export function validateEventInput(body, existing = null) {
   const fields = {};
   const kind = cleanStr(body.kind, 20) || "upcoming";
   if (!VALID_EVENT_KINDS.has(kind)) fields.kind = "Loại sự kiện chỉ nhận 'upcoming' hoặc 'past'.";
+  const status = cleanStr(body.status, 20) || "published";
+  if (!VALID_EVENT_STATUSES.has(status)) fields.status = "Trạng thái sự kiện chỉ nhận 'published' hoặc 'draft'.";
 
   const title = cleanStr(body.title, 200);
   if (title.length < 4) fields.title = "Tên sự kiện cần ít nhất 4 ký tự.";
 
   const type = cleanStr(body.type, 80) || "HolaHeart · Biết ơn & Tử tế";
   const filters = normalizeFilters(body.filters);
-  const date = cleanStr(body.date, 30) || new Date().toISOString().slice(0, 10);
+  const date = cleanStr(body.date, 30);
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+  const validDate = ISO_DATE_RE.test(date) && Number.isFinite(parsedDate.getTime()) &&
+    parsedDate.toISOString().slice(0, 10) === date;
   const dateDisplay =
-    cleanStr(body.dateDisplay || body.date_display, 40) ||
-    (ISO_DATE_RE.test(date) ? formatIsoDateVi(date, true) : date);
+    cleanStr(body.dateDisplay ?? body.date_display, 40) ||
+    (validDate ? formatIsoDateVi(date, true) : date);
 
   const time = cleanStr(body.time, 60);
-  const location = cleanStr(body.location, 140) || "Hòa Lạc, Hà Nội";
-  const fee = cleanStr(body.fee, 120) || "Miễn phí tham dự · Tự túc đồ uống";
+  const location = cleanStr(body.location, 140);
+  const fee = cleanStr(body.fee, 120);
+  const newlyPublished = status === "published" && existing?.status !== "published";
+  const newInvitation = kind === "upcoming" && (newlyPublished || existing?.kind !== kind);
+  if (status === "published") {
+    if ((newlyPublished || date !== (existing?.date || "")) && !validDate) {
+      fields.date = "Nhập ngày tổ chức hợp lệ trước khi xuất bản.";
+    }
+    if (kind === "upcoming") {
+      if (newInvitation || time !== (existing?.time || "")) {
+        const range = /^(\d{1,2})[:h](\d{2})\s*[-–—]\s*(\d{1,2})[:h](\d{2})$/i.exec(time);
+        const [, startHour, startMinute, endHour, endMinute] = (range || []).map(Number);
+        if (!range || startHour > 23 || endHour > 23 || startMinute > 59 || endMinute > 59 ||
+            endHour * 60 + endMinute <= startHour * 60 + startMinute) {
+          fields.time = "Nhập giờ bắt đầu và kết thúc trong ngày, ví dụ 07:00 – 09:30.";
+        }
+      }
+      if ((newInvitation || location !== (existing?.location || "")) && !location) {
+        fields.location = "Nhập địa điểm đã xác nhận trước khi xuất bản thư mời.";
+      }
+      if ((newInvitation || fee !== (existing?.fee || "")) && !fee) {
+        fields.fee = "Nhập chi phí đã xác nhận hoặc ghi rõ miễn phí.";
+      }
+    }
+  }
   const seats = cleanStr(body.seats, 80);
   const rawCap = Number(body.seatCapacity ?? body.seat_capacity ?? 0);
   const seatCapacity = Number.isFinite(rawCap) ? Math.min(5000, Math.max(0, Math.trunc(rawCap))) : 0;
@@ -272,7 +300,7 @@ export function validateEventInput(body) {
   const externalBooked = Number.isFinite(rawExt) ? Math.min(5000, Math.max(0, Math.trunc(rawExt))) : 0;
   const showSeatBar = Boolean(body.showSeatBar ?? body.show_seat_bar) ? 1 : 0;
   const summary = cleanStr(body.summary, 360);
-  if (kind === "upcoming" && summary.length < 8) {
+  if (status === "published" && kind === "upcoming" && summary.length < 8) {
     fields.summary = "Mô tả ngắn cho sự kiện sắp tới cần ít nhất 8 ký tự.";
   }
 
@@ -309,9 +337,6 @@ export function validateEventInput(body) {
   if (rawYoutubeUrl && !extractYoutubeVideoId(rawYoutubeUrl)) {
     fields.youtubeUrl = "Link YouTube chưa hợp lệ (hỗ trợ youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...).";
   }
-  const status = cleanStr(body.status, 20) || "published";
-  if (!VALID_EVENT_STATUSES.has(status)) fields.status = "Trạng thái sự kiện chỉ nhận 'published' hoặc 'draft'.";
-
   const sortOrder = Number.isFinite(Number(body.sortOrder ?? body.sort_order))
     ? Math.trunc(Number(body.sortOrder ?? body.sort_order))
     : 0;
@@ -1025,14 +1050,18 @@ export function validateSiteVisualsInput(body, current = {}) {
   const heroImage =
     body.heroImage !== undefined ? checkImg(body.heroImage, "heroImage") : cleanStr(current.heroImage, 500);
   const heroImageAlt =
-    body.heroImageAlt !== undefined ? cleanStr(body.heroImageAlt, 240) : cleanStr(current.heroImageAlt, 240);
+    body.heroImageAlt !== undefined ? cleanStr(body.heroImageAlt, 240) : cleanStr(heroImage === current.heroImage ? current.heroImageAlt : "", 240);
+  const heroImageAltEn =
+    body.heroImageAltEn !== undefined ? cleanStr(body.heroImageAltEn, 240) : cleanStr(heroImage === current.heroImage ? current.heroImageAltEn : "", 240);
   const heroIsIllustration =
     body.heroIsIllustration !== undefined ? Boolean(body.heroIsIllustration) : Boolean(current.heroIsIllustration);
 
   const aboutImage =
     body.aboutImage !== undefined ? checkImg(body.aboutImage, "aboutImage") : cleanStr(current.aboutImage, 500);
   const aboutImageAlt =
-    body.aboutImageAlt !== undefined ? cleanStr(body.aboutImageAlt, 240) : cleanStr(current.aboutImageAlt, 240);
+    body.aboutImageAlt !== undefined ? cleanStr(body.aboutImageAlt, 240) : cleanStr(aboutImage === current.aboutImage ? current.aboutImageAlt : "", 240);
+  const aboutImageAltEn =
+    body.aboutImageAltEn !== undefined ? cleanStr(body.aboutImageAltEn, 240) : cleanStr(aboutImage === current.aboutImage ? current.aboutImageAltEn : "", 240);
   const aboutIsIllustration =
     body.aboutIsIllustration !== undefined ? Boolean(body.aboutIsIllustration) : Boolean(current.aboutIsIllustration);
 
@@ -1043,9 +1072,11 @@ export function validateSiteVisualsInput(body, current = {}) {
   for (const key of ["holaheart", "holagreen", "holaconnect"]) {
     const c = curPillars[key] && typeof curPillars[key] === "object" ? curPillars[key] : {};
     const p = inPillars[key] && typeof inPillars[key] === "object" ? inPillars[key] : {};
+    const image = p.image !== undefined ? checkImg(p.image, `pillars.${key}.image`) : cleanStr(c.image, 500);
     pillars[key] = {
-      image: p.image !== undefined ? checkImg(p.image, `pillars.${key}.image`) : cleanStr(c.image, 500),
-      imageAlt: p.imageAlt !== undefined ? cleanStr(p.imageAlt, 240) : cleanStr(c.imageAlt, 240),
+      image,
+      imageAlt: p.imageAlt !== undefined ? cleanStr(p.imageAlt, 240) : cleanStr(image === c.image ? c.imageAlt : "", 240),
+      imageAltEn: p.imageAltEn !== undefined ? cleanStr(p.imageAltEn, 240) : cleanStr(image === c.image ? c.imageAltEn : "", 240),
       isIllustration:
         p.isIllustration !== undefined ? Boolean(p.isIllustration) : Boolean(c.isIllustration),
     };
@@ -1060,9 +1091,11 @@ export function validateSiteVisualsInput(body, current = {}) {
     value: {
       heroImage,
       heroImageAlt,
+      heroImageAltEn,
       heroIsIllustration,
       aboutImage,
       aboutImageAlt,
+      aboutImageAltEn,
       aboutIsIllustration,
       pillars,
     },

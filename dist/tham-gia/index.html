@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=e753eeb0ab">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=b12509d9c2">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -242,6 +242,7 @@
   <div class="container">
     <h1>Đồng hành cùng HolaRise</h1>
     <p>Mở Thẻ Thành Viên để giữ chỗ một chạm, xem lại các buổi đã tham gia và tải trọn bộ ảnh gốc.</p>
+    <button type="button" class="btn btn--outline btn--sm" data-join-tab="partner" aria-controls="join-pane-partner">Đề xuất đồng tổ chức</button>
   </div>
 </section>
 
@@ -262,7 +263,7 @@
           <div class="auth-dialog-brand" style="margin-bottom: 18px; padding-right: 0;">
             <img src="/assets/images/logo-mark.png" alt="Logo HolaRise" width="34" height="34">
             <div>
-              <h2 id="join-member-heading" class="auth-heading" style="font-size: 1.32rem; margin: 0;">Thẻ Thành Viên HolaRise</h2>
+              <h2 id="join-member-heading" class="auth-heading" tabindex="-1" style="font-size: 1.32rem; margin: 0;">Thẻ Thành Viên HolaRise</h2>
               <p class="auth-dialog-sub">Mở hoặc tạo Thẻ Thành Viên bằng Google, Passkey hoặc Email / SĐT.</p>
             </div>
           </div>
@@ -323,7 +324,6 @@
               <p class="auth-legal">Bằng việc tiếp tục, bạn đồng ý với <a href="/chinh-sach/">Chuẩn mực Minh bạch &amp; An toàn</a> của HolaRise.</p>
               <div class="auth-divider"><span>hoặc</span></div>
               <div class="auth-alt-row">
-                <button type="button" class="auth-text-link" data-join-tab="partner">Hợp tác Nhà trường / CLB / Đối tác →</button>
                 <a class="auth-text-link auth-text-link--muted" href="https://zalo.me/0777771948" target="_blank" rel="noopener noreferrer">Nhắn Zalo hỗ trợ ↗</a>
               </div>
             </div>
@@ -333,7 +333,7 @@
         <!-- PARTNER / ORGANIZATION PROPOSAL -->
         <div id="join-pane-partner" data-join-pane="partner" hidden>
           <button type="button" class="auth-back-link" data-join-tab="auth">← Quay lại Đăng nhập</button>
-          <h2 id="join-form-heading" class="auth-heading">Hợp tác Nhà trường, CLB &amp; Không gian</h2>
+          <h2 id="join-form-heading" class="auth-heading" tabindex="-1">Hợp tác Nhà trường, CLB &amp; Không gian</h2>
           <p class="auth-lead">Dành cho đơn vị, câu lạc bộ sinh viên hoặc không gian văn hóa muốn đồng hành minh bạch cùng HolaRise tại Hòa Lạc.</p>
 
           <form class="auth-form" action="/api/registrations" method="POST" aria-labelledby="join-form-heading" data-club-form data-join-studio data-join-mode="partner" data-draft-key="join-partner" data-endpoint="/api/registrations" data-phone="077.777.1948" data-phone-raw="0777771948" data-zalo="https://zalo.me/0777771948" novalidate>
@@ -605,33 +605,7 @@
               </div>
               <div style="margin-top: 12px;">
                 <!-- CMS:JOIN_EVENTS_SECTION:START -->
-                <fieldset class="join-fieldset" data-join-events-step>
-          <legend class="join-legend">Chọn hoạt động bạn muốn tham gia</legend>
-          <div class="join-event-grid">
-      <div class="join-event-option">
-        <input class="visually-hidden" type="radio" name="eventChoice" id="join-ev-holaheart-cuoc-doi-cua-cha-2026-11-29" value="holaheart-cuoc-doi-cua-cha-2026-11-29" data-event-title="Workshop &quot;Cuộc Đời Của Cha&quot;" data-event-date="Chủ Nhật, 29/11/2026" data-event-time="19:15 – 21:30" data-event-location="Mây Lang Thang Cafe (ngõ 2 đường vào TTGDQP, Hòa Lạc)" data-event-type="HolaHeart · Lắng nghe &amp; Gia đình" data-event-seats="">
-        <label class="join-event-card" for="join-ev-holaheart-cuoc-doi-cua-cha-2026-11-29">
-          <span class="join-event-top">
-            <span class="join-event-date">Chủ Nhật, 29/11/2026</span>
-            <span class="join-event-seats"></span>
-          </span>
-          <span class="join-event-title">Workshop &quot;Cuộc Đời Của Cha&quot;</span>
-          <span class="join-event-meta">19:15 – 21:30 · Mây Lang Thang Cafe (ngõ 2 đường vào TTGDQP, Hòa Lạc)</span>
-        </label>
-      </div>
-      <div class="join-event-option">
-        <input class="visually-hidden" type="radio" name="eventChoice" id="join-ev-holaconnect-leo-nui-lam-nghiep-2026-11-26" value="holaconnect-leo-nui-lam-nghiep-2026-11-26" data-event-title="HolaConnect · Chiều Leo Núi &amp; Trò Chuyện Dưới Tán Thông" data-event-date="Thứ Năm, 26/11/2026" data-event-time="14:30 – 17:30" data-event-location="Núi Luốt – ĐH Lâm Nghiệp (Xuân Mai)" data-event-type="HolaConnect · Dã ngoại &amp; Gắn kết" data-event-seats="">
-        <label class="join-event-card" for="join-ev-holaconnect-leo-nui-lam-nghiep-2026-11-26">
-          <span class="join-event-top">
-            <span class="join-event-date">Thứ Năm, 26/11/2026</span>
-            <span class="join-event-seats"></span>
-          </span>
-          <span class="join-event-title">HolaConnect · Chiều Leo Núi &amp; Trò Chuyện Dưới Tán Thông</span>
-          <span class="join-event-meta">14:30 – 17:30 · Núi Luốt – ĐH Lâm Nghiệp (Xuân Mai)</span>
-        </label>
-      </div>
-    </div>
-        </fieldset>
+
                 <!-- CMS:JOIN_EVENTS_SECTION:END -->
                 <div class="form-status" id="dash-event-book-status" role="status" aria-live="polite"></div>
                 <div style="margin-top: 14px;">
@@ -889,7 +863,7 @@
       </div>
     </div>
   </div>
-<script src="/assets/js/member-desk.js?v=e753eeb0ab" defer></script>
+<script src="/assets/js/member-desk.js?v=b12509d9c2" defer></script>
 </section>
 
 <section class="section faq-editorial-section" id="hoi-dap" aria-labelledby="join-faq-heading">
@@ -1517,7 +1491,7 @@
       <div class="contribute-dlg-header">
         <div class="contribute-dlg-header-top">
           <div class="contribute-dlg-title-group">
-            <h1 id="contribute-dlg-title" class="contribute-dlg-title">Đóng góp cho buổi gặp</h1>
+            <h2 id="contribute-dlg-title" class="contribute-dlg-title">Đóng góp cho buổi gặp</h2>
             <p class="contribute-dlg-sub" id="contribute-dlg-event-label" hidden></p>
           </div>
           <form method="dialog" class="contribute-dlg-close-form">
@@ -1740,14 +1714,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/motion.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/main.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/join-pass.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/member.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/pwa.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/story-card.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/telemetry.js?v=e753eeb0ab" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=b12509d9c2" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/motion.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/main.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/join-pass.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/member.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/pwa.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/story-card.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/telemetry.js?v=b12509d9c2" defer></script>
 </body>
 </html>

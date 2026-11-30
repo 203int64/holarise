@@ -1,5 +1,6 @@
 import { ensureDeepControlSchema } from "../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../_lib/media-approval-schema.js";
+import { renderHomePrimaryCta } from "../_lib/home-primary-cta.js";
 import {
   applySiteVisualsSsr,
   buildEventsJsonLd,
@@ -70,6 +71,7 @@ export async function onRequestGet({ request, env }) {
   const partners = parsePartnersJson(partnersRow?.value || "[]");
 
   let html = await assetRes.text();
+  html = replaceMarker(html, "HOME_PRIMARY_CTA", await renderHomePrimaryCta(env.DB, upcoming, "en"));
   html = replaceMarker(html, "HERO_LIVE_PILL", renderHeroLivePillHtml(upcoming, past, "en"));
   html = replaceMarker(html, "HERO_VOICE_CARD", renderHeroVoiceCardHtml({ voices: [], past, lang: "en" }));
   html = replaceMarker(html, "HOME_UPCOMING_SECTION", renderHomeUpcomingSectionHtml(upcoming, "en"));

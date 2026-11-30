@@ -2,8 +2,8 @@
   "intro": {
     "title": "Lịch hoạt động sắp mở",
     "titleEn": "Upcoming Gatherings",
-    "description": "Các buổi gặp định kỳ của HolaHeart, HolaGreen và HolaConnect — không sân khấu, dễ gần và luôn có điều mới để học hỏi.",
-    "descriptionEn": "Weekly gatherings across HolaHeart, HolaGreen, and HolaConnect — no stage, welcoming to first-time guests, and built around real learning."
+    "description": "Xem các buổi gặp của HolaHeart, HolaGreen và HolaConnect khi lịch được công bố.",
+    "descriptionEn": "See upcoming HolaHeart, HolaGreen, and HolaConnect gatherings as dates are announced."
   },
   "upcoming": [
     {
@@ -188,8 +188,12 @@
       "id": "holaheart-first-event-2026",
       "date": "15/11/2026",
       "dateEn": "15 Nov 2026",
+      "eventDate": "2026-11-15",
+      "type": "HolaHeart · Lắng nghe & Gia đình",
       "title": "HolaHeart · Tình yêu thương của Mẹ trong thời đại AI",
       "titleEn": "HolaHeart · A Mother's Love in the Age of AI",
+      "summary": "Buổi đối thoại đầu tiên của HolaHeart về tình yêu thương của mẹ trong thời đại AI.",
+      "summaryEn": "HolaHeart's inaugural dialogue on a mother's love in the age of AI.",
       "time": "14:00–16:50",
       "location": "Mây Lang Thang Cafe, Hòa Lạc",
       "locationEn": "May Lang Thang Cafe, Hoa Lac",

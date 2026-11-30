@@ -29,21 +29,26 @@
       "Chiều ngày 15/11/2026 (14:00–16:50), trong không gian thoáng sáng tại Mây Lang Thang Cafe (ngõ 2 đường vào TTGDQP, Hòa Lạc), **HolaHeart** tổ chức buổi đối thoại khởi đầu với chủ đề **Tình yêu thương của Mẹ trong thời đại AI**.",
       "Những chiếc điện thoại sáng rực lần lượt được đặt úp xuống mặt bàn gỗ suốt gần ba giờ đồng hồ. Trong kỷ nguyên mà mọi câu hỏi đều có thể nhận lời giải từ trí tuệ nhân tạo trong tích tắc, các bạn trẻ đã chọn ngồi đối diện nhau để chạm vào một mạch nguồn không thuật toán nào thay thế được: đôi bàn tay tảo tần và sự bao dung thầm lặng của Mẹ.",
       "Không sân khấu cách biệt giữa người nói và người nghe, mỗi câu chuyện mộc mạc về bữa cơm quê hay cuộc gọi hỏi thăm cuối ngày đã giúp cả vòng tròn lắng lại, nhẹ nhõm và gần gia đình mình hơn.",
-      "Xem thông tin sự kiện trên [MusicSpace](https://musicspace.edu.vn/love/event/tinh-yeu-thuong-cua-me-thoi-dai-ai).",
-      "Xem [bộ ảnh kỷ niệm của chương trình tại Hành trình](/hanh-trinh/#thu-vien-anh)."
+      "Xem lại buổi gặp [Tình yêu thương của Mẹ trong thời đại AI](/su-kien/holaheart-first-event-2026/).",
+      "Xem [bộ ảnh buổi đối thoại HolaHeart](/hanh-trinh/#thu-vien-anh)."
     ],
     "contentEn": [
       "On the afternoon of 15 November 2026 (14:00–16:50) at May Lang Thang Cafe in Hoa Lac, **HolaHeart** held its opening dialogue on **A Mother's Love in the Age of AI**.",
       "Phones went face-down on wooden tables for nearly three hours. At a time when artificial intelligence can answer almost any question in seconds, students and young professionals chose to sit face to face and reflect on something no algorithm can replicate: a mother's quiet care and daily sacrifice.",
       "With no stage dividing speakers and listeners, simple stories about home-cooked meals and late-night phone calls brought calm, warmth, and closeness back into the room.",
-      "Event page on [MusicSpace](https://musicspace.edu.vn/love/event/tinh-yeu-thuong-cua-me-thoi-dai-ai).",
-      "Browse the [full photo archive on our Journey page](/en/journey/#photo-archive)."
-    ]
+      "Browse [photos from HolaHeart's opening dialogue](/en/journey/#photo-archive)."
+    ],
+    "legacyParagraphs": {
+      "Xem thông tin sự kiện trên [MusicSpace](https://musicspace.edu.vn/love/event/tinh-yeu-thuong-cua-me-thoi-dai-ai).": "Xem lại buổi gặp [Tình yêu thương của Mẹ trong thời đại AI](/su-kien/holaheart-first-event-2026/).",
+      "Xem [album 8 ảnh thật của sự kiện trên HolaRise](/hoat-dong/#thu-vien-anh).": "Xem [bộ ảnh buổi đối thoại HolaHeart](/hanh-trinh/#thu-vien-anh).",
+      "Xem [album 8 ảnh thật của sự kiện trên HolaRise](/hanh-trinh/#thu-vien-anh).": "Xem [bộ ảnh buổi đối thoại HolaHeart](/hanh-trinh/#thu-vien-anh)."
+    }
   },
   {
     "slug": "holaheart-musicspace",
     "title": "Chuỗi Đêm Nhạc Mộc & Đối Thoại: HolaHeart × MusicSpace",
     "titleEn": "Acoustic Evenings & Dialogue Series: HolaHeart × MusicSpace",
+    "seoTitleEn": "HolaHeart × MusicSpace Acoustic Evenings | HolaRise",
     "category": "HolaHeart · Tĩnh tại & Gia đình",
     "categoryEn": "HolaHeart · Stillness & Family",
     "categorySlug": "holaheart",
@@ -53,8 +58,8 @@
       "tu-te"
     ],
     "date": "2026-10-20",
-    "dateDisplay": "2025 – 2026",
-    "dateDisplayEn": "2025 – 2026",
+    "dateDisplay": "20/10/2026",
+    "dateDisplayEn": "20 Oct 2026",
     "readTime": "3 phút đọc",
     "readTimeEn": "3 min read",
     "author": "Ban Điều Phối HolaRise",

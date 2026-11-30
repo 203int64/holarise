@@ -17,6 +17,7 @@ const DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 const SAFE_DRIVE_ID_RE = /^[a-zA-Z0-9_-]{10,128}$/;
 const ALLOWED_CATEGORIES = new Set(["su-kien", "bai-viet", "album", "giao-dien", "khac"]);
 export const DRIVE_THUMB_WIDTHS = [480, 960, 1280, 1600];
+export const DRIVE_WEB_VARIANT_VERSION = "2";
 
 export function normalizeDriveThumbWidth(raw) {
   const n = Number.parseInt(String(raw || "").trim(), 10);
@@ -46,6 +47,7 @@ export async function purgeDriveThumbCache(env, fileId) {
   const keys = [];
   for (const w of DRIVE_THUMB_WIDTHS) {
     keys.push(`dthumb:${fileId}:${w}:webp`, `dthumb:${fileId}:${w}:img`);
+    keys.push(`dthumb:${fileId}:${w}:webp:v${DRIVE_WEB_VARIANT_VERSION}`, `dthumb:${fileId}:${w}:img:v${DRIVE_WEB_VARIANT_VERSION}`);
   }
   await Promise.allSettled(keys.map((k) => env.MEDIA_KV.delete(k)));
 }

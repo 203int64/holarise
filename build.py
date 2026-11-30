@@ -411,6 +411,52 @@ def resolve_event_href(ws: dict) -> str:
     return f"/su-kien/{slug}/" if slug else ""
 
 
+def resolve_public_event_href_en(ws: dict) -> str:
+    if not all(str(ws.get(field) or "").strip() for field in ("titleEn", "summaryEn")):
+        return ""
+    slug = resolve_event_slug(ws)
+    return (ws.get("hrefEn") or f"/en/events/{slug}/") if slug else ""
+
+
+def static_event_times(ws: dict) -> tuple[str, str]:
+    date = str(ws.get("date") or "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        return "", ""
+    landing = ws.get("landing") or {}
+    start = re.search(r"(\d{1,2})[:h](\d{2})", ws.get("time", ""))
+    if not start:
+        return landing.get("startIso") or date, landing.get("endIso") or ""
+    h, m = map(int, start.groups())
+    end = re.search(r"[–—-]\s*(\d{1,2})[:h](\d{2})", ws.get("time", ""))
+    end_h, end_m = tuple(map(int, end.groups())) if end else (min(23, h + 2), m)
+    return (
+        landing.get("startIso") or f"{date}T{h:02d}:{m:02d}:00+07:00",
+        landing.get("endIso") or f"{date}T{end_h:02d}:{end_m:02d}:00+07:00",
+    )
+
+
+def static_event_finished(ws: dict, now: datetime.datetime) -> bool:
+    stage = ws.get("stageOverride", "auto")
+    if stage != "auto":
+        return stage == "memory"
+    if ws.get("kind") == "past":
+        return True
+    _, end = static_event_times(ws)
+    if end:
+        return now >= datetime.datetime.fromisoformat(end)
+    return bool(ws.get("date")) and ws["date"] < now.date().isoformat()
+
+
+def static_event_archive_summary(ws: dict, lang: str) -> str:
+    is_en = lang == "en"
+    title = ws.get("titleEn") if is_en else ws.get("title")
+    date = datetime.date.fromisoformat(ws["date"])
+    date_display = date.strftime("%d %B %Y" if is_en else "%d/%m/%Y")
+    location = (ws.get("locationEn") if is_en else "") or ws.get("location")
+    facts = " · ".join(part for part in (title, date_display, location) if part)
+    return ("Gathering archive. " if is_en else "Tư liệu buổi gặp. ") + facts
+
+
 def render_hero_upcoming_bar(upcoming: list) -> str:
     if not upcoming:
         return ""
@@ -841,11 +887,12 @@ def render_home_upcoming_cards(upcoming: list, keep_full_location: bool = False,
         pillar = derive_pillar_filter(ws.get("type", ""), ws.get("filters", []))
         token_set = [pillar] + [x for x in ws.get("filters", []) if x != pillar]
         vi_href = resolve_event_href(ws)
-        event_href = (ws.get("hrefEn") or (f"/en/events/{resolve_event_slug(ws)}/" if vi_href else "")) if is_en else vi_href
+        en_href = resolve_public_event_href_en(ws) if is_en else ""
+        event_href = en_href or vi_href
         event_id_attr = f' data-event-id="{esc(ws["id"])}"' if ws.get("id") else ""
         event_href_attr = f' data-event-href="{esc(event_href)}"' if event_href else ""
         cat_attr = f' data-workshop-card data-pillar="{esc(pillar)}" data-category="{esc(" ".join(token_set))}"{event_id_attr}{event_href_attr}'
-        title_text = (ws.get("titleEn") if is_en else None) or ws["title"]
+        title_text = (ws.get("titleEn") or "Gathering in Vietnamese") if is_en else ws["title"]
         date_display = (ws.get("dateDisplayEn") if is_en else None) or ws.get("dateDisplay", "")
         type_text = (ws.get("typeEn") if is_en else None) or ws.get("type", "")
         fee_text = (ws.get("feeEn") if is_en else None) or ws.get("fee", "")
@@ -855,7 +902,8 @@ def render_home_upcoming_cards(upcoming: list, keep_full_location: bool = False,
         pillar_label = compact_pillar_label(type_text)
         fee_label = compact_fee_label(fee_text, lang=lang)
         seats_label = compact_seats_label(ws.get("seats", ""), lang=lang)
-        meta_right = " · ".join(p for p in [fee_label, seats_label] if p)
+        lang_tag = "Vietnamese event page" if is_en and not en_href else ""
+        meta_right = " · ".join(p for p in [fee_label, seats_label, lang_tag] if p)
         loc_text = loc_raw if keep_full_location else compact_location(loc_raw)
         info_line = " · ".join(p for p in [ws.get("time", ""), loc_text] if p)
 
@@ -967,13 +1015,19 @@ def render_hero_voice_card_static(past_topics: list, lang: str = "vi") -> str:
     )
 
 
+def render_home_primary_cta(cta: dict) -> str:
+    return (f'<a class="btn btn--light" href="{esc(cta["href"])}" data-magnetic>'
+            f'<span>{esc(cta["label"])}</span>'
+            '<span class="arrow-swap" aria-hidden="true"><span>→</span><span>→</span></span></a>')
+
+
 def render_home_upcoming_section(upcoming: list, lang: str = "vi") -> str:
     if not upcoming:
         return ""
     is_en = lang == "en"
     rail_mod = " events-rail--duo" if len(upcoming) == 2 else (" events-rail--solo" if len(upcoming) == 1 else "")
     section_id = "upcoming" if is_en else "lich-hen"
-    kicker = "This Week" if is_en else "Lịch tuần này"
+    kicker = "Upcoming gatherings" if is_en else "Lịch sắp tới"
     heading = "Upcoming in Hoa Lac" if is_en else "Sắp diễn ra tại Hòa Lạc"
     all_href = "/en/schedule/" if is_en else "/lich-hoat-dong/"
     all_label = "Full schedule" if is_en else "Tất cả lịch"
@@ -1003,9 +1057,9 @@ def render_schedule_upcoming_content(upcoming: list, lang: str = "vi") -> str:
         if is_en:
             return """<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Weekly Rhythm</span>
+        <span class="kicker">Schedule updates</span>
         <h3>Our coordinating team is preparing the next gatherings in Hoa Lac</h3>
-        <p>HolaHeart, HolaGreen, and HolaConnect sessions rotate 1–2 times per week on a non-profit basis.</p>
+        <p>Confirmed dates will be posted here.</p>
       </div>
       <div class="schedule-empty-actions">
         <a class="btn btn--primary" href="/en/join/">Get your Member Pass for updates →</a>
@@ -1014,9 +1068,9 @@ def render_schedule_upcoming_content(upcoming: list, lang: str = "vi") -> str:
     </div>"""
         return """<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Nhịp hoạt động định kỳ</span>
+        <span class="kicker">Cập nhật lịch</span>
         <h3>Ban Điều Phối đang chuẩn bị cho những cuộc gặp tiếp theo tại Hòa Lạc</h3>
-        <p>Các buổi HolaHeart, HolaGreen và HolaConnect diễn ra luân phiên 1–2 buổi mỗi tuần theo tinh thần phi lợi nhuận.</p>
+        <p>Lịch sẽ được cập nhật khi có ngày và điểm hẹn chính thức.</p>
       </div>
       <div class="schedule-empty-actions">
         <a class="btn btn--primary" href="/tham-gia/">Tạo Thẻ Thành Viên nhận lịch mới →</a>
@@ -1024,7 +1078,7 @@ def render_schedule_upcoming_content(upcoming: list, lang: str = "vi") -> str:
       </div>
     </div>"""
     rail_mod = " events-rail--duo" if len(upcoming) == 2 else (" events-rail--solo" if len(upcoming) == 1 else "")
-    empty_msg = "No upcoming gathering in this pillar this week." if is_en else "Hiện chưa có buổi sắp tới nào thuộc nhóm này trong tuần."
+    empty_msg = "No upcoming gathering in this pillar." if is_en else "Hiện chưa có buổi sắp tới thuộc trụ cột này."
     reset_lbl = "View all gatherings" if is_en else "Xem tất cả lịch hoạt động"
     return f"""<div class="events-rail{rail_mod}" data-stagger-group>
       {render_home_upcoming_cards(upcoming, keep_full_location=True, lang=lang)}
@@ -1106,10 +1160,11 @@ def render_news_cards(articles: list, filterable: bool = False, lang: str = "vi"
         excerpt = (a.get("excerptEn") if is_en else None) or a["excerpt"]
         img_alt = (a.get("imageAltEn") if is_en else None) or a["imageAlt"]
         read_lbl = "Read story" if is_en else "Đọc tường thuật"
+        loading = 'fetchpriority="high"' if filterable and not cards else 'loading="lazy"'
         cards.append(
             f"""<article class="editorial-card editorial-card--clean" data-stagger-item{attr}>
         <div class="plate-media" data-curtain>
-          <img {image_attrs(a['image'], '(max-width: 640px) calc(100vw - 40px), 560px')} alt="{esc(img_alt)}" width="640" height="420" loading="lazy" decoding="async">
+          <img {image_attrs(a['image'], '(max-width: 640px) calc(100vw - 40px), 560px')} alt="{esc(img_alt)}" width="640" height="420" {loading} decoding="async">
         </div>
         <div class="editorial-card-body">
           <div class="card-meta">
@@ -1220,7 +1275,9 @@ def render_archive_drawer(
     id_attr = f' id="{esc(drawer_id)}"' if drawer_id else ""
     desc_html = f'\n          <p class="archive-drawer-desc">{esc(desc)}</p>' if desc else ""
     story_link_html = (
+        f'<!-- CMS:STORY_LINK:{story_href.rstrip("/").rsplit("/", 1)[-1]}:START -->'
         f'<a class="arrow-link" href="{esc(story_href)}">{story_label}</a>'
+        f'<!-- CMS:STORY_LINK:{story_href.rstrip("/").rsplit("/", 1)[-1]}:END -->'
         if story_href
         else ""
     )
@@ -1624,49 +1681,31 @@ def breadcrumb_schema(site_url: str, crumbs: list) -> dict:
     }
 
 
-def events_schema(site: dict, upcoming: list, lang: str = "vi") -> list:
+def events_schema(site: dict, events: list, lang: str = "vi", archive: bool = False) -> list:
     is_en = lang == "en"
     b = site["brand"]
     org_id = f"{b['siteUrl'].rstrip('/')}/#organization"
     schemas = []
-    for ws in upcoming:
-        landing = ws.get("landing") if isinstance(ws.get("landing"), dict) else {}
-        start_date = landing.get("startIso") or ws["date"]
-        end_date = landing.get("endIso") or ""
-        vi_href = resolve_event_href(ws)
-        event_href = (ws.get("hrefEn") or (f"/en/events/{resolve_event_slug(ws)}/" if vi_href else "")) if is_en else vi_href
-        fallback_schedule = "/en/schedule/" if is_en else "/lich-hoat-dong/"
-        event_url = abs_url(b["siteUrl"], event_href) if event_href else abs_url(b["siteUrl"], fallback_schedule)
-        ev_name = (ws.get("titleEn") if is_en else None) or ws["title"]
-        ev_desc = (ws.get("summaryEn") if is_en else None) or ws["summary"]
-        ev_loc = (ws.get("locationEn") if is_en else None) or ws["location"]
+    for ws in events:
+        start_date, end_date = static_event_times(ws)
+        event_href = resolve_public_event_href_en(ws) if is_en else resolve_event_href(ws)
+        title = ws.get("titleEn") if is_en else ws.get("title")
+        venue = (ws.get("locationEn") if is_en else None) or ws.get("location")
+        if not all((event_href, title, venue, start_date)):
+            continue
+        event_url = abs_url(b["siteUrl"], event_href)
+        description = static_event_archive_summary(ws, lang) if archive else ws.get("summaryEn" if is_en else "summary")
         schema_item = {
             "@context": "https://schema.org",
             "@type": "Event",
-            "name": ev_name,
+            "@id": f"{event_url}#event",
+            "url": event_url,
+            "name": title,
             "startDate": start_date,
             "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
             "eventStatus": "https://schema.org/EventScheduled",
-            "isAccessibleForFree": True,
-            "image": [abs_url(b["siteUrl"], landing.get("ogImage") or ws["image"])],
-            "description": ev_desc,
-            "location": {
-                "@type": "Place",
-                "name": ev_loc,
-                "address": {
-                    "@type": "PostalAddress",
-                    "addressLocality": "Hoa Lac, Thach That" if is_en else "Hòa Lạc, Thạch Thất",
-                    "addressRegion": "Hanoi" if is_en else "Hà Nội",
-                    "addressCountry": "VN",
-                },
-            },
-            "offers": {
-                "@type": "Offer",
-                "price": "0",
-                "priceCurrency": "VND",
-                "availability": "https://schema.org/InStock",
-                "url": event_url,
-            },
+            "description": description,
+            "location": {"@type": "Place", "name": venue, "address": venue},
             "organizer": {
                 "@type": "NGO",
                 "@id": org_id,
@@ -1674,10 +1713,11 @@ def events_schema(site: dict, upcoming: list, lang: str = "vi") -> list:
                 "url": b["siteUrl"],
             },
         }
+        image = ws.get("image") or ""
+        if re.fullmatch(r"/assets/images/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\.(?:jpe?g|png|webp|avif)", image, re.I):
+            schema_item["image"] = [abs_url(b["siteUrl"], image)]
         if end_date:
             schema_item["endDate"] = end_date
-        if event_href:
-            schema_item["url"] = event_url
         schemas.append(schema_item)
     return schemas
 
@@ -1750,6 +1790,8 @@ def write_page(
     cache_bust: str = None,
     event_schemas: list = None,
     preload_image: str = None,
+    lang_pair: tuple[str | None, str | None] | None = None,
+    lang_switch_href_override: str | None = None,
 ):
     b = site["brand"]
     c = site["contact"]
@@ -1816,7 +1858,7 @@ def write_page(
     else:
         footer_social_html = ""
 
-    vi_pair, en_pair = resolve_lang_pair(url_path)
+    vi_pair, en_pair = resolve_lang_pair(url_path) if lang_pair is None else lang_pair
     hreflang_links = ""
     if vi_pair and en_pair:
         vi_url = abs_url(b["siteUrl"], vi_pair)
@@ -1834,6 +1876,8 @@ def write_page(
         lang_switch_href = en_pair or "/en/"
         lang_switch_label = "EN"
         lang_switch_aria = "Switch to English version"
+    if lang_switch_href_override is not None:
+        lang_switch_href = lang_switch_href_override
 
     page_keywords = (site["seo"].get("keywordsEn") if is_en_page else None) or site["seo"]["keywords"]
     default_og_alt = (b.get("ogImageAltEn") if is_en_page else None) or b.get("ogImageAlt", title)
@@ -2406,6 +2450,35 @@ def generate_llms_txt(site: dict, activities: dict, workshops: dict, news: list)
 {faq_section}"""
 
 
+def story_publication_catalog(stories: list) -> dict:
+    catalog = {}
+    for story in stories:
+        parts = [story.get(key) for key in ("titleEn", "excerptEn", "categoryEn", "authorEn", "imageAltEn")]
+        paragraphs = story.get("contentEn")
+        has_translation = all(isinstance(part, str) and part.strip() for part in parts) and (
+            isinstance(paragraphs, list) and any(isinstance(line, str) and line.strip() for line in paragraphs)
+        )
+        metadata = {
+            "image": story["image"],
+            "seoTitle": story.get("seoTitle", ""),
+            "replacements": story.get("legacyParagraphs", {}),
+        }
+        if has_translation:
+            metadata["en"] = {
+                "title": story["titleEn"],
+                "seoTitle": story.get("seoTitleEn", ""),
+                "category": story["categoryEn"],
+                "excerpt": story["excerptEn"],
+                "content": paragraphs,
+                "author": story["authorEn"],
+                "imageAlt": story["imageAltEn"],
+                "readTime": story.get("readTimeEn", ""),
+                "updatedAt": story.get("updatedAtEn", ""),
+            }
+        catalog[story["slug"]] = metadata
+    return catalog
+
+
 def build_site() -> list:
     global CURRENT_BUILD_HASH
     CURRENT_BUILD_HASH = compute_build_hash()
@@ -2413,13 +2486,49 @@ def build_site() -> list:
     site = load_json("site.json")
     activities = load_json("activities.json")
     workshops = load_json("workshops.json")
+    now_vn = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7)))
+    archived_events = []
+    upcoming_events = []
+    for event in workshops["upcoming"]:
+        (archived_events if static_event_finished(event, now_vn) else upcoming_events).append(event)
+    historical_events = []
+    for topic in workshops["pastTopics"]:
+        if not topic.get("eventDate"):
+            historical_events.append(topic)
+            continue
+        archived_events.append({
+            **topic,
+            "kind": "past",
+            "date": topic["eventDate"],
+            "dateDisplay": topic["date"],
+            "dateDisplayEn": topic.get("dateEn", ""),
+            "href": f"/su-kien/{resolve_event_slug(topic)}/",
+            "hrefEn": f"/en/events/{resolve_event_slug(topic)}/",
+        })
+    archived_events.sort(key=lambda event: event["date"], reverse=True)
+    workshops["upcoming"] = upcoming_events
+    workshops["pastTopics"] = [
+        {
+            **event,
+            "date": event.get("dateDisplay") or event["date"],
+            "dateEn": event.get("dateDisplayEn") or event["date"],
+            "hrefEn": resolve_public_event_href_en(event) or resolve_event_href(event),
+            "participants": "Xem tư liệu buổi gặp",
+            "participantsEn": "View gathering archive",
+        }
+        for event in archived_events
+    ] + historical_events
     heart_photo_wall = load_json("musicspace-photo-wall.json")
     news = load_json("news.json")
+    story_catalog = story_publication_catalog(news)
+    english_news = [story for story in news if "en" in story_catalog[story["slug"]]]
+    english_story_slugs = {story["slug"] for story in english_news}
 
     if DIST_DIR.exists():
         shutil.rmtree(DIST_DIR)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ASSETS_DIR, DIST_DIR / "assets")
+    shutil.copytree(DATA_DIR / "drive-web", DIST_DIR / "_templates" / "drive-web")
     for css_file in (DIST_DIR / "assets" / "css").glob("*.css"):
         raw_css = css_file.read_text(encoding="utf-8")
         css_file.write_text(minify_css(raw_css), encoding="utf-8")
@@ -2434,6 +2543,7 @@ def build_site() -> list:
     org_ld = organization_schema(site)
 
     sitemap_urls = []
+    sitemap_lastmod = {}
 
     # Combine top 5 HolaHeart 15/11 + top 5 HolaHeart x MusicSpace for Homepage runway
     home_gallery_mix = list(activities["gallery"][:5]) + list(heart_photo_wall[:5])
@@ -2462,8 +2572,7 @@ def build_site() -> list:
             "HERO_HEADLINE_LINES": render_hero_headline_lines(h["headline"]),
             "HERO_QUICK_PILLS": render_hero_quick_pills(h.get("quickPills", [])),
             "HERO_DESCRIPTION": esc(h["description"]),
-            "HERO_PRIMARY_HREF": esc(h["primaryCta"]["href"]),
-            "HERO_PRIMARY_LABEL": esc(h["primaryCta"]["label"]),
+            "HOME_PRIMARY_CTA": render_home_primary_cta(h["primaryCta"]),
             "HERO_SECONDARY_HREF": esc(h["secondaryCta"]["href"]),
             "HERO_SECONDARY_LABEL": esc(h["secondaryCta"]["label"]),
             "HOME_UPCOMING_SECTION": f"<!-- CMS:HOME_UPCOMING_SECTION:START -->\n{render_home_upcoming_section(workshops['upcoming'])}\n<!-- CMS:HOME_UPCOMING_SECTION:END -->",
@@ -2493,7 +2602,7 @@ def build_site() -> list:
                 "@type": "SiteNavigationElement",
                 "position": 2,
                 "name": "Lịch hoạt động",
-                "description": "Lịch sinh hoạt định kỳ 1–2 buổi mỗi tuần của HolaHeart, HolaGreen và HolaConnect tại Hòa Lạc. Giữ chỗ nhanh không cần mật khẩu.",
+                "description": "Lịch cập nhật của HolaHeart, HolaGreen và HolaConnect tại Hòa Lạc. Xem thư mời và giữ chỗ khi đăng ký mở.",
                 "url": abs_url(b["siteUrl"], "/lich-hoat-dong/"),
             },
             {
@@ -2609,7 +2718,7 @@ def build_site() -> list:
         "lich-hoat-dong/index.html",
         "/lich-hoat-dong/",
         f"Lịch hoạt động | {b['brandName']}",
-        "Lịch sinh hoạt định kỳ 1–2 buổi mỗi tuần của HolaHeart, HolaGreen và HolaConnect tại Hòa Lạc. Giữ chỗ nhanh không cần mật khẩu.",
+        "Xem lịch các buổi gặp của HolaHeart, HolaGreen và HolaConnect tại Hòa Lạc. Mỗi thư mời có giờ, nơi gặp và cách giữ chỗ.",
         ws_main,
         [
             org_ld,
@@ -2647,18 +2756,12 @@ def build_site() -> list:
 
     def build_default_landing(ws: dict) -> dict:
         slug = resolve_event_slug(ws)
-        raw_date = str(ws.get("date") or "2026-11-29").strip()
-        raw_time = str(ws.get("time") or "19:00").strip()
-        m_start = re.search(r"(\d{1,2})[:h](\d{2})", raw_time)
-        hh, mm = (int(m_start.group(1)), int(m_start.group(2))) if m_start else (19, 0)
-        start_iso = f"{raw_date}T{hh:02d}:{mm:02d}:00+07:00"
-        end_hh = min(23, hh + 2)
-        end_iso = f"{raw_date}T{end_hh:02d}:{mm:02d}:00+07:00"
-        ymd = raw_date.replace("-", "")
-        utc_start_h = max(0, hh - 7)
-        utc_end_h = max(0, end_hh - 7)
-        ics_start = f"{ymd}T{utc_start_h:02d}{mm:02d}00Z"
-        ics_end = f"{ymd}T{utc_end_h:02d}{mm:02d}00Z"
+        start_iso, end_iso = static_event_times(ws)
+        def to_ics(time_value: str) -> str:
+            return (
+                datetime.datetime.fromisoformat(time_value).astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                if "T" in time_value else ""
+            )
         highlights = ws.get("highlights") or []
         paragraphs = [ws.get("summary") or ""]
         if highlights:
@@ -2672,10 +2775,10 @@ def build_site() -> list:
             "headline": ws["title"],
             "startIso": start_iso,
             "endIso": end_iso,
-            "icsStartUtc": ics_start,
-            "icsEndUtc": ics_end,
+            "icsStartUtc": to_ics(start_iso),
+            "icsEndUtc": to_ics(end_iso),
             "timeLabel": f"{ws.get('time', '')}, {ws.get('dateDisplay', '')}".strip(", "),
-            "venueName": ws.get("location") or "Hòa Lạc",
+            "venueName": ws.get("location") or "",
             "letterParagraphs": [p for p in paragraphs if p],
             "letterPullQuote": "",
             "letterClosing": "Mời bạn giữ chỗ trước để chúng mình sắp xếp chu đáo và gửi định vị chi tiết trong Nhóm Zalo buổi gặp.",
@@ -2758,14 +2861,16 @@ def build_site() -> list:
             invite_main,
             [
                 org_ld,
-                events_schema(site, [ws])[0],
                 breadcrumb_schema(
                     b["siteUrl"],
                     [("Trang chủ", "/"), ("Lịch hoạt động", "/lich-hoat-dong/"), (ws["title"], url_path)],
                 ),
             ],
+            event_schemas=events_schema(site, [ws]),
             og_image=landing.get("ogImage") or ws["image"],
             body_class="is-father-invite",
+            lang_pair=None if resolve_public_event_href_en(ws) else (None, None),
+            lang_switch_href_override=None if resolve_public_event_href_en(ws) else "/en/schedule/",
         )
         sitemap_urls.append((url_path, "0.9", "weekly"))
 
@@ -2854,6 +2959,7 @@ def build_site() -> list:
             "EVENT_SUMMARY": "__SSR_EVENT_SUMMARY__",
             "MEMORY_ALBUM_ID": "__SSR_MEMORY_ALBUM_ID__",
             "MEMORY_COVER_IMAGE": "__SSR_MEMORY_COVER_IMAGE__",
+            "MEMORY_COVER_IMAGE_ATTRS": "__SSR_MEMORY_COVER_IMAGE_ATTRS__",
             "MEMORY_STATS_INLINE_HTML": "__SSR_MEMORY_STATS_INLINE_HTML__",
             "MEMORY_GALLERY_HTML": "__SSR_MEMORY_GALLERY_HTML__",
             "MEMORY_VIDEO_HTML": "__SSR_MEMORY_VIDEO_HTML__",
@@ -2899,7 +3005,7 @@ def build_site() -> list:
                 meta="15/11/2026 · Mây Lang Thang Cafe, Hòa Lạc",
                 pillar="holaheart",
                 default_label="HolaHeart · 15/11/2026",
-                story_href="/hanh-trinh/tinh-yeu-thuong-cua-me/",
+                story_href="/hanh-trinh/tinh-yeu-thuong-cua-me/" if "tinh-yeu-thuong-cua-me" in story_catalog else "",
             ),
             "MUSICSPACE_GALLERY_HTML": render_archive_drawer(
                 heart_photo_wall,
@@ -2908,7 +3014,7 @@ def build_site() -> list:
                 pillar="holaheart",
                 default_label="HolaHeart × MusicSpace",
                 desc="Những khoảnh khắc tuyển chọn từ chuỗi đêm nhạc mộc và giao lưu kết nối của người trẻ Hòa Lạc.",
-                story_href="/hanh-trinh/holaheart-musicspace/",
+                story_href="/hanh-trinh/holaheart-musicspace/" if "holaheart-musicspace" in story_catalog else "",
                 drawer_id="musicspace-chapter",
             ),
             "CONTACT_EMAIL": esc(c["email"]),
@@ -2941,6 +3047,7 @@ def build_site() -> list:
                 "ARTICLE_TITLE": esc(article["title"]),
                 "ARTICLE_DATE": esc(article["date"]),
                 "ARTICLE_DATE_DISPLAY": esc(article["dateDisplay"]),
+                "ARTICLE_UPDATED": "",
                 "ARTICLE_READ_TIME": esc(article["readTime"]),
                 "ARTICLE_AUTHOR": esc(article["author"]),
                 "ARTICLE_IMAGE_ATTRS": image_attrs(
@@ -2954,7 +3061,7 @@ def build_site() -> list:
         )
         article_schema = {
             "@context": "https://schema.org",
-            "@type": "Article",
+            "@type": "BlogPosting",
             "headline": article["title"],
             "description": article["excerpt"],
             "image": [abs_url(b["siteUrl"], article["image"])],
@@ -2994,8 +3101,10 @@ def build_site() -> list:
             ],
             og_type="article",
             og_image=article["image"],
+            lang_pair=None if article["slug"] in english_story_slugs else (None, None),
         )
         sitemap_urls.append((slug_path, "0.7", "monthly"))
+        sitemap_lastmod[slug_path] = article.get("updatedAt") or article["date"]
 
     # 5b. SSR shell template for dynamic CMS articles (/hanh-trinh/<new-slug>/)
     ssr_detail_main = render_template(
@@ -3007,6 +3116,7 @@ def build_site() -> list:
             "ARTICLE_TITLE": "__SSR_ARTICLE_TITLE__",
             "ARTICLE_DATE": "__SSR_ARTICLE_DATE__",
             "ARTICLE_DATE_DISPLAY": "__SSR_ARTICLE_DATE_DISPLAY__",
+            "ARTICLE_UPDATED": "__SSR_ARTICLE_UPDATED__",
             "ARTICLE_READ_TIME": "__SSR_ARTICLE_READ_TIME__",
             "ARTICLE_AUTHOR": "__SSR_ARTICLE_AUTHOR__",
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
@@ -3027,6 +3137,8 @@ def build_site() -> list:
         [org_ld],
         og_type="article",
         og_image="/__SSR_OG_IMAGE_PATH__",
+        lang_pair=(None, None),
+        lang_switch_href_override="__SSR_STORY_LANG_SWITCH__",
     )
     shell_path = DIST_DIR / "_templates" / "news-detail-shell.tpl"
     shell_txt = shell_path.read_text(encoding="utf-8")
@@ -3037,9 +3149,12 @@ def build_site() -> list:
     ).replace(
         "__SSR_SLUG__", "__SSR_ARTICLE_SLUG__"
     ).replace(
-        "</head>", "  __SSR_EXTRA_JSON_LD__\n</head>", 1
+        "</head>", "  __SSR_STORY_HREFLANG__\n  __SSR_EXTRA_JSON_LD__\n</head>", 1
     )
     shell_path.write_text(shell_txt, encoding="utf-8")
+    (DIST_DIR / "_templates" / "journey-publication.json").write_text(
+        json.dumps(story_catalog, ensure_ascii=False), encoding="utf-8"
+    )
 
     # 6. Join & Contact page (/tham-gia/)
     join_phone_raw = re.sub(r"[^0-9+]", "", c["phoneDisplay"])
@@ -3102,8 +3217,7 @@ def build_site() -> list:
             "HERO_BADGE": esc(en_h.get("badge") or h["badge"]),
             "HERO_HEADLINE_LINES": render_hero_headline_lines(en_h.get("headline", "Stillness within,\nAction from Hoa Lac.")),
             "HERO_DESCRIPTION": esc(en_h.get("description", "")),
-            "HERO_PRIMARY_LABEL": esc(en_h.get("primaryCta", {}).get("label", "Join HolaRise")),
-            "HERO_PRIMARY_HREF": esc(en_h.get("primaryCta", {}).get("href", "/en/join/")),
+            "HOME_PRIMARY_CTA": render_home_primary_cta(en_h["primaryCta"]),
             "HERO_SECONDARY_LABEL": esc(en_h.get("secondaryCta", {}).get("label", "Explore our journey")),
             "HERO_SECONDARY_HREF": esc(en_h.get("secondaryCta", {}).get("href", "#journey-gallery")),
             "PILLARS_EDITORIAL_HTML": render_story_stage(activities["pillars"], lang="en"),
@@ -3194,7 +3308,7 @@ def build_site() -> list:
         "en/schedule/index.html",
         "/en/schedule/",
         f"Schedule & Gatherings | {b['brandName']}",
-        "Weekly non-profit gatherings across HolaHeart, HolaGreen, and HolaConnect in Hoa Lac. Reserve your seat in 15 seconds without a password.",
+        "Explore gatherings by HolaHeart, HolaGreen, and HolaConnect in Hoa Lac. Each invitation lists the time, venue, and how to reserve a seat.",
         en_ws_main,
         [org_ld_en, breadcrumb_schema(b["siteUrl"], [("Home", "/en/"), ("Schedule", "/en/schedule/")])],
         event_schemas=events_schema(site, workshops["upcoming"], lang="en"),
@@ -3204,6 +3318,8 @@ def build_site() -> list:
     # 6b-4. English Event Invitation Pages (/en/events/<slug>/) + EN SSR Shell
     en_invite_tpl = load_template("en_event_invitation.html")
     for ws in workshops.get("upcoming", []):
+        if not resolve_public_event_href_en(ws):
+            continue
         base_landing = build_default_landing(ws)
         custom_landing = ws.get("landing") if isinstance(ws.get("landing"), dict) else {}
         landing = {**base_landing, **custom_landing}
@@ -3280,12 +3396,12 @@ def build_site() -> list:
             en_invite_main,
             [
                 org_ld_en,
-                events_schema(site, [ws], lang="en")[0],
                 breadcrumb_schema(
                     b["siteUrl"],
                     [("Home", "/en/"), ("Schedule", "/en/schedule/"), (ev_title_en, url_path)],
                 ),
             ],
+            event_schemas=events_schema(site, [ws], lang="en"),
             og_image=landing.get("ogImage") or ws["image"],
             body_class="is-father-invite",
         )
@@ -3371,6 +3487,7 @@ def build_site() -> list:
             "EVENT_SUMMARY": "__SSR_EVENT_SUMMARY__",
             "MEMORY_ALBUM_ID": "__SSR_MEMORY_ALBUM_ID__",
             "MEMORY_COVER_IMAGE": "__SSR_MEMORY_COVER_IMAGE__",
+            "MEMORY_COVER_IMAGE_ATTRS": "__SSR_MEMORY_COVER_IMAGE_ATTRS__",
             "MEMORY_STATS_INLINE_HTML": "__SSR_MEMORY_STATS_INLINE_HTML__",
             "MEMORY_GALLERY_HTML": "__SSR_MEMORY_GALLERY_HTML__",
             "MEMORY_VIDEO_HTML": "__SSR_MEMORY_VIDEO_HTML__",
@@ -3404,18 +3521,71 @@ def build_site() -> list:
     )
     en_mem_shell_path.write_text(en_mem_shell_txt, encoding="utf-8")
 
+    # Static fallback for already concluded events. Edge fills in live, authorized photos and reflections.
+    for event in archived_events:
+        vi_href = resolve_event_href(event)
+        en_href = resolve_public_event_href_en(event)
+        pillar_key, pillar_label = derive_event_pillar(event)
+        for lang, href, page_tpl, archive_tpl, organization in (
+            ("vi", vi_href, base_tpl, memory_tpl, org_ld),
+            ("en", en_href, base_en_tpl, en_memory_tpl, org_ld_en),
+        ):
+            if not href:
+                continue
+            is_en = lang == "en"
+            title = event["titleEn" if is_en else "title"]
+            title = re.sub(rf"^{re.escape(pillar_label)}\s*[·–—-]\s*", "", title, flags=re.I)
+            short_title = event.get("shortTitleEn" if is_en else "shortTitle") or title
+            summary = static_event_archive_summary(event, lang)
+            cover = event.get("image") or b["ogImage"]
+            date_display = event.get("dateDisplayEn" if is_en else "dateDisplay") or event["date"]
+            archive_main = render_template(archive_tpl, {
+                "EVENT_ID": esc(event["id"]),
+                "EVENT_SLUG": esc(resolve_event_slug(event)),
+                "EVENT_PILLAR": esc(pillar_key),
+                "EVENT_PILLAR_LABEL": esc(pillar_label),
+                "EVENT_TITLE": esc(title),
+                "EVENT_DATE": esc(event["date"]),
+                "EVENT_DATE_DISPLAY": esc(date_display),
+                "EVENT_LOCATION": esc((event.get("locationEn") if is_en else "") or event.get("location", "")),
+                "EVENT_SUMMARY": esc(summary),
+                "MEMORY_ALBUM_ID": "",
+                "MEMORY_COVER_IMAGE": esc(cover),
+                "MEMORY_COVER_IMAGE_ATTRS": image_attrs(cover, "100vw"),
+                "MEMORY_STATS_INLINE_HTML": "",
+                "MEMORY_GALLERY_HTML": ('<p class="memory-gallery-quiet">See the Journey for published photographs.</p>' if is_en
+                    else '<p class="memory-gallery-quiet">Xem ảnh đã công bố trong Hành trình.</p>'),
+                "MEMORY_VIDEO_HTML": "",
+                "MEMORY_STORY_QR_SVG": "",
+                "MEMORY_REEL_AUDIO_URL": "",
+                "MEMORY_REEL_AUDIO_TITLE": "",
+            })
+            calendar = ("Schedule", "/en/schedule/") if is_en else ("Lịch hoạt động", "/lich-hoat-dong/")
+            write_page(
+                page_tpl, site, href.lstrip("/") + "index.html", href,
+                f"{'Memories' if is_en else 'Kỷ niệm'} · {short_title} | HolaRise",
+                summary, archive_main,
+                [organization, breadcrumb_schema(b["siteUrl"], [calendar, (title, href)])],
+                og_image=cover,
+                body_class="is-memory-stage",
+                event_schemas=events_schema(site, [event], lang=lang, archive=True),
+                lang_pair=(vi_href, en_href) if en_href else (None, None),
+                lang_switch_href_override=None if en_href else "/en/schedule/",
+            )
+            sitemap_urls.append((href, "0.7" if is_en else "0.8", "monthly"))
+
     # 6b-5. English Journey & Photo Archive (/en/journey/)
     en_journey_main = render_template(
         load_template("en_journey_list.html"),
         {
-            "NEWS_LIST_HTML": render_news_cards(news, filterable=True, lang="en"),
+            "NEWS_LIST_HTML": render_news_cards(english_news, filterable=True, lang="en"),
             "GALLERY_HTML": render_archive_drawer(
                 activities["gallery"],
                 title="HolaHeart: A Mother's Love in the Age of AI",
                 meta="15 Nov 2026 · May Lang Thang Cafe, Hoa Lac",
                 pillar="holaheart",
                 default_label="HolaHeart · 15 Nov 2026",
-                story_href="/en/journey/tinh-yeu-thuong-cua-me/",
+                story_href="/en/journey/tinh-yeu-thuong-cua-me/" if "tinh-yeu-thuong-cua-me" in english_story_slugs else "",
                 story_label="Read story &amp; Write a reflection →",
                 lang="en",
             ),
@@ -3426,7 +3596,7 @@ def build_site() -> list:
                 pillar="holaheart",
                 default_label="HolaHeart × MusicSpace",
                 desc="Selected moments from our weekend acoustic nights and youth dialogues in Hoa Lac.",
-                story_href="/en/journey/holaheart-musicspace/",
+                story_href="/en/journey/holaheart-musicspace/" if "holaheart-musicspace" in english_story_slugs else "",
                 story_label="Read story &amp; Write a reflection →",
                 drawer_id="musicspace-chapter",
                 lang="en",
@@ -3448,14 +3618,14 @@ def build_site() -> list:
 
     # 6b-6. English Journey Detail Pages (/en/journey/<slug>/) + EN SSR Shell
     en_news_detail_tpl = load_template("en_journey_detail.html")
-    for article in news:
-        related = [a for a in news if a["slug"] != article["slug"]][:2]
-        en_paragraphs = render_article_body(article.get("contentEn") or article["content"])
+    for article in english_news:
+        related = [a for a in english_news if a["slug"] != article["slug"]][:2]
+        en_paragraphs = render_article_body(article["contentEn"])
         slug_path = f"/en/journey/{article['slug']}/"
-        en_title = article.get("titleEn") or article["title"]
-        en_cat = article.get("categoryEn") or article["category"]
-        en_excerpt = article.get("excerptEn") or article["excerpt"]
-        en_author = article.get("authorEn") or "HolaRise Coordinating Team"
+        en_title = article["titleEn"]
+        en_cat = article["categoryEn"]
+        en_excerpt = article["excerptEn"]
+        en_author = article["authorEn"]
         en_detail_main = render_template(
             en_news_detail_tpl,
             {
@@ -3464,6 +3634,7 @@ def build_site() -> list:
                 "ARTICLE_TITLE": esc(en_title),
                 "ARTICLE_DATE": esc(article["date"]),
                 "ARTICLE_DATE_DISPLAY": esc(article.get("dateDisplayEn") or article["dateDisplay"]),
+                "ARTICLE_UPDATED": "",
                 "ARTICLE_READ_TIME": esc(article.get("readTimeEn") or "2 min read"),
                 "ARTICLE_AUTHOR": esc(en_author),
                 "ARTICLE_IMAGE_ATTRS": image_attrs(
@@ -3477,7 +3648,7 @@ def build_site() -> list:
         )
         en_article_schema = {
             "@context": "https://schema.org",
-            "@type": "Article",
+            "@type": "BlogPosting",
             "headline": en_title,
             "description": en_excerpt,
             "image": [abs_url(b["siteUrl"], article["image"])],
@@ -3519,6 +3690,7 @@ def build_site() -> list:
             og_image=article["image"],
         )
         sitemap_urls.append((slug_path, "0.7", "monthly"))
+        sitemap_lastmod[slug_path] = article.get("updatedAtEn") or article["date"]
 
     en_ssr_detail_main = render_template(
         en_news_detail_tpl,
@@ -3528,6 +3700,7 @@ def build_site() -> list:
             "ARTICLE_TITLE": "__SSR_ARTICLE_TITLE__",
             "ARTICLE_DATE": "__SSR_ARTICLE_DATE__",
             "ARTICLE_DATE_DISPLAY": "__SSR_ARTICLE_DATE_DISPLAY__",
+            "ARTICLE_UPDATED": "__SSR_ARTICLE_UPDATED__",
             "ARTICLE_READ_TIME": "__SSR_ARTICLE_READ_TIME__",
             "ARTICLE_AUTHOR": "__SSR_ARTICLE_AUTHOR__",
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
@@ -3548,6 +3721,8 @@ def build_site() -> list:
         [org_ld_en],
         og_type="article",
         og_image="/__SSR_OG_IMAGE_PATH__",
+        lang_pair=(None, None),
+        lang_switch_href_override="__SSR_STORY_LANG_SWITCH__",
     )
     en_news_shell_path = DIST_DIR / "_templates" / "en-news-detail-shell.tpl"
     en_news_shell_txt = en_news_shell_path.read_text(encoding="utf-8")
@@ -3558,7 +3733,7 @@ def build_site() -> list:
     ).replace(
         "__SSR_SLUG__", "__SSR_ARTICLE_SLUG__"
     ).replace(
-        "</head>", "  __SSR_EXTRA_JSON_LD__\n</head>", 1
+        "</head>", "  __SSR_STORY_HREFLANG__\n  __SSR_EXTRA_JSON_LD__\n</head>", 1
     )
     en_news_shell_path.write_text(en_news_shell_txt, encoding="utf-8")
 
@@ -3813,12 +3988,12 @@ def build_site() -> list:
     media_out.write_text(media_html, encoding="utf-8")
 
     # 8. Technical SEO & PWA files: sitemap.xml, robots.txt, site.webmanifest, sw.js, _headers
-    today = datetime.date.today().isoformat()
     sitemap_url_blocks = []
+    sitemap_paths = {path for path, _, _ in sitemap_urls}
     for path, prio, freq in sitemap_urls:
         vi_pair, en_pair = resolve_lang_pair(path)
         alt_lines = ""
-        if vi_pair and en_pair:
+        if vi_pair in sitemap_paths and en_pair in sitemap_paths:
             vi_loc = esc(abs_url(b["siteUrl"], vi_pair))
             en_loc = esc(abs_url(b["siteUrl"], en_pair))
             alt_lines = (
@@ -3826,10 +4001,11 @@ def build_site() -> list:
                 f'\n    <xhtml:link rel="alternate" hreflang="en" href="{en_loc}"/>'
                 f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{vi_loc}"/>'
             )
+        lastmod = sitemap_lastmod.get(path)
+        lastmod_line = f"\n    <lastmod>{esc(lastmod)}</lastmod>" if lastmod else ""
         sitemap_url_blocks.append(
             f"""  <url>
-    <loc>{esc(abs_url(b['siteUrl'], path))}</loc>{alt_lines}
-    <lastmod>{today}</lastmod>
+    <loc>{esc(abs_url(b['siteUrl'], path))}</loc>{alt_lines}{lastmod_line}
     <changefreq>{freq}</changefreq>
     <priority>{prio}</priority>
   </url>"""
@@ -4104,6 +4280,10 @@ def verify_dist() -> list:
             if re.search(r'\bsrc=""', img_tag):
                 errors.append(f"[{rel}] Empty img src attribute: {img_tag[:80]}")
             if 'id="float-preview-img"' in img_tag or 'id="lightbox-img"' in img_tag or 'class="brand-part' in img_tag:
+                continue
+            decorative = 'aria-hidden="true"' in img_tag
+            pending_source = re.search(r"\shidden\s*>", img_tag) and not re.search(r"\ssrc\s*=", img_tag)
+            if 'alt=""' in img_tag and (decorative or pending_source):
                 continue
             if 'alt=""' in img_tag or "alt=" not in img_tag:
                 errors.append(f"[{rel}] Image missing descriptive alt: {img_tag[:80]}")

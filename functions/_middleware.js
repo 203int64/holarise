@@ -18,6 +18,8 @@ import {
   recordBotHit,
   recordNotFoundHit,
 } from "./_lib/analytics.js";
+import { findPublishedEvent } from "./_lib/render.js";
+import { findPublishedStory } from "./_lib/stories.js";
 
 const CANONICAL_ORIGIN = "https://holarise.org";
 
@@ -84,26 +86,40 @@ function buildLegacyRedirectPath(pathname, search) {
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const host = url.hostname.toLowerCase();
+  const legacyTarget = buildLegacyRedirectPath(url.pathname, url.search);
+  const canonicalHostRedirect = host === "www.holarise.org" || host === "holarise.pages.dev" ||
+    (host === "holarise.org" && url.protocol === "http:");
+  let verifyTarget = false;
 
-  if (host === "www.holarise.org" || host === "holarise.pages.dev") {
-    const redirectPath = buildLegacyRedirectPath(url.pathname, url.search) || `${url.pathname}${url.search}`;
-    const target = `${CANONICAL_ORIGIN}${redirectPath}`;
-    return new Response(null, {
-      status: 301,
-      headers: {
-        Location: target,
-        "Cache-Control": "public, max-age=86400",
-      },
-    });
+  if (legacyTarget && context.env?.DB) {
+    const targetPath = new URL(legacyTarget, CANONICAL_ORIGIN).pathname;
+    const match = /^\/(hanh-trinh|su-kien)\/([a-z0-9-]+)\/$/.exec(targetPath);
+    if (match) {
+      verifyTarget = true;
+      try {
+        const findPublished = match[1] === "hanh-trinh" ? findPublishedStory : findPublishedEvent;
+        if (!(await findPublished(context.env.DB, match[2]))) {
+          const fallback = await context.env.ASSETS?.fetch(new Request(new URL("/404.html", url)));
+          const body = fallback?.ok ? fallback.body : "Không tìm thấy trang";
+          return new Response(context.request.method === "HEAD" ? null : body, {
+            status: 404,
+            headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+          });
+        }
+      } catch {
+        return new Response(null, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "60" } });
+      }
+    }
   }
 
-  const legacyTarget = buildLegacyRedirectPath(url.pathname, url.search);
-  if (legacyTarget) {
+  if (canonicalHostRedirect || legacyTarget) {
+    const origin = canonicalHostRedirect ? CANONICAL_ORIGIN : url.origin;
+    const path = legacyTarget || `${url.pathname}${url.search}`;
     return new Response(null, {
       status: 301,
       headers: {
-        Location: `${url.origin}${legacyTarget}`,
-        "Cache-Control": "public, max-age=86400",
+        Location: `${origin}${path}`,
+        "Cache-Control": `public, max-age=${verifyTarget ? 300 : 86400}`,
       },
     });
   }

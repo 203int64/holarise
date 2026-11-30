@@ -413,14 +413,60 @@ export async function submitIndexNowUrls(db, env, rawUrls) {
   return { ok: false, error: "INDEXNOW_FAILED", message: failStatus };
 }
 
-export function queueAutoIndexNow(context, paths) {
-  if (!context?.env?.DB || typeof context.waitUntil !== "function" || !Array.isArray(paths) || paths.length === 0) {
-    return;
+export async function checkPublishedUrl(url, fetchPage = fetch) {
+  try {
+    const res = await fetchPage(url, {
+      redirect: "manual",
+      headers: { Accept: "text/html", "Cache-Control": "no-cache" },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (res.status !== 200) {
+      await res.body?.cancel();
+      return `HTTP ${res.status}`;
+    }
+    const head = (await res.text()).split("</head>", 1)[0];
+    const canonical = head.match(/<link\s+rel="canonical"\s+href="([^"]+)"/i)?.[1];
+    if (canonical !== url) return "Canonical sai hoặc thiếu";
+    const robots = head.match(/<meta\s+name="robots"\s+content="([^"]*)"/i)?.[1] || "";
+    if (/\b(?:noindex|none)\b/i.test(`${robots} ${res.headers.get("X-Robots-Tag") || ""}`)) {
+      return "Trang có noindex";
+    }
+    return "";
+  } catch {
+    return "Chưa đọc được trang công khai";
   }
-  const fullUrls = paths
-    .filter(Boolean)
-    .map((p) => (p.startsWith("https://") ? p : `${SITE_ORIGIN}${p.startsWith("/") ? p : `/${p}`}`));
-  const task = submitIndexNowUrls(context.env.DB, context.env, fullUrls).catch(() => null);
+}
+
+async function recordPublicationIssues(db, issues) {
+  if (!issues.length) return;
+  const now = Date.now();
+  await ensureAnalyticsSchema(db);
+  await Promise.all(issues.map(({ path, problem }) => db.prepare(
+    `INSERT INTO analytics_daily_dims (date, dim_type, dim_value, views, uniques, dwell_ms_sum, dwell_count, updated_at)
+     VALUES (?, 'seo_publication', ?, 1, 1, 0, 0, ?)
+     ON CONFLICT(date, dim_type, dim_value)
+     DO UPDATE SET views = views + 1, updated_at = excluded.updated_at`
+  ).bind(getTodayVnIso(now), `${path} · ${problem}`, new Date(now).toISOString()).run()));
+}
+
+export function queueAutoIndexNow(context, paths) {
+  if (!context?.env?.DB || typeof context.waitUntil !== "function" || !paths?.length ||
+      new URL(context.request.url).origin !== SITE_ORIGIN) return;
+
+  const urls = Array.from(new Set(paths.filter(Boolean).map((path) => new URL(path, SITE_ORIGIN).href)))
+    .filter((href) => {
+      const url = new URL(href);
+      return url.origin === SITE_ORIGIN && !url.search && !url.hash && isTrackablePublicPath(url.pathname);
+    }).slice(0, 4);
+  const task = (async () => {
+    const checked = await Promise.all(urls.map(async (url) => ({ url, problem: await checkPublishedUrl(url) })));
+    const issues = checked.filter((row) => row.problem).map((row) => ({ path: new URL(row.url).pathname, problem: row.problem }));
+    const publicUrls = checked.filter((row) => !row.problem).map((row) => row.url);
+    await Promise.allSettled([
+      recordPublicationIssues(context.env.DB, issues),
+      publicUrls.length ? submitIndexNowUrls(context.env.DB, context.env, publicUrls) : null,
+    ]);
+  })();
   context.waitUntil(task);
 }
 
@@ -646,8 +692,10 @@ export function buildGrowthRecommendations({ summary, funnel, vitals, seoAudit, 
       id: "ping-indexnow",
       priority: "high",
       category: "AI Search & Bing",
-      title: "Đẩy Sitemap lên IndexNow để Bing & ChatGPT Search lập chỉ mục tức thì",
-      detail: `Hiện có ${seoAudit?.sitemapUrlCount || 0} URL trong sitemap động nhưng chưa ghi nhận lần ping IndexNow nào từ bảng điều trị.`,
+      title: "Gửi URL công khai đến các công cụ hỗ trợ IndexNow",
+      detail: seoAudit?.sitemapUrlCount == null
+        ? "Chưa ghi nhận lần gửi URL qua IndexNow từ bảng điều trị."
+        : `Sitemap công khai có ${seoAudit.sitemapUrlCount} URL. Chưa ghi nhận lần gửi qua IndexNow từ bảng điều trị.`,
       actionTab: "seo-api",
       actionLabel: "Ping IndexNow ngay",
     });

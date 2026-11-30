@@ -342,6 +342,6 @@ test("Security Hardening: password change revokes other member sessions & /tv/[c
   assert.equal(smRes.status, 200);
   const smXml = await smRes.text();
   assert.match(smXml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
-  assert.match(smXml, /hreflang="vi" href="https:\/\/holarise\.org\/su-kien\/dem-nhac-ky-niem\/"/);
-  assert.match(smXml, /hreflang="en" href="https:\/\/holarise\.org\/en\/events\/dem-nhac-ky-niem\/"/);
+  assert.ok(smXml.includes("<loc>https://holarise.org/su-kien/dem-nhac-ky-niem/</loc>"));
+  assert.ok(!smXml.includes("https://holarise.org/en/events/dem-nhac-ky-niem/"), "VI-only event must not advertise an untranslated EN page");
 });

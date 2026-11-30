@@ -1,7 +1,9 @@
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
+import { isRestrictedMediaUrl } from "../../../_lib/media-access.js";
 import { notifyPostReviewEvent } from "../../../_lib/manager-notify.js";
 import { ensureManagerSchema, logAudit, roleHasPermission } from "../../../_lib/rbac.js";
 import { serializePostRow } from "../../../_lib/render.js";
+import { loadStoryTranslations, publishedStoryPaths, storyContentDate } from "../../../_lib/stories.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { cleanStr, validatePostInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
@@ -34,7 +36,7 @@ export async function onRequestPut(context) {
   if (!parsed.ok) return parsed.response;
 
   const canPublish = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "posts.publish", auth.isSoleAdmin);
-  const validated = validatePostInput(parsed.data);
+  const validated = validatePostInput({ ...parsed.data, slug: cleanStr(parsed.data.slug, 200) || existing.slug });
   if (!validated.ok) {
     return errorResponse(400, "VALIDATION_ERROR", "Thông tin bài viết chưa hợp lệ.", validated.fields);
   }
@@ -46,6 +48,28 @@ export async function onRequestPut(context) {
       "PUBLISH_FORBIDDEN",
       "CTV Nội dung không thể tự xuất bản hoặc chỉnh sửa trực tiếp bài đã công khai. Vui lòng gửi duyệt Trưởng ban Nội dung."
     );
+  }
+
+  if (v.slug !== existing.slug) {
+    const previouslyPublished = existing.status === "published" || await context.env.DB.prepare(
+      `SELECT 1 FROM admin_audit_logs WHERE target_type = 'post' AND target_id = ? AND
+         (action = 'post.publish' OR json_extract(meta_json, '$.fromStatus') = 'published') LIMIT 1`
+    ).bind(id).first();
+    if (previouslyPublished) {
+      return errorResponse(409, "PUBLISHED_SLUG_LOCKED", "Giữ đường dẫn đã công khai. Nếu cần đổi URL, hãy chuẩn bị chuyển hướng trước.", {
+        slug: "Đường dẫn của bài đã xuất bản cần được giữ ổn định.",
+      });
+    }
+  }
+
+  if (v.status === "published") {
+    if (!storyContentDate(v.date)) {
+      return errorResponse(400, "VALIDATION_ERROR", "Vui lòng kiểm tra ngày đăng.", { date: "Ngày đăng không hợp lệ." });
+    }
+    if ((v.image !== existing.image || existing.status !== "published") &&
+        await isRestrictedMediaUrl(context.env, context.request, v.image)) {
+      return errorResponse(400, "VALIDATION_ERROR", "Chọn ảnh bìa đã được duyệt công khai.", { image: "Ảnh bìa chưa có quyền hiển thị công khai." });
+    }
   }
 
   const dup = await context.env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND id != ?")
@@ -80,13 +104,14 @@ export async function onRequestPut(context) {
         ? incomingNote
         : existing.review_note || "";
 
+  let saved;
   try {
-    await context.env.DB.prepare(
+    saved = await context.env.DB.prepare(
       `UPDATE posts
        SET slug = ?, title = ?, category = ?, category_slug = ?, filters_json = ?, date = ?, date_display = ?,
            read_time = ?, author = ?, image = ?, image_alt = ?, excerpt = ?, content_json = ?, status = ?,
            submitted_by = ?, submitted_by_id = ?, reviewed_by = ?, reviewed_at = ?, review_note = ?, updated_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND slug = ? AND status = ? AND updated_at IS ?`
     )
       .bind(
         v.slug,
@@ -109,15 +134,18 @@ export async function onRequestPut(context) {
         reviewedAt,
         reviewNote,
         now,
-        id
+        id,
+        existing.slug,
+        existing.status,
+        existing.updated_at ?? null
       )
       .run();
   } catch {
-    await context.env.DB.prepare(
+    saved = await context.env.DB.prepare(
       `UPDATE posts
        SET slug = ?, title = ?, category = ?, category_slug = ?, filters_json = ?, date = ?, date_display = ?,
            read_time = ?, author = ?, image = ?, image_alt = ?, excerpt = ?, content_json = ?, status = ?, updated_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND slug = ? AND status = ? AND updated_at IS ?`
     )
       .bind(
         v.slug,
@@ -135,9 +163,15 @@ export async function onRequestPut(context) {
         JSON.stringify(v.content),
         v.status,
         now,
-        id
+        id,
+        existing.slug,
+        existing.status,
+        existing.updated_at ?? null
       )
       .run();
+  }
+  if (saved?.meta?.changes === 0) {
+    return errorResponse(409, "POST_CHANGED", "Bài viết vừa được cập nhật. Tải lại trước khi lưu.");
   }
 
   const auditAction =
@@ -181,8 +215,10 @@ export async function onRequestPut(context) {
   }
 
   const updated = await context.env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first();
-  if (v.status === "published" && v.slug) {
-    queueAutoIndexNow(context, [`/hanh-trinh/${v.slug}/`, `/en/journey/${v.slug}/`, "/hanh-trinh/", "/en/journey/"]);
+  if (v.status === "published" && typeof context.waitUntil === "function") {
+    const catalog = await loadStoryTranslations(context.env, context.request).catch(() => ({}));
+    const paths = publishedStoryPaths(v.slug, catalog);
+    queueAutoIndexNow(context, [paths.vi, paths.en, "/hanh-trinh/", paths.en ? "/en/journey/" : ""]);
   }
   return jsonResponse({ ok: true, item: serializePostRow(updated) });
 }

@@ -114,7 +114,6 @@ function createMockKV() {
 
 function createMockAssets() {
   const memoryShell = `<!DOCTYPE html><html><head><title>__SSR_PAGE_TITLE__</title><meta property="og:image" content="__SSR_OG_IMAGE__"></head><body data-stage="memory" data-album="__SSR_MEMORY_ALBUM_ID__"><h1>__SSR_EVENT_TITLE__</h1><div id="gallery">__SSR_MEMORY_GALLERY_HTML__</div></body></html>`;
-  const inviteShell = `<!DOCTYPE html><html><head><title>__SSR_PAGE_TITLE__</title></head><body data-stage="invite"><h1>__SSR_EVENT_TITLE__</h1></body></html>`;
   return {
     async fetch(req) {
       const p = new URL(req.url).pathname;
@@ -122,7 +121,7 @@ function createMockAssets() {
         return new Response(memoryShell, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
       if (p === "/_templates/event-invitation-shell.tpl") {
-        return new Response(inviteShell, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+        return new Response(fs.readFileSync(path.join(ROOT, "dist/_templates/event-invitation-shell.tpl"), "utf8"), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
       const rel = p.replace(/^\/+/, "");
       const filePath = path.join(ROOT, "dist", rel);

@@ -1,17 +1,13 @@
 import {
-  absUrl,
-  buildArticleSchemas,
-  escHtml,
-  imageAttrs,
-  renderNewsCardsHtml,
-  renderSafeArticleBody,
-  serializePostRow,
-} from "../../_lib/render.js";
-import {
-  extractYoutubeVideoId,
-  renderLiteYoutubeHtml,
-  renderVideoObjectScriptTag,
-} from "../../_lib/youtube.js";
+  STORY_SLUG,
+  findPublishedStory,
+  listPublishedStories,
+  loadStoryTranslations,
+  localizedStory,
+  publishedStoryPaths,
+  renderPublishedStory,
+  storyUnavailable,
+} from "../../_lib/stories.js";
 
 function renderNotFoundEn() {
   return new Response(
@@ -22,103 +18,30 @@ function renderNotFoundEn() {
 
 export async function onRequestGet({ request, env, params }) {
   const slug = String(params?.slug || "").trim();
-  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+  if (!STORY_SLUG.test(slug)) {
     return renderNotFoundEn();
   }
 
-  // Prefer pre-translated static EN story when available
-  if (env?.ASSETS) {
+  if (!env?.ASSETS) return renderNotFoundEn();
+  if (!env.DB) {
     const staticRes = await env.ASSETS.fetch(new Request(new URL(`/en/journey/${slug}/index.html`, request.url)));
-    if (staticRes && staticRes.ok) {
-      const headers = new Headers(staticRes.headers);
-      headers.set("Content-Type", "text/html; charset=utf-8");
-      headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-      return new Response(staticRes.body, { status: 200, headers });
-    }
+    return staticRes.ok ? staticRes : renderNotFoundEn();
   }
 
-  if (!env?.DB || !env?.ASSETS) {
-    return renderNotFoundEn();
+  try {
+    const [shell, row, catalog] = await Promise.all([
+      env.ASSETS.fetch(new Request(new URL("/_templates/en-news-detail-shell.tpl", request.url))),
+      findPublishedStory(env.DB, slug),
+      loadStoryTranslations(env, request),
+    ]);
+    const article = localizedStory(row, catalog, "en");
+    if (!article) return renderNotFoundEn();
+    if (!shell.ok) return storyUnavailable("en");
+    const related = await listPublishedStories(env.DB, catalog, "en", { omitSlug: slug, limit: 2 }).catch(() => []);
+    return renderPublishedStory(await shell.text(), article, related, publishedStoryPaths(slug, catalog), "en");
+  } catch {
+    return storyUnavailable("en");
   }
-
-  const [shellRes, row, relatedRes] = await Promise.all([
-    env.ASSETS.fetch(new Request(new URL("/_templates/en-news-detail-shell.tpl", request.url))),
-    env.DB.prepare("SELECT * FROM posts WHERE slug = ? AND status = 'published'")
-      .bind(slug)
-      .first()
-      .catch(() => null),
-    env.DB.prepare(
-      "SELECT * FROM posts WHERE slug != ? AND status = 'published' ORDER BY date DESC, created_at DESC LIMIT 2"
-    )
-      .bind(slug)
-      .all()
-      .catch(() => ({ results: [] })),
-  ]);
-
-  if (!row || !shellRes?.ok) {
-    return renderNotFoundEn();
-  }
-
-  const article = serializePostRow(row);
-  const related = (relatedRes?.results || []).map(serializePostRow);
-  const canonicalUrl = absUrl(`/en/journey/${article.slug}/`);
-  const ogImageUrl = absUrl(article.image);
-  const pageTitle = `${article.title} | HolaRise`;
-
-  const ytVideoId = extractYoutubeVideoId(article.youtubeUrl || "");
-  const articleVideoHtml = ytVideoId
-    ? `<div class="article-video-wrap">${renderLiteYoutubeHtml({
-        videoId: ytVideoId,
-        title: article.title,
-        isEn: true,
-        kicker: "YouTube Recap Video",
-      })}</div>`
-    : "";
-  const extraJsonLd =
-    buildArticleSchemas(article, "en") +
-    (ytVideoId
-      ? renderVideoObjectScriptTag({
-          videoId: ytVideoId,
-          title: article.title,
-          description: article.excerpt,
-          uploadDate: article.date,
-          pageUrl: canonicalUrl,
-        })
-      : "");
-
-  const replacements = {
-    __SSR_PAGE_TITLE__: escHtml(pageTitle),
-    __SSR_PAGE_DESCRIPTION__: escHtml(article.excerpt),
-    __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
-    __SSR_OG_IMAGE_URL__: escHtml(ogImageUrl),
-    __SSR_EXTRA_JSON_LD__: extraJsonLd,
-    __SSR_ARTICLE_SLUG__: escHtml(article.slug),
-    __SSR_ARTICLE_CATEGORY__: escHtml(article.category),
-    __SSR_ARTICLE_TITLE__: escHtml(article.title),
-    __SSR_ARTICLE_DATE__: escHtml(article.date),
-    __SSR_ARTICLE_DATE_DISPLAY__: escHtml(article.dateDisplay),
-    __SSR_ARTICLE_READ_TIME__: escHtml(article.readTime || "2 min read"),
-    __SSR_ARTICLE_AUTHOR__: escHtml("HolaRise Coordinating Team"),
-    __SSR_ARTICLE_IMAGE_ATTRS__: imageAttrs(
-      article.image, "(min-width: 1280px) 1240px, calc(100vw - 40px)"
-    ),
-    __SSR_ARTICLE_IMAGE_ALT__: escHtml(article.imageAlt || article.title),
-    __SSR_ARTICLE_VIDEO_HTML__: articleVideoHtml,
-    __SSR_ARTICLE_BODY__: renderSafeArticleBody(article.content),
-    __SSR_RELATED_NEWS__: renderNewsCardsHtml(related, false, "en"),
-  };
-
-  const html = (await shellRes.text()).replace(/__SSR_[A-Z0-9_]+__/g, (token) =>
-    Object.prototype.hasOwnProperty.call(replacements, token) ? replacements[token] : token
-  );
-
-  return new Response(html, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=0, must-revalidate",
-    },
-  });
 }
 
 export async function onRequestHead(context) {

@@ -13,9 +13,6 @@
   <meta name="apple-mobile-web-app-title" content="HolaRise">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="canonical" href="__SSR_CANONICAL_URL__">
-  <link rel="alternate" hreflang="vi" href="https://holarise.org/hanh-trinh/__SSR_ARTICLE_SLUG__/">
-  <link rel="alternate" hreflang="en" href="__SSR_CANONICAL_URL__">
-  <link rel="alternate" hreflang="x-default" href="https://holarise.org/hanh-trinh/__SSR_ARTICLE_SLUG__/">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/assets/images/favicon-48.png" type="image/png" sizes="48x48">
   <link rel="icon" href="/assets/images/favicon-96.png" type="image/png" sizes="96x96">
@@ -52,7 +49,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=e753eeb0ab">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=b12509d9c2">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -93,6 +90,7 @@
   ]
 }
 </script>
+  __SSR_STORY_HREFLANG__
   __SSR_EXTRA_JSON_LD__
 </head>
 <body class="">
@@ -123,7 +121,7 @@
       </nav>
 
       <div class="header-actions">
-        <a class="lang-switch" href="/hanh-trinh/__SSR_ARTICLE_SLUG__/" aria-label="Switch to Vietnamese version">
+        <a class="lang-switch" href="__SSR_STORY_LANG_SWITCH__" aria-label="Switch to Vietnamese version">
           <span class="lang-switch-opt">VN</span>
         </a>
         <a class="btn btn--primary btn--sm header-cta" href="/en/join/" data-header-member-btn>
@@ -177,6 +175,7 @@
       <span style="color: var(--accent); font-weight: 500;">__SSR_ARTICLE_CATEGORY__</span>
       <span>·</span>
       <time datetime="__SSR_ARTICLE_DATE__">__SSR_ARTICLE_DATE_DISPLAY__</time>
+      __SSR_ARTICLE_UPDATED__
       <span>·</span>
       <span>__SSR_ARTICLE_READ_TIME__</span>
       <span>·</span>
@@ -799,7 +798,7 @@
       <div class="contribute-dlg-header">
         <div class="contribute-dlg-header-top">
           <div class="contribute-dlg-title-group">
-            <h1 id="contribute-dlg-title" class="contribute-dlg-title">Contribute to this gathering</h1>
+            <h2 id="contribute-dlg-title" class="contribute-dlg-title">Contribute to this gathering</h2>
             <p class="contribute-dlg-sub" id="contribute-dlg-event-label" hidden></p>
           </div>
           <form method="dialog" class="contribute-dlg-close-form">
@@ -1021,14 +1020,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/motion.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/main.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/join-pass.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/member.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/pwa.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/story-card.js?v=e753eeb0ab" defer></script>
-  <script src="/assets/js/telemetry.js?v=e753eeb0ab" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=b12509d9c2" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/motion.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/main.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/join-pass.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/member.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/pwa.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/story-card.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/telemetry.js?v=b12509d9c2" defer></script>
 </body>
 </html>

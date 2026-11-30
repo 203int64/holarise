@@ -5,7 +5,9 @@
  * (and Range-streamed video/audio).
  */
 
+import driveWebAssets from "../../../../data/drive-web.js";
 import {
+  DRIVE_WEB_VARIANT_VERSION,
   fetchDriveImage,
   fetchDriveThumbnail,
   isDriveConfigured,
@@ -16,13 +18,15 @@ import { checkMediaAssetAccess } from "../../../_lib/media-access.js";
 
 const MAX_KV_THUMB_BYTES = 1.5 * 1024 * 1024;
 const KV_THUMB_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const WEB_VARIANT_MAX_BYTES = { 480: 96 * 1024, 960: 224 * 1024, 1280: 320 * 1024, 1600: 448 * 1024 };
 
-function buildNormalizedCacheRequest(reqUrl, id, { width = 0, fmt = "orig" } = {}) {
+function buildNormalizedCacheRequest(reqUrl, id, { width = 0, fmt = "orig", versioned = false } = {}) {
   const cleanUrl = new URL(reqUrl.origin);
   cleanUrl.pathname = `/api/media/drive/${encodeURIComponent(id)}`;
   if (width > 0) {
     cleanUrl.searchParams.set("w", String(width));
     cleanUrl.searchParams.set("fmt", fmt);
+    if (versioned) cleanUrl.searchParams.set("v", DRIVE_WEB_VARIANT_VERSION);
   }
   return new Request(cleanUrl.toString(), { method: "GET" });
 }
@@ -62,6 +66,8 @@ export async function onRequestGet(context) {
   const preferWebp =
     shouldResize && /\bimage\/webp\b/i.test(String(request.headers.get("Accept") || ""));
   const fmtKey = preferWebp ? "webp" : "img";
+  const versioned = shouldResize && reqUrl.searchParams.get("v") === DRIVE_WEB_VARIANT_VERSION;
+  const cacheBudget = versioned ? WEB_VARIANT_MAX_BYTES[effectiveWidth] : MAX_KV_THUMB_BYTES;
 
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const cacheRequest =
@@ -69,6 +75,7 @@ export async function onRequestGet(context) {
       ? buildNormalizedCacheRequest(reqUrl, id, {
           width: effectiveWidth,
           fmt: shouldResize ? fmtKey : "raw",
+          versioned,
         })
       : null;
 
@@ -78,11 +85,13 @@ export async function onRequestGet(context) {
   }
 
   // Layer 2: Global Cloudflare MEDIA_KV warm cache for public resized Drive thumbnails
-  const kvThumbKey = shouldResize && !access.restricted ? `dthumb:${id}:${effectiveWidth}:${fmtKey}` : "";
+  const kvThumbKey = shouldResize && !access.restricted
+    ? `dthumb:${id}:${effectiveWidth}:${fmtKey}${versioned ? `:v${DRIVE_WEB_VARIANT_VERSION}` : ""}`
+    : "";
   if (kvThumbKey && env?.MEDIA_KV) {
     try {
       const kvHit = await env.MEDIA_KV.getWithMetadata(kvThumbKey, { type: "arrayBuffer" });
-      if (kvHit?.value && kvHit.value.byteLength > 0) {
+      if (kvHit?.value && kvHit.value.byteLength > 0 && kvHit.value.byteLength <= cacheBudget) {
         const kvContentType = String(kvHit.metadata?.contentType || (preferWebp ? "image/webp" : "image/jpeg"));
         const kvRes = new Response(kvHit.value, {
           status: 200,
@@ -105,33 +114,40 @@ export async function onRequestGet(context) {
     }
   }
 
-  // Layer 3: Fetch resized lightweight thumbnail from Google Drive (40-160 KB vs 3-15 MB original)
+  // Layer 3: Serve the encoded web asset when available, otherwise request the matching Drive size.
   if (shouldResize) {
     try {
-      const thumb = await fetchDriveThumbnail(env, id, fetch, {
+      const hasBundle = Object.hasOwn(driveWebAssets, id) && driveWebAssets[id].widths.includes(effectiveWidth);
+      const bundled = versioned && preferWebp && hasBundle && env.ASSETS
+        ? await env.ASSETS.fetch(new Request(new URL(`/_templates/drive-web/${id}-${effectiveWidth}.webp`, reqUrl)))
+            .catch(() => null)
+        : null;
+      const bundledWebp = bundled?.ok && bundled.headers.get("Content-Type")?.startsWith("image/webp");
+      const thumb = bundledWebp ? { ok: true, body: bundled.body, contentType: "image/webp" } : await fetchDriveThumbnail(env, id, fetch, {
         width: effectiveWidth,
         preferWebp,
       });
       if (thumb.ok && thumb.body) {
         const bytes = await new Response(thumb.body).arrayBuffer();
         if (bytes.byteLength > 0) {
+          const isCacheable = !access.restricted && (!versioned || bytes.byteLength <= cacheBudget);
           const thumbHeaders = {
             "Content-Type": thumb.contentType,
             "Content-Length": String(bytes.byteLength),
             "Cache-Control": access.restricted
               ? "private, no-store"
-              : "public, max-age=31536000, immutable",
+              : isCacheable ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate",
             Vary: access.restricted ? "Cookie" : "Accept",
             "X-Content-Type-Options": "nosniff",
-            "X-Media-Optimized": `drive-thumb-${effectiveWidth}`,
+            "X-Media-Optimized": `${bundledWebp ? "web-variant" : "drive-thumb"}-${effectiveWidth}`,
           };
           const thumbRes = new Response(bytes, { status: 200, headers: thumbHeaders });
 
-          if (!access.restricted && typeof context.waitUntil === "function") {
+          if (isCacheable && typeof context.waitUntil === "function") {
             if (cache && cacheRequest) {
               context.waitUntil(cache.put(cacheRequest, thumbRes.clone()));
             }
-            if (kvThumbKey && env?.MEDIA_KV && bytes.byteLength <= MAX_KV_THUMB_BYTES) {
+            if (kvThumbKey && env?.MEDIA_KV && bytes.byteLength <= cacheBudget) {
               context.waitUntil(
                 env.MEDIA_KV.put(kvThumbKey, bytes, {
                   expirationTtl: KV_THUMB_TTL_SECONDS,
@@ -170,12 +186,16 @@ export async function onRequestGet(context) {
   const isAudio = fetched.contentType.startsWith("audio/");
   const headers = {
     "Content-Type": fetched.contentType,
-    "Cache-Control": access.restricted ? "private, no-store" : "public, max-age=31536000, immutable",
+    "Cache-Control": access.restricted
+      ? "private, no-store"
+      : versioned ? "public, max-age=0, must-revalidate" : "public, max-age=31536000, immutable",
     "Accept-Ranges": fetched.acceptRanges || "bytes",
     "X-Content-Type-Options": "nosniff",
   };
   if (access.restricted) {
     headers.Vary = "Cookie";
+  } else if (versioned) {
+    headers.Vary = "Accept";
   }
   if (fetched.contentLength) {
     headers["Content-Length"] = fetched.contentLength;
@@ -214,6 +234,7 @@ export async function onRequestGet(context) {
     !isDownload &&
     !access.restricted &&
     !isRanged &&
+    !versioned &&
     !isVideo &&
     !isAudio &&
     fetched.status === 200 &&

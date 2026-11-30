@@ -1556,24 +1556,27 @@
   var joinPanes = Array.from(document.querySelectorAll("[data-join-pane]"));
   if (joinTabs.length && joinPanes.length) {
     function activateJoinTab(key) {
+      var heading = null;
       joinTabs.forEach(function (tab) {
         var active = tab.getAttribute("data-join-tab") === key;
         tab.classList.toggle("is-active", active);
-        tab.setAttribute("aria-selected", active ? "true" : "false");
+        if (tab.hasAttribute("aria-controls")) tab.setAttribute("aria-expanded", String(active));
       });
       joinPanes.forEach(function (pane) {
         pane.hidden = pane.getAttribute("data-join-pane") !== key;
+        if (!pane.hidden) heading = pane.querySelector("h2");
       });
+      return heading;
     }
     joinTabs.forEach(function (tab) {
       tab.addEventListener("click", function () {
-        activateJoinTab(tab.getAttribute("data-join-tab") || "rsvp");
+        var heading = activateJoinTab(tab.getAttribute("data-join-tab"));
+        if (heading && heading.hasAttribute("tabindex")) heading.focus();
       });
     });
     var params = new URLSearchParams(window.location.search);
-    if (params.get("chuong-trinh") === "hoptac" || params.get("tab") === "partner") {
-      activateJoinTab("partner");
-    }
+    var partnerRequested = params.get("chuong-trinh") === "hoptac" || params.get("tab") === "partner";
+    activateJoinTab(partnerRequested ? "partner" : "auth");
   }
 
   document.addEventListener("holarise:registration-success", function (ev) {

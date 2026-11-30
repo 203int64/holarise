@@ -39,6 +39,7 @@ import { onRequestGet as ssrSchedule } from "../functions/lich-hoat-dong/index.j
 import { onRequestGet as ssrJoin } from "../functions/tham-gia/index.js";
 import { onRequestGet as ssrJourneyList } from "../functions/hanh-trinh/index.js";
 import { onRequestGet as ssrPostDetail, onRequestHead as ssrPostHead } from "../functions/hanh-trinh/[slug].js";
+import { onRequestGet as ssrEnPostDetail } from "../functions/en/journey/[slug].js";
 import { onRequestGet as partnersGet, onRequestPut as partnersPut } from "../functions/api/admin/partners.js";
 import { onRequestGet as overviewGet } from "../functions/api/admin/overview.js";
 import { onRequestGet as ssrEventInvite } from "../functions/su-kien/[slug].js";
@@ -330,8 +331,48 @@ test("Full end-to-end CMS & Registration API flow on real SQLite D1 mock", async
     params: { id: createdPost.id },
   });
   assert.equal(pUpdate.status, 200);
+  assert.equal((await pUpdate.json()).item.slug, createdPost.slug);
   const listPosts = await (await postsList({ request: makeReq("/api/admin/posts", { cookie: adminCookie }), env })).json();
   assert.equal(listPosts.items.length, 10); // 9 seeded + 1 created
+
+  const movePublishedPost = () => postsUpdate({
+    request: makeReq(`/api/admin/posts/${createdPost.id}`, {
+      method: "PUT",
+      cookie: adminCookie,
+      body: { ...createdPost, slug: "duong-dan-bai-viet-da-doi" },
+    }),
+    env,
+    params: { id: createdPost.id },
+  });
+  assert.equal((await movePublishedPost()).status, 409);
+  const draft = await postsUpdate({
+    request: makeReq(`/api/admin/posts/${createdPost.id}`, {
+      method: "PUT",
+      cookie: adminCookie,
+      body: { ...createdPost, status: "draft" },
+    }),
+    env,
+    params: { id: createdPost.id },
+  });
+  assert.equal(draft.status, 200);
+  assert.equal((await movePublishedPost()).status, 409);
+
+  await env.DB.prepare(
+    "INSERT INTO media_albums (id, slug, title, status, created_at, updated_at) VALUES (?, ?, ?, 'draft', ?, ?)"
+  ).bind("post-cover-hidden", "post-cover-hidden", "Hidden cover", "2026-01-01", "2026-01-01").run();
+  await env.DB.prepare(
+    "INSERT INTO media_photos (id, album_id, media_key, url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind("hidden-cover", "post-cover-hidden", "hidden-cover", "/api/media/hidden-cover", "2026-01-01", "2026-01-01").run();
+  const tryCover = (status) => postsCreate({
+    request: makeReq("/api/admin/posts", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { ...createdPost, slug: "bai-kiem-tra-anh-rieng", image: "/api/media/hidden-cover", status },
+    }),
+    env,
+  });
+  assert.equal((await tryCover("published")).status, 400);
+  assert.equal((await tryCover("draft")).status, 201);
 
   const pDel = await postsDelete({
     request: makeReq(`/api/admin/posts/${createdPost.id}`, { method: "DELETE", cookie: adminCookie }),
@@ -610,7 +651,7 @@ test("SSR Pages Functions inject live D1 events, brand-new articles with OG/JSON
   assert.ok(postHtml.includes("https://holarise.org/hanh-trinh/bai-viet-moi-tuc-thi/"));
   assert.ok(postHtml.includes("<strong>chữ đậm</strong>"));
   assert.ok(postHtml.includes("<h2>Điểm nhấn</h2>"));
-  assert.ok(postHtml.includes('"@type": "Article"'));
+  assert.ok(postHtml.includes('"@type": "BlogPosting"'));
 
   // Non-existent slug returns 404
   const notFound = await ssrPostDetail({
@@ -1108,9 +1149,10 @@ test("Workshop 'Cuộc Đời Của Cha' migration 0005, SSR links, sitemap & se
   const inviteStaticPath = path.join(ROOT, "dist/su-kien/cuoc-doi-cua-cha/index.html");
   assert.ok(fs.existsSync(inviteStaticPath), "Static /su-kien/cuoc-doi-cua-cha/index.html must exist");
   const inviteHtml = fs.readFileSync(inviteStaticPath, "utf8");
-  assert.ok(inviteHtml.includes("https://holarise.org/assets/images/events/cuoc-doi-cua-cha-og.jpg"));
-  assert.ok(inviteHtml.includes("Tình thương của người cha hiếm khi cất thành lời."));
-  assert.ok(inviteHtml.includes("https://zalo.me/g/7fock88aizzrdkmr9ggf"));
+  assert.ok(inviteHtml.includes('class="memory-stage-root'));
+  const liveInvitation = await (await ssrEventInvite({ request: makeReq("/su-kien/cuoc-doi-cua-cha/"), params: { slug: "cuoc-doi-cua-cha" }, env })).text();
+  assert.ok(!liveInvitation.includes('class="memory-stage-root'));
+  assert.ok(liveInvitation.includes('id="ws-open-rsvp-btn"'));
   assert.ok(inviteHtml.includes("2026-11-29T19:15:00+07:00"));
   assert.ok(fs.existsSync(path.join(ROOT, "dist/su-kien/leo-nui-luot/index.html")));
   assert.ok(fs.existsSync(path.join(ROOT, "dist/en/index.html")));
@@ -1665,6 +1707,82 @@ test("EN Post-Event Memory Stage: /en/schedule/ links finished events to /en/eve
   assert.equal(fbJson.ok, true);
   assert.equal(fbJson.isAnonymous, true);
   assert.match(fbJson.message, /Thank you for your anonymous note/i);
+});
+
+test("Journey detail, archive links and sitemap use the same live publication and translation state", async () => {
+  const { onRequestGet: ssrEnJourney } = await import("../functions/en/journey/index.js");
+  const DB = createMockD1();
+  const ASSETS = {
+    async fetch(request) {
+      const file = path.join(ROOT, "dist", new URL(request.url).pathname);
+      return fs.existsSync(file)
+        ? new Response(fs.readFileSync(file, "utf8"))
+        : new Response("Not Found", { status: 404 });
+    },
+  };
+  const env = { DB, ASSETS };
+  const viOnly = "bai-moi-chua-dich";
+  const translated = "holaheart-musicspace";
+  const enPath = (slug) => `/en/journey/${slug}/`;
+  const viPath = (slug) => `/hanh-trinh/${slug}/`;
+  const english = (slug, bindings = env) => ssrEnPostDetail({
+    request: makeReq(enPath(slug)), params: { slug }, env: bindings,
+  });
+  const sitemap = (bindings = env) => ssrSitemap({ request: makeReq("/sitemap.xml"), env: bindings });
+  const archive = () => ssrEnJourney({ request: makeReq("/en/journey/"), env });
+  const addStory = (slug) => DB.prepare(
+    `INSERT INTO posts (id, slug, title, category, date, date_display, image, image_alt, excerpt, content_json,
+                        status, created_at, updated_at)
+     VALUES (?, ?, 'Bài thử xuất bản', 'HolaHeart', '2026-11-20', '20/11/2026', '/assets/images/activity-workshop.jpg',
+             'Ảnh buổi gặp', 'Tóm tắt đã duyệt.', '["Nội dung đã duyệt."]', 'published', '2026-11-20', '2026-11-25')`
+  ).bind(slug, slug).run();
+  await addStory(viOnly);
+  await addStory(translated);
+
+  const vi = await ssrPostDetail({ request: makeReq(viPath(viOnly)), params: { slug: viOnly }, env });
+  assert.equal(vi.status, 200);
+  assert.ok(!(await vi.text()).includes('hreflang="en"'));
+  assert.equal((await english(viOnly)).status, 404);
+
+  const en = await english(translated);
+  assert.equal(en.status, 200);
+  const enHtml = await en.text();
+  assert.match(enHtml, /Acoustic Evenings &amp; Dialogue Series/);
+  assert.ok(enHtml.includes(`hreflang="vi" href="https://holarise.org${viPath(translated)}"`));
+  assert.ok((await (await archive()).text()).includes(`href="${enPath(translated)}"`));
+  const xml = await (await sitemap()).text();
+  assert.ok(xml.includes(`<loc>https://holarise.org${viPath(viOnly)}</loc>`));
+  assert.ok(!xml.includes(enPath(viOnly)));
+  assert.ok(xml.includes(`<loc>https://holarise.org${enPath(translated)}</loc>`));
+
+  await DB.prepare("UPDATE posts SET status = 'draft' WHERE slug = ?").bind(translated).run();
+  assert.equal((await english(translated, { ASSETS })).status, 200);
+  assert.equal((await english(translated)).status, 404);
+  assert.ok(!(await (await archive()).text()).includes(`href="${enPath(translated)}"`));
+  assert.ok(!(await (await sitemap()).text()).includes(viPath(translated)));
+
+  const missingCatalog = { DB, ASSETS: {
+    fetch: (request) => new URL(request.url).pathname === "/_templates/journey-publication.json"
+      ? Promise.resolve(new Response("Not Found", { status: 404 }))
+      : ASSETS.fetch(request),
+  } };
+  const readFailure = async () => { throw new Error("D1 read unavailable"); };
+  const unavailableDb = { ASSETS, DB: {
+    prepare(sql) {
+      if (!/\bFROM posts\b/.test(sql)) return DB.prepare(sql);
+      return { bind() { return this; }, first: readFailure, all: readFailure };
+    },
+  } };
+  for (const response of [
+    await english(translated, missingCatalog),
+    await sitemap(missingCatalog),
+    await english(translated, unavailableDb),
+    await sitemap(unavailableDb),
+  ]) {
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("Retry-After"), "60");
+    assert.match(response.headers.get("Cache-Control"), /no-store/);
+  }
 });
 
 test("Hero Living Table SSR: injects live upcoming pill & approved reflections, hides pending/rejected & escapes XSS", async (t) => {

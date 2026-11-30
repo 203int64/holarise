@@ -8,17 +8,20 @@ import {
   buildEventIsoTimes,
   buildEventsJsonLd,
   escHtml,
+  eventArchiveSummary,
+  findPublishedEvent,
   fullImageUrl,
   getEventBookingState,
+  getEventSeoImage,
   imageAttrs,
   isEventFinished,
   renderClosedHeroRsvpBtnHtml,
   renderClosedRsvpBlockHtml,
   renderEventCompanionsHtml,
+  renderEventLocaleLinks,
   renderSeatBarHtml,
   replaceMarker,
   resolveEventSlug,
-  serializeEventRow,
 } from "../_lib/render.js";
 import { generateQrSvg } from "../_lib/qr.js";
 import { ensureReflectionsSchema } from "../_lib/security.js";
@@ -161,12 +164,13 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     (!isRestrictedAlbum && album?.cover_url) ||
     matched.image ||
     "/assets/images/og-cover.jpg";
-  const ogImage = coverImage;
+  const ogImage = getEventSeoImage(coverImage) || getEventSeoImage(matched.image) || "/assets/images/og-cover.jpg";
   const cleanDisplayTitle =
     String(matched.title || "")
       .replace(new RegExp(`^${pillarMeta.label}\\s*[·\\-–—:]\\s*`, "i"), "")
       .trim() || matched.title;
-  const pageTitle = `Kỷ niệm · ${cleanDisplayTitle} | ${BRAND_SHORT_NAME}`;
+  const pageTitle = `Kỷ niệm · ${cleanDisplayTitle.replace(/^Workshop\s+["“](.+?)["”]$/i, "$1")} | HolaRise`;
+  const archiveSummary = eventArchiveSummary(matched);
   const statsParts = [];
   if (canViewGallery && approvedPhotos.length > 0) statsParts.push(`${approvedPhotos.length} khoảnh khắc`);
   if (approvedRefCount > 0) statsParts.push(`${approvedRefCount} hương khí`);
@@ -195,12 +199,12 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
   </section>`
     : "";
   const extraJsonLd =
-    buildEventsJsonLd([matched]) +
+    buildEventsJsonLd([matched], "vi", { archive: true, image: ogImage }) +
     (ytVideoId
       ? renderVideoObjectScriptTag({
           videoId: ytVideoId,
           title: `${cleanDisplayTitle} · HolaRise`,
-          description: matched.summary || `Tư liệu hoạt động ${cleanDisplayTitle} tại Hòa Lạc.`,
+          description: archiveSummary,
           uploadDate: matched.date || "",
           pageUrl: canonicalUrl,
         })
@@ -220,9 +224,7 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
 
   const replacements = {
     __SSR_PAGE_TITLE__: escHtml(pageTitle),
-    __SSR_PAGE_DESCRIPTION__: escHtml(
-      matched.summary || `Sân khấu kỷ niệm, hình ảnh và hương khí sau buổi gặp ${cleanDisplayTitle} tại Hòa Lạc.`
-    ),
+    __SSR_PAGE_DESCRIPTION__: escHtml(archiveSummary),
     __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
     __SSR_OG_IMAGE_URL__: escHtml(absUrl(ogImage)),
     __SSR_EXTRA_JSON_LD__: extraJsonLd,
@@ -232,14 +234,12 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     __SSR_EVENT_PILLAR_LABEL__: escHtml(pillarMeta.label),
     __SSR_EVENT_TITLE__: escHtml(cleanDisplayTitle),
     __SSR_EVENT_DATE__: escHtml(matched.date || ""),
-    __SSR_EVENT_DATE_DISPLAY__: escHtml(matched.dateDisplay || matched.date || "Hòa Lạc"),
-    __SSR_EVENT_LOCATION__: escHtml(matched.location || "Hòa Lạc, Hà Nội"),
-    __SSR_EVENT_SUMMARY__: escHtml(
-      matched.summary ||
-        "Những khoảnh khắc, lời chia sẻ và góc nhìn của những người đã đồng hành trong buổi gặp này."
-    ),
+    __SSR_EVENT_DATE_DISPLAY__: escHtml(matched.dateDisplay || matched.date),
+    __SSR_EVENT_LOCATION__: escHtml(matched.location),
+    __SSR_EVENT_SUMMARY__: escHtml(archiveSummary),
     __SSR_MEMORY_ALBUM_ID__: escHtml(albumId),
     __SSR_MEMORY_COVER_IMAGE__: escHtml(coverImage),
+    __SSR_MEMORY_COVER_IMAGE_ATTRS__: imageAttrs(coverImage, "100vw"),
     __SSR_MEMORY_STATS_INLINE_HTML__: statsInlineHtml,
     __SSR_MEMORY_GALLERY_HTML__: galleryHtml,
     __SSR_MEMORY_VIDEO_HTML__: memoryVideoHtml,
@@ -252,7 +252,7 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     Object.prototype.hasOwnProperty.call(replacements, token) ? replacements[token] : token
   );
 
-  return new Response(html, {
+  return new Response(renderEventLocaleLinks(html, matched), {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
@@ -309,7 +309,22 @@ async function countWebRegistrations(db, eventId) {
     .bind(eventId)
     .first()
     .catch(() => null);
-  return Number(row?.cnt || 0);
+  return row ? Number(row.cnt) : null;
+}
+
+async function eventNotFound(request, env) {
+  const asset = env?.ASSETS && await env.ASSETS.fetch(new Request(new URL("/404.html", request.url)));
+  return new Response(asset?.ok ? await asset.text() : "Không tìm thấy buổi gặp.", {
+    status: 404,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+function eventTemporarilyUnavailable() {
+  return new Response("Chưa thể tải thông tin buổi gặp. Vui lòng thử lại sau.", {
+    status: 503,
+    headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+  });
 }
 
 export async function onRequestGet({ request, env, params }) {
@@ -325,15 +340,15 @@ export async function onRequestGet({ request, env, params }) {
   // on the exact same /su-kien/<slug>/ URL (even if a pre-rendered static invitation exists in dist/).
   let matchedEvent = null;
   if (env?.DB) {
-    const eventsRes = await env.DB.prepare(
-      "SELECT * FROM events WHERE status = 'published' ORDER BY sort_order ASC, date ASC LIMIT 100"
-    )
-      .all()
-      .catch(() => ({ results: [] }));
-    matchedEvent =
-      (eventsRes.results || [])
-        .map(serializeEventRow)
-        .find((ev) => ev && (resolveEventSlug(ev) === slug || ev.id.toLowerCase() === slug)) || null;
+    try {
+      matchedEvent = await findPublishedEvent(env.DB, slug);
+    } catch {
+      return eventTemporarilyUnavailable();
+    }
+    if (!matchedEvent) return eventNotFound(request, env);
+    if (matchedEvent.slug !== slug) {
+      return Response.redirect(absUrl(`/su-kien/${matchedEvent.slug}/`) + reqUrl.search, 301);
+    }
 
     if (matchedEvent && isEventFinished(matchedEvent) && env?.ASSETS) {
       const memoryRes = await renderMemoryStageResponse({
@@ -342,15 +357,16 @@ export async function onRequestGet({ request, env, params }) {
         matched: matchedEvent,
         slug,
       });
-      if (memoryRes) return memoryRes;
+      return memoryRes || eventTemporarilyUnavailable();
     }
   }
 
   // Serve pre-rendered static invitation if it exists, enriched with live D1 seat bar, fee & personalized title
   if (env?.ASSETS) {
     const staticRes = await env.ASSETS.fetch(new Request(new URL(`/su-kien/${slug}/index.html`, request.url)));
-    if (staticRes && staticRes.ok) {
-      let html = await staticRes.text();
+    const staticHtml = staticRes?.ok ? await staticRes.text() : "";
+    if (staticRes?.ok && (!matchedEvent || !staticHtml.includes('class="memory-stage-root'))) {
+      let html = staticHtml;
       if (recipientParam) {
         html = injectPersonalizedTitleTags(html, recipientParam);
       }
@@ -361,7 +377,11 @@ export async function onRequestGet({ request, env, params }) {
           listEventCompanions(env.DB, matchedEvent.id).catch(() => []),
         ]);
         const booking = getEventBookingState(matchedEvent, webBooked);
-        html = replaceMarker(html, "EVENT_SEAT_BAR", renderSeatBarHtml(matchedEvent, webBooked));
+        html = replaceMarker(html, "EVENT_SEAT_BAR", webBooked === null ? "" : renderSeatBarHtml(matchedEvent, webBooked));
+        html = replaceMarker(html, "EVENTS_JSON_LD", buildEventsJsonLd([matchedEvent], "vi", {
+          booking: webBooked === null ? null : booking,
+        }));
+        html = renderEventLocaleLinks(html, matchedEvent);
         html = replaceMarker(html, "EVENT_COMPANIONS", renderEventCompanionsHtml(matchedEvent, companions, "vi"));
         if (!booking.canBook) {
           html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, "vi"));
@@ -384,27 +404,17 @@ export async function onRequestGet({ request, env, params }) {
   }
 
   if (!env?.DB || !env?.ASSETS) {
-    return new Response("Not Found", { status: 404 });
+    return eventNotFound(request, env);
   }
 
   const shellRes = await env.ASSETS.fetch(
     new Request(new URL("/_templates/event-invitation-shell.tpl", request.url))
   );
   if (!shellRes || !shellRes.ok) {
-    return new Response("Not Found", { status: 404 });
+    return eventTemporarilyUnavailable();
   }
 
   const matched = matchedEvent;
-
-  if (!matched) {
-    const notFound = await env.ASSETS.fetch(new Request(new URL("/404.html", request.url)));
-    return notFound && notFound.ok
-      ? new Response(await notFound.text(), {
-          status: 404,
-          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-        })
-      : new Response("Not Found", { status: 404 });
-  }
 
   const canonicalUrl = absUrl(`/su-kien/${slug}/`);
   const times = buildEventIsoTimes(matched.date, matched.time);
@@ -435,7 +445,7 @@ export async function onRequestGet({ request, env, params }) {
     listEventCompanions(env.DB, matched.id).catch(() => []),
   ]);
   const booking = getEventBookingState(matched, webBooked);
-  const seatBarHtml = renderSeatBarHtml(matched, webBooked);
+  const seatBarHtml = webBooked === null ? "" : renderSeatBarHtml(matched, webBooked);
   const companionsHtml = renderEventCompanionsHtml(matched, companions, "vi");
   const pillarMeta = derivePillarMeta(matched);
   const shareTitle = formatEventShareTitle(matched, recipientParam);
@@ -445,7 +455,7 @@ export async function onRequestGet({ request, env, params }) {
     __SSR_PAGE_DESCRIPTION__: escHtml(matched.summary || matched.title),
     __SSR_CANONICAL_URL__: escHtml(canonicalUrl),
     __SSR_OG_IMAGE_URL__: escHtml(absUrl(matched.image)),
-    __SSR_EXTRA_JSON_LD__: buildEventsJsonLd([matched]),
+    __SSR_EXTRA_JSON_LD__: buildEventsJsonLd([matched], "vi", { booking: webBooked === null ? null : booking }),
     __SSR_EVENT_ID__: escHtml(matched.id),
     __SSR_EVENT_SLUG__: escHtml(slug),
     __SSR_EVENT_PILLAR__: escHtml(pillarMeta.key),
@@ -455,7 +465,7 @@ export async function onRequestGet({ request, env, params }) {
     __SSR_EVENT_TITLE__: escHtml(matched.title),
     __SSR_EVENT_DATE_DISPLAY__: escHtml(matched.dateDisplay || matched.date),
     __SSR_EVENT_LOCATION__: escHtml(matched.location || "Hòa Lạc, Hà Nội"),
-    __SSR_EVENT_FEE__: escHtml(matched.fee || "Miễn phí tham dự · Tự túc đồ uống"),
+    __SSR_EVENT_FEE__: escHtml(matched.fee || "Chi phí đang được xác nhận"),
     __SSR_EVENT_SEATS__: escHtml(matched.seats || ""),
     __SSR_EVENT_SEAT_BAR_HTML__: seatBarHtml,
     __SSR_EVENT_COMPANIONS_HTML__: companionsHtml,
@@ -483,11 +493,11 @@ export async function onRequestGet({ request, env, params }) {
     html = replaceMarker(html, "EVENT_RSVP_BLOCK", renderClosedRsvpBlockHtml(matched, booking, "vi", DEFAULT_ZALO_GROUP));
   }
 
-  return new Response(html, {
+  return new Response(renderEventLocaleLinks(html, matched), {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Cache-Control": recipientParam ? "private, max-age=0, must-revalidate" : "public, max-age=0, must-revalidate",
     },
   });
 }

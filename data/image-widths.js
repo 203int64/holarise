@@ -16,6 +16,7 @@ export default {
   "/assets/images/events/activity-tree-planting.jpg": [640,1200],
   "/assets/images/events/activity-tree-seedlings.jpg": [640,1200],
   "/assets/images/events/activity-workshop-journal.jpg": [640,1200],
+  "/assets/images/events/cuoc-doi-cua-cha-poster.jpg": [640,1024],
   "/assets/images/events/holaheart-2026-11-15/01-group-men.jpg": [640,960,1440],
   "/assets/images/events/holaheart-2026-11-15/02-conversation.jpg": [640,960,1440],
   "/assets/images/events/holaheart-2026-11-15/03-group-women.jpg": [640,960,1440],

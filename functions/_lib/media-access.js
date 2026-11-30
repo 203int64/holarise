@@ -4,6 +4,7 @@
  */
 
 import { getSessionMember, getSessionUser, isSoleAdminAccount } from "./security.js";
+import { ensureMediaApprovalSchema } from "./media-approval-schema.js";
 
 export const VALID_ALBUM_VISIBILITIES = new Set([
   "public",
@@ -284,11 +285,21 @@ export async function canActorViewAlbum(db, album, actor) {
  * belongs to any restricted album (visibility != 'public').
  * Returns { restricted: false, allowed: true } for public/unlinked media so Edge cache works at full speed.
  */
-export async function checkMediaAssetAccess(env, request, { driveFileId = "", kvMediaKey = "" } = {}) {
+export async function checkMediaAssetAccess(env, request, { driveFileId = "", kvMediaKey = "", strictLookup = false } = {}) {
   // Edited versions are private until linked to their source photo and album.
   const protectedVariant = /^(edit|ai)-/.test(kvMediaKey);
   if (!env?.DB) return { restricted: protectedVariant, allowed: !protectedVariant };
   await ensureDeepControlSchema(env.DB);
+
+  const restrictionOrder = strictLookup
+    ? `ORDER BY (COALESCE(a.visibility, 'public') != 'public'
+        OR COALESCE(a.status, 'published') != 'published'
+        OR COALESCE(p.approval_status, 'approved') != 'approved') DESC`
+    : "";
+  const lookupError = (error) => {
+    if (strictLookup) throw error;
+    return null;
+  };
 
   let album = null;
   if (driveFileId) {
@@ -302,11 +313,12 @@ export async function checkMediaAssetAccess(env, request, { driveFileId = "", kv
        FROM media_photos p
        JOIN media_albums a ON a.id = p.album_id
        WHERE p.media_key = ? OR p.url = ?
+       ${restrictionOrder}
        LIMIT 1`
     )
       .bind(driveKey, driveUrl)
       .first()
-      .catch(() => null);
+      .catch(lookupError);
   } else if (kvMediaKey) {
     const kvUrl = `/api/media/${kvMediaKey}`;
     album = await env.DB.prepare(
@@ -317,11 +329,12 @@ export async function checkMediaAssetAccess(env, request, { driveFileId = "", kv
        FROM media_photos p
        JOIN media_albums a ON a.id = p.album_id
        WHERE p.media_key = ? OR p.web_media_key = ? OR p.url = ? OR p.web_url = ?
+       ${restrictionOrder}
        LIMIT 1`
     )
       .bind(kvMediaKey, kvMediaKey, kvUrl, kvUrl)
       .first()
-      .catch(() => null);
+      .catch(lookupError);
   }
 
   if (!album) {
@@ -350,4 +363,28 @@ export async function checkMediaAssetAccess(env, request, { driveFileId = "", kv
   const actor = await resolveActorContext(env, request);
   const allowed = await canActorViewAlbum(env.DB, album, actor);
   return { restricted: true, allowed, visibility: album.visibility, albumId: album.id };
+}
+
+// Publishing must apply anonymous visibility, even when the editor can view the photo.
+export async function isRestrictedMediaUrl(env, request, publicUrl) {
+  const origin = new URL(request.url).origin;
+  let url;
+  try {
+    url = new URL(publicUrl, origin);
+  } catch {
+    return true;
+  }
+  const local = url.origin === origin || ["holarise.org", "www.holarise.org", "holarise.pages.dev"].includes(url.hostname);
+  const ref = local && /^\/api\/media\/(drive\/)?([^/]+)\/?$/.exec(url.pathname);
+  if (!ref) return false;
+  try {
+    const id = decodeURIComponent(ref[2]);
+    if (!/^[A-Za-z0-9._-]+$/.test(id) || !env?.DB) return true;
+    await ensureMediaApprovalSchema(env.DB);
+    const anonymous = new Request(url);
+    const asset = ref[1] ? { driveFileId: id } : { kvMediaKey: id };
+    return (await checkMediaAssetAccess(env, anonymous, { ...asset, strictLookup: true })).restricted;
+  } catch {
+    return true;
+  }
 }
