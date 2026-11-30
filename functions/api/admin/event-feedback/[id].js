@@ -8,10 +8,8 @@ import {
 import { VALID_EVENT_FEEDBACK_STATUSES, cleanStr } from "../../../_lib/validation.js";
 import { serializeAdminEventFeedback } from "./index.js";
 
-const FEEDBACK_ADMIN_ROLES = ["super_admin", "editor"];
-
 export async function onRequestPatch(context) {
-  const auth = await requireAdmin(context, { permission: "reflections.moderate" });
+  const auth = await requireAdmin(context, { superAdminOnly: true });
   if (!auth.ok) return auth.response;
 
   const { env, request, params } = context;

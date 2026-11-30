@@ -185,21 +185,7 @@ export async function handleFeedbackSubmission(context, rawInput) {
     }
   }
 
-  const notifyPromise = notifyAdminNewFeedback(env, {
-    feedback: {
-      id,
-      sourceKind: v.source_kind,
-      topicLabel: v.topic_label,
-      category: v.category,
-      eventTitle,
-      pageUrl: v.page_url,
-      attachmentUrl,
-      content: v.content,
-      authorName,
-      authorContact,
-      isAnonymous: finalIsAnon === 1,
-    },
-  });
+  const notifyPromise = notifyAdminNewFeedback(env);
   if (typeof context.waitUntil === "function") {
     context.waitUntil(notifyPromise);
   } else {

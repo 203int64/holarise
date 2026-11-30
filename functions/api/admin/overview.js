@@ -1,4 +1,5 @@
 import { ensureChatAndCapabilitySchema } from "../../_lib/capabilities.js";
+import { CHAT_NEEDS_REPLY_SQL } from "../../_lib/chat.js";
 import { isDriveConfigured } from "../../_lib/drive.js";
 import { getSettingsMap } from "../../_lib/gas.js";
 import { getMediaAccessPin } from "../../_lib/gate-token.js";
@@ -6,7 +7,7 @@ import { ensureMediaApprovalSchema } from "../../_lib/media-approval-schema.js";
 import { ensureManagerSchema, roleHasPermission } from "../../_lib/rbac.js";
 import { serializeEventRow, splitEventsByDate } from "../../_lib/render.js";
 import { ensureEventFeedbackSchema, jsonResponse, requireAdmin } from "../../_lib/security.js";
-import { PURE_REGISTRATION_SQL } from "./registrations/index.js";
+import { PURE_REGISTRATION_SQL } from "../../_lib/validation.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { permission: "overview.read" });
@@ -15,9 +16,9 @@ export async function onRequestGet(context) {
   const db = context.env.DB;
   await Promise.all([
     ensureMediaApprovalSchema(db).catch(() => null),
-    ensureChatAndCapabilitySchema(db).catch(() => null),
+    auth.isSoleAdmin ? ensureChatAndCapabilitySchema(db).catch(() => null) : null,
     ensureManagerSchema(db).catch(() => null),
-    ensureEventFeedbackSchema(db).catch(() => null),
+    auth.isSoleAdmin ? ensureEventFeedbackSchema(db).catch(() => null) : null,
   ]);
   const canReadRegs = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "registrations.read", auth.isSoleAdmin);
 
@@ -32,6 +33,7 @@ export async function onRequestGet(context) {
     membersRes,
     mediaStatsRes,
     feedbackCountsRes,
+    chatStatsRow,
     settingsMap,
   ] = await Promise.all([
     db.prepare(`SELECT status, COUNT(*) AS cnt FROM registrations WHERE ${PURE_REGISTRATION_SQL} GROUP BY status`).all().catch(() => ({ results: [] })),
@@ -86,7 +88,20 @@ export async function onRequestGet(context) {
         .catch(() => ({ cnt: 0 })),
       db.prepare("SELECT COUNT(*) AS cnt FROM media_photos").first().catch(() => ({ cnt: 0 })),
     ]),
-    db.prepare("SELECT status, COUNT(*) AS cnt FROM event_feedbacks GROUP BY status").all().catch(() => ({ results: [] })),
+    auth.isSoleAdmin
+      ? db.prepare("SELECT status, COUNT(*) AS cnt FROM event_feedbacks GROUP BY status").all().catch(() => ({ results: [] }))
+      : { results: [] },
+    auth.isSoleAdmin
+      ? db
+          .prepare(
+            `SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN t.unread_admin > 0 THEN 1 ELSE 0 END) AS unread_threads,
+                    SUM(CASE WHEN ${CHAT_NEEDS_REPLY_SQL} THEN 1 ELSE 0 END) AS open_threads
+             FROM chat_threads t`
+          )
+          .first()
+          .catch(() => null)
+      : null,
     getSettingsMap(db).catch(() => ({})),
   ]);
 
@@ -133,16 +148,6 @@ export async function onRequestGet(context) {
   }
 
   const [albumRow, pendingPhotoRow, totalPhotoRow] = mediaStatsRes;
-  const chatStatsRow = await db
-    .prepare(
-      `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN unread_admin > 0 THEN 1 ELSE 0 END) AS unread_threads,
-              SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_threads
-       FROM chat_threads`
-    )
-    .first()
-    .catch(() => ({ total: 0, unread_threads: 0, open_threads: 0 }));
-
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const taskRowsRes = await db
     .prepare("SELECT status, due_at, assignee_type, assignee_id FROM ops_tasks LIMIT 500")

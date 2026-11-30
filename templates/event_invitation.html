@@ -110,7 +110,11 @@
 
       <!-- CMS:EVENT_COMPANIONS:START -->{{EVENT_COMPANIONS_HTML}}<!-- CMS:EVENT_COMPANIONS:END -->
 
-      <p class="invite-rsvp-footnote">Không thu vé · Không cần tài khoản · <a href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Nhóm Zalo buổi gặp ↗</a> · <a href="/chinh-sach/">Minh bạch &amp; An toàn</a></p>
+      <div class="invite-companion-actions">
+        <button class="btn btn--outline" type="button" data-open-feedback-modal data-event-contact data-event-id="{{EVENT_ID}}" data-event-title="{{EVENT_TITLE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}">Liên hệ HolaRise</button>
+      </div>
+
+      <p class="invite-rsvp-footnote">Không thu vé · Không cần tài khoản · <a href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="/chinh-sach/">Minh bạch &amp; An toàn</a></p>
     </div>
   </div>
 </section>
@@ -127,15 +131,11 @@
       <h2 id="evchat-heading" class="evchat-title">Hộp thoại buổi gặp</h2>
       <div class="evchat-context-bar">
         <span class="evchat-sub" id="evchat-sub">Nhắn trực tiếp với người đồng hành buổi này.</span>
-        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
+        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Liên hệ trên Zalo ↗</a>
       </div>
     </div>
     <div class="evchat-messages" id="evchat-messages" role="log" aria-live="polite"></div>
-    <form class="evchat-form" id="evchat-form" novalidate>
-      <div class="evchat-guest-fields" id="evchat-guest-fields" hidden>
-        <input type="text" id="evchat-guest-name" maxlength="80" placeholder="Tên gọi của bạn" aria-label="Tên gọi của bạn">
-        <input type="text" id="evchat-guest-contact" maxlength="120" placeholder="Số Zalo hoặc email liên hệ" aria-label="Số Zalo hoặc email liên hệ">
-      </div>
+    <form class="evchat-form" id="evchat-form" novalidate hidden>
       <div class="evchat-composer-box">
         <div class="chat-pending-bar" id="evchat-pending-bar" hidden></div>
         <textarea id="evchat-input" rows="1" maxlength="1200" placeholder="Nhắn hỏi đường đi, gửi xe hoặc chụp góc đường..." aria-label="Nội dung câu hỏi"></textarea>

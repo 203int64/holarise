@@ -5,6 +5,7 @@ import {
 } from "../../_lib/capabilities.js";
 import {
   buildGuestChatCookie,
+  CHAT_NEEDS_REPLY_SQL,
   claimChatAttachmentForThread,
   createGuestChatToken,
   getOrCreateMemberDirectThread,
@@ -62,7 +63,7 @@ export async function onRequestGet(context) {
 
   // 1. Admin unified inbox
   if (scope === "admin") {
-    const auth = await requireAdmin(context, { permission: "inbox.read" });
+    const auth = await requireAdmin(context, { superAdminOnly: true });
     if (!auth.ok) return auth.response;
 
     const kind = cleanStr(url.searchParams.get("kind") || "", 24);
@@ -72,6 +73,7 @@ export async function onRequestGet(context) {
 
     const where = ["1=1"];
     const params = [];
+    if (url.searchParams.get("needsReply") === "1") where.push(CHAT_NEEDS_REPLY_SQL);
     if (kind === "event_support" || kind === "member_direct") {
       where.push("t.kind = ?");
       params.push(kind);
@@ -89,7 +91,7 @@ export async function onRequestGet(context) {
       params.push(memberId);
     }
 
-    const [threadsRes, eventsRes, albumsRes, membersRes] = await Promise.all([
+    const [threadsRes, unreadRow, eventsRes, albumsRes, membersRes] = await Promise.all([
       env.DB.prepare(
         `SELECT t.*,
                 m.name AS member_name,
@@ -106,6 +108,9 @@ export async function onRequestGet(context) {
         .bind(...params)
         .all()
         .catch(() => ({ results: [] })),
+      env.DB.prepare("SELECT COUNT(*) AS cnt FROM chat_threads WHERE unread_admin > 0")
+        .first()
+        .catch(() => null),
       env.DB.prepare("SELECT id, title, date, status FROM events ORDER BY date DESC, created_at DESC LIMIT 60")
         .all()
         .catch(() => ({ results: [] })),
@@ -120,7 +125,7 @@ export async function onRequestGet(context) {
     ]);
 
     const threads = (threadsRes.results || []).map((r) => serializeThreadForActor(r, "admin"));
-    const unreadTotal = threads.reduce((sum, t) => sum + (t.unreadAdmin > 0 ? 1 : 0), 0);
+    const unreadTotal = Number(unreadRow?.cnt || 0);
 
     return jsonResponse({
       ok: true,
@@ -143,7 +148,7 @@ export async function onRequestGet(context) {
     });
   }
 
-  const actor = await resolveChatActor(env.DB, request);
+  const actor = await resolveChatActor(env, request);
 
   // 2. Public/Event companion check & caller's thread for one specific event
   if (scope === "event") {
@@ -154,7 +159,7 @@ export async function onRequestGet(context) {
     const companions = await listEventCompanions(env.DB, eventId);
     let myThread = null;
     if (actor.member) {
-      await mergeGuestThreadsToMember(env.DB, actor.member);
+      await mergeGuestThreadsToMember(env.DB, actor.member, request);
       const row = await env.DB.prepare(
         `SELECT t.*, m.name AS member_name, m.member_code AS member_code, m.avatar_url AS member_avatar
          FROM chat_threads t
@@ -167,7 +172,8 @@ export async function onRequestGet(context) {
         .first()
         .catch(() => null);
       if (row) myThread = serializeThreadForActor(row, "member");
-    } else if (actor.guestTokenHash) {
+    }
+    if (!myThread && actor.guestTokenHash) {
       const row = await env.DB.prepare(
         `SELECT * FROM chat_threads
          WHERE kind = 'event_support' AND event_id = ? AND guest_token_hash = ?
@@ -191,36 +197,12 @@ export async function onRequestGet(context) {
     });
   }
 
-  // 3. Companion inbox (only threads for events where member has active `event.companion`)
+  // Event companion capabilities do not grant access to private guest messages.
   if (scope === "companion") {
-    if (!actor.member) {
-      return errorResponse(401, "MEMBER_UNAUTHORIZED", "Vui lòng đăng nhập tài khoản Thành viên.");
-    }
-    if (!actor.companionEventIds.length) {
-      return jsonResponse({ ok: true, scope: "companion", eventIds: [], threads: [] });
-    }
-    const placeholders = actor.companionEventIds.map(() => "?").join(", ");
-    const res = await env.DB.prepare(
-      `SELECT t.*, m.name AS member_name, m.member_code AS member_code, m.avatar_url AS member_avatar
-       FROM chat_threads t
-       LEFT JOIN members m ON m.id = t.member_id
-       WHERE t.kind = 'event_support' AND t.event_id IN (${placeholders})
-       ORDER BY CASE WHEN t.unread_admin > 0 THEN 0 ELSE 1 END, t.last_message_at DESC
-       LIMIT 80`
-    )
-      .bind(...actor.companionEventIds)
-      .all()
-      .catch(() => ({ results: [] }));
-
-    return jsonResponse({
-      ok: true,
-      scope: "companion",
-      eventIds: actor.companionEventIds,
-      threads: (res.results || []).map((r) => serializeThreadForActor(r, "companion")),
-    });
+    return errorResponse(403, "FORBIDDEN", "Chỉ Chủ nhiệm được xem tin nhắn của khách.");
   }
 
-  // 4. Default: Member's own threads + capabilities (+ companion threads summary)
+  // 4. Default: member's own threads and capabilities
   if (!actor.member) {
     if (actor.guestTokenHash) {
       const guestRes = await env.DB.prepare(
@@ -240,7 +222,7 @@ export async function onRequestGet(context) {
     return errorResponse(401, "MEMBER_UNAUTHORIZED", "Vui lòng đăng nhập để mở hộp thoại thành viên.");
   }
 
-  await mergeGuestThreadsToMember(env.DB, actor.member);
+  await mergeGuestThreadsToMember(env.DB, actor.member, request);
   const directThread = await getOrCreateMemberDirectThread(env.DB, actor.member);
 
   const [ownRes, capabilities] = await Promise.all([
@@ -258,23 +240,6 @@ export async function onRequestGet(context) {
     listMemberCapabilities(env.DB, actor.member.id, { includeInactive: false }),
   ]);
 
-  let companionThreads = [];
-  if (actor.companionEventIds.length) {
-    const placeholders = actor.companionEventIds.map(() => "?").join(", ");
-    const cRes = await env.DB.prepare(
-      `SELECT t.*, m.name AS member_name, m.member_code AS member_code, m.avatar_url AS member_avatar
-       FROM chat_threads t
-       LEFT JOIN members m ON m.id = t.member_id
-       WHERE t.kind = 'event_support' AND t.event_id IN (${placeholders})
-       ORDER BY CASE WHEN t.unread_admin > 0 THEN 0 ELSE 1 END, t.last_message_at DESC
-       LIMIT 60`
-    )
-      .bind(...actor.companionEventIds)
-      .all()
-      .catch(() => ({ results: [] }));
-    companionThreads = (cRes.results || []).map((r) => serializeThreadForActor(r, "companion"));
-  }
-
   return jsonResponse({
     ok: true,
     scope: "member",
@@ -283,7 +248,7 @@ export async function onRequestGet(context) {
     capabilities,
     companionEventIds: actor.companionEventIds,
     checkinEventIds: actor.checkinEventIds,
-    companionThreads,
+    companionThreads: [],
   });
 }
 
@@ -306,12 +271,14 @@ export async function onRequestPost(context) {
     return errorResponse(400, "INVALID_KIND", "Loại hộp thoại không hợp lệ.");
   }
 
-  const actor = await resolveChatActor(env.DB, request);
+  const actor = await resolveChatActor(env, request);
   const now = new Date().toISOString();
   const body = cleanStr(d.body || "", 2000);
 
   // Case A: Admin initiating/opening a direct thread with a member (with optional context card)
-  if (kind === "member_direct" && actor.adminUser && d.memberId) {
+  if (kind === "member_direct" && d.memberId) {
+    const auth = await requireAdmin(context, { superAdminOnly: true });
+    if (!auth.ok) return auth.response;
     const memberId = cleanStr(d.memberId, 80);
     const member = await env.DB.prepare("SELECT * FROM members WHERE id = ?").bind(memberId).first();
     if (!member) {
@@ -323,8 +290,8 @@ export async function onRequestPost(context) {
     if (d.contextCard && typeof d.contextCard === "object") {
       const refType = cleanStr(d.contextCard.type, 32);
       const refId = cleanStr(d.contextCard.id, 80);
-      if (refType === "event_feedback" && refId) {
-        const fb = await env.DB.prepare("SELECT is_anonymous, content, event_title FROM event_feedbacks WHERE id = ?")
+      if (refType === "event_feedback") {
+        const fb = await env.DB.prepare("SELECT is_anonymous, member_id FROM event_feedbacks WHERE id = ?")
           .bind(refId)
           .first()
           .catch(() => null);
@@ -334,6 +301,9 @@ export async function onRequestPost(context) {
             "ANONYMOUS_PROTECTED",
             "Không thể gắn góp ý ẩn danh vào hộp thoại định danh của thành viên."
           );
+        }
+        if (!fb || fb.member_id !== member.id) {
+          return errorResponse(403, "FORBIDDEN", "Chỉ được gắn góp ý của chính thành viên vào hộp thoại của họ.");
         }
       }
       contextPayload = {
@@ -351,8 +321,8 @@ export async function onRequestPost(context) {
       message = await insertChatMessage(env.DB, {
         threadId: thread.id,
         senderType: "admin",
-        senderId: actor.adminUser.id,
-        senderName: actor.adminUser.name || "Ban Điều phối HolaRise",
+        senderId: auth.user.id,
+        senderName: auth.user.name || "Ban Điều phối HolaRise",
         msgKind: contextPayload ? "context_card" : "text",
         body: body || contextPayload?.title || "Ban Điều phối gửi phản hồi cho bạn.",
         payload: contextPayload || {},
@@ -365,7 +335,7 @@ export async function onRequestPost(context) {
           direction: "to_member",
           recipientEmail: member.email,
           recipientName: member.name,
-          senderName: actor.adminUser.name || "HolaRise",
+          senderName: auth.user.name || "HolaRise",
           preview: body || contextPayload?.title || "Bạn có tin nhắn mới từ HolaRise.",
         }).catch(() => {});
       }
@@ -413,6 +383,11 @@ export async function onRequestPost(context) {
         body,
         now,
       });
+      await maybeSendOfflineChatEmail(env, {
+        thread,
+        direction: "to_admin",
+        actionUrl: "https://holarise.org/admin/#inbox",
+      }).catch(() => {});
     }
     const enriched = await fetchEnrichedThreadById(env.DB, thread.id);
     return jsonResponse({ ok: true, thread: serializeThreadForActor(enriched || thread, "member"), message }, 201);
@@ -593,37 +568,11 @@ export async function onRequestPost(context) {
     now,
   });
 
-  const emailPreview =
-    body ||
-    (payload.attachment && payload.location
-      ? "[Ảnh & Vị trí]"
-      : payload.attachment
-        ? "[Ảnh đính kèm]"
-        : payload.location
-          ? "[Vị trí đang đứng]"
-          : "");
-
-  // Notify configured admin alert email (or first super_admin email) with 6h cooldown
-  const alertEmail =
-    cleanStr(env.CHAT_ALERT_EMAIL || env.ADMIN_ALERT_EMAIL || "", 160) ||
-    (
-      await env.DB.prepare("SELECT email FROM admin_users WHERE role = 'super_admin' ORDER BY created_at ASC LIMIT 1")
-        .first()
-        .catch(() => null)
-    )?.email ||
-    "";
-
-  if (alertEmail) {
-    await maybeSendOfflineChatEmail(env, {
-      thread,
-      direction: "to_admin",
-      recipientEmail: alertEmail,
-      recipientName: "Ban Điều phối",
-      senderName: `${senderName} (${ev.title})`,
-      preview: emailPreview,
-      actionUrl: "https://holarise.org/admin/#inbox",
-    }).catch(() => {});
-  }
+  await maybeSendOfflineChatEmail(env, {
+    thread,
+    direction: "to_admin",
+    actionUrl: "https://holarise.org/admin/#inbox",
+  }).catch(() => {});
 
   const refreshed = await fetchEnrichedThreadById(env.DB, thread.id);
   return jsonResponse(
@@ -639,12 +588,8 @@ export async function onRequestPost(context) {
 
 export async function onRequestPatch(context) {
   const { request, env } = context;
-  if (!env?.DB) {
-    return errorResponse(503, "DB_UNAVAILABLE", "Cơ sở dữ liệu D1 chưa sẵn sàng.");
-  }
-  if (!verifyCsrfOrigin(request)) {
-    return errorResponse(403, "CSRF_BLOCKED", "Nguồn gửi yêu cầu không hợp lệ.");
-  }
+  const auth = await requireAdmin(context, { superAdminOnly: true });
+  if (!auth.ok) return auth.response;
 
   await ensureChatAndCapabilitySchema(env.DB);
   const parsed = await readJsonBody(request, 16 * 1024);
@@ -656,16 +601,6 @@ export async function onRequestPatch(context) {
   const thread = await env.DB.prepare("SELECT * FROM chat_threads WHERE id = ?").bind(threadId).first();
   if (!thread) return errorResponse(404, "NOT_FOUND", "Không tìm thấy hộp thoại.");
 
-  const actor = await resolveChatActor(env.DB, request);
-  const isCompanionForThread =
-    Boolean(actor.member) &&
-    thread.kind === "event_support" &&
-    actor.companionEventIds.includes(thread.event_id);
-
-  if (!actor.adminUser && !isCompanionForThread) {
-    return errorResponse(403, "FORBIDDEN", "Bạn không có quyền cập nhật hộp thoại này.");
-  }
-
   const now = new Date().toISOString();
   let nextStatus = thread.status;
   if (d.status && VALID_THREAD_STATUSES.has(cleanStr(d.status, 24))) {
@@ -675,14 +610,9 @@ export async function onRequestPatch(context) {
   let nextAssignedId = thread.assigned_member_id || "";
   let nextAssignedName = thread.assigned_name || "";
   if (d.claim === true) {
-    if (actor.adminUser) {
-      nextAssignedId = actor.adminUser.id;
-      nextAssignedName = actor.adminUser.name || "BTC";
-    } else if (actor.member) {
-      nextAssignedId = actor.member.id;
-      nextAssignedName = actor.member.name || "Người đồng hành";
-    }
-  } else if (d.unclaim === true && actor.adminUser) {
+    nextAssignedId = auth.user.id;
+    nextAssignedName = auth.user.name || "BTC";
+  } else if (d.unclaim === true) {
     nextAssignedId = "";
     nextAssignedName = "";
   }
@@ -698,6 +628,6 @@ export async function onRequestPatch(context) {
   const updated = await fetchEnrichedThreadById(env.DB, threadId);
   return jsonResponse({
     ok: true,
-    thread: serializeThreadForActor(updated || thread, actor.adminUser ? "admin" : "companion"),
+    thread: serializeThreadForActor(updated || thread, "admin"),
   });
 }

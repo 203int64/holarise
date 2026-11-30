@@ -549,35 +549,14 @@ function initialsFromName(name) {
 export function renderEventCompanionsHtml(ev, companions = [], lang = "vi") {
   if (!ev || !ev.id) return "";
   const isEn = lang === "en";
-  const safeEventId = escHtml(ev.id);
-  const safeTitle = escHtml(isEn ? ev.titleEn || ev.title || "HolaRise Gathering" : ev.title || "Buổi gặp HolaRise");
-  const safeZalo = escHtml(ev.zaloGroupUrl || "https://zalo.me/g/7fock88aizzrdkmr9ggf");
   const list = Array.isArray(companions) ? companions.filter(Boolean) : [];
-
-  if (list.length === 0) {
-    const kicker = isEn ? "First time coming alone?" : "Cần hỏi trước buổi gặp?";
-    const note = isEn
-      ? "Ask our event coordinator about directions, timing, or coming solo — no account needed."
-      : "Cần hỏi đường đi, giờ đón hoặc đi một mình lần đầu — nhắn thẳng cho người điều phối buổi này, không cần tạo tài khoản.";
-    const btnText = isEn ? "Message coordinator" : "Nhắn nhanh người điều phối";
-    return `<div class="invite-companion-box invite-companion-box--fallback" data-event-companions-box>
-        <div class="invite-companion-head">
-          <span class="invite-companion-kicker">${kicker}</span>
-        </div>
-        <p class="invite-companion-note">${note}</p>
-        <div class="invite-companion-actions">
-          <button class="btn btn--outline btn--sm" type="button" data-open-event-chat data-event-id="${safeEventId}" data-event-title="${safeTitle}" data-zalo-group="${safeZalo}" data-companion-names="${isEn ? "HolaRise Coordinator" : "Ban Điều phối HolaRise"}">${btnText}</button>
-        </div>
-      </div>`;
-  }
+  if (list.length === 0) return "";
 
   const kicker = isEn
     ? list.length > 1
       ? "Welcoming hosts for this gathering"
       : "Your welcoming host for this gathering"
-    : list.length > 1
-      ? "Người đón bạn buổi này"
-      : "Người đón bạn buổi này";
+    : "Người đón bạn buổi này";
 
   const cards = list
     .map((c) => {
@@ -586,8 +565,8 @@ export function renderEventCompanionsHtml(ev, companions = [], lang = "vi") {
       const safeGreeting = escHtml(
         c.greeting ||
           (isEn
-            ? "Coming solo? Message me ahead of time and I will greet you at the entrance."
-            : "Đi một mình cứ nhắn cho mình trước buổi gặp để mình ra đón bạn nhé.")
+            ? "I’ll greet you at the entrance, including if you’re coming on your own."
+            : "Mình sẽ đón bạn tại lối vào, kể cả khi bạn đến một mình.")
       );
       const avatarHtml = c.avatarUrl
         ? `<img class="invite-companion-avatar" src="${escHtml(c.avatarUrl)}" alt="${safeName}" width="44" height="44" loading="lazy" decoding="async">`
@@ -605,22 +584,12 @@ export function renderEventCompanionsHtml(ev, companions = [], lang = "vi") {
     })
     .join("\n        ");
 
-  const primaryName = list[0]?.name || (isEn ? "your host" : "người đón bạn");
-  const firstName = primaryName.trim().split(/\s+/).slice(-1)[0] || primaryName;
-  const btnText = isEn
-    ? `Message ${escHtml(firstName)}`
-    : `Nhắn nhanh cho ${escHtml(firstName)}`;
-  const allNames = escHtml(list.map((c) => c.name).filter(Boolean).join(", "));
-
   return `<div class="invite-companion-box" data-event-companions-box>
         <div class="invite-companion-head">
           <span class="invite-companion-kicker">${kicker}</span>
         </div>
         <div class="invite-companion-list">
         ${cards}
-        </div>
-        <div class="invite-companion-actions">
-          <button class="btn btn--outline btn--sm" type="button" data-open-event-chat data-event-id="${safeEventId}" data-event-title="${safeTitle}" data-zalo-group="${safeZalo}" data-companion-names="${allNames}">${btnText}</button>
         </div>
       </div>`;
 }

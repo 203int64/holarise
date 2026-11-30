@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=b12509d9c2">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=311955b5a2">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Manager">
@@ -336,15 +336,10 @@
             <span>Đơn đăng ký</span>
             <span class="nav-badge" id="badge-new-regs" hidden>0</span>
           </button>
-          <button class="nav-item" type="button" data-tab="inbox">
+          <button class="nav-item" type="button" data-tab="intake" hidden>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-            <span>Hộp thoại</span>
-            <span class="nav-badge" id="badge-unread-chat" hidden>0</span>
-          </button>
-          <button class="nav-item" type="button" data-tab="feedbacks">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-            <span>Góp ý &amp; Báo lỗi</span>
-            <span class="nav-badge nav-badge--warn" id="badge-new-feedbacks" hidden>0</span>
+            <span>Tiếp nhận</span>
+            <span class="nav-badge" id="badge-intake" hidden>0</span>
           </button>
         </div>
 
@@ -503,7 +498,6 @@
             <p class="page-sub">Chỉ hiển thị đăng ký sự kiện &amp; tham gia cộng đồng — xử lý trạng thái 1 chạm, liên hệ Zalo và lưu thành viên.</p>
           </div>
           <div class="page-actions">
-            <button class="btn btn--outline" type="button" data-go-tab="feedbacks">Góp ý &amp; Báo lỗi →</button>
             <button class="btn btn--outline" type="button" id="btn-refresh-regs">Làm mới</button>
             <button class="btn btn--primary" type="button" id="btn-export-csv">Xuất CSV (Excel)</button>
           </div>
@@ -620,12 +614,20 @@
         <div id="posts-container"></div>
       </section>
 
-      <!-- PANEL 3.5: UNIFIED COMPANION & CAPABILITY CHAT INBOX -->
-      <section class="tab-panel" id="panel-inbox" data-panel="inbox" hidden>
+      <div id="admin-intake-header" class="page-head" hidden>
+        <div>
+          <h1>Tiếp nhận</h1>
+        </div>
+        <div class="page-actions" role="group" aria-label="Nội dung tiếp nhận">
+          <button class="pill-btn" type="button" data-go-tab="inbox" data-intake-view="inbox" aria-pressed="false" aria-controls="panel-inbox">Tin nhắn <span class="nav-badge" id="badge-unread-chat" hidden>0</span></button>
+          <button class="pill-btn" type="button" data-go-tab="feedbacks" data-intake-view="feedbacks" aria-pressed="false" aria-controls="panel-feedbacks">Góp ý &amp; Báo lỗi <span class="nav-badge" id="badge-new-feedbacks" hidden>0</span></button>
+        </div>
+      </div>
+
+      <section class="tab-panel" id="panel-inbox" data-panel="inbox" aria-label="Tin nhắn" hidden>
         <div class="page-head">
           <div>
-            <h1>Hộp thoại Đồng hành &amp; Trao quyền</h1>
-            <p class="page-sub">Trả lời khách hỏi về sự kiện, trao quyền Người đồng hành / Check-in / Media ngay trong luồng chat, và ghi chú nội bộ BTC.</p>
+            <p class="page-sub">Tin nhắn trên website. Trao đổi qua Zalo tiếp tục trong Zalo.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn--outline" type="button" id="btn-refresh-inbox">Làm mới</button>
@@ -639,10 +641,10 @@
         </div>
 
         <div class="pill-group" role="group" aria-label="Lọc hộp thoại" style="margin-bottom: 14px;">
-          <button class="pill-btn is-active" type="button" data-inbox-filter="all">Tất cả</button>
-          <button class="pill-btn" type="button" data-inbox-filter="event_support">Khách hỏi sự kiện</button>
-          <button class="pill-btn" type="button" data-inbox-filter="member_direct">Thành viên (1-1)</button>
-          <button class="pill-btn" type="button" data-inbox-filter="open">Cần phản hồi</button>
+          <button class="pill-btn is-active" type="button" data-inbox-filter="needs-reply" aria-pressed="true">Cần trả lời</button>
+          <button class="pill-btn" type="button" data-inbox-filter="all" aria-pressed="false">Tất cả</button>
+          <button class="pill-btn" type="button" data-inbox-filter="event_support" aria-pressed="false">Khách hỏi sự kiện</button>
+          <button class="pill-btn" type="button" data-inbox-filter="member_direct" aria-pressed="false">Thành viên (1-1)</button>
         </div>
 
         <div class="admin-inbox-grid" id="admin-inbox-grid">
@@ -814,12 +816,10 @@
         </section>
       </section>
 
-      <!-- PANEL 4C: FEEDBACK & BUG REPORTS (OPERATIONAL SUPPORT INBOX) -->
-      <section class="tab-panel" id="panel-feedbacks" data-panel="feedbacks" hidden>
+      <section class="tab-panel" id="panel-feedbacks" data-panel="feedbacks" aria-label="Góp ý và báo lỗi" hidden>
         <div class="page-head">
           <div>
-            <h1>Góp ý &amp; Báo lỗi</h1>
-            <p class="page-sub">Tập trung góp ý trên web, báo lỗi kỹ thuật và phản hồi sau buổi gặp — tự động báo email khi có tin mới.</p>
+            <p class="page-sub">Góp ý trên web, báo lỗi và phản hồi sau buổi gặp.</p>
           </div>
           <div class="page-actions">
             <button class="btn btn--outline" type="button" id="btn-refresh-feedbacks">Làm mới</button>
@@ -828,8 +828,7 @@
 
         <section class="panel-box">
           <div class="panel-box-head">
-            <h2>Hộp thư tiếp nhận phản hồi</h2>
-            <p>Lọc theo nguồn gửi, sự kiện hoặc trạng thái xử lý để phản hồi và khắc phục kịp thời.</p>
+            <h2>Danh sách góp ý</h2>
           </div>
           <div class="filter-bar filter-bar--stack">
             <div class="pill-group" role="group" aria-label="Lọc trạng thái góp ý">
@@ -2483,6 +2482,7 @@
           <h2 id="evcmd-title">Trung tâm điều hành Sự kiện</h2>
           <p class="dialog-sub" id="evcmd-subtitle">—</p>
         </div>
+        <button class="btn btn--ghost btn--sm" type="button" id="evcmd-open-feedbacks" hidden>Xem góp ý sau buổi</button>
         <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
       </div>
       <div class="dialog-body">
@@ -2492,7 +2492,6 @@
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-email" aria-selected="false" data-evcmd-tab="email">Thư &amp; Nhắc lịch</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-lifecycle" aria-selected="false" data-evcmd-tab="lifecycle">Cài đặt buổi</button>
           <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-media" aria-selected="false" data-evcmd-tab="media" hidden>Kho ảnh &amp; Quyền xem</button>
-          <button class="subtab-btn" type="button" role="tab" id="evcmd-tab-feedbacks" aria-selected="false" data-evcmd-tab="feedbacks" hidden>Góp ý sau buổi</button>
         </div>
         <div id="evcmd-content"></div>
       </div>
@@ -2599,12 +2598,12 @@
 
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=b12509d9c2" defer></script>
-  <script src="/assets/js/admin-manager.js?v=b12509d9c2" defer></script>
-  <script src="/assets/js/admin-ngv.js?v=b12509d9c2" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=b12509d9c2" defer></script>
-  <script src="/assets/js/admin.js?v=b12509d9c2" defer></script>
-  <script src="/assets/js/admin-desk.js?v=b12509d9c2" defer></script>
-  <script src="/assets/js/pwa.js?v=b12509d9c2" defer></script>
+  <script src="/assets/js/passkey-client.js?v=311955b5a2" defer></script>
+  <script src="/assets/js/admin-manager.js?v=311955b5a2" defer></script>
+  <script src="/assets/js/admin-ngv.js?v=311955b5a2" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=311955b5a2" defer></script>
+  <script src="/assets/js/admin.js?v=311955b5a2" defer></script>
+  <script src="/assets/js/admin-desk.js?v=311955b5a2" defer></script>
+  <script src="/assets/js/pwa.js?v=311955b5a2" defer></script>
 </body>
 </html>

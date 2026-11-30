@@ -45,7 +45,7 @@ export function serializeAdminEventFeedback(row) {
 }
 
 export async function onRequestGet(context) {
-  const auth = await requireAdmin(context, { permission: "reflections.read" });
+  const auth = await requireAdmin(context, { superAdminOnly: true });
   if (!auth.ok) return auth.response;
 
   const { env, request } = context;

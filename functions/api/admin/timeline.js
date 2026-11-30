@@ -16,13 +16,12 @@ export async function onRequestGet(context) {
   await Promise.all([
     ensureManagerSchema(db),
     ensureMediaApprovalSchema(db).catch(() => null),
-    ensureChatAndCapabilitySchema(db).catch(() => null),
+    auth.isSoleAdmin ? ensureChatAndCapabilitySchema(db).catch(() => null) : null,
   ]);
 
   const canPosts = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "posts.read", auth.isSoleAdmin);
   const canMedia = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "media.read", auth.isSoleAdmin);
   const canRef = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "reflections.read", auth.isSoleAdmin);
-  const canInbox = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "inbox.read", auth.isSoleAdmin);
 
   const [eventsRes, tasksRes, pendingPostsRes, pendingPhotosRow, pendingRefRow, unreadChatRow] = await Promise.all([
     db
@@ -63,7 +62,7 @@ export async function onRequestGet(context) {
           .first()
           .catch(() => ({ cnt: 0 }))
       : Promise.resolve({ cnt: 0 }),
-    canInbox
+    auth.isSoleAdmin
       ? db
           .prepare("SELECT COUNT(*) AS cnt FROM chat_threads WHERE unread_admin > 0")
           .first()

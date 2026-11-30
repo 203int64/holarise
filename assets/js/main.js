@@ -2414,7 +2414,7 @@
   });
 
   /* -----------------------------------------------------------------------
-   * Unified Feedback Modal (Direct to /api/event-feedback, Optional Attach/Paste)
+   * Public contact dialog and feedback form
    * ----------------------------------------------------------------------- */
   (function initFeedbackModal() {
     var dialog = document.getElementById("feedback-modal");
@@ -2434,673 +2434,17 @@
     var clearBtn = document.getElementById("fb-shot-clear");
     var diagDetailsEl = document.getElementById("fb-diag-details");
     var diagPreviewEl = document.getElementById("fb-diag-preview");
-    var askPaneEl = document.getElementById("hola-ask-pane");
-    var feedbackPaneEl = document.getElementById("hola-feedback-pane");
-    var hubTabBtns = dialog.querySelectorAll("[data-hub-tab]");
-    var askFormEl = document.getElementById("hola-ask-form");
-    var askInputEl = document.getElementById("hola-ask-input");
-    var askSendBtn = document.getElementById("hola-ask-send");
-    var askMessagesEl = document.getElementById("hola-ask-messages");
-    var askChipsEl = document.getElementById("hola-ask-chips");
-    var askResetBtn = document.getElementById("hola-ask-reset");
-
-    var activeHubTab = "feedback";
-    var askHistory = [];
-    var askInFlight = false;
-    var askAbortCtrl = null;
-    var askInitialized = false;
-    var ASK_STORAGE_KEY = isEn ? "holarise_hola_chat_v1_en" : "holarise_hola_chat_v1_vi";
+    var feedbackDetails = document.getElementById("contact-feedback-details");
+    var contactHeading = document.getElementById("contact-dialog-title");
+    var zaloLink = document.getElementById("contact-zalo-link");
+    var previousMessagesBtn = document.getElementById("contact-previous-messages");
+    var eventContact = document.querySelector("[data-event-contact]");
     var recentErrors = [];
     var currentAttachmentDataUrl = "";
     var currentDiagnostics = "";
     var modernScreenshotPromise = null;
     var captureInFlight = false;
     var userClearedAutoShot = false;
-
-    function isOnEventPage() {
-      return /^\/(su-kien|en\/events)\/[^/]+/i.test(window.location.pathname || "/");
-    }
-
-    function isOnJourneyPage() {
-      return /^\/(hanh-trinh|en\/journey)\/[^/]+/i.test(window.location.pathname || "/");
-    }
-
-    function getDefaultAskChips() {
-      if (isOnEventPage()) {
-        return isEn
-          ? [
-              { label: "Time & venue?", prompt: "What time and where is this event taking place?" },
-              { label: "Any fee?", prompt: "Is there any fee for this session?" },
-              { label: "Joining solo?", prompt: "Is it okay to join this session solo for the first time?" },
-              { label: "How to RSVP & carpool?", prompt: "How do I reserve a seat and carpool for this event?" },
-            ]
-          : [
-              { label: "Buổi này mấy giờ, ở đâu?", prompt: "Buổi này diễn ra mấy giờ, ở đâu?" },
-              { label: "Có mất phí không?", prompt: "Buổi này có mất phí không?" },
-              { label: "Đi một mình có ngại không?", prompt: "Đi một mình lần đầu tới buổi này có ngại không?" },
-              { label: "Cách giữ chỗ & ghép xe?", prompt: "Cách giữ chỗ và ghép xe cho buổi này thế nào?" },
-            ];
-      }
-      return isEn
-        ? [
-            { label: "Upcoming gatherings?", prompt: "What gatherings are coming up on HolaRise?" },
-            { label: "Joining solo?", prompt: "Is it okay to join solo for the first time, and is there a fee?" },
-            { label: "3 pillars", prompt: "What are the 3 pillars HolaHeart, HolaGreen, and HolaConnect?" },
-            { label: "Transit & carpool", prompt: "How do I get to Hoa Lac by bus or carpool?" },
-          ]
-        : [
-            { label: "Lịch tuần này có gì?", prompt: "Lịch tuần này của HolaRise có gì sắp tới?" },
-            { label: "Đi một mình có ngại không?", prompt: "Đi một mình lần đầu tới HolaRise có ngại không, có mất phí không?" },
-            { label: "3 trụ cột HolaRise", prompt: "3 trụ cột HolaHeart, HolaGreen, HolaConnect của HolaRise là gì?" },
-            { label: "Đi lại & ghép xe Hòa Lạc", prompt: "Từ nội thành đi xe buýt hoặc ghép xe lên Hòa Lạc thế nào?" },
-          ];
-    }
-
-    function getAskWelcomeText() {
-      if (isOnEventPage()) {
-        return t(
-          "Chào bạn, mình là Hola. Bạn cần hỏi thêm về giờ giấc, địa điểm, chi phí hay cách giữ chỗ cho buổi gặp này không?",
-          "Hi, I'm Hola. Would you like to check the time, venue, fee, or RSVP steps for this gathering?"
-        );
-      }
-      if (isOnJourneyPage()) {
-        return t(
-          "Chào bạn, mình là Hola. Bạn muốn tìm hiểu thêm về câu chuyện này hay xem lịch các buổi gặp sắp tới của HolaRise?",
-          "Hi, I'm Hola. Would you like to know more about this story or see upcoming HolaRise gatherings?"
-        );
-      }
-      return t(
-        "Chào bạn, mình là Hola — trợ lý cộng đồng HolaRise. Bạn muốn xem lịch tuần này, tìm hiểu 3 trụ cột hay cách tham gia buổi đầu tiên?",
-        "Hi, I'm Hola — HolaRise's community assistant. Want to check upcoming gatherings, our 3 pillars, or how to join for the first time?"
-      );
-    }
-
-    function renderAskChips(items) {
-      if (!askChipsEl) return;
-      var list = Array.isArray(items) && items.length > 0 ? items : getDefaultAskChips();
-      askChipsEl.textContent = "";
-      for (var i = 0; i < list.length; i += 1) {
-        var entry = list[i];
-        var label = typeof entry === "string" ? entry : entry && entry.label;
-        var prompt = typeof entry === "string" ? entry : entry && (entry.prompt || entry.label);
-        if (!label || !prompt) continue;
-        var chipBtn = document.createElement("button");
-        chipBtn.type = "button";
-        chipBtn.className = "hola-ask-chip";
-        chipBtn.setAttribute("data-ask-prompt", prompt);
-        chipBtn.textContent = label;
-        askChipsEl.appendChild(chipBtn);
-      }
-    }
-
-    function syncAskResetVisibility() {
-      if (askResetBtn) askResetBtn.hidden = askHistory.length === 0;
-    }
-
-    function saveAskSession() {
-      try {
-        sessionStorage.setItem(ASK_STORAGE_KEY, JSON.stringify(askHistory.slice(-12)));
-      } catch (_err) {
-        // Ignore private mode / WebView storage restrictions
-      }
-    }
-
-    function renderFormattedAskText(container, rawText) {
-      var clean = String(rawText || "").replace(/\*\*([^*]+)\*\*/g, "$1").trim();
-      var lines = clean.split(/\r?\n/);
-      for (var i = 0; i < lines.length; i += 1) {
-        var line = lines[i].trim();
-        if (!line) continue;
-        var p = document.createElement("p");
-        if (/^[•\-*]\s+/.test(line)) {
-          p.className = "hola-ask-bullet";
-          p.textContent = "• " + line.replace(/^[•\-*]\s+/, "");
-        } else {
-          p.textContent = line;
-        }
-        container.appendChild(p);
-      }
-    }
-
-    function shouldAutoFocusInput() {
-      try {
-        return (
-          window.innerWidth > 768 &&
-          typeof window.matchMedia === "function" &&
-          window.matchMedia("(hover: hover) and (pointer: fine)").matches
-        );
-      } catch (_err) {
-        return false;
-      }
-    }
-
-    function switchHubTab(tabName) {
-      activeHubTab = tabName === "ask" ? "ask" : "feedback";
-      for (var i = 0; i < hubTabBtns.length; i += 1) {
-        var btn = hubTabBtns[i];
-        var isActive = btn.getAttribute("data-hub-tab") === activeHubTab;
-        btn.classList.toggle("is-active", isActive);
-        btn.setAttribute("aria-selected", String(isActive));
-      }
-      if (askPaneEl) askPaneEl.hidden = activeHubTab !== "ask";
-      if (feedbackPaneEl) feedbackPaneEl.hidden = activeHubTab !== "feedback";
-      if (activeHubTab === "ask") {
-        ensureAskWelcome();
-        if (askInputEl && shouldAutoFocusInput()) {
-          setTimeout(function () { askInputEl.focus(); }, 50);
-        }
-      } else if (activeHubTab === "feedback" && noteEl && shouldAutoFocusInput()) {
-        setTimeout(function () { noteEl.focus(); }, 50);
-      }
-    }
-
-    for (var tIdx = 0; tIdx < hubTabBtns.length; tIdx += 1) {
-      hubTabBtns[tIdx].addEventListener("click", function (ev) {
-        var targetTab = ev.currentTarget.getAttribute("data-hub-tab");
-        switchHubTab(targetTab);
-      });
-    }
-
-    function isAskNearBottom() {
-      if (!askMessagesEl) return true;
-      return askMessagesEl.scrollHeight - askMessagesEl.scrollTop - askMessagesEl.clientHeight < 52;
-    }
-
-    function scrollAskIfAllowed(force) {
-      if (!askMessagesEl) return;
-      if (force) {
-        askMessagesEl.scrollTop = askMessagesEl.scrollHeight;
-      }
-    }
-
-    function createAskSvgIcon(kind) {
-      var ns = "http://www.w3.org/2000/svg";
-      var svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("width", "16");
-      svg.setAttribute("height", "16");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("aria-hidden", "true");
-      if (kind === "stop") {
-        svg.setAttribute("fill", "currentColor");
-        var rect = document.createElementNS(ns, "rect");
-        rect.setAttribute("x", "6");
-        rect.setAttribute("y", "6");
-        rect.setAttribute("width", "12");
-        rect.setAttribute("height", "12");
-        rect.setAttribute("rx", "2");
-        svg.appendChild(rect);
-      } else {
-        svg.setAttribute("fill", "none");
-        svg.setAttribute("stroke", "currentColor");
-        svg.setAttribute("stroke-width", "2.1");
-        svg.setAttribute("stroke-linecap", "round");
-        svg.setAttribute("stroke-linejoin", "round");
-        var p1 = document.createElementNS(ns, "path");
-        p1.setAttribute("d", "M5 12h14");
-        var p2 = document.createElementNS(ns, "path");
-        p2.setAttribute("d", "m12 5 7 7-7 7");
-        svg.appendChild(p1);
-        svg.appendChild(p2);
-      }
-      return svg;
-    }
-
-    function setAskStreamingUi(streaming) {
-      if (!askSendBtn) return;
-      askSendBtn.classList.toggle("is-streaming", Boolean(streaming));
-      askSendBtn.disabled = false;
-      askSendBtn.type = streaming ? "button" : "submit";
-      askSendBtn.setAttribute(
-        "aria-label",
-        streaming ? t("Dừng trả lời", "Stop generating") : t("Gửi câu hỏi", "Send question")
-      );
-      askSendBtn.setAttribute(
-        "title",
-        streaming ? t("Dừng trả lời", "Stop generating") : t("Gửi câu hỏi", "Send question")
-      );
-      askSendBtn.textContent = "";
-      askSendBtn.appendChild(createAskSvgIcon(streaming ? "stop" : "send"));
-    }
-
-    function openFeedbackWithPrefill(questionText) {
-      switchHubTab("feedback");
-      if (noteEl && questionText && !noteEl.value.trim()) {
-        noteEl.value = t("[Hỏi Hola] ", "[Ask Hola] ") + String(questionText).slice(0, 300) + "\n";
-      }
-    }
-
-    function createSafeActionLink(item, className) {
-      if (!item || !item.href || !item.label) return null;
-      if (!/^(\/|#|tel:|mailto:|https:\/\/)/i.test(item.href)) return null;
-      var a = document.createElement("a");
-      a.className = className;
-      a.href = item.href;
-      a.textContent = item.label;
-      if (/^https:\/\//i.test(item.href)) {
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-      } else if (item.href.charAt(0) === "#") {
-        a.addEventListener("click", function () {
-          if (dialog && dialog.open && typeof dialog.close === "function") {
-            dialog.close();
-          }
-        });
-      }
-      return a;
-    }
-
-    function attachAskBubbleExtras(wrap, opts) {
-      var options = opts || {};
-      var usedHrefs = {};
-      var hasLinks = Array.isArray(options.links) && options.links.length > 0;
-      if (hasLinks) {
-        var linksRow = document.createElement("div");
-        linksRow.className = "hola-ask-links";
-        for (var i = 0; i < options.links.length; i += 1) {
-          var item = options.links[i];
-          var a = createSafeActionLink(item, "hola-ask-link-btn");
-          if (!a) continue;
-          usedHrefs[item.href] = true;
-          linksRow.appendChild(a);
-        }
-        if (linksRow.childNodes.length > 0) wrap.appendChild(linksRow);
-      }
-
-      var rawCitations = Array.isArray(options.citations) ? options.citations : [];
-      var uniqueCitations = [];
-      for (var cIdx = 0; cIdx < rawCitations.length; cIdx += 1) {
-        var cit = rawCitations[cIdx];
-        if (!cit || !cit.href || !cit.label || usedHrefs[cit.href]) continue;
-        usedHrefs[cit.href] = true;
-        uniqueCitations.push(cit);
-      }
-      if (uniqueCitations.length > 0) {
-        var citRow = document.createElement("div");
-        citRow.className = "hola-ask-citations";
-        var citLabel = document.createElement("span");
-        citLabel.className = "hola-ask-citations-label";
-        citLabel.textContent = t("Nguồn:", "Sources:");
-        citRow.appendChild(citLabel);
-        for (var j = 0; j < uniqueCitations.length; j += 1) {
-          var citA = createSafeActionLink(uniqueCitations[j], "hola-ask-citation");
-          if (citA) citRow.appendChild(citA);
-        }
-        wrap.appendChild(citRow);
-      }
-
-      if (options.handoff) {
-        var handoffCard = document.createElement("div");
-        handoffCard.className = "hola-ask-handoff";
-        var hTitle = document.createElement("span");
-        hTitle.className = "hola-ask-handoff-title";
-        hTitle.textContent = t("Cần Ban Điều Phối hỗ trợ trực tiếp?", "Need direct help from our coordinators?");
-        handoffCard.appendChild(hTitle);
-
-        var hActions = document.createElement("div");
-        hActions.className = "hola-ask-handoff-actions";
-        var fbBtn = document.createElement("button");
-        fbBtn.type = "button";
-        fbBtn.className = "hola-ask-link-btn";
-        fbBtn.textContent = t("Gửi Ban Điều Phối →", "Send to Coordinators →");
-        fbBtn.addEventListener("click", function () {
-          openFeedbackWithPrefill(options.sourceQuestion || "");
-        });
-        hActions.appendChild(fbBtn);
-
-        var directA = createSafeActionLink(
-          isEn
-            ? { label: "Email phungsu@holarise.org", href: "mailto:phungsu@holarise.org" }
-            : { label: "Zalo 077.777.1948", href: "https://zalo.me/0777771948" },
-          "hola-ask-link-btn hola-ask-link-btn--subtle"
-        );
-        if (directA) hActions.appendChild(directA);
-        handoffCard.appendChild(hActions);
-        wrap.appendChild(handoffCard);
-      }
-
-      if (options.feedbackBar) {
-        var rateRow = document.createElement("div");
-        rateRow.className = "hola-ask-rate";
-        var upBtn = document.createElement("button");
-        upBtn.type = "button";
-        upBtn.className = "hola-ask-rate-btn";
-        upBtn.textContent = t("Hữu ích", "Helpful");
-        upBtn.addEventListener("click", function () {
-          rateRow.textContent = "";
-          var thanks = document.createElement("span");
-          thanks.className = "hola-ask-rate-done";
-          thanks.textContent = t("Cảm ơn phản hồi của bạn.", "Thanks for your feedback.");
-          rateRow.appendChild(thanks);
-        });
-        var downBtn = document.createElement("button");
-        downBtn.type = "button";
-        downBtn.className = "hola-ask-rate-btn";
-        downBtn.textContent = t("Chưa rõ", "Not clear");
-        downBtn.addEventListener("click", function () {
-          openFeedbackWithPrefill(options.sourceQuestion || "");
-        });
-        rateRow.appendChild(upBtn);
-        rateRow.appendChild(downBtn);
-        wrap.appendChild(rateRow);
-      }
-    }
-
-    function appendAskBubble(role, text, opts) {
-      if (!askMessagesEl) return null;
-      var shouldScroll = opts && opts.smartScroll ? isAskNearBottom() : true;
-      askMessagesEl.hidden = false;
-      var options = opts || {};
-      var wrap = document.createElement("div");
-      wrap.className =
-        "hola-ask-msg " +
-        (role === "user" ? "hola-ask-msg--user" : "hola-ask-msg--bot") +
-        (options.typing ? " hola-ask-msg--typing" : "");
-
-      if (options.typing) {
-        var statusWrap = document.createElement("div");
-        statusWrap.className = "hola-ask-status";
-        var dots = document.createElement("span");
-        dots.className = "hola-typing-dots";
-        dots.setAttribute("aria-hidden", "true");
-        for (var d = 0; d < 3; d += 1) {
-          dots.appendChild(document.createElement("span"));
-        }
-        var statusLabel = document.createElement("span");
-        statusLabel.className = "hola-ask-status-text";
-        statusLabel.textContent = text;
-        statusWrap.appendChild(dots);
-        statusWrap.appendChild(statusLabel);
-        wrap.appendChild(statusWrap);
-      } else {
-        var bodyWrap = document.createElement("div");
-        bodyWrap.className = "hola-ask-msg-body";
-        renderFormattedAskText(bodyWrap, text);
-        wrap.appendChild(bodyWrap);
-      }
-
-      attachAskBubbleExtras(wrap, options);
-
-      askMessagesEl.appendChild(wrap);
-      scrollAskIfAllowed(shouldScroll);
-      return wrap;
-    }
-
-    function ensureAskWelcome() {
-      if (askInitialized || !askMessagesEl) return;
-      askInitialized = true;
-      renderAskChips(getDefaultAskChips());
-
-      var restored = [];
-      try {
-        var raw = sessionStorage.getItem(ASK_STORAGE_KEY);
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            restored = parsed.filter(function (m) {
-              return m && (m.role === "user" || m.role === "model") && typeof m.text === "string" && m.text.trim();
-            }).slice(-12);
-          }
-        }
-      } catch (_err) {
-        restored = [];
-      }
-
-      askMessagesEl.textContent = "";
-      appendAskBubble("bot", getAskWelcomeText());
-      if (restored.length > 0) {
-        askHistory = restored;
-        for (var i = 0; i < restored.length; i += 1) {
-          var turn = restored[i];
-          appendAskBubble(turn.role === "user" ? "user" : "bot", turn.text, {
-            links: Array.isArray(turn.links) ? turn.links : [],
-            citations: Array.isArray(turn.citations) ? turn.citations : [],
-            handoff: Boolean(turn.handoff),
-          });
-        }
-      }
-      syncAskResetVisibility();
-    }
-
-    function resetAskConversation() {
-      if (askInFlight && askAbortCtrl) {
-        try { askAbortCtrl.abort(); } catch (_err) {}
-      }
-      if (!askMessagesEl) return;
-      askHistory = [];
-      try {
-        sessionStorage.removeItem(ASK_STORAGE_KEY);
-      } catch (_err) {
-        // Ignore storage error
-      }
-      askMessagesEl.textContent = "";
-      appendAskBubble("bot", getAskWelcomeText());
-      renderAskChips(getDefaultAskChips());
-      syncAskResetVisibility();
-      if (askInputEl && shouldAutoFocusInput()) askInputEl.focus();
-    }
-
-    if (askResetBtn) {
-      askResetBtn.addEventListener("click", resetAskConversation);
-    }
-
-    if (askSendBtn) {
-      askSendBtn.addEventListener("click", function () {
-        if (askInFlight && askAbortCtrl) {
-          try { askAbortCtrl.abort(); } catch (_err) {}
-        }
-      });
-    }
-
-    async function sendQuickAsk(questionText) {
-      var q = String(questionText || "").trim();
-      if (q.length < 2 || askInFlight) return;
-      ensureAskWelcome();
-      askInFlight = true;
-      askAbortCtrl = typeof AbortController === "function" ? new AbortController() : null;
-      if (askInputEl) {
-        askInputEl.value = "";
-        if (!shouldAutoFocusInput()) askInputEl.blur();
-      }
-      setAskStreamingUi(true);
-
-      appendAskBubble("user", q);
-      var botBubble = appendAskBubble("bot", t("Đang kết nối Hola...", "Connecting to Hola..."), { typing: true });
-      var bodyWrap = null;
-      var askHp = askFormEl ? askFormEl.querySelector('input[name="website"]') : null;
-      var streamedText = "";
-      var finalMeta = {
-        suggestedLinks: [],
-        citations: [],
-        followUps: [],
-        handoffSuggested: false,
-      };
-      var abortedByUser = false;
-
-      function updateStreamingText(fullText) {
-        if (!botBubble) return;
-        var keepBottom = isAskNearBottom();
-        if (!bodyWrap) {
-          botBubble.classList.remove("hola-ask-msg--typing");
-          botBubble.textContent = "";
-          bodyWrap = document.createElement("div");
-          bodyWrap.className = "hola-ask-msg-body";
-          botBubble.appendChild(bodyWrap);
-        }
-        bodyWrap.textContent = "";
-        renderFormattedAskText(bodyWrap, fullText);
-        scrollAskIfAllowed(keepBottom);
-      }
-
-      function updateStatusLabel(label) {
-        if (!botBubble || bodyWrap || !label) return;
-        var stEl = botBubble.querySelector(".hola-ask-status-text");
-        if (stEl) stEl.textContent = label;
-      }
-
-      try {
-        var historyPayload = askHistory.slice(-8).map(function (h) {
-          return { role: h.role, text: h.text };
-        });
-        var fetchOpts = {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "text/event-stream, application/json",
-          },
-          body: JSON.stringify({
-            message: q,
-            history: historyPayload,
-            lang: isEn ? "en" : "vi",
-            pageUrl: (window.location.pathname || "/") + (window.location.search || ""),
-            website: askHp ? askHp.value : "",
-            stream: true,
-          }),
-        };
-        if (askAbortCtrl) fetchOpts.signal = askAbortCtrl.signal;
-
-        var res = await fetch("/api/chat/assistant", fetchOpts);
-        var contentType = String(res.headers.get("content-type") || "").toLowerCase();
-
-        if (!res.ok) {
-          var errData = await res.json().catch(function () { return {}; });
-          throw new Error(errData.message || t("Hiện Hola chưa kết nối được. Bạn chuyển sang tab Góp ý hoặc nhắn Zalo 077.777.1948 nhé.", "Hola is unavailable right now. Please switch to the Feedback tab or email phungsu@holarise.org."));
-        }
-
-        if (contentType.indexOf("text/event-stream") !== -1 && res.body && typeof res.body.getReader === "function") {
-          var reader = res.body.getReader();
-          var decoder = new TextDecoder();
-          var sseBuffer = "";
-
-          function handleSseBlock(block) {
-            var lines = block.split(/\r?\n/);
-            var eventName = "message";
-            var dataLines = [];
-            for (var li = 0; li < lines.length; li += 1) {
-              var ln = lines[li];
-              if (ln.indexOf("event:") === 0) eventName = ln.slice(6).trim();
-              else if (ln.indexOf("data:") === 0) dataLines.push(ln.slice(5).trim());
-            }
-            if (!dataLines.length) return;
-            var payload = null;
-            try {
-              payload = JSON.parse(dataLines.join("\n"));
-            } catch (_parseErr) {
-              return;
-            }
-            if (!payload) return;
-            if (eventName === "status" && payload.label) {
-              updateStatusLabel(payload.label);
-            } else if (eventName === "delta" && typeof payload.text === "string" && payload.text) {
-              streamedText += payload.text;
-              updateStreamingText(streamedText);
-            } else if (eventName === "meta") {
-              finalMeta = {
-                suggestedLinks: Array.isArray(payload.suggestedLinks) ? payload.suggestedLinks : [],
-                citations: Array.isArray(payload.citations) ? payload.citations : [],
-                followUps: Array.isArray(payload.followUps) ? payload.followUps : [],
-                handoffSuggested: Boolean(payload.handoffSuggested),
-              };
-            }
-          }
-
-          while (true) {
-            var chunk = await reader.read();
-            if (chunk.done) break;
-            sseBuffer += decoder.decode(chunk.value, { stream: true });
-            var blocks = sseBuffer.split(/\r?\n\r?\n/);
-            sseBuffer = blocks.pop() || "";
-            for (var bi = 0; bi < blocks.length; bi += 1) {
-              if (blocks[bi].trim()) handleSseBlock(blocks[bi]);
-            }
-          }
-          if (sseBuffer.trim()) handleSseBlock(sseBuffer);
-        } else {
-          var data = await res.json().catch(function () { return {}; });
-          if (data.ok === false || !data.reply) {
-            throw new Error(data.message || t("Hiện Hola chưa kết nối được. Bạn chuyển sang tab Góp ý nhé.", "Hola is unavailable right now. Please try the Feedback tab."));
-          }
-          streamedText = data.reply;
-          updateStreamingText(streamedText);
-          finalMeta = {
-            suggestedLinks: Array.isArray(data.suggestedLinks) ? data.suggestedLinks : [],
-            citations: Array.isArray(data.citations) ? data.citations : [],
-            followUps: Array.isArray(data.followUps) ? data.followUps : [],
-            handoffSuggested: Boolean(data.handoffSuggested),
-          };
-        }
-
-        if (!streamedText.trim()) {
-          throw new Error(t("Hola chưa nhận được phản hồi rõ ràng. Bạn thử hỏi lại hoặc chuyển sang tab Góp ý nhé.", "Hola did not receive a clear response. Please try again or use the Feedback tab."));
-        }
-
-        var keepBottomEnd = isAskNearBottom();
-        attachAskBubbleExtras(botBubble, {
-          links: finalMeta.suggestedLinks,
-          citations: finalMeta.citations,
-          handoff: finalMeta.handoffSuggested,
-          feedbackBar: true,
-          sourceQuestion: q,
-        });
-        scrollAskIfAllowed(keepBottomEnd);
-
-        askHistory.push({ role: "user", text: q });
-        askHistory.push({
-          role: "model",
-          text: streamedText,
-          links: finalMeta.suggestedLinks,
-          citations: finalMeta.citations,
-          handoff: finalMeta.handoffSuggested,
-        });
-        if (askHistory.length > 12) askHistory = askHistory.slice(-12);
-        saveAskSession();
-        syncAskResetVisibility();
-        if (finalMeta.followUps.length > 0) {
-          renderAskChips(finalMeta.followUps);
-        }
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          abortedByUser = true;
-          if (streamedText.trim()) {
-            askHistory.push({ role: "user", text: q });
-            askHistory.push({ role: "model", text: streamedText });
-            if (askHistory.length > 12) askHistory = askHistory.slice(-12);
-            saveAskSession();
-            syncAskResetVisibility();
-          } else if (botBubble && botBubble.parentNode) {
-            botBubble.parentNode.removeChild(botBubble);
-          }
-        } else {
-          if (botBubble && botBubble.parentNode) botBubble.parentNode.removeChild(botBubble);
-          appendAskBubble(
-            "bot",
-            (err && err.message) || t("Hola chưa kết nối được lúc này. Bạn chuyển sang tab Góp ý nhé.", "Could not reach Hola right now. Try the Feedback tab."),
-            { handoff: true, sourceQuestion: q }
-          );
-        }
-      } finally {
-        askInFlight = false;
-        askAbortCtrl = null;
-        setAskStreamingUi(false);
-        if (askInputEl && activeHubTab === "ask" && !abortedByUser && shouldAutoFocusInput()) {
-          askInputEl.focus();
-        }
-      }
-    }
-
-    if (askFormEl) {
-      askFormEl.addEventListener("submit", function (ev) {
-        ev.preventDefault();
-        if (askInputEl) sendQuickAsk(askInputEl.value);
-      });
-    }
-
-    if (askChipsEl) {
-      askChipsEl.addEventListener("click", function (ev) {
-        var chip = ev.target.closest("[data-ask-prompt]");
-        if (!chip) return;
-        sendQuickAsk(chip.getAttribute("data-ask-prompt") || chip.textContent || "");
-      });
-    }
 
     function pushRuntimeError(msg) {
       var clean = String(msg || "").replace(/\s+/g, " ").trim().slice(0, 140);
@@ -3360,7 +2704,6 @@
               }
               if (
                 node.id === "feedback-modal" ||
-                node.id === "feedback-pulse-fab" ||
                 node.id === "orbital-top-btn" ||
                 node.id === "pwa-install-banner"
               ) {
@@ -3401,44 +2744,54 @@
         });
     }
 
-    function openFeedbackDialog(opts) {
-      var options = opts || {};
+    if (eventContact) {
+      var eventId = eventContact.getAttribute("data-event-id");
+      var eventGroupUrl = eventContact.getAttribute("data-zalo-group");
+      var eventGroup = /^https:\/\/zalo\.me(\/g\/[a-z0-9_-]+)\/?(?:[?#][^\s]*)?$/i.exec(eventGroupUrl || "");
+      // The shared community group is a registration fallback. Route direct
+      // questions to the public HolaRise contact if there is no event group.
+      if (eventGroup && eventGroup[1] !== zaloLink.getAttribute("data-community-group-path")) {
+        zaloLink.href = eventGroupUrl;
+        zaloLink.textContent = t("Hỏi trong nhóm Zalo của buổi gặp", "Ask in the gathering’s Zalo group");
+      } else {
+        zaloLink.textContent = t("Hỏi HolaRise trên Zalo", "Ask HolaRise on Zalo");
+      }
+
+      previousMessagesBtn.setAttribute("data-event-id", eventId);
+      previousMessagesBtn.setAttribute("data-event-title", eventContact.getAttribute("data-event-title"));
+      previousMessagesBtn.setAttribute("data-zalo-group", zaloLink.getAttribute("href"));
+      previousMessagesBtn.addEventListener("click", function () { dialog.close(); });
+    }
+
+    function openContactDialog(bugMode) {
       setFeedbackStatus("", "");
       userClearedAutoShot = false;
       currentDiagnostics = collectDiagnosticsText();
       if (diagPreviewEl) diagPreviewEl.textContent = currentDiagnostics;
 
-      // Close mobile drawer if feedback was triggered from it
       var drawer = document.getElementById("mobile-drawer");
       if (drawer && drawer.classList.contains("is-open")) {
         var navToggleBtn = document.querySelector("[data-nav-toggle]");
         if (navToggleBtn) navToggleBtn.click();
       }
-
-      if (options.bugMode) {
-        var bugRadio = form.querySelector('input[name="feedbackKind"][value*="lỗi"], input[name="feedbackKind"][value*="Bug"]');
+      feedbackDetails.open = bugMode;
+      if (bugMode) {
+        var bugRadio = form.querySelector('input[name="feedbackKind"][value*="lỗi"], input[name="feedbackKind"][value*="Bug"], input[name="feedbackKind"][value*="bug"]');
         if (bugRadio) bugRadio.checked = true;
       }
       syncDiagnosticsVisibility();
-      switchHubTab(options.tab === "ask" && !options.bugMode ? "ask" : "feedback");
 
       if (typeof dialog.showModal === "function" && !dialog.open) {
         dialog.showModal();
-        if (!shouldAutoFocusInput()) {
-          var activeEl = document.activeElement;
-          if (activeEl && /^(INPUT|TEXTAREA)$/i.test(activeEl.tagName)) {
-            activeEl.blur();
-          }
-          var activeTabBtn = dialog.querySelector(".hola-hub-tab.is-active");
-          if (activeTabBtn && typeof activeTabBtn.focus === "function") {
-            try { activeTabBtn.focus({ preventScroll: true }); } catch (_e) {}
-          }
-        }
+        contactHeading.focus();
       }
-      // Pre-warm lazy screenshot script silently while user types so 1-tap capture is instant
-      loadModernScreenshot().catch(function () {});
-      if (activeHubTab === "feedback" && (options.autoCapture || isBugSelected()) && !currentAttachmentDataUrl) {
-        captureViewportScreenshot();
+      if (eventContact && eventId && previousMessagesBtn.hidden) {
+        fetch("/api/chat/threads?scope=event&eventId=" + encodeURIComponent(eventId), { credentials: "same-origin" })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (result) {
+            previousMessagesBtn.hidden = !Boolean(result && result.thread && result.thread.id);
+          })
+          .catch(function () {});
       }
     }
 
@@ -3495,133 +2848,9 @@
 
     dialog.addEventListener("paste", handleImagePaste);
 
-    // Draggable AssistiveTouch-style positioning for #feedback-pulse-fab (Pointer Events + edge snap)
-    var pulseFab = document.getElementById("feedback-pulse-fab");
-    var fabSuppressClickUntil = 0;
-    if (pulseFab) {
-      var FAB_POS_KEY = "holarise_fab_pos_v1";
-      var FAB_MARGIN = 12;
-      var FAB_SIZE = 26;
-      var dragActive = false;
-      var dragMoved = false;
-      var dragPointerId = null;
-      var startClientX = 0;
-      var startClientY = 0;
-      var startLeft = 0;
-      var startTop = 0;
-
-      function getFabBounds() {
-        var vw = window.innerWidth || 390;
-        var vh = window.innerHeight || 720;
-        var minTop = 64;
-        var isStandaloneMobile =
-          document.documentElement.classList.contains("is-standalone") && vw <= 820;
-        var bottomPad = isStandaloneMobile ? 84 : 16;
-        var maxTop = Math.max(minTop, vh - FAB_SIZE - bottomPad);
-        return {
-          vw: vw,
-          vh: vh,
-          minLeft: FAB_MARGIN,
-          maxLeft: Math.max(FAB_MARGIN, vw - FAB_SIZE - FAB_MARGIN),
-          minTop: minTop,
-          maxTop: maxTop,
-        };
-      }
-
-      function applyFabPos(left, top, snapAnimate) {
-        var b = getFabBounds();
-        var clampedL = Math.min(b.maxLeft, Math.max(b.minLeft, Math.round(left)));
-        var clampedT = Math.min(b.maxTop, Math.max(b.minTop, Math.round(top)));
-        pulseFab.classList.toggle("is-snapping", Boolean(snapAnimate));
-        pulseFab.style.left = clampedL + "px";
-        pulseFab.style.top = clampedT + "px";
-        pulseFab.style.bottom = "auto";
-        pulseFab.style.right = "auto";
-        pulseFab.classList.toggle("is-right-edge", clampedL + FAB_SIZE / 2 > b.vw / 2);
-        return { left: clampedL, top: clampedT, side: clampedL + FAB_SIZE / 2 > b.vw / 2 ? "right" : "left", yRatio: (clampedT - b.minTop) / Math.max(1, b.maxTop - b.minTop) };
-      }
-
-      function restoreFabPos() {
-        try {
-          var raw = localStorage.getItem(FAB_POS_KEY);
-          if (!raw) return;
-          var saved = JSON.parse(raw);
-          if (!saved || typeof saved.yRatio !== "number") return;
-          var b = getFabBounds();
-          var targetLeft = saved.side === "right" ? b.maxLeft : b.minLeft;
-          var targetTop = b.minTop + Math.min(1, Math.max(0, saved.yRatio)) * (b.maxTop - b.minTop);
-          applyFabPos(targetLeft, targetTop, false);
-        } catch (_) {}
-      }
-
-      restoreFabPos();
-      window.addEventListener("resize", function () {
-        if (!dragActive) restoreFabPos();
-      }, { passive: true });
-
-      pulseFab.addEventListener("pointerdown", function (ev) {
-        if (ev.button && ev.button !== 0) return;
-        var rect = pulseFab.getBoundingClientRect();
-        dragActive = true;
-        dragMoved = false;
-        dragPointerId = ev.pointerId;
-        startClientX = ev.clientX;
-        startClientY = ev.clientY;
-        startLeft = rect.left;
-        startTop = rect.top;
-        pulseFab.classList.remove("is-snapping");
-        if (typeof pulseFab.setPointerCapture === "function") {
-          try { pulseFab.setPointerCapture(ev.pointerId); } catch (_) {}
-        }
-      });
-
-      pulseFab.addEventListener("pointermove", function (ev) {
-        if (!dragActive || ev.pointerId !== dragPointerId) return;
-        var dx = ev.clientX - startClientX;
-        var dy = ev.clientY - startClientY;
-        if (!dragMoved && Math.hypot(dx, dy) >= 6) {
-          dragMoved = true;
-          pulseFab.classList.add("is-dragging");
-        }
-        if (dragMoved) {
-          applyFabPos(startLeft + dx, startTop + dy, false);
-        }
-      });
-
-      function finishFabDrag(ev) {
-        if (!dragActive || (ev && ev.pointerId !== dragPointerId)) return;
-        dragActive = false;
-        pulseFab.classList.remove("is-dragging");
-        if (typeof pulseFab.releasePointerCapture === "function" && dragPointerId !== null) {
-          try { pulseFab.releasePointerCapture(dragPointerId); } catch (_) {}
-        }
-        dragPointerId = null;
-        if (dragMoved) {
-          fabSuppressClickUntil = Date.now() + 260;
-          var rect = pulseFab.getBoundingClientRect();
-          var b = getFabBounds();
-          var snapLeft = rect.left + FAB_SIZE / 2 > b.vw / 2 ? b.maxLeft : b.minLeft;
-          var snapped = applyFabPos(snapLeft, rect.top, true);
-          try {
-            localStorage.setItem(FAB_POS_KEY, JSON.stringify({ side: snapped.side, yRatio: snapped.yRatio }));
-          } catch (_) {}
-        }
-      }
-
-      pulseFab.addEventListener("pointerup", finishFabDrag);
-      pulseFab.addEventListener("pointercancel", finishFabDrag);
-    }
-
     document.addEventListener("click", function (e) {
       var trigger = e.target.closest("[data-open-feedback-modal]");
-      if (!trigger) return;
-      if (trigger.id === "feedback-pulse-fab" && Date.now() < fabSuppressClickUntil) {
-        e.preventDefault();
-        return;
-      }
-      var isBugQuick = trigger.getAttribute("data-feedback-bug") === "1";
-      var preferredTab = trigger.getAttribute("data-open-feedback-modal") === "ask" ? "ask" : "feedback";
-      openFeedbackDialog({ bugMode: isBugQuick, tab: preferredTab });
+      if (trigger) openContactDialog(trigger.getAttribute("data-feedback-bug") === "1");
     });
 
     if (captureBtn) {
@@ -5666,12 +4895,12 @@
     startAuto();
   })();
 
-  // Lazy-load Event Companion Chat Drawer ONLY when user clicks [data-open-event-chat]
+  // Load old event messages only for visitors with an existing conversation.
   (function initLazyEventChatTrigger() {
     var loadingPromise = null;
     document.addEventListener("click", function (e) {
       var btn = e.target && e.target.closest ? e.target.closest("[data-open-event-chat]") : null;
-      if (!btn) return;
+      if (!btn || btn.hidden) return;
       e.preventDefault();
       if (typeof window.__holariseOpenEventChat === "function") {
         window.__holariseOpenEventChat(btn);

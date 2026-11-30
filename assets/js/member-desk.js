@@ -2,7 +2,7 @@
  * HolaRise Member Desk Workspace (/tham-gia/ & /en/join/)
  * - Shows scoped capabilities (pending accept with safeguarding consent + active roles with expiry)
  * - Privacy-masked on-site Event Check-in panel for active `event.checkin` members
- * - Two-way Chat Desk (BTC direct thread + Guest Event Support threads for `event.companion`)
+ * - The member's own messages with HolaRise
  */
 (function () {
   "use strict";
@@ -56,12 +56,10 @@
 
   var state = {
     threads: [],
-    companionThreads: [],
     capabilities: [],
     crewShifts: [],
     assignedTasks: [],
     activeThreadId: "",
-    activeViewerRole: "member",
     activeMessages: [],
     lastCreatedAt: "",
     pollTimer: null,
@@ -227,9 +225,6 @@
     var unread = 0;
     state.threads.forEach(function (th) {
       unread += Number(th.unreadMember || 0);
-    });
-    state.companionThreads.forEach(function (th) {
-      unread += Number(th.unreadAdmin || 0);
     });
     state.capabilities.forEach(function (c) {
       if (c.status === "pending_accept") unread += 1;
@@ -923,48 +918,24 @@
       .join("");
   }
 
-  function allThreadsList() {
-    var combined = [];
-    state.threads.forEach(function (th) {
-      combined.push({ item: th, group: "own" });
-    });
-    state.companionThreads.forEach(function (th) {
-      if (
-        !combined.some(function (x) {
-          return x.item.id === th.id;
-        })
-      ) {
-        combined.push({ item: th, group: "companion" });
-      }
-    });
-    return combined;
-  }
-
   function renderThreadsList() {
     if (!threadsEl) return;
-    var list = allThreadsList();
-    if (!list.length) {
+    if (!state.threads.length) {
       threadsEl.innerHTML =
         '<div class="desk-empty-list">' + esc(t("Chưa có hội thoại nào.", "No conversations yet.")) + "</div>";
       return;
     }
 
-    threadsEl.innerHTML = list
-      .map(function (entry) {
-        var th = entry.item;
-        var isComp = entry.group === "companion";
+    threadsEl.innerHTML = state.threads
+      .map(function (th) {
         var isSelected = th.id === state.activeThreadId;
-        var unread = isComp ? Number(th.unreadAdmin || 0) : Number(th.unreadMember || 0);
-        var title = isComp
-          ? (th.memberName || th.guestName || t("Khách hỏi sự kiện", "Event guest"))
-          : th.kind === "member_direct"
-            ? t("Ban Điều phối HolaRise", "HolaRise Coordinators")
-            : th.eventTitle || t("Hỏi đáp sự kiện", "Event Help");
-        var tag = isComp
-          ? '<span class="desk-tag is-companion">' + esc(t("Đón khách", "Hosting")) + "</span>"
-          : th.kind === "event_support"
-            ? '<span class="desk-tag">' + esc(t("Sự kiện", "Event")) + "</span>"
-            : '<span class="desk-tag is-direct">' + esc(t("BTC", "Direct")) + "</span>";
+        var unread = Number(th.unreadMember || 0);
+        var title = th.kind === "member_direct"
+          ? t("Ban Điều phối HolaRise", "HolaRise Coordinators")
+          : th.eventTitle || t("Hỏi đáp sự kiện", "Event Help");
+        var tag = th.kind === "event_support"
+          ? '<span class="desk-tag">' + esc(t("Sự kiện", "Event")) + "</span>"
+          : '<span class="desk-tag is-direct">' + esc(t("BTC", "Direct")) + "</span>";
         return (
           '<button type="button" class="desk-thread-btn' +
           (isSelected ? " is-active" : "") +
@@ -1009,10 +980,7 @@
     msgsEl.innerHTML = state.activeMessages
       .map(function (m) {
         var isSys = m.senderType === "system";
-        var isMine =
-          state.activeViewerRole === "companion"
-            ? m.senderType === "companion" || m.senderType === "admin"
-            : m.senderType === "member" || m.senderType === "guest";
+        var isMine = m.senderType === "member" || m.senderType === "guest";
         var cls = isSys ? "desk-msg is-system" : isMine ? "desk-msg is-mine" : "desk-msg is-other";
         var cardHtml = "";
 
@@ -1090,18 +1058,13 @@
       })
       .then(function (data) {
         if (!data || !data.ok) return;
-        if (data.viewerRole) {
-          state.activeViewerRole = data.viewerRole;
-        }
         if (!incremental) {
           state.activeMessages = data.messages || [];
           if (convTitleEl && data.thread) {
             convTitleEl.textContent =
-              data.viewerRole === "companion"
-                ? (data.thread.memberName || data.thread.guestName) + " · " + (data.thread.eventTitle || "")
-                : data.thread.kind === "member_direct"
-                  ? t("Ban Điều phối HolaRise", "HolaRise Coordinators")
-                  : data.thread.eventTitle || t("Hỏi đáp sự kiện", "Event Help");
+              data.thread.kind === "member_direct"
+                ? t("Ban Điều phối HolaRise", "HolaRise Coordinators")
+                : data.thread.eventTitle || t("Hỏi đáp sự kiện", "Event Help");
           }
           if (convMetaEl && data.thread) {
             convMetaEl.textContent = data.thread.assignedName
@@ -1140,14 +1103,12 @@
       .then(function (data) {
         if (!data || !data.ok) return;
         state.threads = data.threads || [];
-        state.companionThreads = data.companionThreads || [];
         state.capabilities = data.capabilities || [];
         updateBadge();
         renderCapabilities();
 
-        if (!state.activeThreadId) {
-          var all = allThreadsList();
-          if (all.length) state.activeThreadId = all[0].item.id;
+        if (!state.threads.some(function (thread) { return thread.id === state.activeThreadId; })) {
+          state.activeThreadId = state.threads[0]?.id || "";
         }
         renderThreadsList();
         if (state.activeThreadId) {

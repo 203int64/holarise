@@ -64,7 +64,7 @@ export async function onRequestPost(context) {
   const width = Math.max(0, Math.min(4096, Math.round(Number(form.get("width") || 0) || 0)));
   const height = Math.max(0, Math.min(4096, Math.round(Number(form.get("height") || 0) || 0)));
 
-  const actor = await resolveChatActor(env.DB, request);
+  const actor = await resolveChatActor(env, request);
   const extraHeaders = {};
   let boundThreadId = "";
   let actorRole = "guest";
@@ -77,7 +77,7 @@ export async function onRequestPost(context) {
     if (!thread) {
       return errorResponse(404, "NOT_FOUND", "Không tìm thấy hộp thoại.");
     }
-    const access = await canActorAccessThread(env.DB, actor, thread, { perspective });
+    const access = canActorAccessThread(actor, thread, { perspective });
     if (!access.allowed) {
       return errorResponse(403, "FORBIDDEN", "Bạn không có quyền gửi ảnh vào hộp thoại này.");
     }
@@ -86,7 +86,7 @@ export async function onRequestPost(context) {
   } else {
     // Pre-thread upload (first message on public event page)
     if (perspective === "admin") {
-      if (!actor.adminUser) return errorResponse(401, "UNAUTHORIZED", "Vui lòng đăng nhập Ban Điều phối.");
+      if (!actor.isSoleAdmin) return errorResponse(403, "FORBIDDEN", "Chỉ Chủ nhiệm được gửi ảnh từ cổng quản trị.");
       actorRole = "admin";
     } else if (actor.member) {
       actorRole = "member";
@@ -103,11 +103,11 @@ export async function onRequestPost(context) {
 
   // Rate limit uploads (stricter for unauthenticated guests)
   const ipHash = await getClientIpHash(request);
-  const isStaffOrMember = actorRole === "admin" || actorRole === "member" || actorRole === "companion";
+  const isStaffOrMember = actorRole === "admin" || actorRole === "member";
   const rlKey =
     actorRole === "admin" && actor.adminUser
       ? `chat_att_adm:${actor.adminUser.id}`
-      : (actorRole === "member" || actorRole === "companion") && actor.member
+      : actorRole === "member"
         ? `chat_att_mbr:${actor.member.id}`
         : `chat_att_ip:${ipHash}`;
   const rl = await checkRateLimit(env.DB, rlKey, isStaffOrMember ? 20 : 6, 15 * 60 * 1000);

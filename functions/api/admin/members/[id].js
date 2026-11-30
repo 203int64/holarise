@@ -18,6 +18,7 @@ import {
   isValidEmail,
   normalizePhone,
   parseReflectionPhotos,
+  PURE_REGISTRATION_SQL,
 } from "../../../_lib/validation.js";
 import { ensureMemberProfileColumns, serializeAdminMember } from "./index.js";
 
@@ -77,7 +78,7 @@ export async function onRequestGet(context) {
                 e.title AS event_title, e.date_display, e.date AS event_date, e.kind AS event_kind
          FROM registrations r
          LEFT JOIN events e ON e.id = r.event_id
-         WHERE ${matchClauses.join(" OR ")}
+         WHERE (${matchClauses.join(" OR ")}) AND ${PURE_REGISTRATION_SQL}
          ORDER BY r.created_at DESC
          LIMIT 60`
       )

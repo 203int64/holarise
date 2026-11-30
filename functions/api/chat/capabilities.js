@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
   }
 
   await ensureChatAndCapabilitySchema(env.DB);
-  const actor = await resolveChatActor(env.DB, request);
+  const actor = await resolveChatActor(env, request);
   const url = new URL(request.url);
   const requestedMemberId = cleanStr(url.searchParams.get("memberId") || "", 80);
   const includeInactive = url.searchParams.get("all") === "1";
@@ -110,7 +110,7 @@ export async function onRequestPost(context) {
   if (!parsed.ok) return parsed.response;
   const d = parsed.data || {};
   const action = cleanStr(d.action || "", 24).toLowerCase();
-  const actor = await resolveChatActor(env.DB, request);
+  const actor = await resolveChatActor(env, request);
   const now = new Date().toISOString();
 
   // 1. GRANT a scoped capability inside chat (Admin only, Delegation Matrix enforced)
@@ -184,7 +184,7 @@ export async function onRequestPost(context) {
     // Ensure direct thread exists (or use provided threadId if it belongs to this member)
     let thread = null;
     const providedThreadId = cleanStr(d.threadId || "", 80);
-    if (providedThreadId) {
+    if (providedThreadId && actor.isSoleAdmin) {
       const candidate = await env.DB.prepare("SELECT * FROM chat_threads WHERE id = ?").bind(providedThreadId).first();
       if (candidate && candidate.member_id === member.id) {
         thread = candidate;

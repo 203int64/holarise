@@ -8,7 +8,7 @@ import {
   jsonResponse,
   serializePublicMember,
 } from "../../_lib/security.js";
-import { parseReflectionPhotos } from "../../_lib/validation.js";
+import { parseReflectionPhotos, PURE_REGISTRATION_SQL } from "../../_lib/validation.js";
 
 function inferEventPillar(eventType, eventId, title) {
   const hay = `${eventType || ""} ${eventId || ""} ${title || ""}`.toLowerCase();
@@ -86,7 +86,7 @@ export async function onRequestGet(context) {
       e.summary AS event_summary
     FROM registrations r
     LEFT JOIN events e ON e.id = r.event_id
-    WHERE ${matchClauses.join(" OR ")}
+    WHERE (${matchClauses.join(" OR ")}) AND ${PURE_REGISTRATION_SQL}
     ORDER BY COALESCE(NULLIF(e.date, ''), substr(r.created_at, 1, 10)) DESC, r.created_at DESC
     LIMIT 60
   `;
@@ -95,7 +95,7 @@ export async function onRequestGet(context) {
     ensureReflectionsSchema(env.DB),
     ensureChatAndCapabilitySchema(env.DB),
   ]);
-  await mergeGuestThreadsToMember(env.DB, member).catch(() => 0);
+  await mergeGuestThreadsToMember(env.DB, member, request).catch(() => 0);
 
   const [regsRes, refsRes, photosRes, capabilities, unreadChatRow] = await Promise.all([
     env.DB.prepare(regQuery).bind(...bindParams).all(),

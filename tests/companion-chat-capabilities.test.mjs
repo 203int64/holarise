@@ -330,7 +330,7 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
   const htmlVi = await ssrVi.text();
   assert.ok(htmlVi.includes("Nguyễn Minh"), "VN SSR invitation renders active companion name");
   assert.ok(htmlVi.includes("cổng đồi thông"), "VN SSR invitation renders custom greeting");
-  assert.ok(htmlVi.includes("data-open-event-chat"), "VN SSR invitation includes lazy chat trigger");
+  assert.ok(htmlVi.includes("data-event-contact"), "VN SSR invitation includes the event contact action");
 
   const ssrEn = await ssrEnEventPage({
     request: makeReq("/en/events/buoi-gap-2027/"),
@@ -360,15 +360,12 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
   assert.ok(guestCookie, "Guest chat issues HttpOnly session cookie");
   const guestThread = (await guestStart.json()).thread;
 
-  // 8. Companion Minh sees the guest thread (with PII minimized) & replies -> auto-claims thread!
+  // 8. Event companion responsibilities do not grant access to private guest conversations.
   const compInbox = await chatThreadsGet({
     request: makeReq("/api/chat/threads?scope=companion", { cookie: minhCookie }),
     env,
   });
-  assert.equal(compInbox.status, 200);
-  const compInboxData = await compInbox.json();
-  assert.equal(compInboxData.threads.length, 1);
-  assert.equal(compInboxData.threads[0].contact, "", "Companion does not receive raw guest phone/email");
+  assert.equal(compInbox.status, 403);
 
   // Unrelated member Binh CANNOT read the guest thread
   const binhBlocked = await chatMessagesGet({
@@ -385,7 +382,17 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
     }),
     env,
   });
-  assert.equal(compReply.status, 201);
+  assert.equal(compReply.status, 403);
+
+  const adminReply = await chatMessagesPost({
+    request: makeReq("/api/chat/messages", {
+      method: "POST",
+      cookie: adminCookie,
+      body: { threadId: guestThread.id, body: "Em gửi ở cổng B rồi đi bộ 50m nhé." },
+    }),
+    env,
+  });
+  assert.equal(adminReply.status, 201);
 
   // Admin adds an Internal Whisper Note -> invisible to guest & companion, visible to admin!
   const whisperRes = await chatMessagesPost({
@@ -403,7 +410,7 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
     env,
   });
   const guestMsgs = (await guestMsgsRes.json()).messages;
-  assert.equal(guestMsgs.length, 2, "Guest sees only own question + companion reply");
+  assert.equal(guestMsgs.length, 2, "Guest sees only own question and reply");
   assert.ok(!guestMsgs.some((m) => m.body.includes("Ghi chú nội bộ")), "Internal whisper note never leaks to guest");
 
   const adminMsgsRes = await chatMessagesGet({
@@ -413,7 +420,7 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
   const adminMsgs = (await adminMsgsRes.json()).messages;
   assert.equal(adminMsgs.length, 3, "Admin sees internal whisper note");
 
-  // 9. When guest Lan later creates a Member account with the same phone, guest thread auto-merges!
+  // 9. Guest Lan can link her chat from the browser that owns it.
   const regLan = await memberRegister({
     request: makeReq("/api/member/auth/register", {
       method: "POST",
@@ -433,14 +440,20 @@ test("End-to-end Companion Chat, Scoped Capabilities, Consent, Privacy Check-in 
     env,
   });
   assert.equal(lanDash.status, 200);
-  const lanThreadsRes = await chatThreadsGet({
+  const unlinkedResponse = await chatThreadsGet({
     request: makeReq("/api/chat/threads", { cookie: lanCookie }),
+    env,
+  });
+  assert.ok(!(await unlinkedResponse.json()).threads.some((th) => th.id === guestThread.id),
+    "Matching phone alone does not grant access to the guest conversation");
+  const lanThreadsRes = await chatThreadsGet({
+    request: makeReq("/api/chat/threads", { cookie: `${lanCookie}; ${guestCookie}` }),
     env,
   });
   const lanThreads = (await lanThreadsRes.json()).threads;
   assert.ok(
     lanThreads.some((th) => th.id === guestThread.id),
-    "Guest thread auto-merges into member account by normalized phone"
+    "Guest chat links to the member after proving cookie ownership"
   );
 
   // 10. Anonymous feedback safeguarding check (Nghị định 13): CANNOT link anonymous feedback into member thread
@@ -598,7 +611,7 @@ function createMockKv() {
 test("Dual-session perspective isolation, private 14-day photo attachment RBAC & location messages", async () => {
   const DB = createMockD1();
   const MEDIA_KV = createMockKv();
-  const env = { DB, MEDIA_KV, ASSETS: createMockAssets() };
+  const env = { DB, MEDIA_KV, ASSETS: createMockAssets(), SOLE_ADMIN_PREFIX: "harmony" };
   const nowIso = new Date().toISOString();
 
   await DB.prepare(
