@@ -1,6 +1,7 @@
 import { logAudit } from "../../../_lib/rbac.js";
 import { requireAdmin } from "../../../_lib/security.js";
-import { buildRegistrationsCsv, cleanStr, PURE_REGISTRATION_SQL, VALID_REG_STATUSES } from "../../../_lib/validation.js";
+import { buildRegistrationsCsv, cleanStr, VALID_REG_STATUSES } from "../../../_lib/validation.js";
+import { PURE_REGISTRATION_SQL } from "./index.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { superAdminOnly: true });

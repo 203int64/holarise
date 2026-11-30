@@ -114,6 +114,8 @@ export const ROLE_PERMISSIONS = {
     "events.write",
     "registrations.read",
     "registrations.write",
+    "inbox.read",
+    "inbox.write",
     "members.read",
     "members.capabilities",
     "reflections.read",

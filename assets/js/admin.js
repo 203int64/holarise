@@ -11,7 +11,6 @@
 
   const state = {
     user: null,
-    isSoleAdmin: false,
     googleEnabled: false,
     activeTab: "overview",
     setSubtab: "visuals",
@@ -31,9 +30,7 @@
     refStatus: "pending",
     pendingRefsCount: 0,
     newFeedbacksCount: 0,
-    unreadChatThreadsCount: 0,
     feedbacks: [],
-    feedbackRequest: 0,
     fbFilter: { status: "", sourceKind: "", eventId: "", category: "" },
     members: [],
     memberSearch: "",
@@ -54,11 +51,10 @@
     registrations: "Đơn đăng ký",
     events: "Lịch sự kiện",
     posts: "Bài viết",
-    intake: "Tiếp nhận",
-    inbox: "Tiếp nhận",
+    inbox: "Hộp thoại & Trao quyền",
     reflections: "Lưu bút & Cảm nhận",
     members: "Thành viên & Thẻ NGV",
-    feedbacks: "Tiếp nhận",
+    feedbacks: "Góp ý & Báo lỗi",
     analytics: "Phân tích & SEO",
     settings: "Cài đặt Hệ thống",
   };
@@ -941,8 +937,6 @@
 
   function showAuthScreen({ initialized = true, forbiddenMsg = "", handoffUser = null, authError = "" } = {}) {
     clearHandoffTimer();
-    state.isSoleAdmin = false;
-    clearIntake();
     $$("dialog[open]").forEach((d) => d.close());
     $("#boot-loader").hidden = true;
     $("#admin-shell").hidden = true;
@@ -1112,16 +1106,13 @@
     window.__holariseManager?.applyRoleShell(user, permissions, isSoleAdmin, statusPayload);
 
     const params = new URLSearchParams(window.location.search);
-    const hashTab = window.location.hash.slice(1);
-    const rawInitialTab = ["intake", "inbox", "feedbacks"].includes(hashTab) ? hashTab : params.get("tab");
+    const rawInitialTab = params.get("tab");
     const initialSubtab = params.get("subtab");
     // Backwards-compatible soft redirects for legacy URLs (?tab=community|timeline|team)
     let initialTab = rawInitialTab;
     let initialWorkSubtab = null;
     let initialSetSubtab = null;
-    if (rawInitialTab === "intake") {
-      initialTab = initialSubtab === "feedbacks" ? "feedbacks" : "inbox";
-    } else if (rawInitialTab === "community") {
+    if (rawInitialTab === "community") {
       if (initialSubtab === "members") initialTab = "members";
       else if (initialSubtab === "feedbacks") initialTab = "feedbacks";
       else initialTab = "reflections";
@@ -1140,7 +1131,6 @@
     state.regFilter.activity = params.get("activity") || "";
     state.regFilter.source = params.get("source") || "";
     state.regFilter.q = params.get("q") || "";
-    state.fbFilter.eventId = initialTab === "feedbacks" ? params.get("eventId") || "" : "";
     if ($("#reg-search")) $("#reg-search").value = state.regFilter.q;
     if ($("#reg-source-filter")) $("#reg-source-filter").value = state.regFilter.source;
     $$("[data-reg-status]").forEach((chip) => {
@@ -1169,8 +1159,7 @@
 
   function syncUrlParams() {
     const params = new URLSearchParams();
-    const isIntake = state.activeTab === "inbox" || state.activeTab === "feedbacks";
-    params.set("tab", isIntake ? "intake" : state.activeTab);
+    params.set("tab", state.activeTab);
     if (state.activeTab === "registrations") {
       if (state.regFilter.status) params.set("status", state.regFilter.status);
       if (state.regFilter.activity) params.set("activity", state.regFilter.activity);
@@ -1178,9 +1167,6 @@
       if (state.regFilter.q) params.set("q", state.regFilter.q);
     } else if (state.activeTab === "settings" && state.setSubtab && state.setSubtab !== "visuals") {
       params.set("subtab", state.setSubtab);
-    } else if (state.activeTab === "feedbacks") {
-      params.set("subtab", "feedbacks");
-      if (state.fbFilter.eventId) params.set("eventId", state.fbFilter.eventId);
     }
     history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
   }
@@ -1197,33 +1183,10 @@
 
   function syncCommunityBadges() {
     setBadgeCount(["badge-pending-refs", "badge-pending-refs-mobile"], Number(state.pendingRefsCount || 0));
-    syncIntakeBadges();
-  }
-
-  function canAccessIntake() {
-    return Boolean(state.isSoleAdmin && (window.__holariseManager?.isEffectiveSuperAdmin() ?? true));
-  }
-
-  function syncIntakeBadges() {
-    const feedbacks = canAccessIntake() ? state.newFeedbacksCount : 0;
-    const chats = canAccessIntake() ? state.unreadChatThreadsCount : 0;
-    setBadgeCount(["badge-intake"], feedbacks + chats);
-    setBadgeCount(["badge-new-feedbacks"], feedbacks);
-    setBadgeCount(["badge-unread-chat"], chats);
-  }
-
-  function clearIntake() {
-    state.feedbackRequest++;
-    state.feedbacks = [];
-    state.newFeedbacksCount = 0;
-    state.unreadChatThreadsCount = 0;
-    $("#feedbacks-admin-container")?.replaceChildren();
-    window.__holariseAdminDesk?.reset();
-    syncIntakeBadges();
+    setBadgeCount(["badge-new-feedbacks"], Number(state.newFeedbacksCount || 0));
   }
 
   function switchTab(tab, updateUrl = true) {
-    if (tab === "intake") tab = "inbox";
     if (tab === "community") tab = "reflections";
     if (tab === "timeline") {
       tab = "tasks";
@@ -1234,23 +1197,12 @@
       state.setSubtab = "team";
       switchSubtab("data-set-subtab", "data-set-panel", "team");
     }
-    if ((tab === "inbox" || tab === "feedbacks") && !canAccessIntake()) {
-      tab = "overview";
-    }
     if (window.__holariseManager && !window.__holariseManager.canAccessTab(tab)) {
       tab = window.__holariseManager.getFirstAllowedTab("overview");
     }
-    if (!canAccessIntake()) clearIntake();
     state.activeTab = tab;
-    const isIntake = tab === "inbox" || tab === "feedbacks";
-    $("#admin-intake-header").hidden = !isIntake;
     $$("[data-tab]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.getAttribute("data-tab") === (isIntake ? "intake" : tab));
-    });
-    $$("[data-intake-view]").forEach((btn) => {
-      const active = btn.dataset.intakeView === tab;
-      btn.classList.toggle("is-active", active);
-      btn.setAttribute("aria-pressed", String(active));
+      btn.classList.toggle("is-active", btn.getAttribute("data-tab") === tab);
     });
     $$("[data-panel]").forEach((panel) => {
       panel.hidden = panel.getAttribute("data-panel") !== tab;
@@ -1307,10 +1259,10 @@
 
       setBadgeCount(["badge-new-regs", "badge-new-regs-mobile"], data.registrations?.new || 0);
       state.pendingRefsCount = Number(data.reflections?.pending || 0);
-      state.newFeedbacksCount = canAccessIntake() ? Number(data.feedbacks?.new || 0) : 0;
-      state.unreadChatThreadsCount = canAccessIntake() ? Number(data.chat?.unreadThreads || 0) : 0;
+      state.newFeedbacksCount = Number(data.feedbacks?.new || 0);
       syncCommunityBadges();
       setBadgeCount(["badge-pending-photos"], data.media?.pendingPhotoCount || 0);
+      setBadgeCount(["badge-unread-chat"], data.chat?.unreadThreads || 0);
       setBadgeCount(["badge-open-tasks", "badge-open-tasks-mobile"], data.tasks?.open || 0);
 
       const mgr = window.__holariseManager;
@@ -1394,9 +1346,10 @@
           <span class="kpi-foot">${Number(data.posts?.published || 0)} đã đăng · ${Number(data.posts?.draft || 0)} nháp</span>
         </button>`);
       }
+      const newFeedbacks = Number(data.feedbacks?.new || 0);
       const totalReviewQueue =
         (can("posts.read") ? pendingPosts : 0) +
-        (can("reflections.read") ? pendingRefs : 0) +
+        (can("reflections.read") ? pendingRefs + newFeedbacks : 0) +
         (can("media.read") ? pendingPhotos : 0);
       if (can("media.read") || can("reflections.read")) {
         const destTab =
@@ -1404,14 +1357,17 @@
             ? "posts"
             : pendingRefs > 0 && can("reflections.read")
               ? "reflections"
-              : "timeline";
+              : newFeedbacks > 0 && can("reflections.read")
+                ? "feedbacks"
+                : "timeline";
         const queueParts = [
           can("posts.read") ? `${pendingPosts} bài` : "",
           can("media.read") ? `${pendingPhotos} ảnh` : "",
           can("reflections.read") ? `${pendingRefs} lưu bút` : "",
+          can("reflections.read") && newFeedbacks > 0 ? `${newFeedbacks} góp ý` : "",
         ].filter(Boolean);
         kpiCards.push(`<button class="kpi-card ${totalReviewQueue > 0 ? "kpi-card--warn" : ""}" type="button" data-go-tab="${destTab}">
-          <span class="kpi-label">Chờ duyệt</span>
+          <span class="kpi-label">Chờ duyệt &amp; Phản hồi</span>
           <strong class="kpi-value">${totalReviewQueue}</strong>
           <span class="kpi-foot">${queueParts.join(" · ")}</span>
         </button>`);
@@ -2279,7 +2235,7 @@
     $("#member-dialog").showModal();
   }
 
-  function renderFeedbackCards(items) {
+  function renderFeedbackCards(items, ctx = "global") {
     return `<div class="item-list">${items
       .map((fb) => {
         const badgeCls = fb.status === "resolved" ? "published" : fb.status === "read" ? "past" : "pending";
@@ -2289,11 +2245,14 @@
         const authorLine = fb.isAnonymous
           ? "Ẩn danh (bảo mật)"
           : `${fb.authorName || "Thành viên"}${fb.authorContact ? ` · ${fb.authorContact}` : ""}`;
-        const contextHtml = fb.sourceKind === "event"
-          ? `<span>${esc(fb.eventTitle)}</span>`
-          : fb.pageUrl
-            ? `<a class="quick-link" href="${esc(fb.pageUrl)}" target="_blank" rel="noopener">${esc(fb.pageUrl)} ↗</a>`
-            : "";
+        const contextHtml =
+          fb.sourceKind === "event"
+            ? ctx === "global"
+              ? `<span>${esc(fb.eventTitle)}</span>`
+              : ""
+            : fb.pageUrl
+              ? `<a class="quick-link" href="${esc(fb.pageUrl)}" target="_blank" rel="noopener">${esc(fb.pageUrl)} ↗</a>`
+              : "";
         const attachHtml = fb.attachmentUrl
           ? `<div style="margin-top:10px;">
               <a href="${esc(fb.attachmentUrl)}" target="_blank" rel="noopener" style="display:inline-block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:260px;">
@@ -2323,10 +2282,10 @@
             ${fb.adminNote ? `<p class="cell-sub" style="margin-top:6px;">Ghi chú nội bộ: ${esc(fb.adminNote)}</p>` : ""}
           </div>
           <div class="item-actions">
-            ${fb.status === "new" ? `<button class="btn btn--outline btn--sm" type="button" data-fb-status-set="${esc(fb.id)}" data-next-status="read">Đã đọc</button>` : ""}
-            ${fb.status !== "resolved" ? `<button class="btn btn--primary btn--sm" type="button" data-fb-status-set="${esc(fb.id)}" data-next-status="resolved">Đã xử lý</button>` : ""}
-            <button class="btn btn--ghost btn--sm" type="button" data-fb-note="${esc(fb.id)}" data-current-note="${esc(fb.adminNote || "")}">Ghi chú</button>
-            <button class="btn btn--danger-ghost btn--sm" type="button" data-fb-delete="${esc(fb.id)}">Xóa</button>
+            ${fb.status === "new" ? `<button class="btn btn--outline btn--sm" type="button" data-fb-status-set="${esc(fb.id)}" data-next-status="read" data-fb-ctx="${esc(ctx)}">Đã đọc</button>` : ""}
+            ${fb.status !== "resolved" ? `<button class="btn btn--primary btn--sm" type="button" data-fb-status-set="${esc(fb.id)}" data-next-status="resolved" data-fb-ctx="${esc(ctx)}">Đã xử lý</button>` : ""}
+            <button class="btn btn--ghost btn--sm" type="button" data-fb-note="${esc(fb.id)}" data-current-note="${esc(fb.adminNote || "")}" data-fb-ctx="${esc(ctx)}">Ghi chú</button>
+            <button class="btn btn--danger-ghost btn--sm" type="button" data-fb-delete="${esc(fb.id)}" data-fb-ctx="${esc(ctx)}">Xóa</button>
           </div>
         </article>`;
       })
@@ -2340,17 +2299,16 @@
       renderEmptyState(
         box,
         "Chưa có góp ý nào trong bộ lọc này",
-        "Bạn có thể chọn nguồn gửi hoặc sự kiện khác để xem thêm."
+        "Mọi góp ý trên web, báo lỗi kỹ thuật và góp ý sau sự kiện sẽ tập trung gọn tại đây (kèm thông báo email về Ban Điều Phối)."
       );
       return;
     }
-    box.innerHTML = renderFeedbackCards(state.feedbacks);
+    box.innerHTML = renderFeedbackCards(state.feedbacks, "global");
   }
 
   async function loadAdminFeedbacks({ silent = false } = {}) {
     const box = $("#feedbacks-admin-container");
-    if (!box || !canAccessIntake()) return;
-    const request = ++state.feedbackRequest;
+    if (!box) return;
     const isSilent = Boolean(silent && box.children.length);
     if (!isSilent) renderSkeleton(box, 2);
     try {
@@ -2360,7 +2318,6 @@
       if (state.fbFilter.eventId) qs.set("eventId", state.fbFilter.eventId);
       if (state.fbFilter.category) qs.set("category", state.fbFilter.category);
       const data = await api(`/api/admin/event-feedback?${qs.toString()}`);
-      if (request !== state.feedbackRequest || !canAccessIntake()) return;
       state.feedbacks = data.items || [];
       if (data.counts && typeof data.counts.new !== "undefined") {
         state.newFeedbacksCount = Number(data.counts.new || 0);
@@ -2370,12 +2327,9 @@
       const evSel = $("#fb-event-filter");
       if (evSel && Array.isArray(data.events)) {
         const cur = state.fbFilter.eventId;
-        const events = data.events.some((ev) => ev.eventId === cur) || !cur
-          ? data.events
-          : [{ eventId: cur, eventTitle: "Sự kiện đang chọn", count: 0 }, ...data.events];
         evSel.innerHTML =
           `<option value="">Tất cả sự kiện</option>` +
-          events
+          data.events
             .map(
               (ev) =>
                 `<option value="${esc(ev.eventId)}"${ev.eventId === cur ? " selected" : ""}>${esc(ev.eventTitle)} (${ev.count})</option>`
@@ -2386,7 +2340,6 @@
       if (isSilent) renderPreservingUi(box, renderAdminFeedbacksList);
       else renderAdminFeedbacksList();
     } catch (err) {
-      if (request !== state.feedbackRequest || !canAccessIntake()) return;
       if (!isSilent) renderErrorState(box, err.message, "feedbacks");
       else toast(err.message, "error");
     }
@@ -2806,10 +2759,10 @@
   function syncEvCmdTabVisibility(ev) {
     const showPost = Boolean(state.evCmd.showPostTabs || isEventPostStage(ev));
     const mediaTab = $("#evcmd-tab-media");
-    const feedbackLink = $("#evcmd-open-feedbacks");
+    const fbTab = $("#evcmd-tab-feedbacks");
     if (mediaTab) mediaTab.hidden = !showPost;
-    if (feedbackLink) feedbackLink.hidden = !showPost || !canAccessIntake();
-    if (!showPost && state.evCmd.tab === "media") {
+    if (fbTab) fbTab.hidden = !showPost;
+    if (!showPost && (state.evCmd.tab === "media" || state.evCmd.tab === "feedbacks")) {
       state.evCmd.tab = "attendees";
       $$("[data-evcmd-tab]").forEach((btn) => {
         btn.setAttribute("aria-selected", String(btn.getAttribute("data-evcmd-tab") === "attendees"));
@@ -2831,7 +2784,6 @@
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-evcmd-tab") === tab));
     });
     if (!isSilent) {
-      $("#evcmd-open-feedbacks").hidden = true;
       state.evCmd.search = "";
       state.evCmd.data = null;
       state.evCmd.crewData = null;
@@ -3539,6 +3491,14 @@
       return;
     }
 
+    if (tab === "feedbacks") {
+      const fbs = data.feedbacks || [];
+      box.innerHTML = fbs.length
+        ? renderFeedbackCards(fbs, "evcmd")
+        : `<div class="state-box"><h3>Chưa có góp ý nào cho sự kiện này</h3><p>Góp ý gửi từ Sân khấu Kỷ niệm của buổi gặp sẽ xuất hiện trực tiếp tại đây.</p></div>`;
+      return;
+    }
+
     if (tab === "email") {
       const provider = data.emailProvider || {};
       const logs = data.emailLogs || [];
@@ -3821,7 +3781,8 @@
         { tab: "timeline", label: "Timeline & Mốc sự kiện", hint: "Kế hoạch · Đếm ngược", kw: "timeline moc lich trinh" },
         { tab: "events", label: "Lịch sự kiện", hint: "Sự kiện & Đón khách", kw: "su kien event lich" },
         { tab: "registrations", label: "Đơn đăng ký & Check-in", hint: "Sự kiện & Đón khách", kw: "don dang ky check in khach" },
-        { tab: "intake", label: "Tiếp nhận", hint: "Tin nhắn, góp ý và báo lỗi", kw: "hop thoai chat tin nhan gop y bao loi bug feedback" },
+        { tab: "inbox", label: "Hộp thoại Đồng hành", hint: "Chat khách & thành viên", kw: "hop thoai chat tin nhan" },
+        { tab: "feedbacks", label: "Góp ý & Báo lỗi", hint: "Phản hồi web & sự kiện", kw: "gop y bao loi bug feedback" },
         { tab: "posts", label: "Bài viết Hành trình", hint: "Nội dung & Kho ảnh", kw: "bai viet hanh trinh blog" },
         { tab: "reflections", label: "Lưu bút & Cảm nhận", hint: "Kiểm duyệt công khai", kw: "luu but cam nhan reflection" },
         { tab: "members", label: "Thành viên & Quyền Media", hint: "Danh bạ 360°", kw: "thanh vien member the media" },
@@ -4139,15 +4100,6 @@
     // Primary navigation
     $$("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
-    });
-    window.addEventListener("hashchange", () => {
-      const tab = window.location.hash.slice(1);
-      if (state.user && ["intake", "inbox", "feedbacks"].includes(tab)) switchTab(tab, false);
-    });
-    window.addEventListener("hola:admin-chat-unread", (e) => {
-      if (!canAccessIntake()) return;
-      state.unreadChatThreadsCount = Number(e.detail) || 0;
-      syncIntakeBadges();
     });
 
     // Sub-tabs
@@ -4779,7 +4731,6 @@
     });
     $("#fb-event-filter")?.addEventListener("change", (e) => {
       state.fbFilter.eventId = e.target.value || "";
-      if (state.activeTab === "feedbacks") syncUrlParams();
       loadAdminFeedbacks();
     });
     $("#fb-cat-filter")?.addEventListener("change", (e) => {
@@ -4793,12 +4744,6 @@
     });
     $$("[data-evcmd-tab]").forEach((btn) => {
       btn.addEventListener("click", () => setEvCmdTab(btn.getAttribute("data-evcmd-tab")));
-    });
-    $("#evcmd-open-feedbacks")?.addEventListener("click", () => {
-      if (!canAccessIntake() || !state.evCmd.eventId) return;
-      state.fbFilter.eventId = state.evCmd.eventId;
-      $("#event-command-dialog")?.close();
-      switchTab("feedbacks");
     });
 
     document.addEventListener("input", (e) => {
@@ -6252,18 +6197,20 @@
       }
 
       if (btn.dataset.fbStatusSet) {
-        if (!canAccessIntake()) return;
         const id = btn.dataset.fbStatusSet;
         const nextStatus = btn.dataset.nextStatus;
-        const feedback = state.feedbacks.find((x) => x.id === id);
-        if (!feedback) return;
-        const prevStatus = feedback.status;
+        const ctx = btn.dataset.fbCtx || "global";
+        const fbGlobal = state.feedbacks.find((x) => x.id === id);
+        const fbEv = (state.evCmd.data?.feedbacks || []).find((x) => x.id === id);
+        const prevStatus = (fbGlobal || fbEv)?.status || null;
         const prevNewCount = state.newFeedbacksCount;
-        feedback.status = nextStatus;
+        if (fbGlobal) fbGlobal.status = nextStatus;
+        if (fbEv) fbEv.status = nextStatus;
         if (prevStatus === "new" && nextStatus !== "new") {
           state.newFeedbacksCount = Math.max(0, state.newFeedbacksCount - 1);
           syncCommunityBadges();
         }
+        if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
         if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
         try {
           await api(`/api/admin/event-feedback/${encodeURIComponent(id)}`, {
@@ -6271,12 +6218,15 @@
             body: { status: nextStatus },
           });
           toast(nextStatus === "resolved" ? "Đã đánh dấu Đã xử lý góp ý." : "Đã đánh dấu Đã đọc góp ý.", "success");
+          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks", { silent: true, scope: "command" });
           if (state.activeTab === "feedbacks") loadAdminFeedbacks({ silent: true });
         } catch (err) {
-          if (canAccessIntake()) {
-            feedback.status = prevStatus;
+          if (prevStatus !== null) {
+            if (fbGlobal) fbGlobal.status = prevStatus;
+            if (fbEv) fbEv.status = prevStatus;
             state.newFeedbacksCount = prevNewCount;
             syncCommunityBadges();
+            if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
             if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
           }
           toast(err.message, "error");
@@ -6285,23 +6235,24 @@
       }
 
       if (btn.dataset.fbNote) {
-        if (!canAccessIntake()) return;
         const id = btn.dataset.fbNote;
+        const ctx = btn.dataset.fbCtx || "global";
         const note = await openConfirmDialog({
           title: "Ghi chú nội bộ cho góp ý",
-          message: "Ghi chú chỉ hiển thị cho quản trị viên cấp cao.",
+          message: "Ghi chú này chỉ hiển thị trong trang Quản trị, không công khai ra ngoài.",
           confirmLabel: "Lưu ghi chú",
           inputLabel: "Ghi chú điều phối",
           inputValue: btn.dataset.currentNote || "",
           inputPlaceholder: "Ví dụ: Đã trao đổi với MC để điều chỉnh âm thanh...",
         });
-        if (note === null || !canAccessIntake()) return;
+        if (note === null) return;
         try {
           await api(`/api/admin/event-feedback/${encodeURIComponent(id)}`, {
             method: "PATCH",
             body: { adminNote: note },
           });
           toast("Đã lưu ghi chú nội bộ.", "success");
+          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks", { silent: true, scope: "command" });
           if (state.activeTab === "feedbacks") loadAdminFeedbacks({ silent: true });
         } catch (err) {
           toast(err.message, "error");
@@ -6310,27 +6261,33 @@
       }
 
       if (btn.dataset.fbDelete) {
-        if (!canAccessIntake()) return;
         const id = btn.dataset.fbDelete;
+        const ctx = btn.dataset.fbCtx || "global";
         const ok = await openConfirmDialog({
           title: "Xóa góp ý sự kiện",
-          message: "Xóa vĩnh viễn góp ý này khỏi mục Tiếp nhận?",
+          message: "Xóa vĩnh viễn góp ý này khỏi hộp thư Ban Điều Phối?",
           confirmLabel: "Xóa góp ý",
           danger: true,
         });
-        if (!ok || !canAccessIntake()) return;
-        const prev = state.feedbacks;
+        if (!ok) return;
+        const prevGlobal = [...state.feedbacks];
+        const prevEv = state.evCmd.data?.feedbacks ? [...state.evCmd.data.feedbacks] : null;
         state.feedbacks = state.feedbacks.filter((x) => x.id !== id);
+        if (state.evCmd.data?.feedbacks) {
+          state.evCmd.data.feedbacks = state.evCmd.data.feedbacks.filter((x) => x.id !== id);
+        }
+        if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
         if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
         try {
           await api(`/api/admin/event-feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
           toast("Đã xóa góp ý.");
+          if (ctx === "evcmd" && state.evCmd.eventId) openEventCommand(state.evCmd.eventId, "feedbacks", { silent: true, scope: "command" });
           if (state.activeTab === "feedbacks") loadAdminFeedbacks({ silent: true });
         } catch (err) {
-          if (canAccessIntake()) {
-            state.feedbacks = prev;
-            if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
-          }
+          state.feedbacks = prevGlobal;
+          if (prevEv && state.evCmd.data) state.evCmd.data.feedbacks = prevEv;
+          if (ctx === "evcmd" && state.evCmd.eventId) renderPreservingUi($("#evcmd-content"), renderEventCommandContent);
+          if (state.activeTab === "feedbacks") renderPreservingUi($("#feedbacks-admin-container"), renderAdminFeedbacksList);
           toast(err.message, "error");
         }
         return;

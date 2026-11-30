@@ -8,14 +8,13 @@
 
 import {
   ensureChatAndCapabilitySchema,
+  hasMemberCapability,
   listMemberActiveEventIds,
 } from "./capabilities.js";
 import { escapeHtml, sendTransactionalEmail } from "./email.js";
 import {
-  getSoleAdminNotificationEmail,
   getSessionMember,
   getSessionUser,
-  isSoleAdminAccount,
   parseCookies,
   randomTokenHex,
   sha256Hex,
@@ -31,12 +30,6 @@ export const CHAT_ATTACHMENT_MAX_BYTES = Math.round(1.2 * 1024 * 1024); // 1.2 M
 export const SAFE_CHAT_ATTACHMENT_ID_RE = /^ca_[a-f0-9]{16,40}$/;
 
 const VALID_PERSPECTIVES = new Set(["auto", "client", "member", "admin"]);
-
-export const CHAT_NEEDS_REPLY_SQL = `t.status != 'resolved' AND (
-  SELECT m.sender_type FROM chat_messages m
-  WHERE m.thread_id = t.id AND m.is_internal = 0 AND m.msg_kind = 'text' AND m.sender_type != 'system'
-  ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1
-) IN ('member', 'guest')`;
 
 export function normalizeChatPerspective(raw) {
   const s = String(raw || "auto").trim().toLowerCase();
@@ -226,8 +219,7 @@ export function buildContactVariants(rawNorm) {
 /**
  * Resolves the caller across Admin, Member, and Guest Chat Cookie contexts.
  */
-export async function resolveChatActor(env, request) {
-  const db = env.DB;
+export async function resolveChatActor(db, request) {
   await ensureChatAndCapabilitySchema(db);
   const cookies = parseCookies(request);
   const guestToken = String(cookies[GUEST_CHAT_COOKIE_NAME] || "").trim();
@@ -245,7 +237,6 @@ export async function resolveChatActor(env, request) {
 
   return {
     adminUser,
-    isSoleAdmin: isSoleAdminAccount(adminUser, env),
     member,
     guestToken,
     guestTokenHash,
@@ -328,12 +319,20 @@ export async function getOrCreateMemberDirectThread(db, member, now = new Date()
   return db.prepare("SELECT * FROM chat_threads WHERE id = ?").bind(id).first();
 }
 
-export function canActorAccessThread(actor, thread, options = {}) {
+export async function canActorAccessThread(db, actor, thread, options = {}) {
   if (!thread) return { allowed: false, role: "none" };
   const perspective = normalizeChatPerspective(options?.perspective || "auto");
 
   const checkMemberOwner = () =>
     Boolean(actor.member && thread.member_id && thread.member_id === actor.member.id);
+
+  const checkCompanion = async () => {
+    if (!actor.member || thread.kind !== "event_support" || !thread.event_id) return false;
+    return (
+      actor.companionEventIds.includes(thread.event_id) ||
+      (await hasMemberCapability(db, actor.member.id, "event.companion", thread.event_id))
+    );
+  };
 
   const checkGuest = () =>
     Boolean(
@@ -342,12 +341,36 @@ export function canActorAccessThread(actor, thread, options = {}) {
         timingSafeEqualHex(actor.guestTokenHash, thread.guest_token_hash)
     );
 
-  if ((perspective === "admin" || perspective === "auto") && actor.isSoleAdmin) {
+  // Explicit admin UI (/admin/#inbox)
+  if (perspective === "admin") {
+    if (actor.adminUser) return { allowed: true, role: "admin" };
+    return { allowed: false, role: "none" };
+  }
+
+  // Explicit public event modal (/su-kien/* or /en/events/*): NEVER hijack with admin session
+  if (perspective === "client") {
+    if (checkMemberOwner()) return { allowed: true, role: "member" };
+    if (checkGuest()) return { allowed: true, role: "guest" };
+    return { allowed: false, role: "none" };
+  }
+
+  // Explicit member portal desk (/tham-gia/ or /en/join/): NEVER hijack with admin session
+  if (perspective === "member") {
+    if (checkMemberOwner()) return { allowed: true, role: "member" };
+    if (await checkCompanion()) return { allowed: true, role: "companion" };
+    if (checkGuest()) return { allowed: true, role: "guest" };
+    return { allowed: false, role: "none" };
+  }
+
+  // Default "auto" (backward-compatible for legacy callers & attachment reads)
+  if (actor.adminUser) {
     return { allowed: true, role: "admin" };
   }
-  if (perspective === "admin") return { allowed: false, role: "none" };
   if (checkMemberOwner()) {
     return { allowed: true, role: "member" };
+  }
+  if (await checkCompanion()) {
+    return { allowed: true, role: "companion" };
   }
   if (checkGuest()) {
     return { allowed: true, role: "guest" };
@@ -357,6 +380,7 @@ export function canActorAccessThread(actor, thread, options = {}) {
 
 export function serializeThreadForActor(row, viewerRole = "member") {
   if (!row) return null;
+  const isStaff = viewerRole === "admin" || viewerRole === "companion";
   const base = {
     id: row.id,
     kind: row.kind || "member_direct",
@@ -378,10 +402,14 @@ export function serializeThreadForActor(row, viewerRole = "member") {
     updatedAt: row.updated_at || "",
   };
 
-  // Only the Super Admin view exposes the saved contact information.
+  // Nghị định 13 data minimization:
+  // - Admin sees contact for coordination.
+  // - Companion only sees masked contact (unless guest explicitly typed something in chat).
   if (viewerRole === "admin") {
     base.contact = row.member_phone || row.member_email || row.guest_contact || "";
     base.memberEmail = row.member_email || "";
+  } else if (isStaff) {
+    base.contact = "";
   }
 
   return base;
@@ -508,9 +536,8 @@ export async function maybeSendOfflineChatEmail(
     fetchImpl = fetch,
   }
 ) {
-  const toAdmin = direction === "to_admin";
-  const lastField = toAdmin ? "last_notified_admin_at" : "last_notified_member_at";
-  if (!env?.DB || !thread?.id) return { skipped: true, reason: "missing_recipient" };
+  if (!env?.DB || !thread?.id || !recipientEmail) return { skipped: true, reason: "missing_recipient" };
+  const lastField = direction === "to_admin" ? "last_notified_admin_at" : "last_notified_member_at";
   const lastSentStr = String(thread[lastField] || "").trim();
   if (lastSentStr) {
     const elapsed = Date.now() - Date.parse(lastSentStr);
@@ -519,19 +546,13 @@ export async function maybeSendOfflineChatEmail(
     }
   }
 
-  const recipient = toAdmin ? await getSoleAdminNotificationEmail(env) : recipientEmail;
-  if (!recipient) return { skipped: true, reason: "missing_recipient" };
-  const notificationSender = toAdmin ? "HolaRise" : senderName;
-  const notificationPreview = toAdmin
-    ? "Có tin nhắn mới. Đăng nhập HolaRise Manager để đọc."
-    : cleanStr(preview, 240);
-  const safeSender = escapeHtml(notificationSender || "HolaRise");
+  const safeSender = escapeHtml(senderName || "HolaRise");
   const safeRecipient = escapeHtml(recipientName || "bạn");
-  const safePreview = escapeHtml(notificationPreview);
+  const safePreview = escapeHtml(cleanStr(preview, 240));
   const safeUrl = escapeHtml(actionUrl);
   const subject =
-    toAdmin
-      ? "[HolaRise] Tin nhắn mới"
+    direction === "to_admin"
+      ? `[HolaRise Desk] Tin nhắn mới từ ${cleanStr(senderName, 60)}`
       : `${cleanStr(senderName, 60)} vừa nhắn cho bạn trên HolaRise`;
 
   const html = `<!doctype html><html lang="vi"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f7f5ef;padding:24px;color:#1b2620;">
@@ -544,10 +565,10 @@ export async function maybeSendOfflineChatEmail(
     <p style="margin:18px 0 0;font-size:12px;color:#6c7770;">HolaRise — Cộng đồng Thanh niên Hòa Lạc · holarise.org</p>
   </div></body></html>`;
 
-  const text = `Chào ${recipientName || "bạn"},\n\n${notificationSender} vừa gửi một cập nhật trên HolaRise:\n"${notificationPreview}"\n\nMở hộp thoại: ${actionUrl}`;
+  const text = `Chào ${recipientName || "bạn"},\n\n${senderName} vừa gửi một tin nhắn mới trên HolaRise:\n"${cleanStr(preview, 240)}"\n\nMở hộp thoại: ${actionUrl}`;
 
   const result = await sendTransactionalEmail(env, {
-    to: recipient,
+    to: recipientEmail,
     subject,
     html,
     text,

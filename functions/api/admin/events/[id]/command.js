@@ -14,7 +14,6 @@ import {
   cleanStr,
   isSafeReelAudioUrl,
   isValidEmail,
-  PURE_REGISTRATION_SQL,
   VALID_EVENT_STATUSES,
   VALID_REG_STATUSES,
 } from "../../../../_lib/validation.js";
@@ -72,7 +71,7 @@ export async function onRequestGet(context) {
   await Promise.all([
     ensureDeepControlSchema(db),
     ensureMediaApprovalSchema(db),
-    auth.isSoleAdmin ? ensureEventFeedbackSchema(db) : null,
+    ensureEventFeedbackSchema(db),
     ensureReflectionsSchema(db),
   ]);
 
@@ -89,7 +88,7 @@ export async function onRequestGet(context) {
         `SELECT id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization,
                 note, status, admin_note, sync_status, created_at, updated_at
          FROM registrations
-         WHERE (event_id = ? OR activity_title = ?) AND ${PURE_REGISTRATION_SQL}
+         WHERE event_id = ? OR activity_title = ?
          ORDER BY CASE status WHEN 'attended' THEN 0 WHEN 'contacted' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, created_at DESC
          LIMIT 300`
       )
@@ -97,18 +96,16 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     findLinkedAlbum(db, ev),
-    auth.isSoleAdmin
-      ? db
-          .prepare(
-            `SELECT * FROM event_feedbacks
-             WHERE event_id = ? OR event_slug = ?
-             ORDER BY CASE status WHEN 'new' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, created_at DESC
-             LIMIT 100`
-          )
-          .bind(ev.id, ev.slug || ev.id)
-          .all()
-          .catch(() => ({ results: [] }))
-      : { results: [] },
+    db
+      .prepare(
+        `SELECT * FROM event_feedbacks
+         WHERE event_id = ? OR event_slug = ?
+         ORDER BY CASE status WHEN 'new' THEN 0 WHEN 'read' THEN 1 ELSE 2 END, created_at DESC
+         LIMIT 100`
+      )
+      .bind(ev.id, ev.slug || ev.id)
+      .all()
+      .catch(() => ({ results: [] })),
     db
       .prepare("SELECT COUNT(*) AS cnt FROM activity_reflections WHERE activity_slug = ?")
       .bind(ev.slug || ev.id)

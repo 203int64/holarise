@@ -1,5 +1,6 @@
 /**
- * Private bug-report screenshots accessible only to the Super Admin.
+ * Admin-only private image endpoint for bug-report screenshots stored in MEDIA_KV.
+ * Serves images at /api/admin/bug-screenshot/<id> only to authenticated admin roles.
  */
 
 import { errorResponse, requireAdmin } from "../../../_lib/security.js";
@@ -7,7 +8,7 @@ import { errorResponse, requireAdmin } from "../../../_lib/security.js";
 const SAFE_ID_RE = /^[a-zA-Z0-9._-]{6,96}$/;
 
 export async function onRequestGet(context) {
-  const auth = await requireAdmin(context, { superAdminOnly: true });
+  const auth = await requireAdmin(context);
   if (!auth.ok) return auth.response;
 
   const { env, params } = context;

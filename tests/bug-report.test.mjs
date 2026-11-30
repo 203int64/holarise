@@ -78,13 +78,6 @@ function createMockDb(adminTokenHash = "", notifyEmail = "admin-alert@holarise.o
           }
           return { success: true };
         },
-        async all() {
-          return {
-            results: q.includes("FROM admin_users") && q.includes("'super_admin'")
-              ? [{ email: notifyEmail, role: "super_admin" }, { email: "203int64@holarise.org", role: "super_admin" }]
-              : [],
-          };
-        },
       };
     },
   };
@@ -167,12 +160,11 @@ test("POST /api/event-feedback (site/bug) stores in event_feedbacks (never regis
   const shotId = kvKey.replace(/^bugshot:/, "");
   assert.equal(db.insertedFeedbacks[0][7], `/api/admin/bug-screenshot/${shotId}`);
 
-  // 1) A content-free notice goes only to the configured Super Admin account.
+  // 1) Admin email notification triggered to notify_email with direct link to feedbacks tab
   assert.equal(sentEmails.length, 1);
-  assert.equal(sentEmails[0].to, "203int64@holarise.org");
-  assert.match(sentEmails[0].subject, /Góp ý mới/);
+  assert.equal(sentEmails[0].to, "ops@holarise.org");
+  assert.match(sentEmails[0].subject, /HolaRise Góp ý/);
   assert.match(sentEmails[0].html, /\/admin\/\?tab=feedbacks/);
-  assert.doesNotMatch(sentEmails[0].html, /Màn hình sự kiện bị tràn ngang|\/su-kien\/test/);
 
   // 2) Unauthenticated access to attached image MUST be blocked (401)
   const unauthRes = await bugScreenshotGet({
@@ -221,21 +213,32 @@ test("Legacy POST /api/registrations with source=feedback redirects cleanly into
   assert.equal(db.insertedFeedbacks[0][6], "/lich-hoat-dong/");
 });
 
-test("notifyAdminNewFeedback: skips delivery when no verified Super Admin account exists", async () => {
+test("notifyAdminNewFeedback: respects anonymity and falls back to default notify email", async () => {
   const sent = [];
   const fakeEmail = {
     async send(msg) {
       sent.push(msg);
     },
   };
-  const result = await notifyAdminNewFeedback({
-    DB: createMockDb(),
-    SOLE_ADMIN_PREFIX: "owner",
-    EMAIL: fakeEmail,
-    EMAIL_CLOUDFLARE_PAID: "1",
-  });
-  assert.deepEqual(result, { ok: false, status: "skipped" });
-  assert.equal(sent.length, 0);
+  const result = await notifyAdminNewFeedback(
+    { EMAIL: fakeEmail, EMAIL_CLOUDFLARE_PAID: "1" },
+    {
+      feedback: {
+        sourceKind: "site",
+        topicLabel: "Đề xuất",
+        pageUrl: "/",
+        content: "Nút góp ý nhỏ gọn rất dễ bấm.",
+        authorName: "Tên thật không được lộ",
+        authorContact: "0999888777",
+        isAnonymous: true,
+      },
+    }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, "phungsu@holarise.org");
+  assert.match(sent[0].html, /Ẩn danh \(bảo mật\)/);
+  assert.doesNotMatch(sent[0].html, /0999888777/);
 });
 
 test("Migration 0028 moves legacy feedback rows out of registrations into event_feedbacks cleanly", () => {

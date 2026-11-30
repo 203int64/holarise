@@ -1,15 +1,12 @@
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../../_lib/security.js";
-import { cleanStr, PURE_REGISTRATION_SQL, VALID_REG_STATUSES } from "../../../../_lib/validation.js";
+import { cleanStr, VALID_REG_STATUSES } from "../../../../_lib/validation.js";
 
 export async function onRequestPatch(context) {
   const auth = await requireAdmin(context, { permission: "registrations.write" });
   if (!auth.ok) return auth.response;
 
   const id = String(context.params?.id || "");
-  const existing = await context.env.DB
-    .prepare(`SELECT * FROM registrations WHERE id = ? AND ${PURE_REGISTRATION_SQL}`)
-    .bind(id)
-    .first();
+  const existing = await context.env.DB.prepare("SELECT * FROM registrations WHERE id = ?").bind(id).first();
   if (!existing) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy đơn đăng ký.");
   }
@@ -53,10 +50,7 @@ export async function onRequestDelete(context) {
   if (!auth.ok) return auth.response;
 
   const id = String(context.params?.id || "");
-  const res = await context.env.DB
-    .prepare(`DELETE FROM registrations WHERE id = ? AND ${PURE_REGISTRATION_SQL}`)
-    .bind(id)
-    .run();
+  const res = await context.env.DB.prepare("DELETE FROM registrations WHERE id = ?").bind(id).run();
   if (Number(res?.meta?.changes || 0) === 0) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy đơn đăng ký để xóa.");
   }

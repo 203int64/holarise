@@ -59,13 +59,14 @@ export async function onRequestGet(context) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy hộp thoại.");
   }
 
-  const actor = await resolveChatActor(env, request);
-  const access = canActorAccessThread(actor, thread, { perspective });
+  const actor = await resolveChatActor(env.DB, request);
+  const access = await canActorAccessThread(env.DB, actor, thread, { perspective });
   if (!access.allowed) {
     return errorResponse(403, "FORBIDDEN", "Bạn không có quyền xem hộp thoại này.");
   }
 
   const isAdmin = access.role === "admin";
+  const isStaff = isAdmin || access.role === "companion";
 
   // Build query (incremental ?since= for ultra-lightweight smart polling)
   let msgQuery = `SELECT * FROM chat_messages WHERE thread_id = ?`;
@@ -112,13 +113,13 @@ export async function onRequestGet(context) {
 
   // Clear unread counter on read (unless peek=1)
   if (!peek) {
-    if (isAdmin && Number(thread.unread_admin || 0) > 0) {
+    if (isStaff && Number(thread.unread_admin || 0) > 0) {
       await env.DB.prepare("UPDATE chat_threads SET unread_admin = 0 WHERE id = ?")
         .bind(threadId)
         .run()
         .catch(() => {});
       thread.unread_admin = 0;
-    } else if (!isAdmin && Number(thread.unread_member || 0) > 0) {
+    } else if (!isStaff && Number(thread.unread_member || 0) > 0) {
       await env.DB.prepare("UPDATE chat_threads SET unread_member = 0 WHERE id = ?")
         .bind(threadId)
         .run()
@@ -181,8 +182,8 @@ export async function onRequestPost(context) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy hộp thoại.");
   }
 
-  const actor = await resolveChatActor(env, request);
-  const access = canActorAccessThread(actor, thread, { perspective });
+  const actor = await resolveChatActor(env.DB, request);
+  const access = await canActorAccessThread(env.DB, actor, thread, { perspective });
   if (!access.allowed) {
     return errorResponse(403, "FORBIDDEN", "Bạn không có quyền gửi tin nhắn vào hộp thoại này.");
   }
@@ -204,7 +205,7 @@ export async function onRequestPost(context) {
   const rlKey =
     access.role === "admin"
       ? `chat_post_adm:${actor.adminUser.id}`
-      : access.role === "member"
+      : access.role === "member" || access.role === "companion"
         ? `chat_post_mbr:${actor.member.id}`
         : `chat_post_ip:${ipHash}`;
   const rl = await checkRateLimit(env.DB, rlKey, 40, 10 * 60 * 1000);
@@ -212,17 +213,20 @@ export async function onRequestPost(context) {
     return errorResponse(429, "RATE_LIMITED", "Bạn gửi tin nhắn hơi nhanh, vui lòng đợi một lát.");
   }
 
-  // Internal notes are private to the Super Admin.
+  // Only Admin can post internal whisper notes (strictly blocked for member/companion/guest)
   const isInternal = access.role === "admin" && Boolean(d.isInternal);
   const now = new Date().toISOString();
 
-  const senderType = access.role;
+  let senderType = access.role;
   let senderId = "";
   let senderName = "";
 
   if (access.role === "admin") {
     senderId = actor.adminUser.id;
     senderName = actor.adminUser.name || "Ban Điều phối HolaRise";
+  } else if (access.role === "companion") {
+    senderId = actor.member.id;
+    senderName = actor.member.name || "Người đồng hành";
   } else if (access.role === "member") {
     senderId = actor.member.id;
     senderName = actor.member.name || "Thành viên Hola";
@@ -243,6 +247,14 @@ export async function onRequestPost(context) {
     now,
   });
 
+  // Auto-claim thread when a companion sends the first reply
+  if (access.role === "companion" && !thread.assigned_member_id) {
+    await env.DB.prepare("UPDATE chat_threads SET assigned_member_id = ?, assigned_name = ? WHERE id = ?")
+      .bind(actor.member.id, senderName, threadId)
+      .run()
+      .catch(() => {});
+  }
+
   const emailPreview =
     body ||
     (payload.attachment && payload.location
@@ -255,7 +267,7 @@ export async function onRequestPost(context) {
 
   // Offline email escalation (respecting 6h anti-spam cooldown)
   if (!isInternal) {
-    if (access.role === "admin" && thread.member_email) {
+    if ((access.role === "admin" || access.role === "companion") && thread.member_email) {
       await maybeSendOfflineChatEmail(env, {
         thread,
         direction: "to_member",
@@ -266,11 +278,18 @@ export async function onRequestPost(context) {
         actionUrl: "https://holarise.org/tham-gia/#hop-thoai",
       }).catch(() => {});
     } else if (access.role === "member" || access.role === "guest") {
-      await maybeSendOfflineChatEmail(env, {
-        thread,
-        direction: "to_admin",
-        actionUrl: "https://holarise.org/admin/#inbox",
-      }).catch(() => {});
+      const alertEmail = cleanStr(env.CHAT_ALERT_EMAIL || env.ADMIN_ALERT_EMAIL || "", 160);
+      if (alertEmail) {
+        await maybeSendOfflineChatEmail(env, {
+          thread,
+          direction: "to_admin",
+          recipientEmail: alertEmail,
+          recipientName: "Ban Điều phối",
+          senderName,
+          preview: emailPreview,
+          actionUrl: "https://holarise.org/admin/#inbox",
+        }).catch(() => {});
+      }
     }
   }
 

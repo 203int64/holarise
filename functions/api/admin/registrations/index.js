@@ -1,5 +1,9 @@
 import { jsonResponse, requireAdmin } from "../../../_lib/security.js";
-import { cleanStr, PURE_REGISTRATION_SQL, truncateUtf8Bytes, VALID_REG_STATUSES } from "../../../_lib/validation.js";
+import { cleanStr, truncateUtf8Bytes, VALID_REG_STATUSES } from "../../../_lib/validation.js";
+
+// Keep Registrations & Check-in strictly free of legacy feedback rows even prior to migration 0028
+export const PURE_REGISTRATION_SQL =
+  "NOT (event_id = '' AND (activity_title LIKE 'Đóng góp · %' OR activity_title LIKE 'Feedback · %' OR note LIKE '%/api/admin/bug-screenshot/%' OR note LIKE '%[Ngữ cảnh kỹ thuật]:%'))";
 
 function enrichRegistrationRow(row) {
   return {

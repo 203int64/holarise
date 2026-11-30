@@ -1959,7 +1959,6 @@ def write_page(
             "CONTACT_PHONE_RAW": esc(phone_raw),
             "CONTACT_ZALO": esc(c.get("zalo", "")),
             "CONTACT_ZALO_GROUP": esc(c.get("zaloGroup") or c.get("zalo", "")),
-            "CONTACT_ZALO_GROUP_PATH": esc(urlparse(c.get("zaloGroup") or "").path.rstrip("/")),
             "CONTACT_MEETING": esc(c.get("meetingTimeEn") if is_en_page else c["meetingTime"]),
             "FOOTER_SOCIAL_HTML": footer_social_html,
             "FORM_ENDPOINT": esc(c.get("formEndpoint", "")),
@@ -2815,7 +2814,13 @@ def build_site() -> list:
                 "EVENT_FEE": esc(ws["fee"]),
                 "EVENT_SEATS": esc(ws.get("seats", "")),
                 "EVENT_SEAT_BAR_HTML": "",
-                "EVENT_COMPANIONS_HTML": "",
+                "EVENT_COMPANIONS_HTML": (
+                    f'<div class="invite-companion-box invite-companion-box--fallback" data-event-companions-box>'
+                    f'<div class="invite-companion-head"><span class="invite-companion-kicker">Cần hỏi trước buổi gặp?</span></div>'
+                    f'<p class="invite-companion-note">Cần hỏi đường đi, giờ đón hoặc đi một mình lần đầu — nhắn thẳng cho người điều phối buổi này, không cần tạo tài khoản.</p>'
+                    f'<div class="invite-companion-actions"><button class="btn btn--outline btn--sm" type="button" data-open-event-chat data-event-id="{esc(ws["id"])}" data-event-title="{esc(ws["title"])}" data-zalo-group="{esc(ev_zalo)}" data-companion-names="Ban Điều phối HolaRise">Nhắn nhanh người điều phối</button></div>'
+                    f'</div>'
+                ),
                 "EVENT_IMAGE": esc(ws["image"]),
                 "EVENT_IMAGE_ALT": esc(ws["imageAlt"]),
                 "EVENT_ZALO_GROUP": esc(ev_zalo),
@@ -3348,7 +3353,13 @@ def build_site() -> list:
                 "EVENT_FEE": esc(ws.get("feeEn") or "Free admission"),
                 "EVENT_SEATS": esc(ws.get("seats", "")),
                 "EVENT_SEAT_BAR_HTML": "",
-                "EVENT_COMPANIONS_HTML": "",
+                "EVENT_COMPANIONS_HTML": (
+                    f'<div class="invite-companion-box invite-companion-box--fallback" data-event-companions-box>'
+                    f'<div class="invite-companion-head"><span class="invite-companion-kicker">First time coming alone?</span></div>'
+                    f'<p class="invite-companion-note">Ask our event coordinator about directions, timing, or coming solo — no account needed.</p>'
+                    f'<div class="invite-companion-actions"><button class="btn btn--outline btn--sm" type="button" data-open-event-chat data-event-id="{esc(ws["id"])}" data-event-title="{esc(ev_title_en)}" data-zalo-group="{esc(ev_zalo)}" data-companion-names="HolaRise Coordinator">Message coordinator</button></div>'
+                    f'</div>'
+                ),
                 "EVENT_IMAGE": esc(ws["image"]),
                 "EVENT_IMAGE_ALT": esc(ws.get("imageAltEn") or ws["imageAlt"]),
                 "EVENT_ZALO_GROUP": esc(ev_zalo),

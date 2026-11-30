@@ -1,5 +1,7 @@
 /**
- * Existing event conversations, loaded when their participant chooses to reopen them.
+ * HolaRise Lazy-Loaded Event Companion Chat Drawer
+ * Loaded on-demand ONLY when a visitor clicks [data-open-event-chat] on /su-kien/* or /en/events/*.
+ * Zero initial JS overhead on Zalo In-App WebView.
  */
 (function () {
   "use strict";
@@ -17,6 +19,9 @@
   var zaloLink = document.getElementById("evchat-zalo-escape");
   var msgsEl = document.getElementById("evchat-messages");
   var formEl = document.getElementById("evchat-form");
+  var guestFieldsEl = document.getElementById("evchat-guest-fields");
+  var guestNameInput = document.getElementById("evchat-guest-name");
+  var guestContactInput = document.getElementById("evchat-guest-contact");
   var msgInput = document.getElementById("evchat-input");
   var sendBtn = document.getElementById("evchat-send-btn");
   var statusEl = document.getElementById("evchat-status");
@@ -231,6 +236,22 @@
     }
   }
 
+  function prefillGuestFromDraft() {
+    try {
+      var raw = localStorage.getItem("holarise_form_draft_quick-register");
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (guestNameInput && !guestNameInput.value && parsed && parsed.full_name) {
+        guestNameInput.value = String(parsed.full_name).slice(0, 80);
+      }
+      if (guestContactInput && !guestContactInput.value && parsed && (parsed.phone || parsed.email)) {
+        guestContactInput.value = String(parsed.phone || parsed.email).slice(0, 120);
+      }
+    } catch {
+      // Ignore storage errors in restricted WebViews
+    }
+  }
+
   function renderMessages() {
     if (!msgsEl) return;
     if (!state.messages.length) {
@@ -350,11 +371,6 @@
   }
 
   function loadInitialThread() {
-    stopPolling();
-    state.threadId = "";
-    state.messages = [];
-    state.lastCreatedAt = "";
-    if (formEl) formEl.hidden = true;
     setStatusMessage("");
     clearPending();
     msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Đang mở hộp thoại...", "Opening conversation...")) + "</div>";
@@ -362,35 +378,46 @@
     fetch("/api/chat/threads?scope=event&eventId=" + encodeURIComponent(state.eventId), {
       credentials: "same-origin",
     })
-      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (r) {
+        return r.json();
+      })
       .then(function (data) {
-        if (!data || !data.ok) throw new Error("THREAD_LOAD_FAILED");
-        if (!data.thread || !data.thread.id) {
-          msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Không tìm thấy tin nhắn trước đây trên thiết bị này.", "No previous messages were found on this device.")) + "</div>";
+        if (!data || !data.ok) {
+          msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Chưa thể tải hộp thoại lúc này.", "Could not load conversation.")) + "</div>";
           return;
         }
-
         state.isMember = Boolean(data.isMember);
         state.memberName = data.memberName || "";
-        var threadId = data.thread.id;
-        return fetch("/api/chat/messages?perspective=client&threadId=" + encodeURIComponent(threadId), {
-          credentials: "same-origin",
-        })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (result) {
-            if (!result || !result.ok || !Array.isArray(result.messages)) throw new Error("MESSAGE_LOAD_FAILED");
-            state.threadId = threadId;
-            state.messages = result.messages;
-            state.lastCreatedAt = state.messages.length
-              ? state.messages[state.messages.length - 1].createdAt
-              : "";
-            if (formEl) formEl.hidden = false;
-            renderMessages();
-            startPolling();
-          });
+        if (guestFieldsEl) {
+          guestFieldsEl.hidden = state.isMember || Boolean(data.thread);
+        }
+        if (!state.isMember) prefillGuestFromDraft();
+
+        if (data.thread && data.thread.id) {
+          state.threadId = data.thread.id;
+          return fetch("/api/chat/messages?perspective=client&threadId=" + encodeURIComponent(state.threadId), {
+            credentials: "same-origin",
+          })
+            .then(function (r) {
+              return r.json();
+            })
+            .then(function (msgData) {
+              state.messages = (msgData && msgData.messages) || [];
+              state.lastCreatedAt = state.messages.length
+                ? state.messages[state.messages.length - 1].createdAt
+                : "";
+              renderMessages();
+              startPolling();
+            });
+        }
+
+        state.threadId = "";
+        state.messages = [];
+        state.lastCreatedAt = "";
+        renderMessages();
       })
       .catch(function () {
-        msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Chưa thể mở tin nhắn. Bạn có thể liên hệ HolaRise trên Zalo.", "Could not open messages. You can contact HolaRise on Zalo.")) + "</div>";
+        msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Mạng đang chập chờn. Bạn có thể mở Nhóm Zalo ở trên để nhắn ngay.", "Connection unstable. You can use the Zalo group link above.")) + "</div>";
       });
   }
 
@@ -581,7 +608,7 @@
   if (formEl) {
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (!state.threadId || state.sending || state.uploadingPhoto) return;
+      if (state.sending || state.uploadingPhoto) return;
       var body = String((msgInput && msgInput.value) || "").trim();
       var pendingAtt = state.pendingAttachment;
       var attachmentId = pendingAtt ? pendingAtt.id : "";
@@ -596,7 +623,7 @@
       var optimisticMsg = {
         id: tempId,
         senderType: state.isMember ? "member" : "guest",
-        senderName: state.memberName || t("Bạn", "You"),
+        senderName: state.memberName || (guestNameInput && guestNameInput.value.trim()) || t("Bạn", "You"),
         body: body,
         payload: {
           attachment: pendingAtt ? { type: "image", url: pendingAtt.previewUrl || pendingAtt.url } : undefined,
@@ -616,15 +643,26 @@
       state.messages.push(optimisticMsg);
       renderMessages();
 
-      var payload = {
-        threadId: state.threadId,
-        perspective: "client",
-        body: body,
-        attachmentId: attachmentId || undefined,
-        location: location || undefined,
-      };
+      var endpoint = state.threadId ? "/api/chat/messages" : "/api/chat/threads";
+      var payload = state.threadId
+        ? {
+            threadId: state.threadId,
+            perspective: "client",
+            body: body,
+            attachmentId: attachmentId || undefined,
+            location: location || undefined,
+          }
+        : {
+            kind: "event_support",
+            eventId: state.eventId,
+            body: body,
+            attachmentId: attachmentId || undefined,
+            location: location || undefined,
+            guestName: guestNameInput ? guestNameInput.value.trim() : "",
+            guestContact: guestContactInput ? guestContactInput.value.trim() : "",
+          };
 
-      fetch("/api/chat/messages", {
+      fetch(endpoint, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -652,6 +690,10 @@
           }
           clearPending();
           setStatusMessage("");
+          if (res.data.thread && res.data.thread.id) {
+            state.threadId = res.data.thread.id;
+            if (guestFieldsEl) guestFieldsEl.hidden = true;
+          }
           if (res.data.message) {
             state.messages.push(res.data.message);
             state.lastCreatedAt = res.data.message.createdAt || state.lastCreatedAt;

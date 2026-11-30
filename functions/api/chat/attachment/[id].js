@@ -1,6 +1,7 @@
 /**
  * Private Chat Photo Attachment Read Endpoint (GET /api/chat/attachment/<id>)
- * - Permits the Super Admin or the owner of the message/attachment.
+ * - Strictly enforces thread access control via canActorAccessThread (Admin, Member owner,
+ *   Event Companion for that event, or Guest with matching HttpOnly chat cookie).
  * - Never exposes chat photos publicly (Decree 13/2023 safeguarding).
  */
 
@@ -40,7 +41,7 @@ export async function onRequestGet(context) {
   }
 
   await ensureChatAndCapabilitySchema(env.DB);
-  const actor = await resolveChatActor(env, request);
+  const actor = await resolveChatActor(env.DB, request);
   const meta = record.metadata || {};
 
   let allowed = false;
@@ -50,7 +51,7 @@ export async function onRequestGet(context) {
       .first()
       .catch(() => null);
     if (thread) {
-      const access = canActorAccessThread(actor, thread);
+      const access = await canActorAccessThread(env.DB, actor, thread, { perspective: "auto" });
       allowed = access.allowed;
     }
   } else if (meta.ownerKey) {
@@ -68,7 +69,7 @@ export async function onRequestGet(context) {
     status: 200,
     headers: {
       "Content-Type": contentType,
-      "Cache-Control": "private, no-store",
+      "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": `inline; filename="${id}.${ext}"`,
     },

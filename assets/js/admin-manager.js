@@ -18,8 +18,10 @@
     registrations: "registrations.read",
     events: "events.read",
     posts: "posts.read",
+    inbox: "inbox.read",
     reflections: "reflections.read",
     members: ["members.read", "members.album_grant"],
+    feedbacks: "reflections.read",
     analytics: "analytics.super_admin_only",
     settings: "settings.manage",
   };
@@ -64,11 +66,11 @@
       code: "event_ops",
       title: "Ban Sự Kiện · Điều phối & Hiện trường",
       short: "Ban Sự Kiện",
-      subtitle: "Quản lý lịch sự kiện, đơn đăng ký, phân công CTV và bộ nhiệm vụ mẫu.",
+      subtitle: "Quản lý lịch sự kiện, đơn đăng ký, hộp thoại đón khách, phân công CTV và bộ nhiệm vụ mẫu. Ẩn cài đặt hệ thống & xuất CSV SĐT gốc.",
       permissions: [
         "manager.access", "overview.read", "timeline.read", "tasks.read", "tasks.write", "tasks.assign",
-        "events.read", "events.write", "registrations.read", "registrations.write",
-        "members.read", "members.capabilities", "reflections.read", "media.read", "team.read",
+        "events.read", "events.write", "registrations.read", "registrations.write", "inbox.read",
+        "inbox.write", "members.read", "members.capabilities", "reflections.read", "media.read", "team.read",
       ],
     },
     content_editor: {
@@ -219,7 +221,6 @@
   }
 
   function canAccessTab(tab) {
-    if (tab === "intake" || tab === "inbox" || tab === "feedbacks") return isEffectiveSuperAdmin();
     if (tab === "ngv-home") {
       const effRole = getEffectiveRole();
       return effRole === "ngv" || Boolean(state.staffHasShifts);
@@ -239,7 +240,8 @@
       "tasks",
       "events",
       "registrations",
-      "intake",
+      "inbox",
+      "feedbacks",
       "posts",
       "reflections",
       "members",
@@ -481,9 +483,9 @@
             : ""
         }
         ${
-          isEffectiveSuperAdmin()
-            ? `<button type="button" class="mgr-queue-card ${q.unreadChatThreadsCount ? "is-alert" : ""}" data-go-tab="intake">
-                <span>Tin nhắn chưa đọc</span>
+          hasPerm("inbox.read")
+            ? `<button type="button" class="mgr-queue-card ${q.unreadChatThreadsCount ? "is-alert" : ""}" data-go-tab="inbox">
+                <span>Hộp thoại chưa đọc</span>
                 <strong>${Number(q.unreadChatThreadsCount || 0)}</strong>
               </button>`
             : ""
@@ -981,7 +983,7 @@
       ? state.rolesCatalog
       : [
           { code: "super_admin", label: "Chủ nhiệm · Quản trị chính", department: "Ban Điều Hành", summary: "Toàn quyền hệ thống, phân quyền, cài đặt, xuất CSV gốc và Audit Log." },
-          { code: "event_ops", label: "Điều phối Sự kiện", department: "Ban Sự Kiện", summary: "Quản lý sự kiện, đăng ký, phân công CTV & nhiệm vụ." },
+          { code: "event_ops", label: "Điều phối Sự kiện", department: "Ban Sự Kiện", summary: "Quản lý sự kiện, đăng ký, hộp thoại, phân công CTV & nhiệm vụ." },
           { code: "content_editor", label: "Trưởng ban Nội dung", department: "Ban Nội Dung", summary: "Biên tập, duyệt xuất bản bài Hành trình, kiểm duyệt cảm nhận." },
           { code: "content_ctv", label: "CTV Nội dung", department: "Ban Nội Dung", summary: "Soạn bản nháp bài Hành trình, gửi duyệt và cập nhật nhiệm vụ." },
           { code: "media_manager", label: "Trưởng ban Hình ảnh", department: "Ban Hình Ảnh", summary: "Quản lý album, duyệt ảnh Safeguarding, AI retouch & giao việc Ban Ảnh." },

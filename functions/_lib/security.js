@@ -275,15 +275,6 @@ export function isSoleAdminAccount(user, env) {
   return Boolean(localPart) && localPart === getSoleAdminPrefix(env);
 }
 
-export async function getSoleAdminNotificationEmail(env) {
-  if (!env?.DB) return "";
-  const { results = [] } = await env.DB
-    .prepare("SELECT email, role FROM admin_users WHERE role = 'super_admin' AND is_active = 1 ORDER BY created_at ASC")
-    .all()
-    .catch(() => ({ results: [] }));
-  return String(results.find((account) => isSoleAdminAccount(account, env))?.email || "").trim();
-}
-
 function matchesAllowedRole(canonicalRole, allowedRoles) {
   if (!Array.isArray(allowedRoles) || allowedRoles.length === 0) return false;
   const normalizedAllowed = new Set();

@@ -1,5 +1,5 @@
 /**
- * HolaRise Admin Unified Desk (/admin/ -> Tiếp nhận -> Tin nhắn)
+ * HolaRise Admin Unified Desk (/admin/ -> Hộp thoại)
  * - Split-pane inbox for Guest Event Support & Member 1-1 Direct threads
  * - In-thread Scoped Capability Grants (`event.companion`, `event.checkin`, `album.view_private`, `media.portal`)
  * - 1-click Revoke on live Capability Cards
@@ -41,17 +41,15 @@
   var internalCb = document.getElementById("admin-inbox-internal");
   var sendBtn = document.getElementById("admin-inbox-send-btn");
   var statusEl = document.getElementById("admin-inbox-status");
+  var badgeEl = document.getElementById("badge-unread-chat");
   var photoBtn = document.getElementById("admin-inbox-photo-btn");
   var photoInput = document.getElementById("admin-inbox-photo-input");
   var locBtn = document.getElementById("admin-inbox-loc-btn");
   var pendingBar = document.getElementById("admin-inbox-pending");
 
   var state = {
-    filter: "needs-reply",
+    filter: "all",
     threads: [],
-    inboxRequest: 0,
-    inboxOpen: false,
-    unreadThreads: 0,
     grantOptions: { events: [], albums: [], members: [] },
     activeThreadId: "",
     activeThread: null,
@@ -254,9 +252,7 @@
   function renderThreads() {
     if (!threadsEl) return;
     if (!state.threads.length) {
-      threadsEl.innerHTML = state.filter === "needs-reply"
-        ? '<div class="admin-inbox-empty">Chưa có tin nhắn cần trả lời.</div>'
-        : '<div class="admin-inbox-empty">Chưa có hội thoại nào trong bộ lọc này.</div>';
+      threadsEl.innerHTML = '<div class="admin-inbox-empty">Chưa có hội thoại nào trong bộ lọc này.</div>';
       return;
     }
 
@@ -424,15 +420,8 @@
         return r.ok ? r.json() : null;
       })
       .then(function (data) {
-        if (!state.inboxOpen || !data || !data.ok || state.activeThreadId !== threadId) return;
+        if (!data || !data.ok) return;
         if (!incremental) {
-          var picked = state.threads.find(function (thread) { return thread.id === threadId; });
-          if (picked && picked.unreadAdmin > 0 && data.thread && !data.thread.unreadAdmin) {
-            picked.unreadAdmin = 0;
-            state.unreadThreads = Math.max(0, state.unreadThreads - 1);
-            window.dispatchEvent(new CustomEvent("hola:admin-chat-unread", { detail: state.unreadThreads }));
-            renderThreads();
-          }
           updateHeadForThread(data.thread);
           state.messages = data.messages || [];
           state.lastCreatedAt = state.messages.length ? state.messages[state.messages.length - 1].createdAt : "";
@@ -458,12 +447,11 @@
   }
 
   function loadInbox(selectThreadId) {
-    var request = ++state.inboxRequest;
     var qs = new URLSearchParams({ scope: "admin" });
     if (state.filter === "event_support" || state.filter === "member_direct") {
       qs.set("kind", state.filter);
-    } else if (state.filter === "needs-reply") {
-      qs.set("needsReply", "1");
+    } else if (state.filter === "open") {
+      qs.set("status", "open");
     }
 
     return fetch("/api/chat/threads?" + qs.toString(), { credentials: "same-origin" })
@@ -471,16 +459,21 @@
         return r.ok ? r.json() : null;
       })
       .then(function (data) {
-        if (!state.inboxOpen || request !== state.inboxRequest || !data || !data.ok) return;
+        if (!data || !data.ok) return;
         state.threads = data.threads || [];
         if (data.grantOptions) {
           state.grantOptions = data.grantOptions;
           populateGrantDropdowns();
         }
-        state.unreadThreads = Number(data.unreadTotal || 0);
-        window.dispatchEvent(new CustomEvent("hola:admin-chat-unread", { detail: state.unreadThreads }));
+        if (badgeEl) {
+          var unread = Number(data.unreadTotal || 0);
+          badgeEl.hidden = unread <= 0;
+          badgeEl.textContent = String(unread);
+        }
         if (selectThreadId) {
           state.activeThreadId = selectThreadId;
+        } else if (!state.activeThreadId && state.threads.length) {
+          state.activeThreadId = state.threads[0].id;
         }
         renderThreads();
         if (state.activeThreadId) {
@@ -493,30 +486,8 @@
       .catch(function () {});
   }
 
-  function selectFilter(filter) {
-    state.filter = filter;
-    panel.querySelectorAll("[data-inbox-filter]").forEach(function (button) {
-      var active = button.getAttribute("data-inbox-filter") === filter;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
-  }
-
-  function clearSelectedThread() {
-    state.activeThreadId = "";
-    state.messages = [];
-    state.lastCreatedAt = "";
-    clearPending();
-    if (inputEl) inputEl.value = "";
-    if (internalCb) internalCb.checked = false;
-    if (statusEl) statusEl.textContent = "";
-    if (inboxGrid) inboxGrid.classList.remove("is-thread-open");
-    updateHeadForThread(null);
-    renderMessages();
-  }
-
   function openMemberDirectThread(memberId, contextCard) {
-    if (!memberId || !state.inboxOpen) return;
+    if (!memberId) return;
     fetch("/api/chat/threads", {
       method: "POST",
       credentials: "same-origin",
@@ -531,9 +502,8 @@
         return r.json();
       })
       .then(function (data) {
-        if (state.inboxOpen && data && data.ok && data.thread) {
-          clearSelectedThread();
-          selectFilter("all");
+        if (data && data.ok && data.thread) {
+          state.filter = "all";
           if (inboxGrid) inboxGrid.classList.add("is-thread-open");
           loadInbox(data.thread.id);
         }
@@ -550,24 +520,24 @@
   panel.addEventListener("click", function (e) {
     var filterBtn = e.target.closest("[data-inbox-filter]");
     if (filterBtn) {
-      var filter = filterBtn.getAttribute("data-inbox-filter");
-      if (filter === state.filter) return;
-      selectFilter(filter);
-      clearSelectedThread();
+      state.filter = filterBtn.getAttribute("data-inbox-filter") || "all";
+      panel.querySelectorAll("[data-inbox-filter]").forEach(function (b) {
+        b.classList.toggle("is-active", b === filterBtn);
+      });
+      if (inboxGrid) inboxGrid.classList.remove("is-thread-open");
       loadInbox();
       return;
     }
 
     var thBtn = e.target.closest("[data-admin-thread]");
     if (thBtn) {
-      var threadId = thBtn.getAttribute("data-admin-thread") || "";
-      if (state.activeThreadId !== threadId) {
-        clearSelectedThread();
-        state.activeThreadId = threadId;
-        renderThreads();
-        loadMessages(threadId, false);
-      }
+      state.activeThreadId = thBtn.getAttribute("data-admin-thread") || "";
+      state.lastCreatedAt = "";
+      clearPending();
+      if (grantForm) grantForm.hidden = true;
       if (inboxGrid) inboxGrid.classList.add("is-thread-open");
+      renderThreads();
+      loadMessages(state.activeThreadId, false);
       return;
     }
 
@@ -828,12 +798,10 @@
     formEl.addEventListener("submit", function (e) {
       e.preventDefault();
       if (state.uploadingPhoto) return;
-      var threadId = state.activeThreadId;
       var body = String((inputEl && inputEl.value) || "").trim();
       var attachmentId = state.pendingAttachment ? state.pendingAttachment.id : "";
       var location = state.pendingLocation || null;
-      if (!threadId || (!body && !attachmentId && !location)) return;
-      var isInternal = Boolean(internalCb && internalCb.checked);
+      if (!state.activeThreadId || (!body && !attachmentId && !location)) return;
       if (sendBtn) sendBtn.disabled = true;
       if (statusEl) statusEl.textContent = "Đang gửi...";
 
@@ -842,19 +810,18 @@
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          threadId: threadId,
+          threadId: state.activeThreadId,
           perspective: "admin",
           body: body,
           attachmentId: attachmentId || undefined,
           location: location || undefined,
-          isInternal: isInternal,
+          isInternal: Boolean(internalCb && internalCb.checked),
         }),
       })
         .then(function (r) {
           return r.json();
         })
         .then(function (data) {
-          if (state.activeThreadId !== threadId) return;
           if (!data || !data.ok) {
             if (statusEl) statusEl.textContent = (data && data.message) || "Không gửi được tin nhắn.";
             return;
@@ -868,7 +835,6 @@
             state.lastCreatedAt = data.message.createdAt || state.lastCreatedAt;
             renderMessages();
           }
-          if (!isInternal && state.filter === "needs-reply") loadInbox(threadId);
         })
         .finally(function () {
           if (sendBtn) sendBtn.disabled = false;
@@ -893,26 +859,10 @@
 
   window.__holariseAdminDesk = {
     open: function () {
-      state.inboxOpen = true;
       loadInbox(state.activeThreadId);
       startPoll();
     },
-    pause: function () {
-      state.inboxOpen = false;
-      stopPoll();
-    },
-    reset: function () {
-      state.inboxOpen = false;
-      stopPoll();
-      state.inboxRequest++;
-      state.threads = [];
-      state.unreadThreads = 0;
-      state.grantOptions = { events: [], albums: [], members: [] };
-      selectFilter("needs-reply");
-      clearSelectedThread();
-      renderThreads();
-      populateGrantDropdowns();
-    },
+    pause: stopPoll,
     openMemberThread: openMemberDirectThread,
   };
 })();

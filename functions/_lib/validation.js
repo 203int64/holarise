@@ -17,9 +17,6 @@ export const VALID_PILLAR_CHOICES = new Set(["holaheart", "holagreen", "holaconn
 export const VALID_PARTICIPANT_ROLES = new Set(["member", "volunteer", "speaker"]);
 export const VALID_REFLECTION_STATUSES = new Set(["pending", "approved", "rejected"]);
 export const VALID_REG_STATUSES = new Set(["new", "contacted", "attended", "cancelled"]);
-// Old feedback submissions shared the registrations table before migration 0028.
-export const PURE_REGISTRATION_SQL =
-  "NOT (event_id = '' AND (activity_title LIKE 'Đóng góp · %' OR activity_title LIKE 'Feedback · %' OR note LIKE '%/api/admin/bug-screenshot/%' OR note LIKE '%[Ngữ cảnh kỹ thuật]:%'))";
 export const VALID_POST_STATUSES = new Set(["published", "draft", "pending_review", "changes_requested"]);
 export const VALID_EVENT_STATUSES = new Set(["published", "draft"]);
 export const VALID_TASK_STATUSES = new Set(["todo", "in_progress", "review", "done"]);

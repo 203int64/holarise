@@ -109,11 +109,7 @@
 
       <!-- CMS:EVENT_COMPANIONS:START -->{{EVENT_COMPANIONS_HTML}}<!-- CMS:EVENT_COMPANIONS:END -->
 
-      <div class="invite-companion-actions">
-        <button class="btn btn--outline" type="button" data-open-feedback-modal data-event-contact data-event-id="{{EVENT_ID}}" data-event-title="{{EVENT_TITLE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}">Contact HolaRise</button>
-      </div>
-
-      <p class="invite-rsvp-footnote">Free admission · No account required · <a href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="/en/privacy/">Transparency &amp; Privacy</a></p>
+      <p class="invite-rsvp-footnote">Free admission · No account required · <a href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Gathering Zalo Group ↗</a> · <a href="/en/privacy/">Transparency &amp; Privacy</a></p>
     </div>
   </div>
 </section>
@@ -130,11 +126,15 @@
       <h2 id="evchat-heading" class="evchat-title">Gathering Help Desk</h2>
       <div class="evchat-context-bar">
         <span class="evchat-sub" id="evchat-sub">Message the coordinator welcoming guests at this session.</span>
-        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Contact on Zalo ↗</a>
+        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
       </div>
     </div>
     <div class="evchat-messages" id="evchat-messages" role="log" aria-live="polite"></div>
-    <form class="evchat-form" id="evchat-form" novalidate hidden>
+    <form class="evchat-form" id="evchat-form" novalidate>
+      <div class="evchat-guest-fields" id="evchat-guest-fields" hidden>
+        <input type="text" id="evchat-guest-name" maxlength="80" placeholder="Your name" aria-label="Your name">
+        <input type="text" id="evchat-guest-contact" maxlength="120" placeholder="Zalo phone or email" aria-label="Zalo phone or email">
+      </div>
       <div class="evchat-composer-box">
         <div class="chat-pending-bar" id="evchat-pending-bar" hidden></div>
         <textarea id="evchat-input" rows="1" maxlength="1200" placeholder="Ask about directions, parking, or share a photo..." aria-label="Your question"></textarea>
