@@ -4,7 +4,7 @@
        ======================================================================= -->
   <section class="apple-hero" data-memory-hero-poster aria-label="Kỷ niệm buổi gặp">
     <div class="apple-hero-media" aria-hidden="true">
-      <img src="{{MEMORY_COVER_IMAGE}}" alt="" width="1600" height="900" fetchpriority="high" decoding="async" class="apple-hero-img">
+      <img {{MEMORY_COVER_IMAGE_ATTRS}} alt="" aria-hidden="true" width="1600" height="900" fetchpriority="high" decoding="async" class="apple-hero-img">
     </div>
     <div class="apple-hero-scrim" aria-hidden="true"></div>
 
@@ -337,7 +337,7 @@
         <div class="memory-reel-viewport" id="memory-reel-viewport">
           <button type="button" class="memory-reel-tap memory-reel-tap--prev" id="memory-reel-prev" aria-label="Khoảnh khắc trước"></button>
           <button type="button" class="memory-reel-tap memory-reel-tap--next" id="memory-reel-next" aria-label="Khoảnh khắc tiếp theo"></button>
-          <img id="memory-reel-img" class="memory-reel-media" alt="">
+          <img id="memory-reel-img" class="memory-reel-media" alt="" hidden>
           <video id="memory-reel-video" class="memory-reel-media" playsinline muted hidden></video>
         </div>
 

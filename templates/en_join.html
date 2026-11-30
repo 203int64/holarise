@@ -2,6 +2,7 @@
   <div class="container">
     <h1>Walk with {{BRAND_NAME}}</h1>
     <p>Open your Member Pass for 1-tap RSVP, your past gatherings, and original session photos.</p>
+    <button type="button" class="btn btn--outline btn--sm" data-join-tab="partner" aria-controls="join-pane-partner">Propose a partnership</button>
   </div>
 </section>
 
@@ -21,7 +22,7 @@
           <div class="auth-dialog-brand" style="margin-bottom: 18px; padding-right: 0;">
             <img src="/assets/images/logo-mark.png" alt="HolaRise emblem" width="34" height="34">
             <div>
-              <h2 id="join-member-heading" class="auth-heading" style="font-size: 1.32rem; margin: 0;">HolaRise Member Pass</h2>
+              <h2 id="join-member-heading" class="auth-heading" tabindex="-1" style="font-size: 1.32rem; margin: 0;">HolaRise Member Pass</h2>
               <p class="auth-dialog-sub">Sign in or open a Member Pass with Google, Passkey, or Email.</p>
             </div>
           </div>
@@ -82,7 +83,6 @@
               <p class="auth-legal">By continuing, you agree to HolaRise's <a href="/en/privacy/">Transparency &amp; Privacy Standards</a>.</p>
               <div class="auth-divider"><span>or</span></div>
               <div class="auth-alt-row">
-                <button type="button" class="auth-text-link" data-join-tab="partner">University / Club / NGO Partnership →</button>
                 <a class="auth-text-link auth-text-link--muted" href="mailto:{{CONTACT_EMAIL}}">Email {{CONTACT_EMAIL}} ↗</a>
               </div>
             </div>
@@ -92,7 +92,7 @@
         <!-- PARTNER / ORGANIZATION PROPOSAL -->
         <div id="join-pane-partner" data-join-pane="partner" hidden>
           <button type="button" class="auth-back-link" data-join-tab="auth">← Back to Sign in</button>
-          <h2 id="join-form-heading" class="auth-heading">Institutional &amp; Venue Partnership</h2>
+          <h2 id="join-form-heading" class="auth-heading" tabindex="-1">Institutional &amp; Venue Partnership</h2>
           <p class="auth-lead">For universities, student clubs, NGOs, and cultural spaces interested in transparent collaboration with HolaRise.</p>
 
           <form class="auth-form" action="/api/registrations" method="POST" aria-labelledby="join-form-heading" data-club-form data-join-studio data-join-mode="partner" data-draft-key="join-partner-en" data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" novalidate>

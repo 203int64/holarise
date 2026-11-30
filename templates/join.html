@@ -2,6 +2,7 @@
   <div class="container">
     <h1>Đồng hành cùng {{BRAND_NAME}}</h1>
     <p>Mở Thẻ Thành Viên để giữ chỗ một chạm, xem lại các buổi đã tham gia và tải trọn bộ ảnh gốc.</p>
+    <button type="button" class="btn btn--outline btn--sm" data-join-tab="partner" aria-controls="join-pane-partner">Đề xuất đồng tổ chức</button>
   </div>
 </section>
 
@@ -22,7 +23,7 @@
           <div class="auth-dialog-brand" style="margin-bottom: 18px; padding-right: 0;">
             <img src="/assets/images/logo-mark.png" alt="Logo HolaRise" width="34" height="34">
             <div>
-              <h2 id="join-member-heading" class="auth-heading" style="font-size: 1.32rem; margin: 0;">Thẻ Thành Viên HolaRise</h2>
+              <h2 id="join-member-heading" class="auth-heading" tabindex="-1" style="font-size: 1.32rem; margin: 0;">Thẻ Thành Viên HolaRise</h2>
               <p class="auth-dialog-sub">Mở hoặc tạo Thẻ Thành Viên bằng Google, Passkey hoặc Email / SĐT.</p>
             </div>
           </div>
@@ -83,7 +84,6 @@
               <p class="auth-legal">Bằng việc tiếp tục, bạn đồng ý với <a href="/chinh-sach/">Chuẩn mực Minh bạch &amp; An toàn</a> của HolaRise.</p>
               <div class="auth-divider"><span>hoặc</span></div>
               <div class="auth-alt-row">
-                <button type="button" class="auth-text-link" data-join-tab="partner">Hợp tác Nhà trường / CLB / Đối tác →</button>
                 <a class="auth-text-link auth-text-link--muted" href="{{CONTACT_ZALO}}" target="_blank" rel="noopener noreferrer">Nhắn Zalo hỗ trợ ↗</a>
               </div>
             </div>
@@ -93,7 +93,7 @@
         <!-- PARTNER / ORGANIZATION PROPOSAL -->
         <div id="join-pane-partner" data-join-pane="partner" hidden>
           <button type="button" class="auth-back-link" data-join-tab="auth">← Quay lại Đăng nhập</button>
-          <h2 id="join-form-heading" class="auth-heading">Hợp tác Nhà trường, CLB &amp; Không gian</h2>
+          <h2 id="join-form-heading" class="auth-heading" tabindex="-1">Hợp tác Nhà trường, CLB &amp; Không gian</h2>
           <p class="auth-lead">Dành cho đơn vị, câu lạc bộ sinh viên hoặc không gian văn hóa muốn đồng hành minh bạch cùng HolaRise tại Hòa Lạc.</p>
 
           <form class="auth-form" action="/api/registrations" method="POST" aria-labelledby="join-form-heading" data-club-form data-join-studio data-join-mode="partner" data-draft-key="join-partner" data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" novalidate>
