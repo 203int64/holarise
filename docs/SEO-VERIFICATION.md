@@ -35,7 +35,7 @@ Các biến thể Drive được đặt trong template nội bộ. Trình duyệ
 
 Thông tin tác giả, vai trò, tiểu sử và ảnh hồ sơ phải do người có trách nhiệm cung cấp và đồng thuận công khai. Chưa thêm tác giả giả để hoàn thiện schema. Bản EN bài Hành trình hiện dùng bản dịch đã duyệt trong nguồn JSON. CMS chưa có trình biên tập thân bài EN mới.
 
-Các chỉnh sửa hiện nằm ở nhánh cục bộ. Chưa có lần deploy của nhánh này, cập nhật D1/KV production hoặc thay quy tắc redirect trong Cloudflare dashboard. HTTP www đi qua HTTPS ở lớp Cloudflare trước khi vào middleware cần được xác minh tại lần phát hành. Bản Google Search Console Pages và Performance chưa được cung cấp. WebView Zalo/Messenger trên điện thoại thật và luồng giữ chỗ sự kiện thật chưa được nghiệm thu trong lượt này.
+Bản sửa đã phát hành lên main tại commit `9192c09f558413a5a9f8309566961d377d9c6e01` ngày 30/11/2026. GitHub Actions run `46344951409` và Cloudflare Pages deployment `37568dfa-08e6-453d-98a0-d9993d7602ac` đều thành công. Không áp dụng migration hoặc sửa bản ghi nội dung D1 production trong lần phát hành. Quy tắc redirect HTTP www ở lớp Cloudflare dashboard vẫn cần cấu hình riêng nếu muốn rút xuống một chặng. Bản Google Search Console Pages và Performance chưa được cung cấp. WebView Zalo/Messenger trên điện thoại thật và luồng giữ chỗ sự kiện thật chưa được nghiệm thu trong lượt này.
 
 Khi dựng preview D1 trắng từ migration lịch sử, migration `0015_restore_event_1511_and_post_slug.sql` dùng cột `pillar`, `category`, `time_display` không tồn tại trong schema gốc. Preview tạm bỏ qua riêng seed đó rồi áp dụng các migration sau. Nguồn migration đã chạy trước đây không bị sửa. Đây là giới hạn của việc tái dựng lịch sử, cần xử lý riêng nếu khởi tạo D1 trắng.
 
@@ -46,3 +46,11 @@ Khi dựng preview D1 trắng từ migration lịch sử, migration `0015_restor
 - `/tmp/holarise-seo-preview.SqE4ea/mobile-check.json` lưu số đo trình duyệt cùng ảnh chụp trong thư mục đó.
 
 Các file bằng chứng không chứa mật khẩu, cookie hoặc token của tài khoản thật.
+
+## Xác minh production sau phát hành
+
+- GitHub Actions chạy strict build, Node tests, crawl tĩnh, chờ Cloudflare Pages và kiểm tra URL production. Toàn bộ bước thành công ở https://github.com/203int64/holarise/actions/runs/46344951409.
+- Sitemap production có 21 URL đủ điều kiện theo D1 và bản dịch thật. Trình kiểm tra không phát hiện lỗi. Số URL thấp hơn preview do dữ liệu và độ đầy đủ bản dịch khác nhau.
+- Sáu trang đại diện VI/EN trên Edge mobile 390×844 có đúng một H1, chiều rộng 390 px. CTA trang chủ dẫn về lịch. Nút hợp tác ở khoảng 315 px bản VI và 284 px bản EN, mở biểu mẫu và đưa focus đến tiêu đề.
+- Hero được domain chính trả HTTP 200, Content-Type image/webp, X-Media-Optimized web-variant-960, Content-Length 118670 B. File nhận thực tế đúng 118670 B.
+- Lịch sử 60 Actions runs gần nhất trước lần sửa đều failure và run mới nhất cũ không tạo job. Workflow cũ dùng secrets trực tiếp trong step if, không hợp lệ. Cùng SHA cũ, check Cloudflare Pages lại success. Workflow đã chuyển sang kiểm thử và chờ luồng Git deploy Cloudflare hiện có, tránh cần một token deploy thứ hai. Repo không có repository Actions secrets tại lần kiểm tra.

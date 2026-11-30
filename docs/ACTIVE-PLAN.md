@@ -19,7 +19,7 @@ Chủ dự án yêu cầu thực hiện toàn bộ phương án 2 trong hội th
 - [x] Kiểm tra URL nền sau xuất bản, ghi lỗi vào SEO Hub, chỉ gửi URL đã đọc được qua IndexNow.
 - [x] Kiểm chứng trên preview Cloudflare Functions và D1 tách biệt, bằng ca tạo sự kiện mới qua API quản trị.
 - [ ] Xác nhận bộ dữ liệu thật về tác giả, vai trò và tiểu sử được phép công bố.
-- [ ] Phát hành nhánh và kiểm chứng trên domain production.
+- [x] Phát hành lên main và kiểm chứng trên domain production. Actions run 46344951409 và Cloudflare Pages của commit 9192c09 cùng thành công.
 - [ ] Đối chiếu báo cáo Pages và truy vấn trong Search Console khi có quyền truy cập.
 
 ## Nghiệm thu
