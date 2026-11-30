@@ -379,6 +379,7 @@ function retryAfterSeconds(header, now) {
 }
 
 async function postIndexNow(payload) {
+  const failures = [];
   for (const ep of INDEXNOW_ENDPOINTS) {
     let response;
     try {
@@ -391,9 +392,10 @@ async function postIndexNow(payload) {
         },
         body: JSON.stringify(payload),
         redirect: "error",
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(12000),
       });
-    } catch {
+    } catch (error) {
+      failures.push(`${ep.name}: ${error.name === "TimeoutError" ? "quá thời gian chờ" : "lỗi kết nối"}`);
       continue;
     }
     void response.body?.cancel().catch(() => null);
@@ -413,6 +415,8 @@ async function postIndexNow(payload) {
       const retryAt = new Date(now + retryAfter * 1000).toISOString();
       return { ok: false, error: "INDEXNOW_RATE_LIMITED", statusCode: 429, message: INDEXNOW_RATE_LIMIT_MESSAGE, retryAfter, retryAt };
     }
+    failures.push(`${ep.name} HTTP ${response.status}`);
+    failures.push(`${ep.name} HTTP ${response.status}`);
     if (response.status < 500) {
       const message = response.status === 403
         ? "IndexNow chưa xác minh được mã. Hãy kiểm tra liên kết xác minh trên tên miền."
@@ -420,7 +424,7 @@ async function postIndexNow(payload) {
       return { ok: false, error: "INDEXNOW_REJECTED", statusCode: 422, message };
     }
   }
-  return { ok: false, error: "INDEXNOW_FAILED", statusCode: 502, message: "Chưa kết nối được với IndexNow. Vui lòng thử lại sau." };
+  return { ok: false, error: "INDEXNOW_FAILED", statusCode: 502, message: `Chưa gửi được URL (${failures.join("; ")}). Vui lòng thử lại sau.` };
 }
 
 export async function submitIndexNowUrls(db, env, rawUrls) {

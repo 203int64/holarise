@@ -1232,7 +1232,7 @@
       try {
         const res = await api("/api/admin/analytics/indexnow", {
           method: "POST",
-          signal: AbortSignal.timeout?.(20_000),
+          signal: AbortSignal.timeout?.(35_000),
         });
         if (res.ok !== true) throw new Error("Chưa xác nhận được kết quả gửi qua IndexNow.");
         const received = `IndexNow đã tiếp nhận ${fmtNum(res.submittedCount)} URL.`;
