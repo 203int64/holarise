@@ -1,18 +1,19 @@
-<!-- PART 1: Full-Bleed Visual Editorial Hero -->
+<!-- PART 1: Clean High-Contrast Editorial Split Hero (Zero Text-Over-Photo Clutter) -->
 <section class="hero-stage" aria-label="Giới thiệu Cộng đồng HolaRise">
   <div class="container">
-    <div class="hero-card" data-hero-card>
-      <!-- CMS:HERO_MEDIA:START -->
-      {{HERO_MEDIA_HTML}}
-      <!-- CMS:HERO_MEDIA:END -->
-      <div class="hero-card-scrim" aria-hidden="true"></div>
-
-      <!-- CMS:HERO_LIVE_PILL:START -->
-      {{HERO_LIVE_PILL_HTML}}
-      <!-- CMS:HERO_LIVE_PILL:END -->
+    <div class="hero-card hero-card--editorial" data-hero-card>
+      <div class="hero-card-media-col">
+        <!-- CMS:HERO_MEDIA:START -->
+        {{HERO_MEDIA_HTML}}
+        <!-- CMS:HERO_MEDIA:END -->
+      </div>
 
       <div class="hero-card-bottom">
         <div class="hero-card-main">
+          <!-- CMS:HERO_LIVE_PILL:START -->
+          {{HERO_LIVE_PILL_HTML}}
+          <!-- CMS:HERO_LIVE_PILL:END -->
+
           <div class="hero-card-copy">
             <p class="hero-motto-eyebrow" data-hero-stagger>{{HERO_BADGE}}</p>
             <h1 class="hero-display-title">
@@ -31,11 +32,54 @@
             </a>
           </div>
         </div>
-
-        <!-- CMS:HERO_VOICE_CARD:START -->
-        {{HERO_VOICE_CARD_HTML}}
-        <!-- CMS:HERO_VOICE_CARD:END -->
       </div>
+    </div>
+
+    <div class="hero-subbar">
+      <!-- CMS:HERO_VOICE_CARD:START -->
+      {{HERO_VOICE_CARD_HTML}}
+      <!-- CMS:HERO_VOICE_CARD:END -->
+    </div>
+  </div>
+</section>
+
+<!-- PART 1B: Hướng dẫn nhanh cho người mới & Kênh chính thức -->
+<section class="home-guide-section" aria-labelledby="home-guide-heading">
+  <div class="container">
+    <div class="home-guide-head">
+      <div>
+        <div class="kicker">Hướng dẫn nhanh</div>
+        <h2 id="home-guide-heading" class="home-guide-title">Chọn mục bạn cần xem tại HolaRise</h2>
+      </div>
+      <div class="home-guide-channels" aria-label="Kênh theo dõi chính thức">
+        <span class="home-guide-channels-label">Theo dõi:</span>
+        <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+        <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+        <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
+      </div>
+    </div>
+
+    <div class="home-guide-grid">
+      <a class="home-guide-card" href="/lich-hoat-dong/">
+        <span class="home-guide-num" aria-hidden="true">01</span>
+        <strong class="home-guide-card-title">Lịch hoạt động</strong>
+        <p class="home-guide-card-desc">Xem ngày giờ, địa điểm rõ ràng và giữ chỗ miễn phí chỉ bằng tên và số Zalo.</p>
+      </a>
+      <a class="home-guide-card" href="/hanh-trinh/">
+        <span class="home-guide-num" aria-hidden="true">02</span>
+        <strong class="home-guide-card-title">Hành trình đã qua</strong>
+        <p class="home-guide-card-desc">Xem ảnh thực tế từng buổi gặp và đọc cảm nhận của những người đã tham dự.</p>
+      </a>
+      <a class="home-guide-card" href="/gioi-thieu/">
+        <span class="home-guide-num" aria-hidden="true">03</span>
+        <strong class="home-guide-card-title">Về HolaRise</strong>
+        <p class="home-guide-card-desc">Tìm hiểu 3 hoạt động chính, cách tổ chức phi lợi nhuận và nguyên tắc minh bạch.</p>
+      </a>
+      <a class="home-guide-card" href="/tham-gia/">
+        <span class="home-guide-num" aria-hidden="true">04</span>
+        <strong class="home-guide-card-title">Thẻ Thành Viên</strong>
+        <p class="home-guide-card-desc">Lưu lịch sử buổi đã đi, mở khóa ảnh gốc, nêu cảm nghĩ và nhắn trực tiếp Ban Điều Phối.</p>
+      </a>
     </div>
   </div>
 </section>

@@ -319,7 +319,7 @@ export async function onRequestPost(context) {
       {
         ok: true,
         reflection: serializePublicReflection(created, { currentMemberId: sessionMember.id }),
-        message: "Đã gửi hương khí — bài của bạn đang chờ Ban Điều Phối duyệt hiển thị.",
+        message: "Đã gửi cảm nhận — chia sẻ của bạn đang chờ Ban Điều Phối duyệt hiển thị.",
       },
       201
     );

@@ -67,6 +67,17 @@
       </button>
     </figure>
 
+    <div class="invite-poster-facts" aria-label="Thời gian và địa điểm buổi gặp">
+      <div class="invite-poster-fact-row">
+        <span class="invite-poster-fact-label">Thời gian:</span>
+        <strong class="invite-poster-fact-val"><time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time></strong>
+      </div>
+      <div class="invite-poster-fact-row">
+        <span class="invite-poster-fact-label">Địa điểm:</span>
+        <strong class="invite-poster-fact-val">{{INVITE_VENUE_HTML}}</strong>
+      </div>
+    </div>
+
     <article class="invite-prose">
       {{LETTER_BODY_HTML}}
 

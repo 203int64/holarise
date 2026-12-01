@@ -49,7 +49,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=d7f30dc0d3">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=e19564d07b">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -160,6 +160,11 @@
             <path d="M5 21h14"></path>
           </svg>
         </button>
+        <div class="mobile-drawer-channels" aria-label="Kênh chính thức HolaRise">
+          <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+          <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+          <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
+        </div>
         <div class="mobile-drawer-meta">
           <span><a href="tel:0777771948" style="color: var(--ink); font-weight: 500; text-decoration: none;">Hotline / Zalo: 077.777.1948</a></span>
           <button class="footer-feedback-trigger" type="button" data-open-feedback-modal style="margin-top: 6px;"><span>Góp ý &amp; Báo lỗi</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
@@ -215,12 +220,12 @@
       <a class="btn btn--primary" href="/tham-gia/" data-magnetic>Tham gia chặng tiếp theo</a>
     </div>
 
-    <!-- Member-Only Editorial Reflections (Hương khí, up to 7 photos) -->
+    <!-- Member-Only Editorial Reflections (Cảm nhận buổi gặp, up to 7 photos) -->
     <section class="guestbook-section" id="activity-guestbook" data-guestbook-slug="__SSR_ARTICLE_SLUG__" aria-labelledby="guestbook-heading">
       <div class="guestbook-head">
         <div>
-          <div class="kicker">Hương khí Thành viên</div>
-          <h2 id="guestbook-heading" class="guestbook-title">Hương khí đọng lại sau buổi gặp</h2>
+          <div class="kicker">Cảm nhận Thành viên</div>
+          <h2 id="guestbook-heading" class="guestbook-title">Cảm nhận đọng lại sau buổi gặp</h2>
         </div>
         <span class="guestbook-count-pill" id="guestbook-count-pill">Đang tải...</span>
       </div>
@@ -229,8 +234,8 @@
         <!-- Member Auth Gate (shown to guests; auto-hidden by member.js once signed in) -->
         <div class="gb-member-gate" id="pr-auth-gate">
           <div class="gb-member-gate-copy">
-            <strong>Đăng nhập Thành viên Hola để viết hương khí và đính kèm ảnh</strong>
-            <p>Mỗi hương khí đính kèm tối đa 7 ảnh kỷ niệm. Nếu bạn chụp nhiều ảnh trong buổi gặp, hãy góp thẳng vào Kho ảnh chung.</p>
+            <strong>Đăng nhập Thành viên Hola để nêu cảm nghĩ và đính kèm ảnh</strong>
+            <p>Mỗi bài cảm nhận đính kèm tối đa 7 ảnh kỷ niệm. Nếu bạn chụp nhiều ảnh trong buổi gặp, hãy góp thẳng vào Kho ảnh chung.</p>
           </div>
           <div class="gb-member-gate-actions">
             <button type="button" class="btn btn--primary btn--sm" data-open-member-auth>Đăng nhập Thành viên</button>
@@ -252,7 +257,7 @@
             <span class="gb-member-avatar" id="pr-member-avatar" aria-hidden="true">H</span>
             <div class="gb-member-info">
               <strong id="pr-member-name">Thành viên HolaRise</strong>
-              <span id="pr-member-sub">Đang viết hương khí với tài khoản của bạn</span>
+              <span id="pr-member-sub">Đang viết cảm nhận với tài khoản của bạn</span>
             </div>
           </div>
 
@@ -265,8 +270,8 @@
           </div>
 
           <div class="gb-textarea-wrap">
-            <label for="pr-content" class="visually-hidden">Hương khí của bạn</label>
-            <textarea id="pr-content" name="content" rows="3" minlength="12" maxlength="1500" required placeholder="Viết hương khí đọng lại sau buổi gặp... (dán ảnh trực tiếp bằng Ctrl+V / ⌘V)"></textarea>
+            <label for="pr-content" class="visually-hidden">Cảm nhận của bạn</label>
+            <textarea id="pr-content" name="content" rows="3" minlength="12" maxlength="1500" required placeholder="Chia sẻ cảm nhận của bạn sau buổi gặp... (dán ảnh trực tiếp bằng Ctrl+V / ⌘V)"></textarea>
           </div>
 
           <input id="pr-photo-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden>
@@ -289,7 +294,7 @@
               </button>
               <span class="gb-composer-hint">Dán ảnh Ctrl+V · Video ≤ 25 MB · Hiện sau khi duyệt</span>
             </div>
-            <button class="btn btn--primary btn--sm" type="submit" id="pr-submit-btn">Gửi hương khí</button>
+            <button class="btn btn--primary btn--sm" type="submit" id="pr-submit-btn">Gửi cảm nhận</button>
           </div>
         </form>
       </div>
@@ -1059,14 +1064,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/motion.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/main.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/join-pass.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/member.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/pwa.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/story-card.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/telemetry.js?v=d7f30dc0d3" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=e19564d07b" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/motion.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/main.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/join-pass.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/member.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/pwa.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/story-card.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/telemetry.js?v=e19564d07b" defer></script>
 </body>
 </html>

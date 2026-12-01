@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=d7f30dc0d3">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=e19564d07b">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -161,6 +161,11 @@
             <path d="M5 21h14"></path>
           </svg>
         </button>
+        <div class="mobile-drawer-channels" aria-label="HolaRise official channels">
+          <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+          <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+          <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
+        </div>
         <div class="mobile-drawer-meta">
           <span><a href="tel:0777771948" style="color: var(--ink); font-weight: 500; text-decoration: none;">Hotline / Zalo: 077.777.1948</a></span>
           <button class="footer-feedback-trigger" type="button" data-open-feedback-modal style="margin-top: 6px;"><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
@@ -237,6 +242,17 @@
         <img src="__SSR_EVENT_IMAGE__" alt="__SSR_EVENT_IMAGE_ALT__" width="1024" height="576" fetchpriority="high" decoding="async">
       </button>
     </figure>
+
+    <div class="invite-poster-facts" aria-label="Gathering time and venue">
+      <div class="invite-poster-fact-row">
+        <span class="invite-poster-fact-label">Time:</span>
+        <strong class="invite-poster-fact-val"><time datetime="__SSR_INVITE_START_ISO__">__SSR_INVITE_TIME_LABEL__</time></strong>
+      </div>
+      <div class="invite-poster-fact-row">
+        <span class="invite-poster-fact-label">Venue:</span>
+        <strong class="invite-poster-fact-val">__SSR_INVITE_VENUE_NAME__</strong>
+      </div>
+    </div>
 
     <article class="invite-prose">
       __SSR_LETTER_BODY_HTML__
@@ -1149,14 +1165,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/motion.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/main.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/join-pass.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/member.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/pwa.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/story-card.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/telemetry.js?v=d7f30dc0d3" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=e19564d07b" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/motion.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/main.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/join-pass.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/member.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/pwa.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/story-card.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/telemetry.js?v=e19564d07b" defer></script>
 </body>
 </html>

@@ -33,7 +33,7 @@
     "formEndpoint": "/api/registrations"
   },
   "hero": {
-    "badge": "Hola · Together We Rise, Together We Serve",
+    "badge": "Cộng đồng Thanh niên Phi lợi nhuận · Hòa Lạc",
     "headline": "Cùng nhau trưởng thành,\nCùng nhau sẻ chia.",
     "description": "Cộng đồng sinh viên và người trẻ phi lợi nhuận tại Hòa Lạc — nơi chúng mình lắng nghe thật, học hỏi từ nhau, giữ sạch môi trường sống và làm những việc có ích.",
     "quickPills": [
@@ -196,6 +196,7 @@
   },
   "en": {
     "hero": {
+      "badge": "Hola · Together We Rise, Together We Serve",
       "headline": "Grow together,\nServe together.",
       "description": "A non-profit youth and student community rooted in Hoa Lac — where we listen honestly, learn from one another, care for our surroundings, and act with purpose.",
       "primaryCta": {

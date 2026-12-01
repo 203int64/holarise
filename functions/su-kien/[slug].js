@@ -173,7 +173,7 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
   const archiveSummary = eventArchiveSummary(matched);
   const statsParts = [];
   if (canViewGallery && approvedPhotos.length > 0) statsParts.push(`${approvedPhotos.length} khoảnh khắc`);
-  if (approvedRefCount > 0) statsParts.push(`${approvedRefCount} hương khí`);
+  if (approvedRefCount > 0) statsParts.push(`${approvedRefCount} cảm nhận`);
   const statsInlineHtml = statsParts.length
     ? `<span aria-hidden="true">·</span><span>${escHtml(statsParts.join(" · "))}</span>`
     : "";

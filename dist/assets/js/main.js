@@ -1884,9 +1884,9 @@
       var errors = [];
       var remaining = MAX_REFLECTION_PHOTOS - selectedPhotos.length;
       if (remaining <= 0) {
-        errors.push(t("Mỗi hương khí chỉ đính kèm tối đa " + MAX_REFLECTION_PHOTOS + " ảnh hoặc video.", "Up to " + MAX_REFLECTION_PHOTOS + " photos or videos per reflection."));
+        errors.push(t("Mỗi bài cảm nhận chỉ đính kèm tối đa " + MAX_REFLECTION_PHOTOS + " ảnh hoặc video.", "Up to " + MAX_REFLECTION_PHOTOS + " photos or videos per reflection."));
       } else if (files.length > remaining) {
-        errors.push(t("Mỗi hương khí chỉ đính kèm tối đa " + MAX_REFLECTION_PHOTOS + " ảnh hoặc video.", "Up to " + MAX_REFLECTION_PHOTOS + " photos or videos per reflection."));
+        errors.push(t("Mỗi bài cảm nhận chỉ đính kèm tối đa " + MAX_REFLECTION_PHOTOS + " ảnh hoặc video.", "Up to " + MAX_REFLECTION_PHOTOS + " photos or videos per reflection."));
       }
 
       var addedCount = 0;
@@ -2079,8 +2079,8 @@
           '<span class="gb-pending-dot" aria-hidden="true"></span>' +
           '<span>' +
           (it.status === "rejected"
-            ? t("Hương khí của bạn hiện đang tạm ẩn.", "Your reflection is currently hidden.")
-            : t("Hương khí của bạn đang chờ Ban Điều Phối duyệt hiển thị công khai.", "Your reflection is pending review before appearing publicly.")) +
+            ? t("Cảm nhận của bạn hiện đang tạm ẩn.", "Your reflection is currently hidden.")
+            : t("Cảm nhận của bạn đang chờ Ban Điều Phối duyệt hiển thị công khai.", "Your reflection is pending review before appearing publicly.")) +
           "</span></div>"
         : "";
       var quoteHtml = it.pullQuote
@@ -2149,17 +2149,17 @@
           }, 0);
           if (gbCount) {
             if (!items.length && hasPendingMine) {
-              gbCount.textContent = t("1 hương khí đang chờ duyệt", "1 reflection pending review");
+              gbCount.textContent = t("1 cảm nhận đang chờ duyệt", "1 reflection pending review");
             } else if (!items.length) {
-              gbCount.textContent = t("Chưa có hương khí", "No reflections yet");
+              gbCount.textContent = t("Chưa có cảm nhận", "No reflections yet");
             } else if (photoCount > 0) {
               gbCount.textContent = isEn
                 ? items.length + " reflections · " + photoCount + " photos"
-                : items.length + " hương khí · " + photoCount + " ảnh";
+                : items.length + " cảm nhận · " + photoCount + " ảnh";
             } else {
               gbCount.textContent = isEn
                 ? items.length + " reflections"
-                : items.length + " hương khí";
+                : items.length + " cảm nhận";
             }
           }
           if (!items.length && !hasPendingMine) {
@@ -2167,11 +2167,11 @@
               '<div class="guestbook-empty"><p>' +
               (isSignedIn
                 ? t(
-                    "Chưa có hương khí nào — hãy viết đôi dòng đọng lại ở khung phía trên để mở đầu nhé.",
+                    "Chưa có cảm nhận nào — hãy viết đôi dòng chia sẻ ở khung phía trên để mở đầu nhé.",
                     "No reflections yet — share the first note from this gathering above."
                   )
                 : t(
-                    "Chưa có hương khí công khai nào cho buổi gặp này.",
+                    "Chưa có cảm nhận công khai nào cho buổi gặp này.",
                     "No public reflections yet for this gathering."
                   )) +
               "</p></div>";
@@ -2187,7 +2187,7 @@
           gbList.innerHTML = cardsHtml.join("");
         })
         .catch(function () {
-          if (gbCount) gbCount.textContent = t("Hương khí cộng đồng", "Community reflections");
+          if (gbCount) gbCount.textContent = t("Cảm nhận cộng đồng", "Community reflections");
         });
     }
 
@@ -2306,7 +2306,7 @@
 
         uploadChain
           .then(function () {
-            if (prBtn) prBtn.textContent = t("Đang gửi hương khí...", "Submitting reflection...");
+            if (prBtn) prBtn.textContent = t("Đang gửi cảm nhận...", "Submitting reflection...");
             var payload = {
               activitySlug: gbSlug,
               participantRole: String(fd.get("participantRole") || "").trim() || "member",
@@ -2326,7 +2326,7 @@
           })
           .then(function (res) {
             if (!res.ok) {
-              throw new Error(extractErrMessage(res.data, t("Không thể gửi hương khí lúc này.", "Could not submit reflection right now.")));
+              throw new Error(extractErrMessage(res.data, t("Không thể gửi cảm nhận lúc này.", "Could not submit reflection right now.")));
             }
             var contentInput = document.getElementById("pr-content");
             if (contentInput) contentInput.value = "";
@@ -2336,7 +2336,7 @@
             if (prStatus) {
               prStatus.className = "form-status is-success";
               prStatus.textContent = t(
-                (res.data && res.data.message) || "Đã gửi hương khí — bài của bạn đang chờ Ban Điều Phối duyệt hiển thị.",
+                (res.data && res.data.message) || "Đã gửi cảm nhận — chia sẻ của bạn đang chờ Ban Điều Phối duyệt hiển thị.",
                 "Thank you! Your reflection is pending review before publishing."
               );
             }
@@ -2351,7 +2351,7 @@
           .finally(function () {
             if (prBtn) {
               prBtn.disabled = false;
-              prBtn.textContent = t("Gửi hương khí", "Post reflection");
+              prBtn.textContent = t("Gửi cảm nhận", "Post reflection");
             }
           });
       });
@@ -4265,7 +4265,7 @@
           var lbl = toggleComposerBtn.querySelector("span");
           if (lbl) {
             lbl.textContent = composerWrapEl.hidden
-              ? tStage("Viết hương khí", "Write a reflection")
+              ? tStage("Nêu cảm nghĩ", "Write a reflection")
               : tStage("Đóng khung viết", "Close");
           }
           toggleComposerBtn.setAttribute("aria-expanded", composerWrapEl.hidden ? "false" : "true");
@@ -5182,7 +5182,7 @@
           var empty = document.createElement("div");
           empty.className = "apple-reel-ref-empty";
           empty.textContent = tStage(
-            "Chưa có hương khí nào — hãy viết đôi dòng đọng lại sau buổi gặp nhé.",
+            "Chưa có cảm nhận nào — hãy viết đôi dòng chia sẻ sau buổi gặp nhé.",
             "No reflections yet — share the first note from this gathering."
           );
           reelRefTrack.appendChild(empty);

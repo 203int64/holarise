@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=d7f30dc0d3">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=e19564d07b">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -180,6 +180,11 @@
             <path d="M5 21h14"></path>
           </svg>
         </button>
+        <div class="mobile-drawer-channels" aria-label="HolaRise official channels">
+          <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+          <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+          <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
+        </div>
         <div class="mobile-drawer-meta">
           <span><a href="tel:0777771948" style="color: var(--ink); font-weight: 500; text-decoration: none;">Hotline / Zalo: 077.777.1948</a></span>
           <button class="footer-feedback-trigger" type="button" data-open-feedback-modal style="margin-top: 6px;"><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
@@ -189,21 +194,22 @@
   </div>
 
   <main id="main-content">
-    <!-- PART 1: Full-Bleed Visual Editorial Hero -->
+    <!-- PART 1: Clean High-Contrast Editorial Split Hero (Zero Text-Over-Photo Clutter) -->
 <section class="hero-stage" aria-label="Introduction to HolaRise">
   <div class="container">
-    <div class="hero-card" data-hero-card>
-      <!-- CMS:HERO_MEDIA:START -->
-      <picture class="hero-card-picture"><source media="(max-width: 640px)" type="image/webp" srcset="/assets/images/hero-sunrise-youth-doc-512.webp 512w, /assets/images/hero-sunrise-youth-doc-768.webp 768w" sizes="calc(100vw - 40px)" width="1024" height="1536"><img class="hero-card-img" src="/assets/images/hero-sunrise-youth-1600.webp" srcset="/assets/images/hero-sunrise-youth-768.webp 768w, /assets/images/hero-sunrise-youth-1200.webp 1200w, /assets/images/hero-sunrise-youth-1600.webp 1376w" sizes="(min-width: 1280px) 1240px, calc(100vw - 40px)" alt="HolaRise young people welcoming sunrise on the hills of Hoa Lac." width="1376" height="768" fetchpriority="high" decoding="async" data-cinema-img></picture>
-      <!-- CMS:HERO_MEDIA:END -->
-      <div class="hero-card-scrim" aria-hidden="true"></div>
-
-      <!-- CMS:HERO_LIVE_PILL:START -->
-      <a class="hero-live-pill hero-live-pill--past" href="/en/events/cuoc-doi-cua-cha/"><span class="hero-live-pill-text"><strong class="hero-live-pill-time">Just held</strong><span class="hero-live-pill-sep" aria-hidden="true">·</span><span class="hero-live-pill-title">Workshop: &quot;A Father&#x27;s Quiet Life&quot;</span></span><span class="hero-live-pill-arrow" aria-hidden="true">→</span></a>
-      <!-- CMS:HERO_LIVE_PILL:END -->
+    <div class="hero-card hero-card--editorial" data-hero-card>
+      <div class="hero-card-media-col">
+        <!-- CMS:HERO_MEDIA:START -->
+        <picture class="hero-card-picture"><source media="(max-width: 640px)" type="image/webp" srcset="/assets/images/hero-sunrise-youth-doc-512.webp 512w, /assets/images/hero-sunrise-youth-doc-768.webp 768w" sizes="calc(100vw - 40px)" width="1024" height="1536"><img class="hero-card-img" src="/assets/images/hero-sunrise-youth-1600.webp" srcset="/assets/images/hero-sunrise-youth-768.webp 768w, /assets/images/hero-sunrise-youth-1200.webp 1200w, /assets/images/hero-sunrise-youth-1600.webp 1376w" sizes="(min-width: 1280px) 1240px, calc(100vw - 40px)" alt="HolaRise young people welcoming sunrise on the hills of Hoa Lac." width="1376" height="768" fetchpriority="high" decoding="async" data-cinema-img></picture>
+        <!-- CMS:HERO_MEDIA:END -->
+      </div>
 
       <div class="hero-card-bottom">
         <div class="hero-card-main">
+          <!-- CMS:HERO_LIVE_PILL:START -->
+          <a class="hero-live-pill hero-live-pill--past" href="/en/events/cuoc-doi-cua-cha/"><span class="hero-live-pill-text"><strong class="hero-live-pill-time">Just held</strong><span class="hero-live-pill-sep" aria-hidden="true">·</span><span class="hero-live-pill-title">Workshop: &quot;A Father&#x27;s Quiet Life&quot;</span></span><span class="hero-live-pill-arrow" aria-hidden="true">→</span></a>
+          <!-- CMS:HERO_LIVE_PILL:END -->
+
           <div class="hero-card-copy">
             <p class="hero-motto-eyebrow" data-hero-stagger>Hola · Together We Rise, Together We Serve</p>
             <h1 class="hero-display-title">
@@ -223,11 +229,54 @@
             </a>
           </div>
         </div>
-
-        <!-- CMS:HERO_VOICE_CARD:START -->
-        <aside class="hero-voice-card hero-voice-card--recap" aria-label="Recent gathering"><a class="hero-voice-recap-link" href="/en/events/cuoc-doi-cua-cha/"><div class="hero-voice-head"><div class="hero-voice-person"><span class="hero-voice-avatar hero-voice-avatar--photo"><img src="/assets/images/events/cuoc-doi-cua-cha-poster.jpg" alt="Poster for A Father&#x27;s Quiet Life workshop — a father and child watching sunset by a calm lake." width="36" height="36" loading="lazy" decoding="async"></span><div class="hero-voice-who"><strong class="hero-voice-name">Just held · Sunday, 29 Nov 2026</strong><span class="hero-voice-org">May Lang Thang Cafe (Alley 2, TTGDQP Road, Hoa Lac)</span></div></div><span class="hero-voice-recap-arrow" aria-hidden="true">→</span></div><p class="hero-voice-quote">“Workshop: &quot;A Father&#x27;s Quiet Life&quot;”</p><div class="hero-voice-foot hero-voice-foot--recap"><span class="hero-voice-recap-cta">Browse photos &amp; share a reflection</span></div></a></aside>
-        <!-- CMS:HERO_VOICE_CARD:END -->
       </div>
+    </div>
+
+    <div class="hero-subbar">
+      <!-- CMS:HERO_VOICE_CARD:START -->
+      <aside class="hero-voice-card hero-voice-card--recap" aria-label="Recent gathering"><a class="hero-voice-recap-link" href="/en/events/cuoc-doi-cua-cha/"><div class="hero-voice-head"><div class="hero-voice-person"><span class="hero-voice-avatar hero-voice-avatar--photo"><img src="/assets/images/events/cuoc-doi-cua-cha-poster.jpg" alt="Poster for A Father&#x27;s Quiet Life workshop — a father and child watching sunset by a calm lake." width="36" height="36" loading="lazy" decoding="async"></span><div class="hero-voice-who"><strong class="hero-voice-name">Just held · Sunday, 29 Nov 2026</strong><span class="hero-voice-org">May Lang Thang Cafe (Alley 2, TTGDQP Road, Hoa Lac)</span></div></div><span class="hero-voice-recap-arrow" aria-hidden="true">→</span></div><p class="hero-voice-quote">“Workshop: &quot;A Father&#x27;s Quiet Life&quot;”</p><div class="hero-voice-foot hero-voice-foot--recap"><span class="hero-voice-recap-cta">Browse photos &amp; share a reflection</span></div></a></aside>
+      <!-- CMS:HERO_VOICE_CARD:END -->
+    </div>
+  </div>
+</section>
+
+<!-- PART 1B: Quick Orientation Guide & Official Channels -->
+<section class="home-guide-section" aria-labelledby="home-guide-heading-en">
+  <div class="container">
+    <div class="home-guide-head">
+      <div>
+        <div class="kicker">Quick Guide</div>
+        <h2 id="home-guide-heading-en" class="home-guide-title">Find what you need on HolaRise</h2>
+      </div>
+      <div class="home-guide-channels" aria-label="Official channels">
+        <span class="home-guide-channels-label">Follow us:</span>
+        <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+        <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+        <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
+      </div>
+    </div>
+
+    <div class="home-guide-grid">
+      <a class="home-guide-card" href="/en/schedule/">
+        <span class="home-guide-num" aria-hidden="true">01</span>
+        <strong class="home-guide-card-title">Schedule</strong>
+        <p class="home-guide-card-desc">See clear dates, addresses, and reserve a free seat with just your name and contact.</p>
+      </a>
+      <a class="home-guide-card" href="/en/journey/">
+        <span class="home-guide-num" aria-hidden="true">02</span>
+        <strong class="home-guide-card-title">Past Journey</strong>
+        <p class="home-guide-card-desc">Browse real photos from previous sessions and read reflections from participants.</p>
+      </a>
+      <a class="home-guide-card" href="/en/about/">
+        <span class="home-guide-num" aria-hidden="true">03</span>
+        <strong class="home-guide-card-title">About HolaRise</strong>
+        <p class="home-guide-card-desc">Learn about our three community pillars, non-profit model, and transparency rules.</p>
+      </a>
+      <a class="home-guide-card" href="/en/join/">
+        <span class="home-guide-num" aria-hidden="true">04</span>
+        <strong class="home-guide-card-title">Member Pass</strong>
+        <p class="home-guide-card-desc">Track your sessions, unlock original photos, share reflections, and message coordinators.</p>
+      </a>
     </div>
   </div>
 </section>
@@ -1235,14 +1284,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/motion.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/main.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/join-pass.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/member.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/pwa.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/story-card.js?v=d7f30dc0d3" defer></script>
-  <script src="/assets/js/telemetry.js?v=d7f30dc0d3" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=e19564d07b" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/motion.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/main.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/join-pass.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/member.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/pwa.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/story-card.js?v=e19564d07b" defer></script>
+  <script src="/assets/js/telemetry.js?v=e19564d07b" defer></script>
 </body>
 </html>

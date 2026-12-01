@@ -827,10 +827,10 @@ export function renderHeroVoiceCardHtml({ voices = [], past = [], lang = "vi" } 
     const matchedEv = (past || []).find((ev) => resolveEventSlug(ev) === slug);
     const sourceLabel = matchedEv
       ? compactDatePill((isEn ? matchedEv.dateDisplayEn : "") || matchedEv.dateDisplay || matchedEv.date || "", lang) ||
-        (isEn ? "Session recap" : "Hương khí buổi gặp")
+        (isEn ? "Session recap" : "Cảm nhận buổi gặp")
       : isEn
         ? "Community voice"
-        : "Hương khí buổi gặp";
+        : "Cảm nhận buổi gặp";
 
     normalizedVoices.push({
       id,
@@ -881,7 +881,7 @@ export function renderHeroVoiceCardHtml({ voices = [], past = [], lang = "vi" } 
     const img = rawImg && isSafeMediaUrl(rawImg) ? rawImg : "";
     const imgAlt = (isEn ? ev.imageAltEn : "") || ev.imageAlt || title;
     const eyebrow = isEn ? `Just held · ${dateLabel}` : `Vừa khép lại · ${dateLabel}`;
-    const cta = isEn ? (enHref ? "Browse photos & share a reflection" : "View the schedule") : "Xem ảnh thực tế & viết hương khí";
+    const cta = isEn ? (enHref ? "Browse photos & share a reflection" : "View the schedule") : "Xem ảnh thực tế & nêu cảm nghĩ";
     const aria = isEn ? "Recent gathering" : "Buổi gặp vừa khép lại";
     const avatarHtml = img
       ? `<span class="hero-voice-avatar hero-voice-avatar--photo"><img src="${escHtml(img)}" alt="${escHtml(imgAlt)}" width="36" height="36" loading="lazy" decoding="async"></span>`

@@ -66,6 +66,17 @@
       </button>
     </figure>
 
+    <div class="invite-poster-facts" aria-label="Gathering time and venue">
+      <div class="invite-poster-fact-row">
+        <span class="invite-poster-fact-label">Time:</span>
+        <strong class="invite-poster-fact-val"><time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time></strong>
+      </div>
+      <div class="invite-poster-fact-row">
+        <span class="invite-poster-fact-label">Venue:</span>
+        <strong class="invite-poster-fact-val">{{INVITE_VENUE_HTML}}</strong>
+      </div>
+    </div>
+
     <article class="invite-prose">
       {{LETTER_BODY_HTML}}
 
