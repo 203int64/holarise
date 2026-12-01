@@ -417,10 +417,16 @@
     }
     fetch(url, { credentials: "same-origin" })
       .then(function (r) {
-        return r.ok ? r.json() : null;
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
       })
       .then(function (data) {
-        if (!data || !data.ok) return;
+        if (!data || !data.ok) {
+          if (!incremental && statusEl) {
+            statusEl.textContent = (data && data.message) || "Không tải được nội dung hội thoại.";
+          }
+          return;
+        }
         if (!incremental) {
           updateHeadForThread(data.thread);
           state.messages = data.messages || [];
@@ -443,7 +449,18 @@
           if (added) renderMessages();
         }
       })
-      .catch(function () {});
+      .catch(function () {
+        if (!incremental && msgsEl) {
+          msgsEl.innerHTML =
+            '<div class="state-box"><h3>Không tải được tin nhắn</h3><p>Mất kết nối hoặc phiên làm việc tạm gián đoạn.</p><button class="btn btn--outline btn--sm" type="button" data-inbox-retry-msgs>Thử lại</button></div>';
+          var retryBtn = msgsEl.querySelector("[data-inbox-retry-msgs]");
+          if (retryBtn) {
+            retryBtn.addEventListener("click", function () {
+              loadMessages(threadId, false);
+            });
+          }
+        }
+      });
   }
 
   function loadInbox(selectThreadId) {
@@ -456,10 +473,13 @@
 
     return fetch("/api/chat/threads?" + qs.toString(), { credentials: "same-origin" })
       .then(function (r) {
-        return r.ok ? r.json() : null;
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
       })
       .then(function (data) {
-        if (!data || !data.ok) return;
+        if (!data || !data.ok) {
+          throw new Error((data && data.message) || "Không tải được danh sách hộp thoại.");
+        }
         state.threads = data.threads || [];
         if (data.grantOptions) {
           state.grantOptions = data.grantOptions;
@@ -483,7 +503,20 @@
           renderMessages();
         }
       })
-      .catch(function () {});
+      .catch(function (err) {
+        if (threadsEl) {
+          threadsEl.innerHTML =
+            '<div class="state-box"><h3>Không tải được Hộp thoại</h3><p>' +
+            esc((err && err.message) || "Vui lòng kiểm tra kết nối và thử lại.") +
+            '</p><button class="btn btn--outline btn--sm" type="button" data-inbox-retry>Thử lại</button></div>';
+          var retryBtn = threadsEl.querySelector("[data-inbox-retry]");
+          if (retryBtn) {
+            retryBtn.addEventListener("click", function () {
+              loadInbox(selectThreadId);
+            });
+          }
+        }
+      });
   }
 
   function openMemberDirectThread(memberId, contextCard) {
@@ -499,6 +532,7 @@
       }),
     })
       .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       })
       .then(function (data) {
@@ -506,9 +540,15 @@
           state.filter = "all";
           if (inboxGrid) inboxGrid.classList.add("is-thread-open");
           loadInbox(data.thread.id);
+        } else if (statusEl) {
+          statusEl.textContent = (data && data.message) || "Không mở được hội thoại trực tiếp.";
         }
       })
-      .catch(function () {});
+      .catch(function () {
+        if (statusEl) {
+          statusEl.textContent = "Không mở được hội thoại trực tiếp. Vui lòng thử lại.";
+        }
+      });
   }
 
   if (backBtn) {

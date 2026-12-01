@@ -39,6 +39,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/admin.css?v={{CACHE_BUST}}">
+  <link rel="stylesheet" href="/assets/css/admin-system.css?v={{CACHE_BUST}}">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Manager">
@@ -420,6 +421,24 @@
 
     <!-- Main Workspace -->
     <main class="admin-main" id="admin-main">
+      <!-- Desktop Sticky Workspace Topbar (Ghost × Linear Standard) -->
+      <header class="admin-topbar" aria-label="Thanh công cụ không gian làm việc">
+        <div class="admin-topbar-crumb">
+          <span class="admin-topbar-root" id="desktop-page-group">HolaRise Manager</span>
+          <span class="admin-topbar-sep" aria-hidden="true">/</span>
+          <span class="admin-topbar-title" id="desktop-page-title">Tổng quan</span>
+        </div>
+        <div class="admin-topbar-actions">
+          <button class="admin-topbar-search" type="button" id="btn-open-cmdk-top" aria-label="Tìm nhanh lệnh, sự kiện hoặc thành viên">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Tìm nhanh</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">Xem web ↗</a>
+        </div>
+      </header>
+
+      <div class="admin-workspace-inner">
       <!-- ROLE-ADAPTIVE WORKSPACE BANNER & LIVE ROLE PREVIEW (SUPER ADMIN) -->
       <section class="mgr-workspace-banner" id="mgr-workspace-banner" hidden aria-label="Không gian làm việc theo vai trò"></section>
 
@@ -1448,6 +1467,7 @@
           </div>
         </div>
       </section>
+      </div>
     </main>
 
     <!-- Mobile Bottom Navigation (Field-First Ops Bar + Full Drawer Menu) -->
@@ -1495,7 +1515,7 @@
   </div>
 
   <!-- DIALOG 1: EVENT EDITOR -->
-  <dialog class="cms-dialog cms-dialog--wide" id="event-dialog" closedby="any" aria-labelledby="event-dialog-title">
+  <dialog class="cms-dialog cms-dialog--wide cms-drawer" id="event-dialog" closedby="any" aria-labelledby="event-dialog-title">
     <div class="dialog-shell">
       <div class="dialog-head">
         <h2 id="event-dialog-title">Đăng sự kiện mới</h2>
@@ -1712,7 +1732,7 @@
   </dialog>
 
   <!-- DIALOG 2: POST EDITOR WITH LIVE PREVIEW & TOOLBAR -->
-  <dialog class="cms-dialog cms-dialog--wide" id="post-dialog" closedby="any" aria-labelledby="post-dialog-title">
+  <dialog class="cms-dialog cms-dialog--wide cms-drawer" id="post-dialog" closedby="any" aria-labelledby="post-dialog-title">
     <div class="dialog-shell">
       <div class="dialog-head">
         <h2 id="post-dialog-title">Viết bài mới</h2>
@@ -1841,7 +1861,7 @@
   </dialog>
 
   <!-- DIALOG 3: REGISTRATION DETAIL & BUG SCREENSHOT -->
-  <dialog class="cms-dialog" id="reg-dialog" closedby="any" aria-labelledby="reg-dialog-title">
+  <dialog class="cms-dialog cms-drawer" id="reg-dialog" closedby="any" aria-labelledby="reg-dialog-title">
     <div class="dialog-shell">
       <div class="dialog-head">
         <h2 id="reg-dialog-title">Chi tiết đơn đăng ký</h2>
@@ -2455,7 +2475,7 @@
   </dialog>
 
   <!-- DIALOG 10: MEMBER 360 DEEP CONTROL & MEDIA ACCESS -->
-  <dialog class="cms-dialog cms-dialog--xl" id="member-360-dialog" closedby="any" aria-labelledby="m360-title">
+  <dialog class="cms-dialog cms-dialog--xl cms-drawer" id="member-360-dialog" closedby="any" aria-labelledby="m360-title">
     <div class="dialog-shell">
       <div class="dialog-head">
         <div>
@@ -2476,7 +2496,7 @@
   </dialog>
 
   <!-- DIALOG 11: EVENT COMMAND CENTER (DEEP EVENT CONTROL) -->
-  <dialog class="cms-dialog cms-dialog--xl" id="event-command-dialog" closedby="any" aria-labelledby="evcmd-title">
+  <dialog class="cms-dialog cms-dialog--xl cms-drawer" id="event-command-dialog" closedby="any" aria-labelledby="evcmd-title">
     <div class="dialog-shell">
       <div class="dialog-head">
         <div>

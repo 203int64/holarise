@@ -59,6 +59,21 @@
     settings: "Cài đặt Hệ thống",
   };
 
+  const TAB_GROUPS = {
+    "ngv-home": "Không gian NGV",
+    overview: "Điều phối chung",
+    tasks: "Điều phối chung",
+    events: "Sự kiện & Đón khách",
+    registrations: "Sự kiện & Đón khách",
+    inbox: "Sự kiện & Đón khách",
+    feedbacks: "Sự kiện & Đón khách",
+    posts: "Nội dung & Kho ảnh",
+    reflections: "Nội dung & Kho ảnh",
+    members: "Thành viên & Hệ thống",
+    analytics: "Thành viên & Hệ thống",
+    settings: "Thành viên & Hệ thống",
+  };
+
   const VISUAL_SLOTS = [
     { key: "hero", label: "Ảnh Hero Trang chủ", fallback: "/assets/images/hero-holarise-binh-minh.webp" },
     { key: "about", label: "Ảnh Trang Về HolaRise", fallback: "/assets/images/hero-holarise-binh-minh.webp" },
@@ -1207,9 +1222,17 @@
     $$("[data-panel]").forEach((panel) => {
       panel.hidden = panel.getAttribute("data-panel") !== tab;
     });
+    const tabTitle = TAB_TITLES[tab] || "HolaRise Manager";
     if ($("#mobile-page-title")) {
-      $("#mobile-page-title").textContent = TAB_TITLES[tab] || "HolaRise Manager";
+      $("#mobile-page-title").textContent = tabTitle;
     }
+    if ($("#desktop-page-title")) {
+      $("#desktop-page-title").textContent = tabTitle;
+    }
+    if ($("#desktop-page-group")) {
+      $("#desktop-page-group").textContent = TAB_GROUPS[tab] || "HolaRise Manager";
+    }
+    document.title = `${tabTitle} · HolaRise Manager`;
     if (updateUrl) syncUrlParams();
 
     if (tab === "ngv-home") window.__holariseNgv?.open(state.user);
@@ -3953,7 +3976,47 @@
     }
 
     openBtn?.addEventListener("click", openPalette);
+    $("#btn-open-cmdk-top")?.addEventListener("click", openPalette);
     $("#btn-open-cmdk-mobile")?.addEventListener("click", openPalette);
+
+    // Safari / WebKit fallback for <dialog closedby="any"> light-dismiss
+    if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+      const isOutsideDialog = (e, dlg) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      $$('dialog[closedby="any"]').forEach((dlg) => {
+        let pressedOutside = false;
+        dlg.addEventListener("pointerdown", (e) => {
+          pressedOutside = isOutsideDialog(e, dlg);
+        });
+        dlg.addEventListener("pointerup", (e) => {
+          if (pressedOutside && isOutsideDialog(e, dlg)) {
+            dlg.close();
+          }
+          pressedOutside = false;
+        });
+      });
+    }
+
+    // Keyboard navigation (ArrowLeft / ArrowRight / Home / End) for all subtab bars
+    $$('.subtab-bar[role="tablist"]').forEach((tablist) => {
+      tablist.addEventListener("keydown", (e) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+        const tabs = $$('[role="tab"]:not([hidden])', tablist);
+        if (!tabs.length) return;
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx === -1) return;
+        e.preventDefault();
+        let next = idx;
+        if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = tabs.length - 1;
+        tabs[next].focus();
+        tabs[next].click();
+      });
+    });
 
     // Sync collapsible filter folds: open on desktop, folded on mobile for airy above-the-fold view
     const desktopMq = window.matchMedia("(min-width: 769px)");
@@ -4133,7 +4196,6 @@
       }
     };
     $("#btn-logout")?.addEventListener("click", handleLogout);
-    $("#btn-logout-mobile")?.addEventListener("click", handleLogout);
     $("#btn-forbidden-logout")?.addEventListener("click", handleLogout);
     $("#btn-handoff-logout")?.addEventListener("click", handleLogout);
     $("#btn-invite-back-login")?.addEventListener("click", () => {

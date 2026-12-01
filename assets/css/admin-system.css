@@ -1,0 +1,1122 @@
+/* ==========================================================================
+   HolaRise CMS — Unified Design System (Ghost × Directus × Linear Craft)
+   Single visual contract across all 12 panels & 18 native <dialog> overlays.
+   Aligned 1:1 with HolaRise Deep Forest (#145A40) · Be Vietnam Pro + Lora.
+   ========================================================================== */
+
+:root {
+  /* Surface Hierarchy (Ghost / Linear calm contrast) */
+  --bg: #ffffff;
+  --surface: #f7f8f7;
+  --surface-subtle: #fbfcfb;
+  --surface-hover: #eff2f0;
+  --sidebar-bg: #fbfcfb;
+
+  /* Ink Hierarchy */
+  --ink: #111815;
+  --ink-secondary: #495650;
+  --ink-muted: #6b7872;
+  --muted: var(--ink-muted);
+
+  /* Crisp 1px Hairline Borders */
+  --line: #e5e8e6;
+  --line-strong: #cfd6d2;
+
+  /* Brand & Semantic Accents */
+  --accent: #145a40;
+  --accent-hover: #0f4631;
+  --accent-soft: #ecf5f1;
+  --accent-ring: rgba(20, 90, 64, 0.16);
+  --sunrise: #b85d3b;
+  --sunrise-soft: #fbf3ef;
+  --warn-bg: #fef6e8;
+  --warn-ink: #965710;
+  --info-bg: #eef4ff;
+  --info-ink: #1d4ed8;
+  --danger-bg: #fef2f2;
+  --danger-ink: #b91c1c;
+
+  /* Strict 3-Stop Radius Scale */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Subtle Elevation Scale (zero muddy shadows) */
+  --shadow-xs: 0 1px 2px rgba(17, 24, 21, 0.04);
+  --shadow-sm: 0 2px 8px rgba(17, 24, 21, 0.06), 0 1px 2px rgba(17, 24, 21, 0.04);
+  --shadow-drawer: -12px 0 40px rgba(11, 17, 15, 0.16);
+  --shadow-modal: 0 20px 56px rgba(11, 17, 15, 0.2);
+
+  /* Layout Rhythm */
+  --sidebar-w: 244px;
+  --topbar-h: 54px;
+  --content-max: 1200px;
+}
+
+body {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--surface);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Tabular numbers everywhere data/counts appear */
+.stat-num,
+.nav-badge,
+.bottom-badge,
+.mgr-stat-val,
+.mbr-kpi-val,
+.an-kpi-val,
+.data-table td,
+.pagination-bar {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   1. App Shell & Ghost/Linear Sidebar Rail
+   ========================================================================== */
+
+.admin-shell {
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  background: var(--surface);
+}
+
+.admin-sidebar {
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  padding: 14px 12px 12px;
+}
+
+.sidebar-brand {
+  padding: 4px 6px 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+}
+.sidebar-brand strong {
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.sidebar-brand span {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.sidebar-cmdk-btn {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+.sidebar-cmdk-btn:hover {
+  border-color: var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.sidebar-nav {
+  padding: 12px 0;
+  gap: 2px;
+}
+
+.nav-group {
+  margin-bottom: 10px;
+}
+.nav-group-label {
+  padding: 6px 10px 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.nav-item {
+  position: relative;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  gap: 9px;
+}
+.nav-item svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.82;
+}
+.nav-item:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.nav-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.nav-item.is-active svg {
+  opacity: 1;
+}
+.nav-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.nav-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.nav-badge--warn {
+  background: var(--sunrise);
+  color: #ffffff;
+}
+
+.sidebar-footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.user-pill--btn {
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
+}
+
+/* ==========================================================================
+   2. Sticky Desktop Workspace Topbar (Linear / Ghost Standard)
+   ========================================================================== */
+
+.admin-main {
+  padding: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--topbar-h);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-topbar-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.84rem;
+}
+.admin-topbar-root {
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.admin-topbar-sep {
+  color: var(--line-strong);
+}
+.admin-topbar-title {
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-topbar-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.admin-topbar-search:hover {
+  border-color: var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+}
+.admin-topbar-search kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink-secondary);
+}
+
+.admin-workspace-inner {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 24px 28px 52px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   3. Unified Page Header, Buttons, Inputs & Subtabs
+   ========================================================================== */
+
+.page-head {
+  align-items: center;
+  gap: 12px 18px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.page-head h1 {
+  font-size: 1.38rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.page-sub {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+  max-width: 68ch;
+}
+
+/* Consistent Desktop Control Height (36px action buttons, 32px compact) */
+.page-actions .btn,
+.toolbar .btn,
+.filter-bar .btn,
+.panel-box-head .btn {
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 0.84rem;
+  border-radius: var(--radius-sm);
+}
+.btn {
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.btn--primary {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.btn--outline {
+  background: var(--bg);
+  border-color: var(--line-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+.btn--outline:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--ink-muted);
+}
+.btn--sm {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 0.8rem;
+}
+
+/* Standardized Inputs & Selects */
+.admin-form input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.admin-form select,
+.admin-form textarea,
+.toolbar input,
+.toolbar select,
+.filter-bar input,
+.filter-bar select {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--ink);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.admin-form input:not([type="checkbox"]):not([type="radio"]):focus,
+.admin-form select:focus,
+.admin-form textarea:focus,
+.toolbar input:focus,
+.toolbar select:focus,
+.filter-bar input:focus,
+.filter-bar select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* Linear / Ghost Underline Subtab Bar */
+.subtab-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.subtab-bar::-webkit-scrollbar {
+  display: none;
+}
+.subtab-btn {
+  position: relative;
+  min-height: 38px;
+  padding: 0 12px 2px;
+  border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.84rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+.subtab-btn:hover {
+  color: var(--ink);
+  background: rgba(17, 24, 21, 0.03);
+}
+.subtab-btn[aria-selected="true"] {
+  color: var(--accent);
+  font-weight: 600;
+  background: transparent;
+  box-shadow: none;
+}
+.subtab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+/* ==========================================================================
+   4. Unified Cards, Stat Strips, Filter Bars, Tables & Empty/Error States
+   ========================================================================== */
+
+.panel-box,
+.item-card,
+.overview-card,
+.state-box,
+.table-wrap {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.panel-box {
+  padding: 20px;
+}
+.panel-box-head h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.panel-box-head p {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+/* Unified Stat Chips */
+.stat-strip {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.stat-chip {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.stat-chip:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-subtle);
+}
+.stat-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.stat-label {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+.stat-num {
+  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+/* Unified Filter Bar & Pill Group */
+.filter-bar,
+.toolbar {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-xs);
+}
+.pill-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.pill-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.pill-btn:hover {
+  color: var(--ink);
+}
+.pill-btn.is-active {
+  background: var(--bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+/* Unified Semantic Data Table */
+.table-wrap {
+  overflow-x: auto;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.data-table thead th {
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.data-table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.data-table tbody tr:hover td {
+  background: var(--surface-subtle);
+}
+
+/* Standardized Empty / Error State Box */
+.state-box {
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.state-box h3 {
+  margin: 4px 0 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.state-box p {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+.state-box .btn {
+  margin-top: 8px;
+}
+
+/* ==========================================================================
+   5. Directus-Style Right Inspector Drawer + Crisp Modal Dialogs
+   ========================================================================== */
+
+dialog.cms-dialog {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+}
+dialog.cms-dialog::backdrop {
+  background: rgba(11, 17, 15, 0.44);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dialog-head {
+  padding: 15px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.dialog-head h2 {
+  font-size: 1.04rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.dialog-body {
+  padding: 20px;
+  background: var(--bg);
+}
+.dialog-foot {
+  padding: 14px 20px;
+  margin-top: 0;
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--line);
+}
+
+/* Desktop Right-Side Slide-Over Inspector Drawer (Directus Pattern) */
+@media (min-width: 768px) {
+  dialog.cms-dialog.cms-drawer {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(640px, 92vw);
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+    border-right: 0;
+    border-top: 0;
+    border-bottom: 0;
+    box-shadow: var(--shadow-drawer);
+    transition: transform 0.22s var(--ease-expo), opacity 0.18s ease;
+  }
+  dialog.cms-dialog.cms-drawer.cms-dialog--wide {
+    width: min(780px, 94vw);
+  }
+  dialog.cms-dialog.cms-drawer.cms-dialog--xl {
+    width: min(920px, 96vw);
+  }
+  dialog.cms-dialog.cms-drawer .dialog-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+  dialog.cms-dialog.cms-drawer .dialog-body {
+    flex: 1;
+  }
+  @starting-style {
+    dialog.cms-dialog.cms-drawer[open] {
+      transform: translateX(36px);
+      opacity: 0;
+    }
+  }
+}
+
+/* ==========================================================================
+   6. Mobile Adaptation (< 960px — Clean Native App Feel, 44px+ Touch Targets)
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-topbar {
+    display: none;
+  }
+  .admin-workspace-inner {
+    padding: 16px 14px 92px;
+  }
+  .page-head {
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  .page-head h1 {
+    font-size: 1.24rem;
+  }
+  .page-actions .btn,
+  .toolbar .btn,
+  .filter-bar .btn {
+    min-height: 40px;
+  }
+}
+
+/* ==========================================================================
+   7. Unified Operational Tab Components (Overview, Tasks, Members, Analytics, Badges)
+   ========================================================================== */
+
+.mgr-stat-pill,
+.mbr-kpi-card,
+.an-kpi-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.mgr-stat-pill:hover,
+.mbr-kpi-card:hover,
+.an-kpi-card:hover {
+  border-color: var(--line-strong);
+}
+
+.mbr-kpi-card--ngv {
+  border-color: rgba(20, 90, 64, 0.28);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--bg) 100%);
+}
+
+.overview-row {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.overview-row:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-subtle);
+}
+
+.item-card {
+  padding: 16px 18px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.item-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+details.action-menu > ul,
+details.action-menu > .action-menu-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   8. NGV Workspace — Clean Ghost × Linear Light Standard
+      Replaces heavy dark hero, neon pulse, beige cards & thick accent stripes
+      with calm, high-legibility white/alabaster surfaces.
+   ========================================================================== */
+
+.ngv-sanctuary,
+.ngv-sanctuary--compact {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-xs);
+}
+
+.ngv-sanctuary-grid {
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.9fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.ngv-sanctuary-kicker {
+  color: var(--ink-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.ngv-sanctuary-title {
+  font-family: var(--font-sans);
+  font-size: clamp(1.28rem, 2.2vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+
+.ngv-sanctuary-sub {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+/* Calm Next-Event Bar (replaces dark glass + neon green glow) */
+.ngv-next-pulse {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid rgba(20, 90, 64, 0.16);
+  gap: 10px;
+}
+
+.ngv-pulse-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(20, 90, 64, 0.16);
+}
+
+.ngv-next-pulse-body strong {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ngv-next-pulse-body span {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.ngv-countdown-pill {
+  padding: 3px 9px;
+  background: var(--bg);
+  border: 1px solid rgba(20, 90, 64, 0.2);
+  color: var(--accent);
+  font-size: 0.73rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean NGV Digital Profile Card (no thick terracotta stripe, no cream tint) */
+.ngv-id-card {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+.ngv-id-avatar {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid var(--line-strong);
+  background: var(--accent-soft);
+}
+
+.ngv-id-avatar-fallback {
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ngv-id-kicker {
+  font-size: 0.67rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.ngv-id-meta strong {
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ngv-id-role {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.ngv-id-pill {
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-secondary);
+}
+
+.ngv-id-pill.is-lead {
+  background: var(--accent-soft);
+  border-color: rgba(20, 90, 64, 0.22);
+  color: var(--accent);
+}
+
+.ngv-id-foot {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.76rem;
+}
+
+/* Unified Light Metrics Ribbon */
+.ngv-metrics-ribbon {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  gap: 10px;
+}
+
+.ngv-metric-tile,
+.ngv-metric-tile--btn {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  color: var(--ink);
+  gap: 3px;
+}
+
+.ngv-metric-tile--btn:hover {
+  background: var(--bg);
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.ngv-metric-tile .ngv-metric-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.ngv-metric-tile .ngv-metric-val {
+  font-size: 1.28rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ngv-metric-hint {
+  font-size: 0.73rem;
+  color: var(--ink-muted);
+}
+
+/* Unified Clean White Cards across Dashboard, Timeline, Shifts & Tasks */
+.ngv-dash-grid {
+  gap: 16px;
+}
+
+.ngv-dash-card,
+.ngv-dash-card--work,
+.ngv-dash-card--ros,
+.ngv-ros-card,
+.ngv-shift-card,
+.ngv-blessings-progress,
+.ngv-checkin-drawer {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.ngv-dash-card-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ngv-dash-card-head h2,
+.ngv-ros-head h3,
+.ngv-section-head h2 {
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.ngv-kicker {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* Checklist & Task Rows — crisp contrast & comfortable tap area */
+.ngv-checklist {
+  gap: 6px;
+}
+
+.ngv-chk-item {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ink);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ngv-chk-item:hover {
+  border-color: var(--line-strong);
+  background: var(--bg);
+}
+
+.ngv-chk-item.is-done {
+  background: var(--bg);
+  border-color: var(--line);
+  opacity: 0.72;
+}
+
+.ngv-task-row {
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.ngv-task-row:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-subtle);
+}
+
+/* Roadmap & Run-of-Show Vertical Timeline */
+.ngv-roadmap-item {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.ngv-roadmap-item.is-assigned {
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+}
+
+.ngv-date-box {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.ngv-date-box strong {
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ngv-vtl {
+  padding-left: 16px;
+  border-left: 1px solid var(--line-strong);
+  gap: 12px;
+}
+
+.ngv-vtl-dot {
+  left: -21px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-width: 2px;
+}
+
+.ngv-vtl-time {
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ngv-vtl-text {
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.ngv-progress-bar {
+  height: 5px;
+  background: var(--surface-hover);
+}
+
+.ngv-progress-bar span {
+  background: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .ngv-sanctuary,
+  .ngv-sanctuary--compact,
+  .ngv-dash-card,
+  .ngv-ros-card,
+  .ngv-shift-card {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.cms-dialog.cms-drawer {
+    transition: none;
+  }
+}
