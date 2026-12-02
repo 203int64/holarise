@@ -53,7 +53,8 @@ Giao diện công khai HolaRise đi theo tinh thần xuất bản đương đạ
 - **Thư viện:** `dimsemenov/photoswipe` (`v5.4.4`) tự host tại `assets/vendor/photoswipe/` (`photoswipe.esm.min.js` + `photoswipe.css`).
 - **Hiệu năng Zalo WebView:** `0 KB` lúc mới mở trang; chỉ tải JS/CSS của PhotoSwipe trong lần đầu người dùng chạm vào ảnh.
 - **Trải nghiệm tương tác:**
-  - Mở ảnh zoom mượt từ đúng khung thumbnail.
+  - Hiển thị tràn khung `100%` (`padding: 0`) trên nền phòng tối `#070908` (`bgOpacity: 1`, không lộ nền trang phía sau), không hiển thị nút tải ảnh công khai (tải bản gốc thuộc cổng ảnh thành viên `/media/`).
+  - Mở ảnh bằng **shared-element FLIP zoom** (`420ms`, `cubic-bezier(0.16, 1, 0.3, 1)`) từ đúng khung thumbnail/ảnh bìa, kết hợp **staggered chrome reveal** và **auto-hide chrome** sau `2.4s` không tương tác (hoặc 1 chạm nhẹ để ẩn/hiện).
   - Hỗ trợ **pinch-to-zoom 2 ngón vật lý**, **chạm đúp phóng to**, **cuộn chuột zoom** trên Desktop, **vuốt ngang chuyển ảnh**, và **vuốt dọc kéo thả để đóng** như iOS Photos.
-  - Thanh chú thích tạp chí thanh mảnh ở mép dưới kèm bộ đếm ảnh và nút tải ảnh gốc (`/api/media/drive/... ?download=1`).
+  - Bộ đếm (`02 / 11`), nút đóng `×` và mũi tên `< >` dạng khung kính tối siêu mảnh (`1px` border, bo `6px` chuẩn `B1`), kèm chú thích tạp chí ở mép dưới tách rõ tên sự kiện và credit người chụp (song ngữ VN/EN).
   - Video tự động chạy qua `<dialog id="gallery-lightbox">` native.

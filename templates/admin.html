@@ -940,9 +940,15 @@
                 <h2>Xu hướng lượt xem &amp; phiên truy cập</h2>
                 <p id="an-chart-caption">Biểu đồ lưu lượng công khai theo ngày (đã lọc toàn bộ bot tìm kiếm &amp; trang quản trị).</p>
               </div>
+              <div class="pill-group" role="group" aria-label="Chế độ biểu đồ lưu lượng">
+                <button class="pill-btn is-active" type="button" data-an-chart-mode="traffic">Lượt xem &amp; Phiên</button>
+                <button class="pill-btn" type="button" data-an-chart-mode="dwell">Thời gian ở lại</button>
+              </div>
             </div>
-            <div id="an-trend-chart" class="an-chart-wrap"></div>
+            <div id="an-trend-chart" class="an-chart-wrap an-chart-stage"></div>
           </section>
+
+          <div class="an-donut-grid an-section-gap" id="an-audience-charts"></div>
 
           <div class="an-dims-grid an-section-gap" id="an-dims-container"></div>
 
@@ -984,6 +990,7 @@
                 <p>Nối trực tiếp dữ liệu Telemetry với sổ đăng ký và check-in D1 để nhận diện buổi nào thu hút hoặc cần nhắc lịch Zalo sát giờ.</p>
               </div>
             </div>
+            <div id="an-funnel-chart-wrap" class="an-chart-stage an-chart-stage--tall" hidden></div>
             <div id="an-event-funnel-container" class="table-wrap"></div>
           </section>
 
@@ -1069,6 +1076,7 @@
                   <p>Theo dõi biến động điểm số qua từng đợt nâng cấp giao diện.</p>
                 </div>
               </div>
+              <div id="an-psi-chart-wrap" class="an-chart-stage an-chart-stage--compact" hidden></div>
               <div id="an-psi-history-container" class="table-wrap"></div>
             </section>
           </div>
@@ -2620,6 +2628,7 @@
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
   <script src="/assets/js/passkey-client.js?v={{CACHE_BUST}}" defer></script>
+  <script src="/assets/js/admin-charts.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/admin-manager.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/admin-ngv.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/admin-analytics.js?v={{CACHE_BUST}}" defer></script>

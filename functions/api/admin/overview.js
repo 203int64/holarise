@@ -115,13 +115,19 @@ export async function onRequestGet(context) {
   }
 
   const bookedMap = new Map();
+  const attendedMap = new Map();
   for (const row of bookedByEventRes.results || []) {
-    bookedMap.set(row.event_id, Number(row.cnt || 0));
+    bookedMap.set(row.event_id, Number(row.booked_cnt || 0));
+    attendedMap.set(row.event_id, Number(row.attended_cnt || 0));
   }
 
   const serializedEvents = (eventsRes.results || []).map((row) => {
     const ev = serializeEventRow(row);
-    return { ...ev, webBookedCount: bookedMap.get(ev.id) || 0 };
+    return {
+      ...ev,
+      webBookedCount: bookedMap.get(ev.id) || 0,
+      attendedCount: attendedMap.get(ev.id) || 0,
+    };
   });
   const publishedEvents = serializedEvents.filter((e) => e.status === "published");
   const { upcoming, past } = splitEventsByDate(publishedEvents);
@@ -165,16 +171,85 @@ export async function onRequestGet(context) {
     .prepare("SELECT status, due_at, assignee_type, assignee_id FROM ops_tasks LIMIT 500")
     .all()
     .catch(() => ({ results: [] }));
-  const tasksSummary = { open: 0, done: 0, overdue: 0, mine: 0, total: 0 };
+  const tasksSummary = { open: 0, inProgress: 0, done: 0, overdue: 0, mine: 0, total: 0 };
   for (const t of taskRowsRes.results || []) {
     tasksSummary.total += 1;
     if (t.status === "done") tasksSummary.done += 1;
     else {
       tasksSummary.open += 1;
+      if (t.status === "in_progress") tasksSummary.inProgress += 1;
       if (t.due_at && String(t.due_at).slice(0, 10) < todayIso) tasksSummary.overdue += 1;
       if (t.assignee_type === "staff" && t.assignee_id === auth.user.id) tasksSummary.mine += 1;
     }
   }
+
+  // Build 30-day registration & check-in time-series (zero-filled by VN date)
+  const regTrendMap = new Map();
+  for (const row of regTrendRes.results || []) {
+    if (!row?.day) continue;
+    regTrendMap.set(String(row.day), {
+      registered: Number(row.registered_cnt || 0),
+      attended: Number(row.attended_cnt || 0),
+      cancelled: Number(row.cancelled_cnt || 0),
+    });
+  }
+  const registrationTrend30d = [];
+  if (canReadRegs) {
+    const vnNowMs = Date.now() + 7 * 60 * 60 * 1000;
+    for (let i = 29; i >= 0; i -= 1) {
+      const iso = new Date(vnNowMs - i * 86400_000).toISOString().slice(0, 10);
+      const bucket = regTrendMap.get(iso) || { registered: 0, attended: 0, cancelled: 0 };
+      registrationTrend30d.push({
+        date: iso,
+        label: `${iso.slice(8, 10)}/${iso.slice(5, 7)}`,
+        registered: bucket.registered,
+        attended: bucket.attended,
+        cancelled: bucket.cancelled,
+      });
+    }
+  }
+
+  // Event capacity / booking / check-in comparison (up to 8 most relevant published events)
+  const orderedForChart = [...upcoming, ...[...past].reverse()].slice(0, 8);
+  const eventPerformance = orderedForChart.map((ev) => {
+    const booked = Number(ev.webBookedCount || 0) + Number(ev.externalBooked || 0);
+    const attended = Number(ev.attendedCount || 0);
+    const seatCapacity = Number(ev.seatCapacity || 0);
+    const shortTitle = ev.title.length > 26 ? `${ev.title.slice(0, 25)}…` : ev.title;
+    return {
+      id: ev.id,
+      title: ev.title,
+      shortTitle,
+      pillar: ev.pillar || "HolaHeart",
+      date: ev.date || "",
+      dateDisplay: ev.dateDisplay || ev.date || "",
+      seatCapacity,
+      booked: canReadRegs ? booked : 0,
+      attended: canReadRegs ? attended : 0,
+      fillRate: canReadRegs && seatCapacity > 0 ? Math.min(100, Math.round((booked / seatCapacity) * 100)) : 0,
+      showupRate: canReadRegs && booked > 0 ? Math.min(100, Math.round((attended / booked) * 100)) : 0,
+    };
+  });
+
+  // Pillar aggregation across HolaHeart, HolaGreen, HolaConnect
+  const pillarOrder = ["HolaHeart", "HolaGreen", "HolaConnect"];
+  const pillarMap = new Map(
+    pillarOrder.map((p) => [p, { pillar: p, events: 0, booked: 0, attended: 0, showupRate: 0 }])
+  );
+  for (const ev of publishedEvents) {
+    const key = pillarMap.has(ev.pillar) ? ev.pillar : "HolaHeart";
+    const entry = pillarMap.get(key);
+    entry.events += 1;
+    if (canReadRegs) {
+      entry.booked += Number(ev.webBookedCount || 0) + Number(ev.externalBooked || 0);
+      entry.attended += Number(ev.attendedCount || 0);
+    }
+  }
+  const pillarBreakdown = pillarOrder.map((p) => {
+    const entry = pillarMap.get(p);
+    entry.showupRate = entry.booked > 0 ? Math.min(100, Math.round((entry.attended / entry.booked) * 100)) : 0;
+    return entry;
+  });
 
   return jsonResponse({
     ok: true,
@@ -210,6 +285,35 @@ export async function onRequestGet(context) {
       gasConfigured: Boolean(settingsMap?.gas_webhook_url),
       hasWebhookSecret: Boolean(settingsMap?.gas_webhook_secret),
       mediaGateEnabled: Boolean(getMediaAccessPin(context.env)),
+    },
+    charts: {
+      registrationTrend30d,
+      eventPerformance,
+      pillarBreakdown,
+      taskBreakdown: {
+        todo: Math.max(0, tasksSummary.open - tasksSummary.inProgress - tasksSummary.overdue),
+        inProgress: tasksSummary.inProgress,
+        overdue: tasksSummary.overdue,
+        done: tasksSummary.done,
+      },
+      registrationStatus: canReadRegs
+        ? {
+            new: registrations.new,
+            contacted: registrations.contacted,
+            attended: registrations.attended,
+            cancelled: registrations.cancelled,
+          }
+        : null,
+      contentBreakdown: {
+        publishedPosts: posts.published,
+        draftPosts: posts.draft,
+        pendingReviewPosts: posts.pending_review,
+        approvedReflections: reflections.approved,
+        pendingReflections: reflections.pending,
+        albums: Number(albumRow?.cnt || 0),
+        photos: Number(totalPhotoRow?.cnt || 0),
+        pendingPhotos: Number(pendingPhotoRow?.cnt || 0),
+      },
     },
   });
 }
