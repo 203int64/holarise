@@ -179,12 +179,27 @@
     });
   }
 
+  function isShiftFinished(sh) {
+    if (!sh) return false;
+    if (sh.eventFinished === true || sh.event?.isFinished === true || sh.event?.kind === "past") return true;
+    return computeCountdownText(sh.event) === "Đã diễn ra";
+  }
+
+  function getActiveShifts() {
+    return state.shifts.filter((s) => !isShiftFinished(s));
+  }
+
+  function getPastShifts() {
+    return state.shifts.filter((s) => isShiftFinished(s));
+  }
+
   function getSelectedShift() {
-    if (!state.shifts.length) return null;
-    const found = state.shifts.find((s) => s.id === state.selectedShiftId);
+    const active = getActiveShifts();
+    if (!active.length) return null;
+    const found = active.find((s) => s.id === state.selectedShiftId);
     if (found) return found;
-    state.selectedShiftId = state.shifts[0].id;
-    return state.shifts[0];
+    state.selectedShiftId = active[0].id;
+    return active[0];
   }
 
   function getPrimaryBanLabel() {
@@ -206,11 +221,12 @@
   }
 
   function syncSidebarNav() {
-    const openChecklist = state.shifts.reduce(
+    const activeShifts = getActiveShifts();
+    const openChecklist = activeShifts.reduce(
       (s, sh) => s + Math.max(0, Number(sh.checklistTotal || 0) - Number(sh.checklistDone || 0)),
       0
     );
-    const openTasks = state.tasks.filter((t) => t.status !== "done").length;
+    const openTasks = state.tasks.filter((t) => t.status !== "done" && !t.isClosedEventLiveTask).length;
     const totalOpenWork = openChecklist + openTasks;
 
     ["#badge-ngv-open", "#badge-ngv-open-mobile"].forEach((sel) => {
@@ -221,11 +237,11 @@
     });
     const badgeShifts = $("#badge-ngv-shifts");
     if (badgeShifts) {
-      badgeShifts.hidden = state.shifts.length <= 0;
-      badgeShifts.textContent = String(state.shifts.length);
+      badgeShifts.hidden = activeShifts.length <= 0;
+      badgeShifts.textContent = String(activeShifts.length);
     }
 
-    const canCheckinAny = Boolean(state.user?.canCheckin) || state.shifts.some((s) => s.canCheckin);
+    const canCheckinAny = Boolean(state.user?.canCheckin) || activeShifts.some((s) => s.canCheckin);
     const isNgvRole = state.user?.canonicalRole === "ngv" || document.body.getAttribute("data-role-theme") === "ngv";
     ["#ngv-nav-checkin", "#ngv-nav-checkin-mobile"].forEach((sel) => {
       const el = $(sel);
@@ -299,10 +315,11 @@
   }
 
   function renderShiftSwitcher() {
-    if (state.shifts.length <= 1) return "";
+    const activeShifts = getActiveShifts();
+    if (activeShifts.length <= 1) return "";
     const current = getSelectedShift();
     return `<div class="ngv-switcher" role="tablist" aria-label="Chọn ca trực">
-      ${state.shifts
+      ${activeShifts
         .map((sh) => {
           const active = sh.id === current?.id;
           return `<button type="button" role="tab" aria-selected="${active}" class="ngv-switch-pill${active ? " is-active" : ""}" data-ngv-select-shift="${esc(sh.id)}">
@@ -350,12 +367,14 @@
     const todayLabel = formatTodayShort();
     const banLabel = getPrimaryBanLabel();
     const shift = getSelectedShift();
+    const pastShifts = getPastShifts();
 
     const checklistItems = shift?.checklist || [];
     const checklistDone = checklistItems.filter((it) => it.done).length;
-    const openTasks = state.tasks.filter((t) => t.status !== "done");
-    const doneTasks = state.tasks.filter((t) => t.status === "done");
-    const totalWork = checklistItems.length + state.tasks.length;
+    const activeTasks = state.tasks.filter((t) => !t.isClosedEventLiveTask);
+    const openTasks = activeTasks.filter((t) => t.status !== "done");
+    const doneTasks = activeTasks.filter((t) => t.status === "done");
+    const totalWork = checklistItems.length + activeTasks.length;
     const doneWork = checklistDone + doneTasks.length;
     const pct = totalWork > 0 ? Math.round((doneWork / totalWork) * 100) : 0;
 
@@ -413,19 +432,41 @@
         </section>
       `;
     } else {
-      const nextEv = state.upcomingEvents.find((e) => e.kind === "upcoming");
+      const nextEv = state.upcomingEvents.find((e) => e.kind === "upcoming" && !e.isFinished);
+      const pastShiftsFoldHtml = pastShifts.length
+        ? `<details class="ngv-fold" style="margin-top:16px;">
+            <summary>Ca trực đã diễn ra (${pastShifts.length})</summary>
+            <div class="ngv-work-list" style="margin-top:10px;">
+              ${pastShifts
+                .slice(0, 5)
+                .map((ps) => {
+                  const pev = ps.event || {};
+                  const phc = ps.headcount || { total: 0, attended: 0 };
+                  return `<div class="ngv-work-row is-done">
+                    <div class="ngv-work-body">
+                      <div class="ngv-work-title">${esc(pev.title || ps.roleTitle)}</div>
+                      <div class="ngv-work-meta">${esc(ps.roleTitle)} · ${esc(pev.dateDisplay || pev.date || "")} · Đã điểm danh ${Number(phc.attended || 0)}/${Number(phc.total || 0)}</div>
+                    </div>
+                    ${pev.slug ? `<a class="btn btn--ghost btn--sm" href="/su-kien/${encodeURIComponent(pev.slug)}/" target="_blank" rel="noopener">Xem ↗</a>` : ""}
+                  </div>`;
+                })
+                .join("")}
+            </div>
+          </details>`
+        : "";
       focusCardHtml = `
         <section class="ngv-card ngv-empty-focus">
-          <h2>Hiện bạn chưa có ca trực nào</h2>
+          <h2>Hiện chưa có ca trực sắp tới</h2>
           <p>${
             nextEv
-              ? `Sự kiện gần nhất là <strong>${esc(nextEv.title)}</strong> (${esc(nextEv.dateDisplay || nextEv.date || "")}). Khi Ban Điều Hành xếp vị trí, ca trực sẽ hiện ngay tại đây.`
-              : "Thẻ NGV của bạn đã sẵn sàng. Khi có ca trực mới, thông tin và phần việc sẽ tự động hiện tại đây."
+              ? `Sự kiện gần nhất là <strong>${esc(nextEv.title)}</strong> (${esc(nextEv.dateDisplay || nextEv.date || "")}). Khi Ban Điều Hành xếp vị trí, ca trực sẽ tự hiện tại đây.`
+              : "Các ca trực của sự kiện đã qua đều đã khép lại. Khi có buổi gặp mới, thông tin ca trực và phần việc sẽ tự hiện tại đây."
           }</p>
           <div class="ngv-focus-links">
-            <button type="button" class="ngv-link-action" data-ngv-jump="schedule">Xem lịch sự kiện sắp tới →</button>
+            <button type="button" class="ngv-link-action" data-ngv-jump="schedule">Xem lịch sự kiện →</button>
             ${state.user?.canAccessMedia ? '<a class="ngv-link-action" href="/media/">Mở Kho Ảnh ↗</a>' : ""}
           </div>
+          ${pastShiftsFoldHtml}
         </section>
       `;
     }
@@ -502,7 +543,7 @@
      VIEW 2: CHECK-IN — Luma-Style Sticky Header + In-Place Filter (Zero Focus Loss)
      ========================================================================= */
   function renderCheckinView() {
-    const checkinShifts = state.shifts.filter((s) => s.canCheckin);
+    const checkinShifts = getActiveShifts().filter((s) => s.canCheckin);
     if (!checkinShifts.length) {
       return `
         <header class="ngv-head">
@@ -512,8 +553,8 @@
           </div>
         </header>
         <section class="ngv-card ngv-empty-focus">
-          <h2>Bạn chưa được mở quyền Check-in</h2>
-          <p>Khi được phân vào Ban Lễ tân hoặc Điều phối cửa, danh sách điểm danh sẽ tự mở tại đây.</p>
+          <h2>Hiện không có sự kiện đang mở check-in</h2>
+          <p>Cổng check-in tự động đóng khi sự kiện kết thúc. Khi có buổi gặp sắp tới được phân quyền Ban Lễ tân hoặc Điều phối cửa, danh sách điểm danh sẽ tự mở tại đây.</p>
         </section>
       `;
     }
@@ -997,8 +1038,9 @@
     const shift = getSelectedShift();
     const checklistItems = shift?.checklist || [];
     const checklistDone = checklistItems.filter((it) => it.done).length;
-    const doneTasks = state.tasks.filter((t) => t.status === "done").length;
-    const totalWork = checklistItems.length + state.tasks.length;
+    const activeTasks = state.tasks.filter((t) => !t.isClosedEventLiveTask);
+    const doneTasks = activeTasks.filter((t) => t.status === "done").length;
+    const totalWork = checklistItems.length + activeTasks.length;
     const doneWork = checklistDone + doneTasks;
     const pct = totalWork > 0 ? Math.round((doneWork / totalWork) * 100) : 0;
 
@@ -1376,7 +1418,7 @@
         state.shifts = res.items || [];
         if (Array.isArray(res.upcomingEvents)) state.upcomingEvents = res.upcomingEvents;
         syncSidebarNav();
-        return state.shifts.length > 0;
+        return getActiveShifts().length > 0;
       } catch {
         return false;
       }

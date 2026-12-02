@@ -167,29 +167,15 @@ export async function onRequestGet(context) {
     .catch(() => ({ total: 0, unread_threads: 0, open_threads: 0 }));
 
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const eventByIdMap = new Map(serializedEvents.map((ev) => [ev.id, ev]));
   const taskRowsRes = await db
-    .prepare(
-      `SELECT t.status, t.due_at, t.phase, t.event_id, t.assignee_type, t.assignee_id,
-              COALESCE(e.date, '') AS event_date,
-              COALESCE(e.time, '') AS event_time,
-              COALESCE(e.kind, '') AS event_kind,
-              COALESCE(e.stage_override, 'auto') AS event_stage_override
-       FROM ops_tasks t
-       LEFT JOIN events e ON e.id = t.event_id
-       LIMIT 500`
-    )
+    .prepare("SELECT status, due_at, phase, event_id, assignee_type, assignee_id FROM ops_tasks LIMIT 500")
     .all()
     .catch(() => ({ results: [] }));
   const tasksSummary = { open: 0, inProgress: 0, done: 0, overdue: 0, mine: 0, total: 0 };
   for (const t of taskRowsRes.results || []) {
-    const evFin = t.event_id
-      ? isEventFinished({
-          kind: t.event_kind,
-          date: t.event_date,
-          time: t.event_time,
-          stageOverride: t.event_stage_override,
-        })
-      : false;
+    const evObj = t.event_id ? eventByIdMap.get(t.event_id) : null;
+    const evFin = evObj ? isEventFinished(evObj) : false;
     const isClosedLive = Boolean(evFin && (t.phase === "before" || t.phase === "during") && t.status !== "done");
     tasksSummary.total += 1;
     if (isClosedLive) continue;

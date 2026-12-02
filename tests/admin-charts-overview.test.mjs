@@ -155,9 +155,10 @@ test("Overview Charts API: live 30-day trend, event fill/show-up, pillar & task 
       method: "POST",
       cookie: adminCookie,
       body: {
-        title: "Kiểm tra âm thanh trước buổi gặp",
+        title: "Tổng hợp hình ảnh sau buổi gặp",
         department: "event_ops",
         eventId,
+        phase: "after",
         status: "in_progress",
       },
     }),

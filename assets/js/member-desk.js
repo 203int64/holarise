@@ -235,10 +235,10 @@
       if (c.status === "pending_accept") unread += 1;
     });
     state.assignedTasks.forEach(function (tk) {
-      if (tk.status !== "done") unread += 1;
+      if (tk.status !== "done" && !tk.isClosedEventLiveTask) unread += 1;
     });
     state.crewShifts.forEach(function (sh) {
-      if (sh.status !== "done") unread += 1;
+      if (sh.status !== "done" && !sh.eventFinished) unread += 1;
     });
     badgeEl.hidden = unread <= 0;
     badgeEl.textContent = String(unread);
@@ -257,9 +257,53 @@
     });
     var prevWinY = window.scrollY || 0;
     var hadExisting = crewListEl.children.length > 0;
+    var activeShifts = state.crewShifts.filter(function (sh) {
+      return !sh.eventFinished;
+    });
+    var pastShifts = state.crewShifts.filter(function (sh) {
+      return Boolean(sh.eventFinished);
+    });
+    var pastHtml = pastShifts.length
+      ? '<details class="crew-shift-brief" style="margin-top:12px;">' +
+        "<summary>" +
+        esc(t("Ca trực đã diễn ra (" + pastShifts.length + ")", "Completed shifts (" + pastShifts.length + ")")) +
+        "</summary>" +
+        '<div style="display:grid;gap:8px;margin-top:8px;">' +
+        pastShifts
+          .slice(0, 6)
+          .map(function (ps) {
+            var pev = ps.event || {};
+            var phc = ps.headcount || { total: 0, attended: 0 };
+            return (
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;font-size:0.86rem;">' +
+              "<div><strong>" +
+              esc(pev.title || ps.roleTitle) +
+              "</strong><div style=\"color:var(--muted);font-size:0.8rem;\">" +
+              esc(ps.roleTitle) +
+              (pev.dateDisplay || pev.date ? " · " + esc(pev.dateDisplay || pev.date) : "") +
+              " · " +
+              esc(t("Đã điểm danh ", "Checked in ")) +
+              Number(phc.attended || 0) +
+              "/" +
+              Number(phc.total || 0) +
+              "</div></div>" +
+              (pev.slug
+                ? '<a class="btn btn--ghost btn--sm" href="/su-kien/' +
+                  encodeURIComponent(pev.slug) +
+                  '/" target="_blank" rel="noopener">' +
+                  esc(t("Xem ↗", "View ↗")) +
+                  "</a>"
+                : "") +
+              "</div>"
+            );
+          })
+          .join("") +
+        "</div></details>"
+      : "";
     crewSection.hidden = false;
-    crewListEl.innerHTML = state.crewShifts
-      .map(function (sh) {
+    crewListEl.innerHTML =
+      activeShifts
+        .map(function (sh) {
         var ev = sh.event || {};
         var brief = sh.brief || {};
         var hc = sh.headcount || { total: 0, attended: 0, remaining: 0 };
@@ -562,7 +606,7 @@
           "</article>"
         );
       })
-      .join("");
+      .join("") + pastHtml;
     if (hadExisting) {
       window.scrollTo({ top: prevWinY, behavior: "instant" });
     }
@@ -585,7 +629,10 @@
 
   function renderAssignedTasks() {
     if (!tasksSection || !tasksListEl) return;
-    if (!state.assignedTasks.length) {
+    var visibleTasks = state.assignedTasks.filter(function (tk) {
+      return !tk.isClosedEventLiveTask;
+    });
+    if (!visibleTasks.length) {
       tasksSection.hidden = true;
       tasksListEl.innerHTML = "";
       return;
@@ -598,7 +645,7 @@
       done: t("Hoàn thành", "Done"),
     };
     var nextMap = { todo: "in_progress", in_progress: "review", review: "done", done: "todo" };
-    tasksListEl.innerHTML = state.assignedTasks
+    tasksListEl.innerHTML = visibleTasks
       .map(function (tk) {
         var nextSt = nextMap[tk.status] || "done";
         return (

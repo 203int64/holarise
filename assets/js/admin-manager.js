@@ -122,7 +122,8 @@
     departments: ["Ban Điều Hành", "Ban Sự Kiện", "Ban Nội Dung", "Ban Hình Ảnh", "Ban Đối Ngoại"],
     timeline: null,
     tasks: [],
-    taskCounts: { all: 0, todo: 0, in_progress: 0, review: 0, done: 0, overdue: 0, mine: 0 },
+    taskCounts: { all: 0, todo: 0, in_progress: 0, review: 0, done: 0, overdue: 0, mine: 0, closedArchived: 0 },
+    crewSummaryByEvent: {},
     taskFilter: { department: "", eventId: "", status: "", mine: false },
     assignees: { staff: [], members: [] },
     events: [],
@@ -649,6 +650,7 @@
       const data = await api(`/api/admin/tasks?${qs.toString()}`);
       state.tasks = data.items || [];
       state.taskCounts = data.counts || state.taskCounts;
+      state.crewSummaryByEvent = data.crewSummaryByEvent || {};
       state.assignees = data.assignees || state.assignees;
       state.events = data.events || state.events;
       if (Array.isArray(data.departments)) state.departments = data.departments;
@@ -683,72 +685,193 @@
     }
   }
 
+  function renderTaskRow(t, { todayIso, canWrite }) {
+    const isDone = t.status === "done";
+    const overdue = !t.isClosedEventLiveTask && t.dueAt && !isDone && t.dueAt.slice(0, 10) < todayIso;
+    const isMine = t.assigneeType === "staff" && t.assigneeId === state.user?.id;
+    const canUpdate = canWrite || isMine;
+    const metaBits = [
+      t.department || "",
+      t.phase && t.phase !== "general" ? PHASE_LABEL[t.phase] || t.phase : "",
+      t.assigneeName ? `${t.assigneeName}${t.assigneeType === "member" ? " (CTV)" : ""}` : "Chưa gán",
+      t.dueAt ? `Hạn ${formatDate(t.dueAt)}` : "",
+    ].filter(Boolean);
+
+    return `<div class="mgr-task-row is-${esc(t.status)}${overdue ? " is-overdue" : ""}">
+      <label class="mgr-task-check" title="${isDone ? "Đánh dấu chưa xong" : "Đánh dấu hoàn thành"}">
+        <input type="checkbox" ${isDone ? "checked" : ""} ${canUpdate ? "" : "disabled"} data-mgr-task-toggle="${esc(t.id)}">
+      </label>
+      <div class="mgr-task-row-body">
+        <div class="mgr-task-row-title-line">
+          <span class="mgr-task-row-title">${esc(t.title)}</span>
+          ${t.priority === "urgent" || t.priority === "high" ? `<span class="mgr-chip mgr-chip--${esc(t.priority)}">${esc(PRIORITY_LABEL[t.priority])}</span>` : ""}
+          ${overdue ? `<span class="mgr-chip mgr-chip--urgent">Quá hạn</span>` : ""}
+        </div>
+        <div class="mgr-task-row-meta">
+          <span>${esc(metaBits.join(" · "))}</span>
+          ${t.zaloUrl ? `<a href="${esc(t.zaloUrl)}" target="_blank" rel="noopener">Zalo ↗</a>` : ""}
+        </div>
+        ${t.description ? `<p class="mgr-task-row-desc">${esc(t.description)}</p>` : ""}
+      </div>
+      <div class="mgr-task-row-actions">
+        ${
+          canUpdate
+            ? `<select class="mgr-task-status-select" aria-label="Trạng thái nhiệm vụ" data-mgr-task-select="${esc(t.id)}">
+                <option value="todo"${t.status === "todo" ? " selected" : ""}>Cần làm</option>
+                <option value="in_progress"${t.status === "in_progress" ? " selected" : ""}>Đang làm</option>
+                <option value="review"${t.status === "review" ? " selected" : ""}>Chờ duyệt</option>
+                <option value="done"${t.status === "done" ? " selected" : ""}>Hoàn thành</option>
+              </select>`
+            : `<span class="badge badge--${isDone ? "published" : "contacted"}">${esc(STATUS_LABEL[t.status] || t.status)}</span>`
+        }
+        ${
+          canWrite
+            ? `<button type="button" class="btn btn--ghost btn--sm" data-mgr-task-edit="${esc(t.id)}">Sửa</button>
+               <button type="button" class="btn btn--danger-ghost btn--sm" data-mgr-task-delete="${esc(t.id)}">Xóa</button>`
+            : ""
+        }
+      </div>
+    </div>`;
+  }
+
   function renderTasks() {
     const box = $("#tasks-container");
     const statsEl = $("#tasks-stats-strip");
     if (!box) return;
     const c = state.taskCounts;
+    const openTotal = Number(c.todo || 0) + Number(c.in_progress || 0) + Number(c.review || 0);
     if (statsEl) {
       statsEl.innerHTML = `
         <button type="button" class="mgr-stat-pill ${state.taskFilter.mine ? "is-active" : ""}" data-mgr-mine-toggle>Việc của tôi: <strong>${c.mine || 0}</strong></button>
-        <span class="mgr-stat-pill ${c.overdue ? "is-danger" : ""}">Quá hạn: <strong>${c.overdue || 0}</strong></span>
-        <span class="mgr-stat-pill">Cần làm: <strong>${c.todo || 0}</strong></span>
-        <span class="mgr-stat-pill">Đang làm: <strong>${c.in_progress || 0}</strong></span>
-        <span class="mgr-stat-pill">Chờ duyệt: <strong>${c.review || 0}</strong></span>
-        <span class="mgr-stat-pill is-ok">Xong: <strong>${c.done || 0}</strong></span>
+        <span class="mgr-stat-pill">Đang mở: <strong>${openTotal}</strong></span>
+        ${c.overdue ? `<span class="mgr-stat-pill is-danger">Quá hạn: <strong>${c.overdue}</strong></span>` : ""}
+        <span class="mgr-stat-pill is-ok">Đã xong: <strong>${c.done || 0}</strong></span>
       `;
-    }
-
-    if (!state.tasks.length) {
-      box.innerHTML = `<div class="panel-box"><p class="field-hint" style="margin:0;">Chưa có nhiệm vụ nào khớp bộ lọc. Bạn có thể bấm <strong>+ Giao nhiệm vụ</strong> hoặc sang <strong>Timeline</strong> bấm <strong>Tạo 6 việc mẫu</strong> cho sự kiện.</p></div>`;
-      return;
     }
 
     const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const canWrite = hasPerm("tasks.write");
+    const canEvents = hasPerm("events.read");
+    const evMap = new Map(state.events.map((e) => [e.id, e]));
 
-    box.innerHTML = `<div class="mgr-task-list">${state.tasks
-      .map((t) => {
-        const overdue = t.dueAt && t.status !== "done" && t.dueAt.slice(0, 10) < todayIso;
-        const isMine = t.assigneeType === "staff" && t.assigneeId === state.user?.id;
-        const canCycle = canWrite || isMine;
-        const nextStatus = NEXT_STATUS[t.status] || "done";
-        return `<article class="mgr-task-card is-${esc(t.status)} ${overdue ? "is-overdue" : ""}">
-          <div class="mgr-task-main">
-            <div class="mgr-task-badges">
-              <span class="badge badge--${t.status === "done" ? "published" : overdue ? "cancelled" : t.status === "review" ? "new" : "contacted"}">${esc(STATUS_LABEL[t.status] || t.status)}</span>
-              <span class="mgr-chip">${esc(t.department)}</span>
-              <span class="mgr-chip">${esc(PHASE_LABEL[t.phase] || t.phase)}</span>
-              ${t.priority === "urgent" || t.priority === "high" ? `<span class="mgr-chip mgr-chip--${esc(t.priority)}">${esc(PRIORITY_LABEL[t.priority])}</span>` : ""}
-            </div>
-            <h3>${esc(t.title)}</h3>
-            ${t.description ? `<p class="mgr-task-desc">${esc(t.description)}</p>` : ""}
-            <div class="mgr-task-meta">
-              <span>Phụ trách: <strong>${esc(t.assigneeName || "Chưa gán")}</strong>${t.assigneeType === "member" ? " (CTV)" : ""}</span>
-              <span>Hạn: <strong ${overdue ? 'style="color:#b42318;"' : ""}>${esc(formatDate(t.dueAt))}</strong></span>
-              ${t.eventTitle ? `<span>Sự kiện: <strong>${esc(t.eventTitle)}</strong></span>` : ""}
-              ${t.zaloUrl ? `<a href="${esc(t.zaloUrl)}" target="_blank" rel="noopener">Nhóm Zalo ↗</a>` : ""}
-            </div>
+    const activeTasks = state.tasks.filter((t) => !t.isClosedEventLiveTask);
+    const closedArchivedTasks = state.tasks.filter((t) => t.isClosedEventLiveTask);
+
+    if (!activeTasks.length && !closedArchivedTasks.length) {
+      box.innerHTML = `<div class="panel-box"><p class="field-hint" style="margin:0;">Chưa có nhiệm vụ nào khớp bộ lọc. Bạn có thể bấm <strong>+ Giao việc</strong> hoặc sang <strong>Timeline &amp; Mốc sự kiện</strong> để tạo nhanh bộ việc mẫu.</p></div>`;
+      return;
+    }
+
+    // Group active tasks:
+    // 1) Upcoming/live events (with crew summary bridge)
+    // 2) Post-event wrap-up (finished events, phase = after)
+    // 3) General Ban tasks (no eventId)
+    const upcomingGroups = new Map();
+    const postEventTasks = [];
+    const generalTasks = [];
+
+    for (const t of activeTasks) {
+      if (!t.eventId) {
+        generalTasks.push(t);
+      } else if (t.eventFinished) {
+        postEventTasks.push(t);
+      } else {
+        if (!upcomingGroups.has(t.eventId)) upcomingGroups.set(t.eventId, []);
+        upcomingGroups.get(t.eventId).push(t);
+      }
+    }
+
+    // Also surface upcoming events that have crew assigned even if 0 ops_tasks yet (when not filtered by status/mine)
+    if (!state.taskFilter.status && !state.taskFilter.mine && !state.taskFilter.department) {
+      for (const ev of state.events) {
+        if (ev.isFinished) continue;
+        if (state.taskFilter.eventId && state.taskFilter.eventId !== ev.id) continue;
+        if (!upcomingGroups.has(ev.id) && (ev.crewCount > 0 || ev.status === "published")) {
+          upcomingGroups.set(ev.id, []);
+        }
+      }
+    }
+
+    const sortedUpcomingIds = Array.from(upcomingGroups.keys()).sort((a, b) => {
+      const ea = evMap.get(a);
+      const eb = evMap.get(b);
+      return String(ea?.date || "9999").localeCompare(String(eb?.date || "9999"));
+    });
+
+    const sections = [];
+
+    for (const evId of sortedUpcomingIds) {
+      const list = upcomingGroups.get(evId) || [];
+      const ev = evMap.get(evId);
+      const crewInfo = state.crewSummaryByEvent[evId] || { total: ev?.crewCount || 0, arrived: 0 };
+      const openCnt = list.filter((t) => t.status !== "done").length;
+      const doneCnt = list.length - openCnt;
+      const evTitle = ev?.title || list[0]?.eventTitle || evId;
+      const evDate = ev?.dateDisplay || formatDate(ev?.date || list[0]?.eventDate || "");
+
+      sections.push(`<section class="mgr-task-group">
+        <header class="mgr-task-group-head">
+          <div class="mgr-task-group-info">
+            <span class="badge badge--new">Sắp diễn ra</span>
+            <h3>${esc(evTitle)}</h3>
+            <span class="mgr-task-group-meta">${esc(evDate)} · Đầu việc ${doneCnt}/${list.length} xong · Ca trực: <strong>${crewInfo.total} người</strong></span>
           </div>
-          <div class="mgr-task-actions">
-            ${
-              canCycle
-                ? `<button type="button" class="btn btn--primary btn--sm" data-mgr-task-status="${esc(t.id)}" data-next-status="${esc(nextStatus)}">→ ${esc(STATUS_LABEL[nextStatus])}</button>`
-                : ""
-            }
-            ${
-              canWrite
-                ? `<button type="button" class="btn btn--outline btn--sm" data-mgr-task-edit="${esc(t.id)}">Sửa</button>
-                   <button type="button" class="btn btn--danger-ghost btn--sm" data-mgr-task-delete="${esc(t.id)}">Xóa</button>`
-                : ""
-            }
+          <div class="mgr-task-group-actions">
+            ${canEvents ? `<button type="button" class="btn btn--outline btn--sm" data-mgr-open-crew="${esc(evId)}">Phân ca trực (${crewInfo.total}) →</button>` : ""}
+            ${canWrite ? `<button type="button" class="btn btn--ghost btn--sm" data-mgr-new-task-event="${esc(evId)}">+ Thêm việc</button>` : ""}
           </div>
-        </article>`;
-      })
-      .join("")}</div>`;
+        </header>
+        ${
+          list.length
+            ? `<div class="mgr-task-rows">${list.map((t) => renderTaskRow(t, { todayIso, canWrite })).join("")}</div>`
+            : `<p class="mgr-task-group-empty">Chưa có đầu việc chuẩn bị nào cho sự kiện này.</p>`
+        }
+      </section>`);
+    }
+
+    if (postEventTasks.length) {
+      const openPost = postEventTasks.filter((t) => t.status !== "done").length;
+      sections.push(`<section class="mgr-task-group">
+        <header class="mgr-task-group-head">
+          <div class="mgr-task-group-info">
+            <span class="badge badge--contacted">Hậu kỳ</span>
+            <h3>Việc sau sự kiện (Trả ảnh, Bài Hành trình, Đối soát)</h3>
+            <span class="mgr-task-group-meta">Còn ${openPost} việc đang mở</span>
+          </div>
+        </header>
+        <div class="mgr-task-rows">${postEventTasks.map((t) => renderTaskRow(t, { todayIso, canWrite })).join("")}</div>
+      </section>`);
+    }
+
+    if (generalTasks.length) {
+      const openGen = generalTasks.filter((t) => t.status !== "done").length;
+      sections.push(`<section class="mgr-task-group">
+        <header class="mgr-task-group-head">
+          <div class="mgr-task-group-info">
+            <span class="mgr-chip">Việc chung</span>
+            <h3>Đầu việc chung theo Ban</h3>
+            <span class="mgr-task-group-meta">Còn ${openGen} việc đang mở</span>
+          </div>
+        </header>
+        <div class="mgr-task-rows">${generalTasks.map((t) => renderTaskRow(t, { todayIso, canWrite })).join("")}</div>
+      </section>`);
+    }
+
+    if (!sections.length) {
+      sections.push(`<div class="panel-box"><p class="field-hint" style="margin:0;">Không có đầu việc nào đang mở. Mọi đầu việc của sự kiện đã đóng đều được gập gọn bên dưới.</p></div>`);
+    }
+
+    if (closedArchivedTasks.length) {
+      sections.push(`<details class="mgr-closed-fold">
+        <summary>Sự kiện đã đóng — Đầu việc trước/trong buổi (${closedArchivedTasks.length})</summary>
+        <div class="mgr-task-rows">${closedArchivedTasks.map((t) => renderTaskRow(t, { todayIso, canWrite })).join("")}</div>
+      </details>`);
+    }
+
+    box.innerHTML = `<div class="mgr-task-groups">${sections.join("")}</div>`;
   }
 
-  function openTaskDialog(task = null) {
+  function openTaskDialog(task = null, { presetEventId = "" } = {}) {
     const dlg = $("#task-dialog");
     const form = $("#task-form");
     if (!dlg || !form) return;
@@ -791,6 +914,7 @@
         task.assigneeType && task.assigneeId ? `${task.assigneeType}:${task.assigneeId}` : "unassigned:";
     } else {
       deptSel.value = state.user?.department || "Ban Sự Kiện";
+      if (presetEventId) evSel.value = presetEventId;
     }
 
     dlg.showModal();
@@ -1258,6 +1382,55 @@
       state.taskFilter.status = e.target.value;
       loadTasks({ silent: true });
     });
+    async function updateTaskStatus(id, status) {
+      const task = state.tasks.find((t) => t.id === id);
+      const prevStatus = task ? task.status : null;
+      const prevTasks = [...state.tasks];
+      const prevCounts = { ...state.taskCounts };
+      if (task && prevStatus !== status) {
+        task.status = status;
+        if (!task.isClosedEventLiveTask) {
+          if (prevStatus && typeof state.taskCounts[prevStatus] === "number") {
+            state.taskCounts[prevStatus] = Math.max(0, state.taskCounts[prevStatus] - 1);
+          }
+          if (typeof state.taskCounts[status] === "number") {
+            state.taskCounts[status] += 1;
+          }
+        }
+        if (state.taskFilter.status && state.taskFilter.status !== status) {
+          state.tasks = state.tasks.filter((t) => t.id !== id);
+        }
+        syncTaskBadge();
+        preserveScrollRender($("#tasks-container"), renderTasks);
+      }
+      try {
+        await api(`/api/admin/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: { status } });
+        toast(`Đã chuyển sang "${STATUS_LABEL[status] || status}".`, "success");
+        loadTasks({ silent: true });
+      } catch (err) {
+        if (task && prevStatus !== null) task.status = prevStatus;
+        state.tasks = prevTasks;
+        state.taskCounts = prevCounts;
+        syncTaskBadge();
+        preserveScrollRender($("#tasks-container"), renderTasks);
+        toast(err.message, "error");
+      }
+    }
+
+    $("#tasks-container")?.addEventListener("change", (e) => {
+      const toggleCb = e.target.closest("[data-mgr-task-toggle]");
+      if (toggleCb) {
+        const id = toggleCb.getAttribute("data-mgr-task-toggle");
+        if (id) updateTaskStatus(id, toggleCb.checked ? "done" : "todo");
+        return;
+      }
+      const statusSel = e.target.closest("[data-mgr-task-select]");
+      if (statusSel) {
+        const id = statusSel.getAttribute("data-mgr-task-select");
+        if (id && statusSel.value) updateTaskStatus(id, statusSel.value);
+      }
+    });
+
     $("#audit-filter-action")?.addEventListener("change", (e) => {
       state.auditFilter = e.target.value;
       loadTeamAndAudit({ silent: true });
@@ -1395,40 +1568,27 @@
         return;
       }
 
+      const openCrewBtn = e.target.closest("[data-mgr-open-crew]");
+      if (openCrewBtn) {
+        const evId = openCrewBtn.getAttribute("data-mgr-open-crew");
+        if (evId && typeof window.__holariseOpenEventCrew === "function") {
+          window.__holariseOpenEventCrew(evId);
+        }
+        return;
+      }
+
+      const newTaskEvBtn = e.target.closest("[data-mgr-new-task-event]");
+      if (newTaskEvBtn) {
+        const evId = newTaskEvBtn.getAttribute("data-mgr-new-task-event") || "";
+        openTaskDialog(null, { presetEventId: evId });
+        return;
+      }
+
       const stBtn = e.target.closest("[data-mgr-task-status]");
       if (stBtn) {
         const id = stBtn.getAttribute("data-mgr-task-status");
         const status = stBtn.getAttribute("data-next-status");
-        const task = state.tasks.find((t) => t.id === id);
-        const prevStatus = task ? task.status : null;
-        const prevTasks = [...state.tasks];
-        const prevCounts = { ...state.taskCounts };
-        if (task && prevStatus !== status) {
-          task.status = status;
-          if (prevStatus && typeof state.taskCounts[prevStatus] === "number") {
-            state.taskCounts[prevStatus] = Math.max(0, state.taskCounts[prevStatus] - 1);
-          }
-          if (typeof state.taskCounts[status] === "number") {
-            state.taskCounts[status] += 1;
-          }
-          if (state.taskFilter.status && state.taskFilter.status !== status) {
-            state.tasks = state.tasks.filter((t) => t.id !== id);
-          }
-          syncTaskBadge();
-          preserveScrollRender($("#tasks-container"), renderTasks);
-        }
-        try {
-          await api(`/api/admin/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: { status } });
-          toast(`Đã chuyển sang "${STATUS_LABEL[status] || status}".`, "success");
-          loadTasks({ silent: true });
-        } catch (err) {
-          if (task && prevStatus !== null) task.status = prevStatus;
-          state.tasks = prevTasks;
-          state.taskCounts = prevCounts;
-          syncTaskBadge();
-          preserveScrollRender($("#tasks-container"), renderTasks);
-          toast(err.message, "error");
-        }
+        if (id && status) await updateTaskStatus(id, status);
         return;
       }
 

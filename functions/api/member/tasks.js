@@ -85,7 +85,24 @@ export async function onRequestGet(context) {
        LIMIT 60`
     )
       .bind(...taskBinds)
-      .all(),
+      .all()
+      .catch(() =>
+        env.DB.prepare(
+          `SELECT t.*,
+                  COALESCE(e.title, '') AS event_title,
+                  COALESCE(e.date, '') AS event_date,
+                  COALESCE(e.time, '') AS event_time,
+                  COALESCE(e.kind, '') AS event_kind
+           FROM ops_tasks t
+           LEFT JOIN events e ON e.id = t.event_id
+           WHERE ${taskWhere}
+           ORDER BY CASE t.status WHEN 'done' THEN 1 ELSE 0 END ASC, CASE WHEN t.due_at = '' THEN 1 ELSE 0 END ASC, t.due_at ASC, t.created_at DESC
+           LIMIT 60`
+        )
+          .bind(...taskBinds)
+          .all()
+          .catch(() => ({ results: [] }))
+      ),
     resolved.member
       ? env.DB.prepare(
           `SELECT capability, scope_id, status, created_at

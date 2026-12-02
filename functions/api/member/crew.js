@@ -112,10 +112,30 @@ export async function onRequestGet(context) {
     )
       .bind(...bindParams)
       .all()
-      .catch(() => ({ results: [] })),
+      .catch(() =>
+        env.DB.prepare(
+          `SELECT c.*,
+                  e.title AS ev_title,
+                  e.date AS ev_date,
+                  e.date_display AS ev_date_display,
+                  e.time AS ev_time,
+                  e.location AS ev_location,
+                  e.kind AS ev_kind,
+                  e.status AS ev_status,
+                  e.zalo_group_url AS ev_zalo_url,
+                  e.summary AS ev_summary
+           FROM event_crew_assignments c
+           LEFT JOIN events e ON e.id = c.event_id
+           WHERE ${whereClauses}
+           ORDER BY COALESCE(e.date, '9999-12-31') DESC, c.call_time ASC, c.created_at DESC
+           LIMIT 30`
+        )
+          .bind(...bindParams)
+          .all()
+          .catch(() => ({ results: [] }))
+      ),
     env.DB.prepare(
-      `SELECT id, title, date, date_display, time, location, kind, status, stage_override, summary, zalo_group_url, seat_capacity, external_booked
-       FROM events
+      `SELECT * FROM events
        WHERE status = 'published'
        ORDER BY CASE WHEN kind = 'upcoming' THEN 0 ELSE 1 END ASC, date ASC
        LIMIT 16`

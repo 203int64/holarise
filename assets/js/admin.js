@@ -1255,6 +1255,9 @@
     if (tab !== "ngv-home") window.__holariseNgv?.pause();
   }
   window.__holariseSwitchTab = switchTab;
+  window.__holariseOpenEventCrew = (eventId) => {
+    if (eventId) openEventCommand(eventId, "crew");
+  };
 
   function switchSubtab(attr, panelAttr, value) {
     $$(`[${attr}]`).forEach((tabBtn) => {

@@ -58,10 +58,7 @@ export async function onRequestGet(context) {
       .prepare(
         `SELECT t.*,
                 COALESCE(e.title, '') AS event_title,
-                COALESCE(e.date, '') AS event_date,
-                COALESCE(e.time, '') AS event_time,
-                COALESCE(e.kind, '') AS event_kind,
-                COALESCE(e.stage_override, 'auto') AS event_stage_override
+                COALESCE(e.date, '') AS event_date
          FROM ops_tasks t
          LEFT JOIN events e ON e.id = t.event_id
          ${whereSql}
@@ -76,16 +73,7 @@ export async function onRequestGet(context) {
       .bind(...binds)
       .all(),
     db
-      .prepare(
-        `SELECT t.status, t.due_at, t.phase, t.event_id, t.assignee_type, t.assignee_id,
-                COALESCE(e.date, '') AS event_date,
-                COALESCE(e.time, '') AS event_time,
-                COALESCE(e.kind, '') AS event_kind,
-                COALESCE(e.stage_override, 'auto') AS event_stage_override
-         FROM ops_tasks t
-         LEFT JOIN events e ON e.id = t.event_id
-         LIMIT 500`
-      )
+      .prepare("SELECT status, due_at, phase, event_id, assignee_type, assignee_id FROM ops_tasks LIMIT 500")
       .all()
       .catch(() => ({ results: [] })),
     db
@@ -97,7 +85,7 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     db
-      .prepare("SELECT id, title, date, date_display, time, location, kind, status, stage_override, zalo_group_url FROM events ORDER BY date DESC LIMIT 60")
+      .prepare("SELECT * FROM events ORDER BY date DESC LIMIT 60")
       .all()
       .catch(() => ({ results: [] })),
     db
@@ -112,17 +100,23 @@ export async function onRequestGet(context) {
       .catch(() => ({ results: [] })),
   ]);
 
+  const eventFinishedMap = new Map();
+  for (const e of eventsRes.results || []) {
+    eventFinishedMap.set(
+      e.id,
+      isEventFinished({
+        kind: e.kind,
+        date: e.date,
+        time: e.time,
+        stageOverride: e.stage_override,
+      })
+    );
+  }
+
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const counts = { all: 0, todo: 0, in_progress: 0, review: 0, done: 0, overdue: 0, mine: 0, closedArchived: 0 };
   for (const row of allCountsRes.results || []) {
-    const evFin = row.event_id
-      ? isEventFinished({
-          kind: row.event_kind,
-          date: row.event_date,
-          time: row.event_time,
-          stageOverride: row.event_stage_override,
-        })
-      : false;
+    const evFin = row.event_id ? Boolean(eventFinishedMap.get(row.event_id)) : false;
     const isClosedLive = Boolean(evFin && (row.phase === "before" || row.phase === "during") && row.status !== "done");
     counts.all += 1;
     if (isClosedLive) {
@@ -147,14 +141,7 @@ export async function onRequestGet(context) {
 
   const items = (tasksRes.results || []).map((row) => {
     const base = serializeTaskRow(row);
-    const eventFinished = row.event_id
-      ? isEventFinished({
-          kind: row.event_kind,
-          date: row.event_date,
-          time: row.event_time,
-          stageOverride: row.event_stage_override,
-        })
-      : false;
+    const eventFinished = row.event_id ? Boolean(eventFinishedMap.get(row.event_id)) : false;
     const isClosedEventLiveTask = Boolean(eventFinished && (base.phase === "before" || base.phase === "during"));
     return {
       ...base,
