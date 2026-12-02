@@ -9,6 +9,7 @@ export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-nano-banana-2.1";
 export const SECONDARY_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
 export const BUILTIN_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 export const CLASSIC_FALLBACK_IMAGE_MODEL = "gemini-2.5-flash-image";
+export const LEGACY_FALLBACK_IMAGE_MODEL = "gemini-2.0-flash-exp-image-generation";
 export const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const GEMINI_MODELS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 export const GEMINI_API_REVISION = "2026-05-20";
@@ -389,7 +390,7 @@ export async function runGeminiImageEdit({
       ],
       response_format: format,
     };
-    const timeoutMs = normSize === "4K" ? 90000 : 50000;
+    const timeoutMs = normSize === "4K" ? 45000 : 22000;
     const signal =
       typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
         ? AbortSignal.timeout(timeoutMs)
@@ -466,7 +467,7 @@ export async function runGeminiGenerateContentImageEdit({
   };
   const signal =
     typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-      ? AbortSignal.timeout(50000)
+      ? AbortSignal.timeout(22000)
       : undefined;
   const url = `${GEMINI_MODELS_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
   const res = await fetchImpl(url, {
@@ -544,9 +545,12 @@ export async function runGeminiImageEditWithFallback({
     ...modelAttempts.filter((attempt) => attempt.imageSize !== requestedSize),
   ];
 
+  const deadline = Date.now() + (requestedSize === "4K" ? 65000 : 45000);
   const attemptErrors = [];
   for (const attempt of orderedModels) {
+    if (Date.now() >= deadline) break;
     for (const slot of ordered) {
+      if (Date.now() >= deadline) break;
       try {
         const img = await runGeminiImageEdit({
           apiKey: slot.key,
@@ -569,8 +573,8 @@ export async function runGeminiImageEditWithFallback({
         const status = Number(err?.httpStatus || 0);
         const msg = err?.message || "failed";
         attemptErrors.push(`${slot.id}/${attempt.model}: ${msg}`);
-        if (status === 404) {
-          // Model unavailable on this key/tier -> skip remaining keys and try fallback model
+        if (status === 404 || status === 400) {
+          // Model/format unavailable on this endpoint -> skip remaining keys and try next model
           break;
         }
         if (!isRetryableGeminiError(status, msg) && ordered.length === 1 && orderedModels.length === 1) {
@@ -581,9 +585,18 @@ export async function runGeminiImageEditWithFallback({
   }
 
   // Secondary protocol fallback: standard generateContent endpoint with responseModalities: ["TEXT", "IMAGE"]
-  const classicModels = [...new Set([model, SECONDARY_FALLBACK_IMAGE_MODEL, CLASSIC_FALLBACK_IMAGE_MODEL].filter(Boolean))];
+  const classicModels = [
+    ...new Set([
+      CLASSIC_FALLBACK_IMAGE_MODEL,
+      LEGACY_FALLBACK_IMAGE_MODEL,
+      model,
+      SECONDARY_FALLBACK_IMAGE_MODEL,
+    ].filter(Boolean)),
+  ];
   for (const classicModel of classicModels) {
+    if (Date.now() >= deadline) break;
     for (const slot of ordered) {
+      if (Date.now() >= deadline) break;
       try {
         const img = await runGeminiGenerateContentImageEdit({
           apiKey: slot.key,
@@ -605,7 +618,7 @@ export async function runGeminiImageEditWithFallback({
         const status = Number(err?.httpStatus || 0);
         const msg = err?.message || "failed";
         attemptErrors.push(`${slot.id}/${classicModel}(gc): ${msg}`);
-        if (status === 404) break;
+        if (status === 404 || status === 400) break;
       }
     }
   }

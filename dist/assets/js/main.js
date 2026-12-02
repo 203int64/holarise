@@ -482,7 +482,6 @@
   var lightboxCaption = document.getElementById("lightbox-caption");
   var lightboxCounter = document.getElementById("lightbox-counter");
   var lightboxFilmstrip = document.getElementById("lightbox-filmstrip");
-  var lightboxDownload = document.getElementById("lightbox-download");
   var lightboxPrevBtn = lightbox ? lightbox.querySelector("[data-lightbox-prev]") : null;
   var lightboxNextBtn = lightbox ? lightbox.querySelector("[data-lightbox-next]") : null;
 
@@ -575,6 +574,7 @@
     }
 
     var lightboxLoadSeq = 0;
+    var isEnLightbox = (document.documentElement.lang || "").toLowerCase().indexOf("en") === 0;
     var toDriveDetailUrl = function (rawSrc) {
       var s = String(rawSrc || "");
       if (s.indexOf("/api/media/drive/") === 0 && !/[?&](?:kind=(?:video|audio)|download=1|raw=1)\b/i.test(s)) {
@@ -582,12 +582,18 @@
       }
       return s;
     };
-    var toDriveDownloadUrl = function (rawSrc) {
-      var s = String(rawSrc || "");
-      if (s.indexOf("/api/media/drive/") === 0) {
-        return s.split("?")[0] + "?download=1";
+
+    var splitCaptionAndCredit = function (rawCaption, explicitPhotographer) {
+      var title = String(rawCaption || "").trim();
+      var credit = String(explicitPhotographer || "").trim();
+      if (!credit && title) {
+        var creditMatch = title.match(/\s*[·|]\s*(?:Ảnh|Photo|Video)\s*:\s*(.+)$/i);
+        if (creditMatch) {
+          credit = creditMatch[1].trim();
+          title = title.slice(0, creditMatch.index).trim();
+        }
       }
-      return s;
+      return { title: title, credit: credit };
     };
 
     var showGalleryIndex = function (idx) {
@@ -602,7 +608,7 @@
         lightboxImg.removeAttribute("src");
         lightboxVideo.hidden = false;
         lightboxVideo.src = item.src || "";
-        lightboxVideo.setAttribute("aria-label", item.alt || "Video buổi gặp");
+        lightboxVideo.setAttribute("aria-label", item.alt || (isEnLightbox ? "Event video" : "Video buổi gặp"));
         try {
           lightboxVideo.load();
         } catch (_e) {}
@@ -623,24 +629,16 @@
           hiImg.src = detailSrc;
         }
       }
+      var creditLabel = isVid ? "Video: " : isEnLightbox ? "Photo: " : "Ảnh: ";
       var captionText = item.caption || "";
       if (item.photographer) {
         captionText = captionText
-          ? captionText + " · " + (isVid ? "Video: " : "Ảnh: ") + item.photographer
-          : (isVid ? "Video: " : "Ảnh: ") + item.photographer;
+          ? captionText + " · " + creditLabel + item.photographer
+          : creditLabel + item.photographer;
       }
       lightboxCaption.textContent = captionText;
       if (lightboxCounter) {
         lightboxCounter.textContent = formatIdx(activeGalleryIdx + 1) + " / " + formatIdx(total);
-      }
-      if (lightboxDownload) {
-        var src = String(item.src || "");
-        if (src) {
-          lightboxDownload.hidden = false;
-          lightboxDownload.href = toDriveDownloadUrl(src);
-        } else {
-          lightboxDownload.hidden = true;
-        }
       }
       var multi = total > 1;
       if (lightboxPrevBtn) lightboxPrevBtn.hidden = !multi;
@@ -649,22 +647,40 @@
     };
 
     var pswpModulePromise = null;
-    var pswpCssLoaded = false;
+    var pswpCssPromise = null;
 
     var loadPhotoSwipe = function () {
-      if (!pswpCssLoaded) {
-        pswpCssLoaded = true;
-        var link = document.createElement("link");
-        link.rel = "stylesheet";
-        link.href = "/assets/vendor/photoswipe/photoswipe.css";
-        document.head.appendChild(link);
+      if (!pswpCssPromise) {
+        pswpCssPromise = new Promise(function (resolve) {
+          var existing = document.querySelector('link[href*="/assets/vendor/photoswipe/photoswipe.css"]');
+          if (existing) {
+            resolve();
+            return;
+          }
+          var link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = "/assets/vendor/photoswipe/photoswipe.css";
+          var settled = false;
+          var done = function () {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          link.onload = done;
+          link.onerror = done;
+          setTimeout(done, 1200);
+          /* Insert before main styles.css so .pswp.pswp--holarise always wins cascade cleanly */
+          document.head.insertBefore(link, document.head.firstChild);
+        });
       }
       if (!pswpModulePromise) {
         pswpModulePromise = import("/assets/vendor/photoswipe/photoswipe.esm.min.js").then(function (mod) {
           return mod && mod.default ? mod.default : mod;
         });
       }
-      return pswpModulePromise;
+      return Promise.all([pswpModulePromise, pswpCssPromise]).then(function (res) {
+        return res[0];
+      });
     };
 
     var openNativeFallback = function (slides, startIdx) {
@@ -674,6 +690,13 @@
       showGalleryIndex(activeGalleryIdx);
       openDialog(lightbox);
     };
+
+    var PSWP_CLOSE_SVG =
+      '<svg aria-hidden="true" class="pswp__icn pswp__icn--hr" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+    var PSWP_PREV_SVG =
+      '<svg aria-hidden="true" class="pswp__icn pswp__icn--hr" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
+    var PSWP_NEXT_SVG =
+      '<svg aria-hidden="true" class="pswp__icn pswp__icn--hr" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
 
     var openPhotoSwipeGallery = function (slides, startIdx, triggerNodes) {
       var hasVideo = slides.some(function (s) {
@@ -688,13 +711,23 @@
         .then(function (PhotoSwipe) {
           var dataSource = slides.map(function (slide, idx) {
             var triggerEl = triggerNodes && triggerNodes[idx] ? triggerNodes[idx] : null;
-            var imgEl = triggerEl ? triggerEl.querySelector("img") : null;
+            var imgEl = triggerEl
+              ? triggerEl.tagName === "IMG"
+                ? triggerEl
+                : triggerEl.querySelector("img")
+              : null;
             var w = (imgEl && imgEl.naturalWidth) || 1600;
             var h = (imgEl && imgEl.naturalHeight) || 1066;
             if (w < 400 && h > 0) {
               var scale = 1600 / w;
               w = Math.round(w * scale);
               h = Math.round(h * scale);
+            }
+            var isCropped = false;
+            if (imgEl && typeof window.getComputedStyle === "function") {
+              try {
+                isCropped = window.getComputedStyle(imgEl).objectFit === "cover";
+              } catch (_e) {}
             }
             var detailSrc = toDriveDetailUrl(slide.src || "");
             return {
@@ -704,54 +737,89 @@
               height: h,
               alt: slide.alt || "",
               element: imgEl || triggerEl || undefined,
+              thumbCropped: isCropped,
               hrCaption: slide.caption || "",
               hrPhotographer: slide.photographer || "",
-              hrDownload: toDriveDownloadUrl(slide.src || ""),
             };
           });
 
+          var idleTimer = null;
+          var pointerOverChrome = false;
           var pswp = new PhotoSwipe({
             dataSource: dataSource,
             index: startIdx >= 0 ? startIdx : 0,
-            bgOpacity: 0.96,
+            bgOpacity: 1,
             mainClass: "pswp--holarise",
-            showHideAnimationType: prefersReducedMotion ? "none" : "zoom",
+            showHideAnimationType: prefersReducedMotion ? "fade" : "zoom",
+            showAnimationDuration: prefersReducedMotion ? 160 : 420,
+            hideAnimationDuration: prefersReducedMotion ? 140 : 280,
+            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+            initialZoomLevel: "fit",
+            secondaryZoomLevel: 2,
+            maxZoomLevel: 4,
+            zoom: false,
+            counter: false,
             wheelToZoom: true,
             pinchToClose: true,
             closeOnVerticalDrag: true,
-            paddingFn: function (viewportSize) {
-              var isNarrow = viewportSize.x < 640;
-              return {
-                top: isNarrow ? 54 : 64,
-                bottom: isNarrow ? 68 : 76,
-                left: isNarrow ? 0 : 32,
-                right: isNarrow ? 0 : 32,
-              };
+            bgClickAction: "close",
+            doubleTapAction: "zoom",
+            arrowPrevSVG: PSWP_PREV_SVG,
+            arrowNextSVG: PSWP_NEXT_SVG,
+            closeSVG: PSWP_CLOSE_SVG,
+            closeTitle: isEnLightbox ? "Close (Esc)" : "Đóng (Esc)",
+            arrowPrevTitle: isEnLightbox ? "Previous photo" : "Ảnh trước",
+            arrowNextTitle: isEnLightbox ? "Next photo" : "Ảnh tiếp theo",
+            errorMsg: isEnLightbox ? "Unable to load photo." : "Không thể tải ảnh.",
+            paddingFn: function () {
+              return { top: 0, bottom: 0, left: 0, right: 0 };
+            },
+            tapAction: function () {
+              if (!pswp.element) return;
+              var isIdle = pswp.element.classList.toggle("pswp--hr-idle");
+              if (idleTimer) clearTimeout(idleTimer);
+              if (!isIdle) {
+                scheduleIdleHide();
+              }
             },
           });
 
+          var scheduleIdleHide = function () {
+            if (idleTimer) clearTimeout(idleTimer);
+            if (pointerOverChrome || !pswp.element) return;
+            idleTimer = setTimeout(function () {
+              if (pswp.element && !pointerOverChrome) {
+                pswp.element.classList.add("pswp--hr-idle");
+              }
+            }, 2400);
+          };
+
+          var wakeChrome = function () {
+            if (!pswp.element) return;
+            pswp.element.classList.remove("pswp--hr-idle");
+            scheduleIdleHide();
+          };
+
           pswp.on("uiRegister", function () {
             pswp.ui.registerElement({
-              name: "download-button",
-              order: 8,
+              name: "hr-counter",
+              order: 5,
               isButton: false,
-              tagName: "a",
-              className: "pswp__button pswp__button--download",
-              html: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
+              appendTo: "bar",
+              className: "pswp__hr-counter",
+              html: "",
               onInit: function (el, pswpInstance) {
-                el.setAttribute("download", "");
-                el.setAttribute("rel", "noopener");
-                el.setAttribute("aria-label", "Tải ảnh gốc");
-                el.setAttribute("title", "Tải ảnh gốc");
-                pswpInstance.on("change", function () {
-                  var curr = pswpInstance.currSlide && pswpInstance.currSlide.data;
-                  if (curr && curr.hrDownload) {
-                    el.href = curr.hrDownload;
-                    el.hidden = false;
-                  } else {
+                var updateCounter = function () {
+                  var total = pswpInstance.getNumItems();
+                  if (total <= 1) {
                     el.hidden = true;
+                    return;
                   }
-                });
+                  el.hidden = false;
+                  el.textContent = formatIdx(pswpInstance.currIndex + 1) + " / " + formatIdx(total);
+                };
+                pswpInstance.on("change", updateCounter);
+                updateCounter();
               },
             });
 
@@ -764,22 +832,72 @@
               onInit: function (el, pswpInstance) {
                 var updateCaption = function () {
                   var curr = pswpInstance.currSlide && pswpInstance.currSlide.data;
-                  var text = (curr && curr.hrCaption) || "";
-                  if (curr && curr.hrPhotographer) {
-                    text = text ? text + " · Ảnh: " + curr.hrPhotographer : "Ảnh: " + curr.hrPhotographer;
-                  }
+                  var parsed = splitCaptionAndCredit(curr && curr.hrCaption, curr && curr.hrPhotographer);
                   el.textContent = "";
-                  if (text) {
-                    var span = document.createElement("span");
-                    span.className = "pswp__custom-caption-text";
-                    span.textContent = text;
-                    el.appendChild(span);
+                  if (!parsed.title && !parsed.credit) return;
+                  var wrap = document.createElement("div");
+                  wrap.className = "pswp__custom-caption-inner";
+                  if (parsed.title) {
+                    var titleEl = document.createElement("span");
+                    titleEl.className = "pswp__custom-caption-title";
+                    titleEl.textContent = parsed.title;
+                    wrap.appendChild(titleEl);
                   }
+                  if (parsed.credit) {
+                    var creditEl = document.createElement("span");
+                    creditEl.className = "pswp__custom-caption-credit";
+                    creditEl.textContent = (isEnLightbox ? "Photo: " : "Ảnh: ") + parsed.credit;
+                    wrap.appendChild(creditEl);
+                  }
+                  el.appendChild(wrap);
                 };
                 pswpInstance.on("change", updateCaption);
+                updateCaption();
               },
             });
           });
+
+          pswp.on("afterInit", function () {
+            if (!pswp.element) return;
+            var root = pswp.element;
+            /* Staggered chrome entrance after zoom begins landing */
+            setTimeout(function () {
+              if (pswp.element) {
+                pswp.element.classList.add("pswp--hr-ready");
+                scheduleIdleHide();
+              }
+            }, prefersReducedMotion ? 20 : 120);
+
+            root.addEventListener("pointermove", wakeChrome, { passive: true });
+            root.addEventListener("keydown", wakeChrome, { passive: true });
+            root.addEventListener(
+              "pointerover",
+              function (ev) {
+                var hit =
+                  ev.target &&
+                  ev.target.closest &&
+                  ev.target.closest(".pswp__button, .pswp__top-bar, .pswp__custom-caption");
+                pointerOverChrome = Boolean(hit);
+                if (pointerOverChrome && idleTimer) {
+                  clearTimeout(idleTimer);
+                  root.classList.remove("pswp--hr-idle");
+                }
+              },
+              { passive: true }
+            );
+            root.addEventListener(
+              "pointerout",
+              function () {
+                if (pointerOverChrome) {
+                  pointerOverChrome = false;
+                  scheduleIdleHide();
+                }
+              },
+              { passive: true }
+            );
+          });
+
+          pswp.on("change", wakeChrome);
 
           pswp.on("contentLoadImage", function (e) {
             var content = e.content;
@@ -803,7 +921,14 @@
           if (window.__holariseLenis && typeof window.__holariseLenis.stop === "function") {
             window.__holariseLenis.stop();
           }
+          pswp.on("close", function () {
+            if (idleTimer) clearTimeout(idleTimer);
+            if (pswp.element) {
+              pswp.element.classList.remove("pswp--hr-ready");
+            }
+          });
           pswp.on("destroy", function () {
+            if (idleTimer) clearTimeout(idleTimer);
             if (window.__holariseLenis && typeof window.__holariseLenis.start === "function") {
               window.__holariseLenis.start();
             }
@@ -878,7 +1003,8 @@
             photographer: p.photographer || "",
           };
         });
-        openPhotoSwipeGallery(slides, 0, null);
+        var coverImg = card ? card.querySelector("img") : null;
+        openPhotoSwipeGallery(slides, 0, coverImg ? [coverImg] : null);
       } catch (err) {
         // ignore malformed album JSON
       }

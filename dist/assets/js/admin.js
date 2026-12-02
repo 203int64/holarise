@@ -1416,9 +1416,117 @@
             </div>
           </section>`;
 
+      const charts = data.charts || {};
+      const trendSeries = Array.isArray(charts.registrationTrend30d) ? charts.registrationTrend30d : [];
+      const eventPerf = Array.isArray(charts.eventPerformance) ? charts.eventPerformance : [];
+      const taskBreak = charts.taskBreakdown || {};
+      const regStatus = charts.registrationStatus || null;
+      const showTrendChart = can("registrations.read") && trendSeries.length > 0;
+      const showDonutChart = can("tasks.read") || (can("registrations.read") && Boolean(regStatus));
+      const showEventChart = can("events.read") && can("registrations.read") && eventPerf.length > 0;
+      if (!state.overviewChartDays) state.overviewChartDays = 30;
+      if (!state.overviewDonutMode) state.overviewDonutMode = can("tasks.read") ? "tasks" : "registrations";
+
+      const overviewChartsHtml =
+        showTrendChart || showDonutChart || showEventChart
+          ? `<div class="ov-charts-grid ${showTrendChart && showDonutChart ? "ov-charts-grid--split" : ""}">
+              ${
+                showTrendChart
+                  ? `<section class="panel-box ov-chart-card">
+                      <div class="panel-box-head panel-box-head--row">
+                        <div>
+                          <h2>Nhịp Đăng ký &amp; Check-in</h2>
+                          <p class="ov-chart-sub">Dữ liệu thực từ D1 theo ngày (không tính đơn hủy).</p>
+                        </div>
+                        <div class="pill-group" role="group" aria-label="Khoảng thời gian biểu đồ đăng ký">
+                          <button class="pill-btn ${state.overviewChartDays === 7 ? "is-active" : ""}" type="button" data-ov-days="7">7N</button>
+                          <button class="pill-btn ${state.overviewChartDays === 14 ? "is-active" : ""}" type="button" data-ov-days="14">14N</button>
+                          <button class="pill-btn ${state.overviewChartDays === 30 ? "is-active" : ""}" type="button" data-ov-days="30">30N</button>
+                        </div>
+                      </div>
+                      <div class="ov-chart-stage">
+                        <canvas id="ov-chart-trend" aria-label="Biểu đồ nhịp đăng ký và check-in"></canvas>
+                      </div>
+                    </section>`
+                  : ""
+              }
+              ${
+                showDonutChart
+                  ? `<section class="panel-box ov-chart-card">
+                      <div class="panel-box-head panel-box-head--row">
+                        <div>
+                          <h2 id="ov-donut-title">${state.overviewDonutMode === "tasks" ? "Sức khỏe Nhiệm vụ" : "Phễu Trạng thái Đơn"}</h2>
+                          <p class="ov-chart-sub" id="ov-donut-sub">${state.overviewDonutMode === "tasks" ? `${Number(data.tasks?.total || 0)} đầu việc đang theo dõi` : `${Number(data.registrations?.all || 0)} đơn đăng ký sự kiện`}</p>
+                        </div>
+                        ${
+                          can("tasks.read") && can("registrations.read")
+                            ? `<div class="pill-group" role="group" aria-label="Chuyển góc nhìn biểu đồ tròn">
+                                <button class="pill-btn ${state.overviewDonutMode === "tasks" ? "is-active" : ""}" type="button" data-ov-donut="tasks">Việc</button>
+                                <button class="pill-btn ${state.overviewDonutMode === "registrations" ? "is-active" : ""}" type="button" data-ov-donut="registrations">Đơn</button>
+                              </div>`
+                            : ""
+                        }
+                      </div>
+                      <div class="ov-chart-stage ov-chart-stage--donut">
+                        <canvas id="ov-chart-donut" aria-label="Biểu đồ phân bổ trạng thái"></canvas>
+                      </div>
+                    </section>`
+                  : ""
+              }
+            </div>
+            ${
+              showEventChart
+                ? `<section class="panel-box ov-chart-card ov-chart-card--wide">
+                    <div class="panel-box-head panel-box-head--row">
+                      <div>
+                        <h2>Hiệu suất Sự kiện: Sức chứa · Giữ chỗ · Có mặt thật</h2>
+                        <p class="ov-chart-sub">Đối chiếu sức chứa, lượt giữ chỗ và check-in thực tế các sự kiện gần nhất.</p>
+                      </div>
+                      <button class="btn btn--ghost btn--sm" type="button" data-go-tab="events">Quản lý sự kiện →</button>
+                    </div>
+                    <div class="ov-chart-stage ov-chart-stage--bar">
+                      <canvas id="ov-chart-events" aria-label="Biểu đồ hiệu suất các sự kiện"></canvas>
+                    </div>
+                  </section>`
+                : ""
+            }`
+          : "";
+
+      const mountOverviewCharts = () => {
+        const engine = window.__holariseCharts;
+        if (!engine) return;
+        const trendCanvas = $("#ov-chart-trend", box);
+        if (trendCanvas && showTrendChart) {
+          engine.renderOverviewTrend(trendCanvas, trendSeries, state.overviewChartDays).catch(() => {});
+        }
+        const donutCanvas = $("#ov-chart-donut", box);
+        if (donutCanvas && showDonutChart) {
+          const isTaskMode = state.overviewDonutMode === "tasks" && can("tasks.read");
+          const cfg = isTaskMode
+            ? {
+                labels: ["Chờ làm", "Đang làm", "Quá hạn", "Hoàn thành"],
+                values: [taskBreak.todo || 0, taskBreak.inProgress || 0, taskBreak.overdue || 0, taskBreak.done || 0],
+                colors: [engine.PALETTE.stone, engine.PALETTE.info, engine.PALETTE.danger, engine.PALETTE.forest],
+                unit: "việc",
+              }
+            : {
+                labels: ["Đơn mới", "Đã liên hệ", "Đã dự", "Đã hủy"],
+                values: [regStatus?.new || 0, regStatus?.contacted || 0, regStatus?.attended || 0, regStatus?.cancelled || 0],
+                colors: [engine.PALETTE.sunrise, engine.PALETTE.info, engine.PALETTE.forest, engine.PALETTE.stone],
+                unit: "đơn",
+              };
+          engine.renderDoughnut("overview-donut", donutCanvas, cfg).catch(() => {});
+        }
+        const eventsCanvas = $("#ov-chart-events", box);
+        if (eventsCanvas && showEventChart) {
+          engine.renderEventPerformance(eventsCanvas, eventPerf).catch(() => {});
+        }
+      };
+
       const renderOv = () => {
         box.innerHTML = `
           <div class="overview-kpis">${kpiCards.slice(0, 4).join("")}</div>
+          ${overviewChartsHtml}
           <div class="overview-grid">
             <section class="panel-box">
               <div class="panel-box-head panel-box-head--row">
@@ -1430,6 +1538,36 @@
             ${rightPanelHtml}
           </div>
         `;
+
+        box.querySelectorAll("[data-ov-days]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const days = Number(btn.getAttribute("data-ov-days") || 30);
+            state.overviewChartDays = days;
+            box.querySelectorAll("[data-ov-days]").forEach((b) => b.classList.toggle("is-active", b === btn));
+            const canvas = $("#ov-chart-trend", box);
+            if (canvas) window.__holariseCharts?.renderOverviewTrend(canvas, trendSeries, days).catch(() => {});
+          });
+        });
+
+        box.querySelectorAll("[data-ov-donut]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mode = btn.getAttribute("data-ov-donut") || "tasks";
+            state.overviewDonutMode = mode;
+            box.querySelectorAll("[data-ov-donut]").forEach((b) => b.classList.toggle("is-active", b === btn));
+            const titleEl = $("#ov-donut-title", box);
+            const subEl = $("#ov-donut-sub", box);
+            if (titleEl) titleEl.textContent = mode === "tasks" ? "Sức khỏe Nhiệm vụ" : "Phễu Trạng thái Đơn";
+            if (subEl) {
+              subEl.textContent =
+                mode === "tasks"
+                  ? `${Number(data.tasks?.total || 0)} đầu việc đang theo dõi`
+                  : `${Number(data.registrations?.all || 0)} đơn đăng ký sự kiện`;
+            }
+            mountOverviewCharts();
+          });
+        });
+
+        mountOverviewCharts();
       };
       if (isSilent) renderPreservingUi(box, renderOv);
       else renderOv();

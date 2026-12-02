@@ -1038,7 +1038,7 @@
       onOpenAi: () => {
         const photo = photoAdjustState?.photo;
         if (!photo) return;
-        closeDialogSmooth(dialog).then(() => runAiRetouchGenerate(photo));
+        closeDialogSmooth(dialog).then(() => openAiRetouchDialog(photo));
       },
     });
     return photoStudio;
@@ -1367,7 +1367,6 @@
       aiCanApply = cfg.canApply ?? canSavePhotoEdit();
       if (Array.isArray(cfg.slots)) populateAiKeySlots(cfg.slots);
       if (Number(cfg.keyCount) > 0) aiServerKeyCount = Number(cfg.keyCount);
-      if (cfg.defaultImageSize && $("#ai-opt-size")) $("#ai-opt-size").value = cfg.defaultImageSize;
       if (cfg.defaultAspectRatio && $("#ai-opt-ratio")) $("#ai-opt-ratio").value = cfg.defaultAspectRatio;
       if (typeof cfg.defaultSlogan === "string" && $("#ai-opt-slogan")) $("#ai-opt-slogan").value = cfg.defaultSlogan;
       aiDefaultsSynced = true;
@@ -1376,9 +1375,56 @@
     }
   }
 
-  async function runAiRetouchGenerate(photo, { presetId = "", forceSize = "", retryFailed = false } = {}) {
-    if (!photo || aiRetouchState.busy) return;
+  let aiAbortController = null;
+
+  async function openAiRetouchDialog(photo) {
+    if (!photo) return;
+    const dlg = $("#ai-retouch-dialog");
+    const alertEl = $("#ai-retouch-alert");
+    const statusEl = $("#ai-retouch-status");
+    const regenBtn = $("#ai-retouch-regen");
+    const origImg = $("#ai-retouch-orig-img");
+    aiCanApply = aiDefaultsSynced ? aiCanApply : canSavePhotoEdit();
+
+    if (aiRetouchState.photoId !== photo.id) {
+      aiAbortController?.abort();
+      aiAbortController = null;
+      aiRetouchState = {
+        photoId: photo.id,
+        originalUrl: getOriginalImageUrl(photo),
+        busy: false,
+        variants: [],
+        failures: new Map(),
+        pending: new Set(),
+        imageSize: $("#ai-opt-size")?.value || "1K",
+        aspectRatio: $("#ai-opt-ratio")?.value || "auto",
+        publicImage: photo.approvalStatus === "approved" && state.activeAlbum?.visibility === "public",
+        sourceDataUrl: "",
+      };
+    }
+    if (origImg) origImg.src = aiRetouchState.sourceDataUrl || aiRetouchState.originalUrl;
+    if (alertEl) showAlert(alertEl, "");
+    if (statusEl) statusEl.textContent = aiRetouchState.variants.length
+      ? "Đã có ảnh AI. Chọn phong cách khác hoặc bấm Tạo ảnh AI."
+      : "Chọn phong cách màu rồi bấm Tạo ảnh AI.";
+    if (regenBtn) {
+      regenBtn.disabled = false;
+      regenBtn.textContent = "Tạo ảnh AI";
+    }
+    renderAiRetouchVariants();
+    if (dlg && !dlg.open) dlg.showModal();
+    await syncAiDefaultsFromServer(photo.id);
+  }
+
+  async function runAiRetouchGenerate(photo, { presetId = "", forceSize = "" } = {}) {
+    if (!photo) return;
+    if (aiRetouchState.busy) {
+      aiAbortController?.abort();
+      return;
+    }
     aiRetouchState.busy = true;
+    aiAbortController = new AbortController();
+    const signal = aiAbortController.signal;
     aiCanApply = aiDefaultsSynced ? aiCanApply : canSavePhotoEdit();
     await syncAiDefaultsFromServer(photo.id);
     const dlg = $("#ai-retouch-dialog");
@@ -1404,7 +1450,6 @@
         sourceDataUrl: "",
       };
     } else {
-      // Single-image AI mode: replace previous output cleanly when generating a new photo
       aiRetouchState.variants = [];
       aiRetouchState.failures.clear();
     }
@@ -1416,7 +1461,10 @@
     if (origImg) origImg.src = aiRetouchState.originalUrl;
     if (alertEl) showAlert(alertEl, "");
     if (statusEl) statusEl.textContent = `Đang tạo ảnh AI (${imageSize})…`;
-    if (regenBtn) regenBtn.disabled = true;
+    if (regenBtn) {
+      regenBtn.disabled = false;
+      regenBtn.textContent = "Hủy đang tạo";
+    }
     renderAiRetouchVariants();
     if (dlg && !dlg.open) dlg.showModal();
 
@@ -1432,6 +1480,7 @@
         const res = await fetch(`/api/admin/photos/${encodeURIComponent(photo.id)}/ai-retouch`, {
           method: "POST",
           credentials: "same-origin",
+          signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "generate",
@@ -1528,6 +1577,7 @@
       targetPresetIds.forEach((id) => aiRetouchState.failures.set(id, err.message));
     } finally {
       aiRetouchState.busy = false;
+      aiAbortController = null;
       aiRetouchState.pending.clear();
       if (regenBtn) {
         regenBtn.disabled = false;
@@ -2697,7 +2747,7 @@
 
     $("#lb-btn-ai-retouch")?.addEventListener("click", () => {
       const photo = state.photos.find((p) => p.id === state.lightboxPhotoId);
-      if (photo) runAiRetouchGenerate(photo);
+      if (photo) openAiRetouchDialog(photo);
     });
 
     $("#ai-retouch-regen")?.addEventListener("click", () => {

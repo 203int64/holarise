@@ -12,6 +12,7 @@
     days: 30,
     subtab: "audience",
     visitFilter: "all",
+    chartMode: "traffic",
     data: null,
     gsc: null,
     cf: null,
@@ -299,51 +300,13 @@
       el.innerHTML = `<p class="an-empty">Chưa có dữ liệu lưu lượng trong khoảng thời gian này.</p>`;
       return;
     }
-    const maxViews = Math.max(1, ...series.map((d) => d.views));
-    const width = 760;
-    const height = 190;
-    const padL = 36;
-    const padR = 14;
-    const padT = 16;
-    const padB = 30;
-    const chartW = width - padL - padR;
-    const chartH = height - padT - padB;
-    const barW = Math.max(4, Math.floor(chartW / series.length) - 3);
-
-    const bars = series
-      .map((d, idx) => {
-        const x = padL + (idx * chartW) / series.length + 1;
-        const h = Math.round((d.views / maxViews) * chartH);
-        const y = padT + chartH - h;
-        const tip = `${d.date}: ${d.views} lượt xem · ${d.sessions} phiên · ở lại TB ${fmtDwell(d.avgDwellSec)}`;
-        return `<g class="an-bar-g">
-          <rect x="${x.toFixed(1)}" y="${y}" width="${barW}" height="${Math.max(2, h)}" rx="3" fill="${d.views > 0 ? "#145a40" : "#e4e7e4"}">
-            <title>${esc(tip)}</title>
-          </rect>
-        </g>`;
-      })
-      .join("");
-
-    const step = Math.max(1, Math.ceil(series.length / 6));
-    const xLabels = series
-      .map((d, idx) => {
-        if (idx % step !== 0 && idx !== series.length - 1) return "";
-        const x = padL + (idx * chartW) / series.length + barW / 2;
-        return `<text x="${x.toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="10" fill="#66736d">${esc(d.date.slice(5))}</text>`;
-      })
-      .join("");
-
-    el.innerHTML = `
-      <svg viewBox="0 0 ${width} ${height}" class="an-chart-svg" role="img" aria-label="Biểu đồ lượt xem theo ngày">
-        <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="#eef1ee" stroke-dasharray="3 3" />
-        <line x1="${padL}" y1="${padT + chartH / 2}" x2="${width - padR}" y2="${padT + chartH / 2}" stroke="#eef1ee" stroke-dasharray="3 3" />
-        <line x1="${padL}" y1="${padT + chartH}" x2="${width - padR}" y2="${padT + chartH}" stroke="#cdd3ce" />
-        <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="10" fill="#66736d">${fmtNum(maxViews)}</text>
-        <text x="${padL - 6}" y="${padT + chartH / 2 + 4}" text-anchor="end" font-size="10" fill="#66736d">${fmtNum(Math.round(maxViews / 2))}</text>
-        <text x="${padL - 6}" y="${padT + chartH + 3}" text-anchor="end" font-size="10" fill="#66736d">0</text>
-        ${bars}
-        ${xLabels}
-      </svg>`;
+    el.innerHTML = `<canvas id="an-trend-canvas" aria-label="Biểu đồ lưu lượng công khai theo ngày"></canvas>`;
+    const canvas = $("#an-trend-canvas", el);
+    if (canvas && window.__holariseCharts) {
+      window.__holariseCharts.renderAnalyticsTraffic(canvas, series, state.chartMode).catch(() => {
+        el.innerHTML = `<p class="an-empty">Không thể khởi tạo biểu đồ lưu lượng.</p>`;
+      });
+    }
   }
 
   function renderDimCard(title, subtitle, items, { emptyText = "Chưa có dữ liệu.", valueKey = "views", unitLabel = "lượt" } = {}) {
@@ -375,6 +338,62 @@
   }
 
   function renderAudienceDims(audience) {
+    const donutRoot = $("#an-audience-charts");
+    if (donutRoot && window.__holariseCharts) {
+      const vt = (audience.visitorTypes || []).filter((i) => Number(i.views || 0) > 0);
+      const src = (audience.sources || []).filter((i) => Number(i.views || 0) > 0).slice(0, 6);
+      if (vt.length > 0 || src.length > 0) {
+        donutRoot.hidden = false;
+        donutRoot.innerHTML = `
+          <section class="panel-box ov-chart-card">
+            <div class="panel-box-head">
+              <div>
+                <h2>Tỷ trọng Chân dung người xem</h2>
+                <p class="ov-chart-sub">Thành viên kích hoạt thẻ vs Khách mới &amp; Quay lại</p>
+              </div>
+            </div>
+            <div class="ov-chart-stage ov-chart-stage--donut">
+              <canvas id="an-donut-visitors" aria-label="Biểu đồ tỷ trọng người xem"></canvas>
+            </div>
+          </section>
+          <section class="panel-box ov-chart-card">
+            <div class="panel-box-head">
+              <div>
+                <h2>Tỷ trọng Kênh truy cập</h2>
+                <p class="ov-chart-sub">Zalo / Messenger · Google · AI Search · Trực tiếp</p>
+              </div>
+            </div>
+            <div class="ov-chart-stage ov-chart-stage--donut">
+              <canvas id="an-donut-sources" aria-label="Biểu đồ tỷ trọng nguồn truy cập"></canvas>
+            </div>
+          </section>`;
+        const engine = window.__holariseCharts;
+        const vtCanvas = $("#an-donut-visitors", donutRoot);
+        if (vtCanvas && vt.length > 0) {
+          engine
+            .renderDoughnut("an-visitors", vtCanvas, {
+              labels: vt.map((x) => x.label),
+              values: vt.map((x) => x.views),
+              unit: "lượt",
+            })
+            .catch(() => {});
+        }
+        const srcCanvas = $("#an-donut-sources", donutRoot);
+        if (srcCanvas && src.length > 0) {
+          engine
+            .renderDoughnut("an-sources", srcCanvas, {
+              labels: src.map((x) => x.label),
+              values: src.map((x) => x.views),
+              unit: "lượt",
+            })
+            .catch(() => {});
+        }
+      } else {
+        donutRoot.hidden = true;
+        donutRoot.innerHTML = "";
+      }
+    }
+
     const el = $("#an-dims-container");
     if (!el) return;
     const cards = [
@@ -504,6 +523,20 @@
           </article>`
         )
         .join("");
+    }
+
+    const funnelChartWrap = $("#an-funnel-chart-wrap");
+    if (funnelChartWrap) {
+      const events = funnel?.events || [];
+      if (events.length > 0 && window.__holariseCharts) {
+        funnelChartWrap.hidden = false;
+        funnelChartWrap.innerHTML = `<canvas id="an-funnel-canvas" aria-label="Biểu đồ phễu đăng ký và check-in theo sự kiện"></canvas>`;
+        const c = $("#an-funnel-canvas", funnelChartWrap);
+        if (c) window.__holariseCharts.renderFunnelBars(c, events).catch(() => {});
+      } else {
+        funnelChartWrap.hidden = true;
+        funnelChartWrap.innerHTML = "";
+      }
     }
 
     const evEl = $("#an-event-funnel-container");
@@ -711,6 +744,20 @@
                 .join("")}
             </tbody>
           </table>`;
+      }
+    }
+
+    const psiChartWrap = $("#an-psi-chart-wrap");
+    if (psiChartWrap) {
+      const hist = vitals.psiHistory || [];
+      if (hist.length >= 2 && window.__holariseCharts) {
+        psiChartWrap.hidden = false;
+        psiChartWrap.innerHTML = `<canvas id="an-psi-canvas" aria-label="Biểu đồ lịch sử điểm PageSpeed"></canvas>`;
+        const c = $("#an-psi-canvas", psiChartWrap);
+        if (c) window.__holariseCharts.renderPsiHistory(c, hist).catch(() => {});
+      } else {
+        psiChartWrap.hidden = true;
+        psiChartWrap.innerHTML = "";
       }
     }
 
@@ -1286,6 +1333,16 @@
 
     // Load Cloudflare GraphQL Edge Analytics
     $("#btn-load-cf")?.addEventListener("click", () => loadCloudflareData());
+
+    // Toggle Traffic vs Dwell chart mode
+    $$("[data-an-chart-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-an-chart-mode") || "traffic";
+        state.chartMode = mode;
+        $$("[data-an-chart-mode]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (state.data?.series) renderTrendChart(state.data.series);
+      });
+    });
 
     // Load Google Search Console 28-day report
     $("#btn-load-gsc")?.addEventListener("click", async () => {
