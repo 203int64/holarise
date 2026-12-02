@@ -18,6 +18,7 @@ import {
   recordBotHit,
   recordNotFoundHit,
 } from "./_lib/analytics.js";
+import { matchEdgeHtmlCache, storeEdgeHtmlCache } from "./_lib/edge-cache.js";
 import { findPublishedEvent } from "./_lib/render.js";
 import { findPublishedStory } from "./_lib/stories.js";
 
@@ -150,6 +151,12 @@ export async function onRequest(context) {
     }
   }
 
+  // Edge HTML Cache fast-path for anonymous public editorial routes (45s TTL)
+  const cachedEdgeHtml = await matchEdgeHtmlCache(context.request, url);
+  if (cachedEdgeHtml) {
+    return cachedEdgeHtml;
+  }
+
   const response = await context.next();
   const headers = new Headers(response.headers);
 
@@ -259,5 +266,6 @@ export async function onRequest(context) {
     }
   }
 
+  storeEdgeHtmlCache(context, context.request, url, finalResponse);
   return finalResponse;
 }

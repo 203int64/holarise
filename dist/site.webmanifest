@@ -2,7 +2,7 @@
   "id": "/",
   "name": "HolaRise – Cộng đồng Thanh niên Hòa Lạc",
   "short_name": "HolaRise",
-  "description": "Cộng đồng sinh viên và người trẻ phi lợi nhuận khởi nguồn tại Hòa Lạc — nơi chúng mình lắng nghe thật (HolaHeart), giữ sạch nơi mình sống (HolaGreen) và kết nối học hỏi, sẻ chia tri thức (HolaConnect).",
+  "description": "Cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc, đồng hành cùng người trẻ qua ba trụ cột: lắng nghe và gia đình (HolaHeart), cảnh quan xanh (HolaGreen), tri thức và phụng sự (HolaConnect).",
   "lang": "vi-VN",
   "dir": "ltr",
   "start_url": "/?source=pwa",

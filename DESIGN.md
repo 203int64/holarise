@@ -1,0 +1,58 @@
+# DESIGN.md — Bộ Quy Tắc Thiết Kế Tạp Chí Cao Cấp (HolaRise Public Site)
+
+> Nguồn sự thật giao diện cho toàn bộ mặt tiền công khai của **HolaRise** (`/*` và `/en/*`), vận hành song hành với `AGENTS.md` (Hiến pháp tổ chức) và `assets/css/admin-system.css` (hệ thống `/admin/`).
+
+---
+
+## 1. Triết lý Cốt lõi: Tạp chí Cao cấp & Phòng tối Trưng bày
+Giao diện công khai HolaRise đi theo tinh thần xuất bản đương đại (**Cereal Magazine · Kinfolk · Monocle**):
+- **Không gian thở thay cho viền hộp:** Loại bỏ tư duy *card-in-card* (hộp trắng viền dày + đổ bóng chồng chất). Phân tách nội dung bằng khoảng trắng rộng, chuyển tầng nền phẳng (`#F9F7F2` ↔ `#F1ECE2` ↔ `#16201C`) và đường kẻ siêu mảnh khi thật sự cần.
+- **Tối giản chữ ở màn hình đầu:** Không dựng các khối "Hướng dẫn nhanh" lặp lại thanh điều hướng. Mỗi màn hình giữ đúng 1 tiêu đề lớn sắc gọn, 1 câu dẫn ngắn không dấu em dash, và 1 hành động chính.
+- **Ảnh thực địa là trung tâm thị giác:** Khung ảnh luôn lấp đầy `100%` (cấm để hở dải xám/trắng bên cạnh), tỷ lệ rõ ràng (`21:9` Hero toàn cảnh, `16:10` / `4:3` bộ sưu tập), và trải nghiệm xem ảnh toàn màn hình mượt chuẩn ứng dụng ảnh gốc.
+
+---
+
+## 2. Hệ Màu Lưu Trữ (Warm Editorial Paper & Forest Ink)
+
+| Vai trò | Token | Giá trị | Ứng dụng |
+| :--- | :--- | :--- | :--- |
+| **Giấy biên tập (Primary Canvas)** | `--bg` | `#F9F7F2` | Nền chính toàn site |
+| **Đá ấm (Secondary Canvas)** | `--surface` | `#F1ECE2` | Section xen kẽ, thẻ tĩnh nhẹ, footer |
+| **Đen triển lãm (Obsidian)** | `--obsidian` | `#16201C` | Chương Tuyên ngôn, CTA kết trang |
+| **Phòng tối xem ảnh (Darkroom)** | `--darkroom` | `#0B0D0C` | Nền toàn màn hình khi mở PhotoSwipe v5 |
+| **Mực chính (Ink)** | `--ink` | `#0E1512` | Tiêu đề, nút hành động chính, văn bản chính |
+| **Mực phụ (Secondary Ink)** | `--ink-secondary` | `#4C5853` | Đoạn dẫn, mô tả |
+| **Mực chú thích (Muted Ink)** | `--ink-muted` | `#76837D` | Eyebrow, ngày tháng, chú thích ảnh |
+| **Xanh rừng sâu (Brand Accent)** | `--accent` | `#145A40` | Điểm nhấn thương hiệu tiết chế (hover, link, active) |
+
+---
+
+## 3. Hệ Chữ (`Be Vietnam Pro` + `Lora`)
+- **Display H1 (Hero):** `Be Vietnam Pro`, `clamp(2.4rem, 1.5rem + 3vw, 4.25rem)`, `font-weight: 700`, `line-height: 1.08`, `letter-spacing: -0.035em`, `text-wrap: balance`.
+- **Section H2:** `Be Vietnam Pro`, `clamp(1.6rem, 1.2rem + 1.3vw, 2.5rem)`, `font-weight: 700`, `line-height: 1.18`, `letter-spacing: -0.025em`.
+- **Trích dẫn & Tuyên ngôn:** `Lora` (Serif italic/regular), tạo chiều sâu văn hóa cho tiếng nói người trẻ.
+- **Eyebrow / Metadata:** `0.78rem`, uppercase, `letter-spacing: 0.14em`, `color: var(--ink-muted)`.
+- **Văn bản (Lead / Body):** `1rem – 1.1rem`, `line-height: 1.68`, `max-width: 56ch`, `text-wrap: pretty`.
+
+---
+
+## 4. Bộ Luật Đánh Số & Kỷ Luật Ít Viền (Áp dụng toàn site)
+- **`R1` (0 tràn ngang ở `375px`):** Mọi trang và thanh lọc `.filter-bar` không được tràn ngang hay cắt cụt nhãn nút ở viewport `375px`.
+- **`M13` (Phẳng, không bóng đổ nặng):** Loại bỏ `box-shadow` trang trí trên toàn bộ card, khung ảnh, drawer và header khi cuộn; viền cấu trúc tối đa `1px` (cấm viền dày `>= 1.5px`).
+- **`I3` (1 nút chính mỗi vùng):** Mỗi chương nội dung chỉ có đúng 1 nút hành động chính nổi bật; hành động phụ dùng liên kết chữ không viền.
+- **`B1` (Thang bo góc 3 mức duy nhất):**
+  - Ảnh Hero tràn khung: `0px`
+  - Nút, bộ lọc, input: `6px` (`--radius-sm`) — thống nhất giữa Header, Hero và toàn bộ trang con (cấm trộn `999px` pill với `6px`)
+  - Thẻ nội dung, khung ảnh trong lưới, drawer, CTA band: `10px` (`--radius-md/lg/xl`)
+- **`C1` (Tương phản WCAG AA):** Toàn bộ chữ đọc đạt tương phản `>= 4.5:1`.
+
+---
+
+## 5. Chuẩn Xem Ảnh Phòng Tối (`PhotoSwipe v5` Self-Hosted Lazy-Load)
+- **Thư viện:** `dimsemenov/photoswipe` (`v5.4.4`) tự host tại `assets/vendor/photoswipe/` (`photoswipe.esm.min.js` + `photoswipe.css`).
+- **Hiệu năng Zalo WebView:** `0 KB` lúc mới mở trang; chỉ tải JS/CSS của PhotoSwipe trong lần đầu người dùng chạm vào ảnh.
+- **Trải nghiệm tương tác:**
+  - Mở ảnh zoom mượt từ đúng khung thumbnail.
+  - Hỗ trợ **pinch-to-zoom 2 ngón vật lý**, **chạm đúp phóng to**, **cuộn chuột zoom** trên Desktop, **vuốt ngang chuyển ảnh**, và **vuốt dọc kéo thả để đóng** như iOS Photos.
+  - Thanh chú thích tạp chí thanh mảnh ở mép dưới kèm bộ đếm ảnh và nút tải ảnh gốc (`/api/media/drive/... ?download=1`).
+  - Video tự động chạy qua `<dialog id="gallery-lightbox">` native.

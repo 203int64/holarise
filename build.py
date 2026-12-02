@@ -629,8 +629,7 @@ def render_story_stage(pillars: list, lang: str = "vi") -> str:
         </div>"""
         )
 
-    tablist_aria = "Select impact pillar" if is_en else "Chọn trụ cột hoạt động"
-    hud_kicker = "Three Impact Pillars" if is_en else "Mô hình Tạo Tác Động"
+    tablist_aria = "Select pillar" if is_en else "Chọn trụ cột hoạt động"
     swipe_aria = "Swipe to switch pillar" if is_en else "Vuốt ngang để đổi trụ cột"
 
     return f"""<div class="story-stage story-stage--unified" data-story-stage data-pillar="holaheart">
@@ -645,17 +644,6 @@ def render_story_stage(pillars: list, lang: str = "vi") -> str:
       </div>
 
       <div class="story-media-frame story-media-frame--unified" data-story-swipe aria-label="{swipe_aria}">
-        <div class="story-stage-hud" aria-hidden="true">
-          <div class="story-odometer-row">
-            <div class="story-odometer">
-              <div class="story-odometer-drum" data-odometer-drum>
-                {"".join(odometer_digits)}
-              </div>
-            </div>
-            <span class="story-odometer-total">/ 0{len(pillars)}</span>
-          </div>
-          <span class="story-hud-kicker">{hud_kicker}</span>
-        </div>
         {" ".join(slides)}
       </div>
     </div>"""
@@ -665,7 +653,7 @@ PILLAR_IDENTITY_META = {
     "holaheart": {
         "theme": "sunrise",
         "level_num": 1,
-        "level_label": "Cấp độ 01 · Cá nhân (Tu thân)",
+        "level_label": "01 · Nội tâm & Gia đình",
         "scale_label": "Từ một trái tim",
         "icon_svg": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
         "connector_next": "Từ nội lực bước ra cảnh quan",
@@ -673,7 +661,7 @@ PILLAR_IDENTITY_META = {
     "holagreen": {
         "theme": "emerald",
         "level_num": 2,
-        "level_label": "Cấp độ 02 · Không gian sống (Hòa Lạc)",
+        "level_label": "02 · Cảnh quan & Môi trường",
         "scale_label": "Ra môi trường quanh mình",
         "icon_svg": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>',
         "connector_next": "Từ mảng xanh lan tỏa tới cộng đồng",
@@ -681,7 +669,7 @@ PILLAR_IDENTITY_META = {
     "holaconnect": {
         "theme": "obsidian",
         "level_num": 3,
-        "level_label": "Cấp độ 03 · Cộng đồng & Xã hội (Lan tỏa)",
+        "level_label": "03 · Tri thức & Cộng đồng",
         "scale_label": "Tới cộng đồng rộng lớn",
         "icon_svg": '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
         "connector_next": "",
@@ -2424,7 +2412,7 @@ def generate_llms_txt(site: dict, activities: dict, workshops: dict, news: list)
 - Nguyên tắc: Cộng đồng phi lợi nhuận, công khai minh bạch chi phí (nếu phát sinh) trước mỗi hoạt động.
 
 ## Các trang chính (Flagship 3+1)
-- [Trang chủ]({abs_url(b['siteUrl'], '/')}): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và mô hình Tạo Tác Động 3 trụ cột.
+- [Trang chủ]({abs_url(b['siteUrl'], '/')}): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và ba trụ cột HolaHeart, HolaGreen, HolaConnect.
 - [Về HolaRise]({abs_url(b['siteUrl'], '/gioi-thieu/')}): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và 6 UN SDGs.
 - [Lịch hoạt động]({abs_url(b['siteUrl'], '/lich-hoat-dong/')}): Lịch 1–2 buổi/tuần lọc theo HolaHeart, HolaGreen, HolaConnect.
 - [Hành trình]({abs_url(b['siteUrl'], '/hanh-trinh/')}): Tường thuật sự kiện, lưu bút cảm nhận thành viên và triển lãm khoảnh khắc tại Hòa Lạc.
@@ -2439,7 +2427,7 @@ def generate_llms_txt(site: dict, activities: dict, workshops: dict, news: list)
 - [Join & Partner (English)]({abs_url(b['siteUrl'], '/en/join/')}): Member Pass sign-in, institutional partnerships, and FAQs.
 - [Transparency & Privacy (English)]({abs_url(b['siteUrl'], '/en/privacy/')}): NGO safeguarding standards and Decree 13/2023/ND-CP data privacy.
 
-## Mô hình Tạo Tác Động (Heart → Green → Connect)
+## Ba trụ cột (Heart → Green → Connect)
 {chr(10).join(pillars_lines)}
 
 ## Lịch hoạt động sắp tới
@@ -2595,7 +2583,7 @@ def build_site() -> list:
                 "@type": "SiteNavigationElement",
                 "position": 1,
                 "name": "Về HolaRise",
-                "description": "Câu chuyện khởi nguồn tại Hòa Lạc, mô hình 3 trụ cột HolaHeart · HolaGreen · HolaConnect, 5 nguyên tắc minh bạch và 6 UN SDGs.",
+                "description": "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaHeart · HolaGreen · HolaConnect, 5 nguyên tắc minh bạch và 6 UN SDGs.",
                 "url": abs_url(b["siteUrl"], "/gioi-thieu/"),
             },
             {
@@ -2696,7 +2684,7 @@ def build_site() -> list:
         "gioi-thieu/index.html",
         "/gioi-thieu/",
         "Về HolaRise – Sứ mệnh & 3 Trụ cột",
-        "Câu chuyện khởi nguồn tại Hòa Lạc, mô hình 3 trụ cột HolaHeart · HolaGreen · HolaConnect, 5 nguyên tắc minh bạch và 6 UN SDGs.",
+        "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaHeart · HolaGreen · HolaConnect, 5 nguyên tắc minh bạch và 6 UN SDGs.",
         about_main,
         [org_ld, breadcrumb_schema(b["siteUrl"], [("Trang chủ", "/"), ("Về HolaRise", "/gioi-thieu/")])],
     )

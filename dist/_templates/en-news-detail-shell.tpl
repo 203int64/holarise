@@ -49,7 +49,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=5fc3c0914d">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=1f49950995">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -578,7 +578,7 @@
           <span>Sign in with Passkey</span>
         </button>
       </div>
-      <p class="auth-webview-note" data-webview-oauth-note hidden>In-app browser detected — continue with Email or Phone below, or open in Safari/Chrome for Google sign-in.</p>
+      <p class="auth-webview-note" data-webview-oauth-note hidden>In-app browser detected, continue with Email or Phone below, or open in Safari/Chrome for Google sign-in.</p>
 
       <div class="auth-divider" style="margin: 16px 0;"><span>or</span></div>
 
@@ -891,7 +891,7 @@
 
             <div class="contribute-submit-stack">
               <button type="submit" class="btn btn--primary contribute-submit-full" id="ef-submit-btn">Send privately to Coordinators</button>
-              <p class="contribute-safeguard-note">Read only by HolaRise coordinators — never displayed publicly.</p>
+              <p class="contribute-safeguard-note">Read only by HolaRise coordinators, never displayed publicly.</p>
             </div>
           </form>
         </div>
@@ -1025,14 +1025,34 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/motion.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/main.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/join-pass.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/member.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/pwa.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/story-card.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/telemetry.js?v=5fc3c0914d" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=1f49950995" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=1f49950995" defer></script>
+  <script src="/assets/js/motion.js?v=1f49950995" defer></script>
+  <script src="/assets/js/main.js?v=1f49950995" defer></script>
+  <script src="/assets/js/join-pass.js?v=1f49950995" defer></script>
+  <script src="/assets/js/member.js?v=1f49950995" defer></script>
+  <script src="/assets/js/pwa.js?v=1f49950995" defer></script>
+  <script src="/assets/js/story-card.js?v=1f49950995" defer></script>
+  <script src="/assets/js/soft-nav.js?v=1f49950995" defer></script>
+  <script src="/assets/js/telemetry.js?v=1f49950995" defer></script>
+  <script type="speculationrules">
+  {
+    "prefetch": [
+      {
+        "where": {
+          "and": [
+            { "href_matches": "/en/*" },
+            { "not": { "href_matches": "/admin" } },
+            { "not": { "href_matches": "/admin/*" } },
+            { "not": { "href_matches": "/media" } },
+            { "not": { "href_matches": "/media/*" } },
+            { "not": { "href_matches": "/api/*" } }
+          ]
+        },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+  </script>
 </body>
 </html>

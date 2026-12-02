@@ -74,6 +74,42 @@
     updateProgress();
   }
 
+  var pageMotionAc = null;
+  var activeMatchMedias = [];
+  var activeTimers = [];
+
+  function unmountPageMotion() {
+    if (pageMotionAc) {
+      pageMotionAc.abort();
+      pageMotionAc = null;
+    }
+    activeTimers.forEach(function (id) {
+      clearTimeout(id);
+    });
+    activeTimers = [];
+    activeMatchMedias.forEach(function (mmInst) {
+      try {
+        mmInst.revert();
+      } catch (_e) {}
+    });
+    activeMatchMedias = [];
+    if (typeof window.ScrollTrigger !== "undefined" && typeof window.ScrollTrigger.getAll === "function") {
+      window.ScrollTrigger.getAll().forEach(function (st) {
+        try {
+          st.kill();
+        } catch (_e) {}
+      });
+    }
+    var floatBox = document.getElementById("float-preview");
+    if (floatBox) floatBox.classList.remove("is-visible");
+  }
+
+  function mountPageMotion() {
+    unmountPageMotion();
+    pageMotionAc = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var signal = pageMotionAc ? pageMotionAc.signal : undefined;
+    var hasGsap = typeof window.gsap !== "undefined" && typeof window.ScrollTrigger !== "undefined";
+
   /* 2. 3-Pillar Story Stage + Tonal Aura Shift + Curtain Wipe + Swipe */
   var storySection = document.querySelector("[data-story-section]");
   var storyStage = document.querySelector("[data-story-stage]");
@@ -373,17 +409,21 @@
           syncOrbital();
         });
       },
-      { passive: true }
+      { passive: true, signal: signal }
     );
     syncOrbital();
 
-    orbitalBtn.addEventListener("click", function () {
-      if (window.HolaSmoothScroll && window.HolaSmoothScroll.scrollTo && !prefersReduced) {
-        window.HolaSmoothScroll.scrollTo(0);
-      } else {
-        window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
-      }
-    });
+    orbitalBtn.addEventListener(
+      "click",
+      function () {
+        if (window.HolaSmoothScroll && window.HolaSmoothScroll.scrollTo && !prefersReduced) {
+          window.HolaSmoothScroll.scrollTo(0);
+        } else {
+          window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
+        }
+      },
+      { signal: signal }
+    );
   }
 
   if (prefersReduced || !hasGsap) {
@@ -450,6 +490,7 @@
     }
 
     var heroMm = gsap.matchMedia();
+    activeMatchMedias.push(heroMm);
 
     heroMm.add("(max-width: 1023px)", function () {
       if (cinemaImg) {
@@ -592,6 +633,7 @@
 
   if (kineticLines.length) {
     var kineticMm = gsap.matchMedia();
+    activeMatchMedias.push(kineticMm);
 
     kineticMm.add("(min-width: 1024px)", function () {
       var skewSetters = [];
@@ -749,6 +791,7 @@
 
     var wordSpans = manifestoEl.querySelectorAll(".scrub-word");
     var manifestoMm = gsap.matchMedia();
+    activeMatchMedias.push(manifestoMm);
 
     manifestoMm.add("(max-width: 1023px)", function () {
       gsap.to(wordSpans, {
@@ -856,6 +899,7 @@
 
   /* 11. Desktop Tactile Micro-Craft (Spotlight, 3D Specular Tilt, Floating Preview, Magnetic CTA) */
   var mm = gsap.matchMedia();
+  activeMatchMedias.push(mm);
 
   mm.add("(min-width: 1024px)", function () {
     if (!isFinePointer) return;
@@ -963,7 +1007,17 @@
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function () {
-      ScrollTrigger.refresh();
+      if (typeof window.ScrollTrigger !== "undefined") {
+        window.ScrollTrigger.refresh();
+      }
     });
   }
+  } // end mountPageMotion
+
+  window.__holaMotion = {
+    mount: mountPageMotion,
+    unmount: unmountPageMotion,
+  };
+
+  mountPageMotion();
 })();

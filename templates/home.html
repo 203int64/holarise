@@ -1,41 +1,45 @@
-<!-- PART 1: Clean High-Contrast Editorial Split Hero (Zero Text-Over-Photo Clutter) -->
-<section class="hero-stage" aria-label="Giới thiệu Cộng đồng HolaRise">
+<!-- PART 1: Borderless High-End Magazine Hero (Zero Box, Zero Clutter) -->
+<section class="hero-stage hero-stage--magazine" aria-label="Giới thiệu Cộng đồng HolaRise">
   <div class="container">
-    <div class="hero-card hero-card--editorial" data-hero-card>
-      <div class="hero-card-media-col">
-        <!-- CMS:HERO_MEDIA:START -->
-        {{HERO_MEDIA_HTML}}
-        <!-- CMS:HERO_MEDIA:END -->
-      </div>
-
-      <div class="hero-card-bottom">
-        <div class="hero-card-main">
-          <!-- CMS:HERO_LIVE_PILL:START -->
-          {{HERO_LIVE_PILL_HTML}}
-          <!-- CMS:HERO_LIVE_PILL:END -->
-
-          <div class="hero-card-copy">
-            <p class="hero-motto-eyebrow" data-hero-stagger>{{HERO_BADGE}}</p>
-            <h1 class="hero-display-title">
-              {{HERO_HEADLINE_LINES}}
-            </h1>
-            <p class="hero-display-lead" data-hero-stagger>{{HERO_DESCRIPTION}}</p>
-          </div>
-
-          <div class="hero-card-actions" data-hero-stagger>
-            <!-- CMS:HOME_PRIMARY_CTA:START -->
-            {{HOME_PRIMARY_CTA}}
-            <!-- CMS:HOME_PRIMARY_CTA:END -->
-            <a class="hero-ghost-link" href="{{HERO_SECONDARY_HREF}}">
-              <span>{{HERO_SECONDARY_LABEL}}</span>
-              <span aria-hidden="true">↓</span>
-            </a>
-          </div>
-        </div>
+    <div class="hero-mag-top" data-hero-card>
+      <p class="hero-motto-eyebrow" data-hero-stagger>{{HERO_BADGE}}</p>
+      <div class="hero-mag-status">
+        <!-- CMS:HERO_LIVE_PILL:START -->
+        {{HERO_LIVE_PILL_HTML}}
+        <!-- CMS:HERO_LIVE_PILL:END -->
       </div>
     </div>
 
-    <div class="hero-subbar">
+    <div class="hero-mag-grid">
+      <h1 class="hero-display-title">
+        {{HERO_HEADLINE_LINES}}
+      </h1>
+
+      <div class="hero-mag-aside" data-hero-stagger>
+        <p class="hero-display-lead">{{HERO_DESCRIPTION}}</p>
+        <div class="hero-card-actions">
+          <!-- CMS:HOME_PRIMARY_CTA:START -->
+          {{HOME_PRIMARY_CTA}}
+          <!-- CMS:HOME_PRIMARY_CTA:END -->
+          <a class="hero-ghost-link" href="{{HERO_SECONDARY_HREF}}">
+            <span>{{HERO_SECONDARY_LABEL}}</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-mag-media-wrap">
+    <div class="hero-mag-media">
+      <!-- CMS:HERO_MEDIA:START -->
+      {{HERO_MEDIA_HTML}}
+      <!-- CMS:HERO_MEDIA:END -->
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="hero-subbar hero-subbar--magazine">
       <!-- CMS:HERO_VOICE_CARD:START -->
       {{HERO_VOICE_CARD_HTML}}
       <!-- CMS:HERO_VOICE_CARD:END -->
@@ -43,52 +47,11 @@
   </div>
 </section>
 
-<!-- PART 1B: Hướng dẫn nhanh cho người mới & Kênh chính thức -->
-<section class="home-guide-section" aria-labelledby="home-guide-heading">
-  <div class="container">
-    <div class="home-guide-head">
-      <div>
-        <div class="kicker">Hướng dẫn nhanh</div>
-        <h2 id="home-guide-heading" class="home-guide-title">Chọn mục bạn cần xem tại HolaRise</h2>
-      </div>
-      <div class="home-guide-channels" aria-label="Kênh theo dõi chính thức">
-        <span class="home-guide-channels-label">Theo dõi:</span>
-        <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-        <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
-        <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
-      </div>
-    </div>
-
-    <div class="home-guide-grid">
-      <a class="home-guide-card" href="/lich-hoat-dong/">
-        <span class="home-guide-num" aria-hidden="true">01</span>
-        <strong class="home-guide-card-title">Lịch hoạt động</strong>
-        <p class="home-guide-card-desc">Xem ngày giờ, địa điểm rõ ràng và giữ chỗ miễn phí chỉ bằng tên và số Zalo.</p>
-      </a>
-      <a class="home-guide-card" href="/hanh-trinh/">
-        <span class="home-guide-num" aria-hidden="true">02</span>
-        <strong class="home-guide-card-title">Hành trình đã qua</strong>
-        <p class="home-guide-card-desc">Xem ảnh thực tế từng buổi gặp và đọc cảm nhận của những người đã tham dự.</p>
-      </a>
-      <a class="home-guide-card" href="/gioi-thieu/">
-        <span class="home-guide-num" aria-hidden="true">03</span>
-        <strong class="home-guide-card-title">Về HolaRise</strong>
-        <p class="home-guide-card-desc">Tìm hiểu 3 hoạt động chính, cách tổ chức phi lợi nhuận và nguyên tắc minh bạch.</p>
-      </a>
-      <a class="home-guide-card" href="/tham-gia/">
-        <span class="home-guide-num" aria-hidden="true">04</span>
-        <strong class="home-guide-card-title">Thẻ Thành Viên</strong>
-        <p class="home-guide-card-desc">Lưu lịch sử buổi đã đi, mở khóa ảnh gốc, nêu cảm nghĩ và nhắn trực tiếp Ban Điều Phối.</p>
-      </a>
-    </div>
-  </div>
-</section>
-
 <!-- PART 2: Lịch hoạt động sắp tới -->
 {{HOME_UPCOMING_SECTION}}
 
-<!-- PART 3: Ba trụ cột tạo tác động (Interactive Amie-Style Story Stage) -->
-<section class="section section--editorial-pillars story-section" id="chuong-trinh-trong-tam" data-story-section data-pillar="holaheart" aria-label="Ba trụ cột tạo tác động">
+<!-- PART 3: Ba trụ cột HolaRise -->
+<section class="section section--editorial-pillars story-section" id="chuong-trinh-trong-tam" data-story-section data-pillar="holaheart" aria-label="Ba trụ cột HolaRise">
   <div class="container">
     <div class="section-header--split section-header--editorial" data-reveal>
       <div>
@@ -107,10 +70,6 @@
 
 <!-- PART 4: Dòng chảy Khoảnh khắc tại Hòa Lạc -->
 <section class="horizontal-section" id="hanh-trinh-that" data-horizontal-section aria-label="Những cuộc gặp tại Hòa Lạc">
-  <div class="exhibition-cursor-pill" id="exhibition-cursor-pill" aria-hidden="true">
-    <span class="exhibition-cursor-dot"></span>
-    <span data-cursor-pill-text>XEM ẢNH</span>
-  </div>
   <div class="horizontal-sticky-stage">
     <div class="container">
       <div class="section-header--split" style="margin-bottom: 0;" data-reveal>
@@ -152,7 +111,6 @@
 
 <!-- PART 5: Obsidian Editorial Manifesto -->
 <section class="manifesto-section section--obsidian" aria-label="Tuyên ngôn Cộng đồng HolaRise">
-  <div class="manifesto-glow" data-manifesto-glow aria-hidden="true"></div>
   <div class="container">
     <div class="manifesto-top" data-reveal>
       <div class="kicker kicker--sunrise">Tuyên ngôn</div>

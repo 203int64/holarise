@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=5fc3c0914d">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=1f49950995">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -364,7 +364,7 @@
     <div class="share-preview-card">
       <img class="share-preview-thumb" src="__SSR_EVENT_IMAGE__" alt="__SSR_EVENT_IMAGE_ALT__" width="76" height="76" loading="lazy">
       <div class="share-preview-body">
-        <span class="share-preview-eyebrow">__SSR_EVENT_PILLAR_LABEL__ — Sự kiện · holarise.org</span>
+        <span class="share-preview-eyebrow">__SSR_EVENT_PILLAR_LABEL__, Sự kiện · holarise.org</span>
         <strong class="share-preview-title" id="share-preview-title">__SSR_EVENT_SHARE_TITLE__</strong>
         <p class="share-preview-meta">__SSR_INVITE_TIME_LABEL__ · __SSR_INVITE_VENUE_NAME__</p>
       </div>
@@ -746,7 +746,7 @@
           <span>Đăng nhập bằng Passkey</span>
         </button>
       </div>
-      <p class="auth-webview-note" data-webview-oauth-note hidden>Đang mở trong ứng dụng chat — bạn dùng Email / SĐT bên dưới, hoặc mở bằng Safari/Chrome để đăng nhập Google.</p>
+      <p class="auth-webview-note" data-webview-oauth-note hidden>Đang mở trong ứng dụng chat, bạn dùng Email / SĐT bên dưới, hoặc mở bằng Safari/Chrome để đăng nhập Google.</p>
 
       <div class="auth-divider" style="margin: 16px 0;"><span>hoặc</span></div>
 
@@ -1016,7 +1016,7 @@
 
             <div class="ef-field">
               <label for="ef-content" class="ef-label">Chia sẻ của bạn</label>
-              <textarea id="ef-content" name="content" rows="4" minlength="8" maxlength="1500" required placeholder="Khâu đón tiếp, âm thanh, thời lượng có điểm nào chưa ổn — hoặc một lời nhắn động viên đội ngũ..."></textarea>
+              <textarea id="ef-content" name="content" rows="4" minlength="8" maxlength="1500" required placeholder="Khâu đón tiếp, âm thanh, thời lượng có điểm nào chưa ổn, hoặc một lời nhắn động viên đội ngũ..."></textarea>
             </div>
 
             <!-- Compact Identity & Anonymous Switch Row (no misaligned double inputs for signed-in members) -->
@@ -1060,7 +1060,7 @@
 
             <div class="contribute-submit-stack">
               <button type="submit" class="btn btn--primary contribute-submit-full" id="ef-submit-btn">Gửi kín tới Ban Điều Phối</button>
-              <p class="contribute-safeguard-note">Chỉ Ban Điều Phối đọc được — không hiển thị công khai.</p>
+              <p class="contribute-safeguard-note">Chỉ Ban Điều Phối đọc được, không hiển thị công khai.</p>
             </div>
           </form>
         </div>
@@ -1194,14 +1194,34 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/motion.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/main.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/join-pass.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/member.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/pwa.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/story-card.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/telemetry.js?v=5fc3c0914d" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=1f49950995" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=1f49950995" defer></script>
+  <script src="/assets/js/motion.js?v=1f49950995" defer></script>
+  <script src="/assets/js/main.js?v=1f49950995" defer></script>
+  <script src="/assets/js/join-pass.js?v=1f49950995" defer></script>
+  <script src="/assets/js/member.js?v=1f49950995" defer></script>
+  <script src="/assets/js/pwa.js?v=1f49950995" defer></script>
+  <script src="/assets/js/story-card.js?v=1f49950995" defer></script>
+  <script src="/assets/js/soft-nav.js?v=1f49950995" defer></script>
+  <script src="/assets/js/telemetry.js?v=1f49950995" defer></script>
+  <script type="speculationrules">
+  {
+    "prefetch": [
+      {
+        "where": {
+          "and": [
+            { "href_matches": "/*" },
+            { "not": { "href_matches": "/admin" } },
+            { "not": { "href_matches": "/admin/*" } },
+            { "not": { "href_matches": "/media" } },
+            { "not": { "href_matches": "/media/*" } },
+            { "not": { "href_matches": "/api/*" } }
+          ]
+        },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+  </script>
 </body>
 </html>

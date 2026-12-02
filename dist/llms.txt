@@ -1,6 +1,6 @@
 # HolaRise – Cộng đồng Thanh niên Hòa Lạc
 
-> Cộng đồng sinh viên và người trẻ phi lợi nhuận khởi nguồn tại Hòa Lạc — nơi chúng mình lắng nghe thật (HolaHeart), giữ sạch nơi mình sống (HolaGreen) và kết nối học hỏi, sẻ chia tri thức (HolaConnect).
+> Cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc, đồng hành cùng người trẻ qua ba trụ cột: lắng nghe và gia đình (HolaHeart), cảnh quan xanh (HolaGreen), tri thức và phụng sự (HolaConnect).
 
 - Website: https://holarise.org
 - Địa bàn khởi nguồn: Khởi nguồn từ Hòa Lạc, Hà Nội
@@ -11,7 +11,7 @@
 - Nguyên tắc: Cộng đồng phi lợi nhuận, công khai minh bạch chi phí (nếu phát sinh) trước mỗi hoạt động.
 
 ## Các trang chính (Flagship 3+1)
-- [Trang chủ](https://holarise.org/): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và mô hình Tạo Tác Động 3 trụ cột.
+- [Trang chủ](https://holarise.org/): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và ba trụ cột HolaHeart, HolaGreen, HolaConnect.
 - [Về HolaRise](https://holarise.org/gioi-thieu/): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và 6 UN SDGs.
 - [Lịch hoạt động](https://holarise.org/lich-hoat-dong/): Lịch 1–2 buổi/tuần lọc theo HolaHeart, HolaGreen, HolaConnect.
 - [Hành trình](https://holarise.org/hanh-trinh/): Tường thuật sự kiện, lưu bút cảm nhận thành viên và triển lãm khoảnh khắc tại Hòa Lạc.
@@ -26,7 +26,7 @@
 - [Join & Partner (English)](https://holarise.org/en/join/): Member Pass sign-in, institutional partnerships, and FAQs.
 - [Transparency & Privacy (English)](https://holarise.org/en/privacy/): NGO safeguarding standards and Decree 13/2023/ND-CP data privacy.
 
-## Mô hình Tạo Tác Động (Heart → Green → Connect)
+## Ba trụ cột (Heart → Green → Connect)
 - **HolaHeart (Lắng nghe & Gia đình)**: Những buổi ngồi lại không sân khấu để trò chuyện thẳng thắn về gia đình, lắng nghe góc nhìn của nhau và học cách sống vững vàng hơn mỗi ngày.
 - **HolaGreen (Giữ sạch nơi mình sống)**: HolaGreen đang chuẩn bị khởi động các buổi giữ sạch tuyến đường bộ công cộng an toàn quanh khu đại học, cùng nhau thực hành phân loại rác tại nguồn và chăm sóc cây xanh.
 - **HolaConnect (Kết nối & Tủ sách cộng đồng)**: Những chặng đi bộ ngoài trời kết nối sinh viên đa trường để mở rộng góc nhìn, học hỏi lẫn nhau và chung tay dựng tủ sách thiếu nhi minh bạch cùng nhà trường địa phương.

@@ -1,41 +1,45 @@
-<!-- PART 1: Clean High-Contrast Editorial Split Hero (Zero Text-Over-Photo Clutter) -->
-<section class="hero-stage" aria-label="Introduction to HolaRise">
+<!-- PART 1: Borderless High-End Magazine Hero (Zero Box, Zero Clutter) -->
+<section class="hero-stage hero-stage--magazine" aria-label="Introduction to HolaRise">
   <div class="container">
-    <div class="hero-card hero-card--editorial" data-hero-card>
-      <div class="hero-card-media-col">
-        <!-- CMS:HERO_MEDIA:START -->
-        {{HERO_MEDIA_HTML}}
-        <!-- CMS:HERO_MEDIA:END -->
-      </div>
-
-      <div class="hero-card-bottom">
-        <div class="hero-card-main">
-          <!-- CMS:HERO_LIVE_PILL:START -->
-          {{HERO_LIVE_PILL_HTML}}
-          <!-- CMS:HERO_LIVE_PILL:END -->
-
-          <div class="hero-card-copy">
-            <p class="hero-motto-eyebrow" data-hero-stagger>{{HERO_BADGE}}</p>
-            <h1 class="hero-display-title">
-              {{HERO_HEADLINE_LINES}}
-            </h1>
-            <p class="hero-display-lead" data-hero-stagger>{{HERO_DESCRIPTION}}</p>
-          </div>
-
-          <div class="hero-card-actions" data-hero-stagger>
-            <!-- CMS:HOME_PRIMARY_CTA:START -->
-            {{HOME_PRIMARY_CTA}}
-            <!-- CMS:HOME_PRIMARY_CTA:END -->
-            <a class="hero-ghost-link" href="{{HERO_SECONDARY_HREF}}">
-              <span>{{HERO_SECONDARY_LABEL}}</span>
-              <span aria-hidden="true">↓</span>
-            </a>
-          </div>
-        </div>
+    <div class="hero-mag-top" data-hero-card>
+      <p class="hero-motto-eyebrow" data-hero-stagger>{{HERO_BADGE}}</p>
+      <div class="hero-mag-status">
+        <!-- CMS:HERO_LIVE_PILL:START -->
+        {{HERO_LIVE_PILL_HTML}}
+        <!-- CMS:HERO_LIVE_PILL:END -->
       </div>
     </div>
 
-    <div class="hero-subbar">
+    <div class="hero-mag-grid">
+      <h1 class="hero-display-title">
+        {{HERO_HEADLINE_LINES}}
+      </h1>
+
+      <div class="hero-mag-aside" data-hero-stagger>
+        <p class="hero-display-lead">{{HERO_DESCRIPTION}}</p>
+        <div class="hero-card-actions">
+          <!-- CMS:HOME_PRIMARY_CTA:START -->
+          {{HOME_PRIMARY_CTA}}
+          <!-- CMS:HOME_PRIMARY_CTA:END -->
+          <a class="hero-ghost-link" href="{{HERO_SECONDARY_HREF}}">
+            <span>{{HERO_SECONDARY_LABEL}}</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-mag-media-wrap">
+    <div class="hero-mag-media">
+      <!-- CMS:HERO_MEDIA:START -->
+      {{HERO_MEDIA_HTML}}
+      <!-- CMS:HERO_MEDIA:END -->
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="hero-subbar hero-subbar--magazine">
       <!-- CMS:HERO_VOICE_CARD:START -->
       {{HERO_VOICE_CARD_HTML}}
       <!-- CMS:HERO_VOICE_CARD:END -->
@@ -43,52 +47,11 @@
   </div>
 </section>
 
-<!-- PART 1B: Quick Orientation Guide & Official Channels -->
-<section class="home-guide-section" aria-labelledby="home-guide-heading-en">
-  <div class="container">
-    <div class="home-guide-head">
-      <div>
-        <div class="kicker">Quick Guide</div>
-        <h2 id="home-guide-heading-en" class="home-guide-title">Find what you need on HolaRise</h2>
-      </div>
-      <div class="home-guide-channels" aria-label="Official channels">
-        <span class="home-guide-channels-label">Follow us:</span>
-        <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-        <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
-        <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
-      </div>
-    </div>
-
-    <div class="home-guide-grid">
-      <a class="home-guide-card" href="/en/schedule/">
-        <span class="home-guide-num" aria-hidden="true">01</span>
-        <strong class="home-guide-card-title">Schedule</strong>
-        <p class="home-guide-card-desc">See clear dates, addresses, and reserve a free seat with just your name and contact.</p>
-      </a>
-      <a class="home-guide-card" href="/en/journey/">
-        <span class="home-guide-num" aria-hidden="true">02</span>
-        <strong class="home-guide-card-title">Past Journey</strong>
-        <p class="home-guide-card-desc">Browse real photos from previous sessions and read reflections from participants.</p>
-      </a>
-      <a class="home-guide-card" href="/en/about/">
-        <span class="home-guide-num" aria-hidden="true">03</span>
-        <strong class="home-guide-card-title">About HolaRise</strong>
-        <p class="home-guide-card-desc">Learn about our three community pillars, non-profit model, and transparency rules.</p>
-      </a>
-      <a class="home-guide-card" href="/en/join/">
-        <span class="home-guide-num" aria-hidden="true">04</span>
-        <strong class="home-guide-card-title">Member Pass</strong>
-        <p class="home-guide-card-desc">Track your sessions, unlock original photos, share reflections, and message coordinators.</p>
-      </a>
-    </div>
-  </div>
-</section>
-
 <!-- PART 2: Upcoming Gatherings -->
 {{HOME_UPCOMING_SECTION}}
 
-<!-- PART 3: Three Pillars (Interactive Amie-Style Story Stage) -->
-<section class="section section--editorial-pillars story-section" id="pillars" data-story-section data-pillar="holaheart" aria-label="Three Impact Pillars">
+<!-- PART 3: Three Pillars of HolaRise -->
+<section class="section section--editorial-pillars story-section" id="pillars" data-story-section data-pillar="holaheart" aria-label="Three Pillars of HolaRise">
   <div class="container">
     <div class="section-header--split section-header--editorial" data-reveal>
       <div>
@@ -107,10 +70,6 @@
 
 <!-- PART 4: Moments in Hoa Lac -->
 <section class="horizontal-section" id="journey-gallery" data-horizontal-section aria-label="Gatherings in Hoa Lac">
-  <div class="exhibition-cursor-pill" id="exhibition-cursor-pill" aria-hidden="true">
-    <span class="exhibition-cursor-dot"></span>
-    <span data-cursor-pill-text>VIEW</span>
-  </div>
   <div class="horizontal-sticky-stage">
     <div class="container">
       <div class="section-header--split" style="margin-bottom: 0;" data-reveal>
@@ -152,7 +111,6 @@
 
 <!-- PART 5: Obsidian Editorial Manifesto -->
 <section class="manifesto-section section--obsidian" aria-label="HolaRise Manifesto">
-  <div class="manifesto-glow" data-manifesto-glow aria-hidden="true"></div>
   <div class="container">
     <div class="manifesto-top" data-reveal>
       <div class="kicker kicker--sunrise">Manifesto</div>

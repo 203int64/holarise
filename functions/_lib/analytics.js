@@ -525,7 +525,17 @@ export function maskSecret(value) {
   return `${s.slice(0, 4)}••••${s.slice(-4)}`;
 }
 
+const SEO_CFG_CACHE_TTL_MS = 60 * 1000;
+const seoCfgCache = new WeakMap();
+
 export async function loadAnalyticsSeoConfig(db, env = {}) {
+  const nowMs = Date.now();
+  if (db) {
+    const cached = seoCfgCache.get(db);
+    if (cached && nowMs - cached.ts < SEO_CFG_CACHE_TTL_MS) {
+      return cached.value;
+    }
+  }
   let raw = {};
   if (db) {
     try {
@@ -541,7 +551,7 @@ export async function loadAnalyticsSeoConfig(db, env = {}) {
     }
   }
   const indexNowKey = cleanStr(raw.indexnow_key || env?.INDEXNOW_KEY || DEFAULT_INDEXNOW_KEY, 128);
-  return {
+  const result = {
     telemetry_enabled: raw.telemetry_enabled !== false,
     google_site_verification: cleanStr(raw.google_site_verification || "", 120),
     bing_site_verification: cleanStr(raw.bing_site_verification || "", 120),
@@ -558,6 +568,10 @@ export async function loadAnalyticsSeoConfig(db, env = {}) {
     last_indexnow_count: Number(raw.last_indexnow_count || 0),
     updated_at: cleanStr(raw.updated_at || "", 60),
   };
+  if (db) {
+    seoCfgCache.set(db, { ts: nowMs, value: result });
+  }
+  return result;
 }
 
 export function toPublicAnalyticsConfig(cfg, indexNowState = {}) {
@@ -648,6 +662,9 @@ export async function saveAnalyticsSeoConfig(db, env, patch) {
     .bind(ANALYTICS_CONFIG_KEY, JSON.stringify(next), now)
     .run();
 
+  if (db) {
+    seoCfgCache.delete(db);
+  }
   return next;
 }
 

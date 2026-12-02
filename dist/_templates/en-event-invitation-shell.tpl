@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=5fc3c0914d">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=1f49950995">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -288,7 +288,7 @@
         <span>__SSR_INVITE_VENUE_NAME__</span>
       </div>
 
-      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Just leave your name and phone, Zalo, or email so we can save your seat and share location pins. Solo guests are always welcomed — no pressure to speak.</p>
+      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Just leave your name and phone, Zalo, or email so we can save your seat and share location pins. Solo guests are always welcomed, no pressure to speak.</p>
 
       <div class="invite-rsvp-actions">
         <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="rsvp" data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/en/events/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__" data-note-summary="+ Add a note for coordinators (optional)" data-note-placeholder="Share a note ahead of time, or leave blank if you prefer simply to listen..." data-anon-share="true">Confirm attendance</button>
@@ -362,7 +362,7 @@
     <div class="share-preview-card">
       <img class="share-preview-thumb" src="__SSR_EVENT_IMAGE__" alt="__SSR_EVENT_IMAGE_ALT__" width="76" height="76" loading="lazy">
       <div class="share-preview-body">
-        <span class="share-preview-eyebrow">__SSR_EVENT_PILLAR_LABEL__ — Gathering · holarise.org</span>
+        <span class="share-preview-eyebrow">__SSR_EVENT_PILLAR_LABEL__, Gathering · holarise.org</span>
         <strong class="share-preview-title" id="share-preview-title">__SSR_EVENT_SHARE_TITLE__</strong>
         <p class="share-preview-meta">__SSR_INVITE_TIME_LABEL__ · __SSR_INVITE_VENUE_NAME__</p>
       </div>
@@ -718,7 +718,7 @@
           <span>Sign in with Passkey</span>
         </button>
       </div>
-      <p class="auth-webview-note" data-webview-oauth-note hidden>In-app browser detected — continue with Email or Phone below, or open in Safari/Chrome for Google sign-in.</p>
+      <p class="auth-webview-note" data-webview-oauth-note hidden>In-app browser detected, continue with Email or Phone below, or open in Safari/Chrome for Google sign-in.</p>
 
       <div class="auth-divider" style="margin: 16px 0;"><span>or</span></div>
 
@@ -1031,7 +1031,7 @@
 
             <div class="contribute-submit-stack">
               <button type="submit" class="btn btn--primary contribute-submit-full" id="ef-submit-btn">Send privately to Coordinators</button>
-              <p class="contribute-safeguard-note">Read only by HolaRise coordinators — never displayed publicly.</p>
+              <p class="contribute-safeguard-note">Read only by HolaRise coordinators, never displayed publicly.</p>
             </div>
           </form>
         </div>
@@ -1165,14 +1165,34 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/motion.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/main.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/join-pass.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/member.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/pwa.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/story-card.js?v=5fc3c0914d" defer></script>
-  <script src="/assets/js/telemetry.js?v=5fc3c0914d" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=1f49950995" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=1f49950995" defer></script>
+  <script src="/assets/js/motion.js?v=1f49950995" defer></script>
+  <script src="/assets/js/main.js?v=1f49950995" defer></script>
+  <script src="/assets/js/join-pass.js?v=1f49950995" defer></script>
+  <script src="/assets/js/member.js?v=1f49950995" defer></script>
+  <script src="/assets/js/pwa.js?v=1f49950995" defer></script>
+  <script src="/assets/js/story-card.js?v=1f49950995" defer></script>
+  <script src="/assets/js/soft-nav.js?v=1f49950995" defer></script>
+  <script src="/assets/js/telemetry.js?v=1f49950995" defer></script>
+  <script type="speculationrules">
+  {
+    "prefetch": [
+      {
+        "where": {
+          "and": [
+            { "href_matches": "/en/*" },
+            { "not": { "href_matches": "/admin" } },
+            { "not": { "href_matches": "/admin/*" } },
+            { "not": { "href_matches": "/media" } },
+            { "not": { "href_matches": "/media/*" } },
+            { "not": { "href_matches": "/api/*" } }
+          ]
+        },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+  </script>
 </body>
 </html>

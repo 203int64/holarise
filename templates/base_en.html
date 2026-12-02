@@ -400,7 +400,7 @@
           <span>Sign in with Passkey</span>
         </button>
       </div>
-      <p class="auth-webview-note" data-webview-oauth-note hidden>In-app browser detected — continue with Email or Phone below, or open in Safari/Chrome for Google sign-in.</p>
+      <p class="auth-webview-note" data-webview-oauth-note hidden>In-app browser detected, continue with Email or Phone below, or open in Safari/Chrome for Google sign-in.</p>
 
       <div class="auth-divider" style="margin: 16px 0;"><span>or</span></div>
 
@@ -707,7 +707,7 @@
 
             <div class="contribute-submit-stack">
               <button type="submit" class="btn btn--primary contribute-submit-full" id="ef-submit-btn">Send privately to Coordinators</button>
-              <p class="contribute-safeguard-note">Read only by HolaRise coordinators — never displayed publicly.</p>
+              <p class="contribute-safeguard-note">Read only by HolaRise coordinators, never displayed publicly.</p>
             </div>
           </form>
         </div>
@@ -847,6 +847,26 @@
   <script src="/assets/js/member.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/pwa.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/story-card.js?v={{CACHE_BUST}}" defer></script>
+  <script src="/assets/js/soft-nav.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/telemetry.js?v={{CACHE_BUST}}" defer></script>
+  <script type="speculationrules">
+  {
+    "prefetch": [
+      {
+        "where": {
+          "and": [
+            { "href_matches": "/en/*" },
+            { "not": { "href_matches": "/admin" } },
+            { "not": { "href_matches": "/admin/*" } },
+            { "not": { "href_matches": "/media" } },
+            { "not": { "href_matches": "/media/*" } },
+            { "not": { "href_matches": "/api/*" } }
+          ]
+        },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+  </script>
 </body>
 </html>
