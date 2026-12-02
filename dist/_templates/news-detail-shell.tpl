@@ -49,7 +49,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=5ae07413b0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=142aa29a43">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -1061,16 +1061,16 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=5ae07413b0" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/motion.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/main.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/join-pass.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/member.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/pwa.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/story-card.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/soft-nav.js?v=5ae07413b0" defer></script>
-  <script src="/assets/js/telemetry.js?v=5ae07413b0" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=142aa29a43" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/motion.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/main.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/join-pass.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/member.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/pwa.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/story-card.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/soft-nav.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/telemetry.js?v=142aa29a43" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

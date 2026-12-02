@@ -4,138 +4,115 @@
   const IDENTITY_MAT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
   /**
-   * 12+ World-Class Film Simulation Presets
-   * Modeled with physically-inspired 3x3 dye matrices, highlight roll-off,
-   * split-toning (shadows/highlights), lifted matte blacks, and organic grain.
+   * 12 Trending 2025–2026 Cinema & Analog Film Simulation Presets
+   * Built for Multi-Pass WebGL2 (AgX Filmic Tone Mapping + Pro-Mist Bloom + Red-Orange Halation + 3x3 Dye Matrix + Split-Toning).
    */
   const PRESETS = [
     {
       id: "none",
       label: "Gốc",
-      group: "all",
-      swatch: "linear-gradient(135deg,#cbd5e1,#64748b)",
+      tag: "Raw",
       exp: 0, con: 0, hi: 0, sh: 0, fade: 0, temp: 0, tint: 0, vib: 0, sat: 0,
-      shTint: [0, 0, 0], hiTint: [0, 0, 0], mat: IDENTITY_MAT, grain: 0, vig: 0, mono: false,
+      shTint: [0, 0, 0], hiTint: [0, 0, 0], mat: IDENTITY_MAT,
+      agx: 0, bloom: 0, halation: 0, grain: 0, vig: 0, mono: false,
     },
     {
       id: "portra_400",
       label: "Portra 400",
-      group: "kodak",
-      swatch: "linear-gradient(135deg,#f6c89f,#b56b45)",
-      exp: 6, con: 6, hi: -18, sh: 16, fade: 6, temp: 12, tint: 4, vib: 8, sat: 4,
-      shTint: [0.02, 0.01, -0.01], hiTint: [0.04, 0.025, -0.015],
-      mat: [1.03, 0.01, -0.01, -0.01, 1.01, 0.01, 0.0, 0.02, 0.96],
-      grain: 10, vig: 8, mono: false,
+      tag: "Kodak",
+      exp: 6, con: 6, hi: -22, sh: 18, fade: 6, temp: 11, tint: 3, vib: 10, sat: 3,
+      shTint: [0.018, 0.01, -0.008], hiTint: [0.042, 0.026, -0.014],
+      mat: [1.03, 0.012, -0.008, -0.008, 1.01, 0.01, 0.0, 0.018, 0.96],
+      agx: 0.42, bloom: 14, halation: 8, grain: 9, vig: 8, mono: false,
     },
     {
-      id: "gold_200",
-      label: "Kodak Gold",
-      group: "kodak",
-      swatch: "linear-gradient(135deg,#f59e0b,#92400e)",
-      exp: 5, con: 12, hi: -10, sh: 10, fade: 4, temp: 22, tint: 3, vib: 14, sat: 10,
-      shTint: [0.02, 0.005, -0.02], hiTint: [0.06, 0.035, -0.03],
-      mat: [1.06, 0.02, -0.02, 0.0, 1.01, -0.01, -0.01, 0.02, 0.92],
-      grain: 12, vig: 10, mono: false,
+      id: "kodak_2383",
+      label: "Kodak 2383",
+      tag: "Cinema",
+      exp: 3, con: 16, hi: -24, sh: 10, fade: 5, temp: 5, tint: -2, vib: 10, sat: 4,
+      shTint: [-0.032, 0.016, 0.034], hiTint: [0.052, 0.032, -0.024],
+      mat: [1.05, -0.012, -0.006, -0.008, 1.005, 0.016, -0.005, 0.025, 0.97],
+      agx: 0.65, bloom: 18, halation: 24, grain: 10, vig: 14, mono: false,
+    },
+    {
+      id: "classic_cuban",
+      label: "Classic Cuban",
+      tag: "Fuji 2025",
+      exp: 4, con: 18, hi: -18, sh: 6, fade: 6, temp: 18, tint: -5, vib: 8, sat: -4,
+      shTint: [-0.024, 0.018, 0.018], hiTint: [0.058, 0.028, -0.026],
+      mat: [1.065, -0.022, -0.008, -0.006, 0.99, 0.022, 0.0, 0.034, 0.92],
+      agx: 0.55, bloom: 14, halation: 14, grain: 13, vig: 14, mono: false,
+    },
+    {
+      id: "nostalgic_neg",
+      label: "Nostalgic Neg",
+      tag: "Fuji GFX",
+      exp: 6, con: 8, hi: -20, sh: 20, fade: 8, temp: 15, tint: 2, vib: 10, sat: -2,
+      shTint: [-0.012, 0.015, 0.016], hiTint: [0.055, 0.03, -0.018],
+      mat: [1.045, 0.01, -0.01, -0.006, 1.0, 0.012, -0.005, 0.022, 0.94],
+      agx: 0.48, bloom: 20, halation: 10, grain: 8, vig: 10, mono: false,
     },
     {
       id: "classic_chrome",
       label: "Classic Chrome",
-      group: "fuji",
-      swatch: "linear-gradient(135deg,#5a746c,#273633)",
-      exp: 0, con: 18, hi: -12, sh: -10, fade: 5, temp: 4, tint: -4, vib: -8, sat: -16,
-      shTint: [-0.015, 0.01, 0.02], hiTint: [0.03, 0.02, -0.01],
-      mat: [1.02, -0.02, 0.0, 0.01, 0.97, 0.02, 0.0, 0.03, 0.95],
-      grain: 9, vig: 14, mono: false,
-    },
-    {
-      id: "classic_neg",
-      label: "Classic Neg",
-      group: "fuji",
-      swatch: "linear-gradient(135deg,#c96f4b,#1e403d)",
-      exp: 2, con: 22, hi: -14, sh: -8, fade: 4, temp: 6, tint: -2, vib: 6, sat: -4,
-      shTint: [-0.025, 0.018, 0.025], hiTint: [0.045, 0.015, -0.02],
-      mat: [1.06, -0.03, 0.0, -0.01, 0.98, 0.03, 0.0, 0.04, 0.93],
-      grain: 11, vig: 14, mono: false,
-    },
-    {
-      id: "velvia_50",
-      label: "Fuji Velvia",
-      group: "fuji",
-      swatch: "linear-gradient(135deg,#10b981,#065f46)",
-      exp: 2, con: 18, hi: -8, sh: -4, fade: 0, temp: -2, tint: 4, vib: 28, sat: 18,
-      shTint: [-0.01, 0.0, 0.02], hiTint: [0.02, 0.01, 0.0],
-      mat: [1.04, -0.02, 0.0, -0.01, 1.05, -0.02, 0.0, -0.01, 1.03],
-      grain: 5, vig: 8, mono: false,
-    },
-    {
-      id: "eterna",
-      label: "Fuji Eterna",
-      group: "fuji",
-      swatch: "linear-gradient(135deg,#64748b,#1e293b)",
-      exp: 4, con: -10, hi: -24, sh: 22, fade: 10, temp: -4, tint: -5, vib: -6, sat: -18,
-      shTint: [-0.02, 0.015, 0.025], hiTint: [0.02, 0.015, 0.0],
-      mat: [0.98, 0.02, 0.0, 0.0, 1.0, 0.01, 0.0, 0.02, 0.98],
-      grain: 8, vig: 10, mono: false,
+      tag: "Fuji",
+      exp: 1, con: 16, hi: -14, sh: -6, fade: 5, temp: 3, tint: -4, vib: -6, sat: -16,
+      shTint: [-0.016, 0.012, 0.022], hiTint: [0.032, 0.02, -0.01],
+      mat: [1.02, -0.02, 0.0, 0.01, 0.975, 0.02, 0.0, 0.028, 0.95],
+      agx: 0.45, bloom: 8, halation: 4, grain: 9, vig: 14, mono: false,
     },
     {
       id: "cinestill_800t",
       label: "CineStill 800T",
-      group: "cinema",
-      swatch: "linear-gradient(135deg,#38bdf8,#b45309)",
-      exp: 0, con: 16, hi: -10, sh: 8, fade: 6, temp: -16, tint: -6, vib: 12, sat: 4,
-      shTint: [-0.04, 0.015, 0.05], hiTint: [0.055, 0.02, -0.025],
-      mat: [1.05, -0.02, -0.01, -0.01, 0.99, 0.02, 0.0, 0.03, 1.04],
-      grain: 15, vig: 18, mono: false,
+      tag: "Halation",
+      exp: 0, con: 15, hi: -16, sh: 10, fade: 6, temp: -15, tint: -5, vib: 12, sat: 4,
+      shTint: [-0.038, 0.016, 0.048], hiTint: [0.055, 0.02, -0.022],
+      mat: [1.05, -0.02, -0.01, -0.01, 0.99, 0.022, 0.0, 0.03, 1.04],
+      agx: 0.58, bloom: 26, halation: 58, grain: 14, vig: 18, mono: false,
     },
     {
-      id: "leica_natural",
-      label: "Leica Natural",
-      group: "editorial",
-      swatch: "linear-gradient(135deg,#e2e8f0,#334155)",
-      exp: 6, con: 10, hi: -10, sh: 10, fade: 0, temp: -2, tint: 0, vib: 10, sat: 4,
-      shTint: [0, 0, 0.008], hiTint: [0.01, 0.01, 0.005],
-      mat: [1.01, 0.0, 0.0, 0.0, 1.01, 0.0, 0.0, 0.0, 1.01],
-      grain: 3, vig: 6, mono: false,
+      id: "leica_q3",
+      label: "Leica Q3",
+      tag: "Editorial",
+      exp: 5, con: 12, hi: -16, sh: 12, fade: 0, temp: -1, tint: 0, vib: 11, sat: 3,
+      shTint: [0, 0.004, 0.01], hiTint: [0.014, 0.012, 0.004],
+      mat: [1.015, -0.004, 0.0, 0.0, 1.012, 0.004, 0.0, 0.004, 1.01],
+      agx: 0.36, bloom: 8, halation: 0, grain: 3, vig: 8, mono: false,
     },
     {
-      id: "vsco_a6",
-      label: "VSCO A6",
-      group: "editorial",
-      swatch: "linear-gradient(135deg,#e7dfd3,#7c6f64)",
-      exp: 8, con: 6, hi: -16, sh: 14, fade: 12, temp: 8, tint: 2, vib: -4, sat: -10,
-      shTint: [0.015, 0.01, 0.005], hiTint: [0.03, 0.022, 0.0],
-      mat: [1.01, 0.01, 0.0, 0.0, 1.0, 0.0, 0.0, 0.01, 0.97],
-      grain: 8, vig: 8, mono: false,
+      id: "promist_dream",
+      label: "Pro-Mist 1/4",
+      tag: "Glow",
+      exp: 8, con: 4, hi: -18, sh: 22, fade: 9, temp: 10, tint: 4, vib: 6, sat: -4,
+      shTint: [0.014, 0.012, 0.012], hiTint: [0.048, 0.034, 0.01],
+      mat: [1.02, 0.01, 0.0, 0.0, 1.005, 0.005, 0.0, 0.01, 0.98],
+      agx: 0.42, bloom: 46, halation: 14, grain: 6, vig: 8, mono: false,
     },
     {
-      id: "agfa_vista",
-      label: "Agfa Vista",
-      group: "kodak",
-      swatch: "linear-gradient(135deg,#fb7185,#be123c)",
-      exp: 6, con: 14, hi: -8, sh: 8, fade: 3, temp: 8, tint: 10, vib: 16, sat: 10,
-      shTint: [0.015, -0.01, 0.015], hiTint: [0.04, 0.01, 0.01],
-      mat: [1.05, 0.01, -0.01, -0.01, 0.98, 0.01, 0.02, -0.01, 1.01],
-      grain: 11, vig: 10, mono: false,
-    },
-    {
-      id: "ilford_hp5",
-      label: "Ilford HP5",
-      group: "bw",
-      swatch: "linear-gradient(135deg,#f8fafc,#18181b)",
-      exp: 2, con: 20, hi: -10, sh: 8, fade: 7, temp: 0, tint: 0, vib: 0, sat: -100,
-      shTint: [0, 0, 0], hiTint: [0, 0, 0],
-      mat: IDENTITY_MAT,
-      grain: 16, vig: 16, mono: true,
+      id: "gold_200",
+      label: "Kodak Gold",
+      tag: "Warm",
+      exp: 5, con: 12, hi: -14, sh: 12, fade: 4, temp: 20, tint: 3, vib: 14, sat: 8,
+      shTint: [0.02, 0.006, -0.018], hiTint: [0.06, 0.036, -0.028],
+      mat: [1.06, 0.02, -0.02, 0.0, 1.01, -0.01, -0.01, 0.02, 0.92],
+      agx: 0.45, bloom: 18, halation: 12, grain: 11, vig: 10, mono: false,
     },
     {
       id: "holalac_dawn",
       label: "Hòa Lạc Sớm",
-      group: "editorial",
-      swatch: "linear-gradient(135deg,#fde68a,#165841)",
-      exp: 6, con: 8, hi: -18, sh: 18, fade: 5, temp: 10, tint: -2, vib: 12, sat: 4,
-      shTint: [-0.01, 0.02, 0.01], hiTint: [0.045, 0.028, -0.015],
-      mat: [1.03, 0.01, 0.0, 0.0, 1.02, 0.0, -0.01, 0.02, 0.96],
-      grain: 7, vig: 10, mono: false,
+      tag: "Signature",
+      exp: 6, con: 9, hi: -22, sh: 20, fade: 5, temp: 9, tint: -2, vib: 12, sat: 3,
+      shTint: [-0.012, 0.022, 0.012], hiTint: [0.048, 0.03, -0.015],
+      mat: [1.03, 0.01, 0.0, 0.0, 1.022, 0.0, -0.01, 0.02, 0.96],
+      agx: 0.46, bloom: 18, halation: 8, grain: 7, vig: 10, mono: false,
+    },
+    {
+      id: "ilford_hp5",
+      label: "Ilford HP5",
+      tag: "B&W",
+      exp: 3, con: 22, hi: -14, sh: 10, fade: 7, temp: 0, tint: 0, vib: 0, sat: -100,
+      shTint: [0, 0, 0], hiTint: [0, 0, 0], mat: IDENTITY_MAT,
+      agx: 0.5, bloom: 14, halation: 0, grain: 16, vig: 16, mono: true,
     },
   ];
 
@@ -171,6 +148,8 @@
       frame: "none",
       preset: "none",
       presetStrength: 100,
+      autoActive: false,
+      autoSummary: "",
       exposure: 0,
       contrast: 0,
       highlights: 0,
@@ -179,12 +158,15 @@
       tint: 0,
       vibrance: 0,
       saturation: 0,
+      bloom: 0,
+      halation: 0,
       grain: 0,
       vignette: 0,
       showLogo: false,
       slogan: "",
       compare: false,
       comparePos: 0.5,
+      holdOrig: false,
       tab: "color",
     };
   }
@@ -215,17 +197,20 @@
     return {
       exp: clamp((st.exposure + p.exp * k) / 100, -1.2, 1.2),
       con: clamp((st.contrast + p.con * k) / 100, -0.75, 0.85),
-      hi: clamp((st.highlights + p.hi * k) / 100, -0.8, 0.8),
-      sh: clamp((st.shadows + p.sh * k) / 100, -0.8, 0.8),
+      hi: clamp((st.highlights + p.hi * k) / 100, -0.9, 0.8),
+      sh: clamp((st.shadows + p.sh * k) / 100, -0.8, 0.9),
       fade: clamp((p.fade * k) / 100, 0, 0.22),
       temp: clamp((st.temp + p.temp * k) / 100, -0.8, 0.8),
       tint: clamp((st.tint + p.tint * k) / 100, -0.6, 0.6),
-      vib: clamp((st.vibrance + p.vib * k) / 100, -0.8, 0.8),
+      vib: clamp((st.vibrance + p.vib * k) / 100, -0.8, 0.85),
       sat: p.mono ? lerp(st.saturation / 100, -1, k) : clamp((st.saturation + p.sat * k) / 100, -1, 0.9),
       shTint: p.shTint.map((v) => v * k),
       hiTint: p.hiTint.map((v) => v * k),
       mat,
-      grain: clamp((st.grain + p.grain * k) / 100, 0, 0.6),
+      agx: clamp(p.agx * k + (st.autoActive ? 0.25 : 0), 0, 0.85),
+      bloom: clamp((st.bloom + p.bloom * k) / 100, 0, 1.2),
+      halation: clamp((st.halation + p.halation * k) / 100, 0, 1.2),
+      grain: clamp((st.grain + p.grain * k) / 100, 0, 0.65),
       vig: clamp((st.vignette + p.vignette * k) / 100, 0, 0.8),
       mono: p.mono ? k : 0,
     };
@@ -242,6 +227,9 @@
       Math.abs(u.tint) < 0.001 &&
       Math.abs(u.vib) < 0.001 &&
       Math.abs(u.sat) < 0.001 &&
+      u.agx < 0.001 &&
+      u.bloom < 0.001 &&
+      u.halation < 0.001 &&
       u.grain < 0.001 &&
       u.vig < 0.001 &&
       u.mono < 0.001 &&
@@ -251,7 +239,139 @@
   }
 
   /* =========================================================================
-     WebGL2 Single-Pass GPU Color Grading Engine (inspired by mini-gl & fujilab)
+     1-Click Smart Auto-Grade Analyzer (< 12ms client-side Histogram + WB)
+     ========================================================================= */
+  function analyzeImageForAutoGrade(img, st) {
+    const sampleSize = 240;
+    const oriented = getOrientedSize(img, st.rotate90);
+    const scale = Math.min(1, sampleSize / Math.max(oriented.w, oriented.h));
+    const sw = Math.max(16, Math.round(oriented.w * scale));
+    const sh = Math.max(16, Math.round(oriented.h * scale));
+    const c = document.createElement("canvas");
+    c.width = sw;
+    c.height = sh;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    drawTransformedSource(ctx, img, st, sw, sh);
+    const data = ctx.getImageData(0, 0, sw, sh).data;
+
+    const hist = new Uint32Array(256);
+    const total = sw * sh;
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    let wbCount = 0;
+    let clipHi = 0;
+    let darkPx = 0;
+    let satSum = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const lum = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      hist[lum]++;
+      if (lum >= 242) clipHi++;
+      if (lum <= 34) darkPx++;
+      const mx = Math.max(r, g, b);
+      const mn = Math.min(r, g, b);
+      satSum += (mx - mn) / 255;
+      // Midtone gray-world accumulation (skip blown highlights & crushed blacks)
+      if (lum > 45 && lum < 225) {
+        sumR += r;
+        sumG += g;
+        sumB += b;
+        wbCount++;
+      }
+    }
+
+    const pct = (p) => {
+      const target = total * p;
+      let acc = 0;
+      for (let i = 0; i < 256; i++) {
+        acc += hist[i];
+        if (acc >= target) return i / 255;
+      }
+      return 1;
+    };
+
+    const p10 = pct(0.1);
+    const p50 = pct(0.5);
+    const p90 = pct(0.9);
+    const clipHiRatio = clipHi / total;
+    const darkRatio = darkPx / total;
+    const avgSat = satSum / total;
+    const drSpread = p90 - p10;
+
+    // 1. Exposure: gently nudge median toward balanced 0.47 without blowing highlights
+    const targetMid = clipHiRatio > 0.06 ? 0.44 : 0.49;
+    let exposure = Math.round(clamp((targetMid - p50) * 72, -16, 26));
+    if (clipHiRatio > 0.08 && exposure > 6) exposure = 6;
+
+    // 2. Highlights: rescue blown projector screens / bright skies
+    let highlights = -14;
+    if (clipHiRatio > 0.025) {
+      highlights = -Math.round(clamp(18 + clipHiRatio * 240, 18, 56));
+    }
+
+    // 3. Shadows: open dark corners cleanly
+    let shadows = Math.round(clamp(8 + darkRatio * 105, 6, 38));
+
+    // 4. Contrast: boost flat hazy photos, calm down already harsh lighting
+    const contrast = Math.round(clamp((0.68 - drSpread) * 28 + 6, 2, 16));
+
+    // 5. White balance: bounded neutralizer (prevents stripping warm golden hour)
+    let temp = 0;
+    let tint = 0;
+    if (wbCount > total * 0.15) {
+      const avgR = sumR / wbCount;
+      const avgG = sumG / wbCount;
+      const avgB = sumB / wbCount;
+      const avgGray = (avgR + avgG + avgB) / 3 || 1;
+      const warmBias = (avgR - avgB) / avgGray; // >0 means already warm/orange
+      const greenBias = (avgG - (avgR + avgB) * 0.5) / avgGray; // >0 means fluorescent green
+      temp = Math.round(clamp(-warmBias * 24 + 3, -16, 14));
+      tint = Math.round(clamp(-greenBias * 32, -10, 12));
+    }
+
+    // 6. Skin-safe vibrance
+    const vibrance = Math.round(clamp((0.26 - avgSat) * 55 + 8, 4, 18));
+
+    // 7. Pick best signature look based on scene mood
+    const isWarmIndoor = wbCount > 0 && sumR / wbCount > (sumB / wbCount) * 1.14;
+    const preset = isWarmIndoor ? "portra_400" : "leica_q3";
+    const presetStrength = isWarmIndoor ? 62 : 70;
+
+    const notes = [];
+    if (clipHiRatio > 0.035) notes.push("cứu vùng cháy");
+    if (darkRatio > 0.16) notes.push("mở vùng tối");
+    if (Math.abs(temp) >= 6 || Math.abs(tint) >= 5) notes.push("cân bằng trắng");
+    if (!notes.length) notes.push("cân sáng chuẩn phim");
+
+    return {
+      preset,
+      presetStrength,
+      exposure,
+      contrast,
+      highlights,
+      shadows,
+      temp,
+      tint,
+      vibrance,
+      saturation: 0,
+      bloom: clipHiRatio > 0.03 ? 16 : 10,
+      halation: isWarmIndoor ? 12 : 4,
+      grain: 0,
+      vignette: 6,
+      summary: `Đã ${notes.slice(0, 2).join(" & ")}`,
+    };
+  }
+
+  /* =========================================================================
+     Multi-Pass WebGL2 Cinema Engine
+     Pass 1: Bright-pass extraction (half-res)
+     Pass 2 & 3: Separable 9-tap Gaussian Blur H/V (Pro-Mist Bloom & Halation)
+     Pass 4: Master Grade (Exposure, Hi/Sh, WB, Dye Mat, AgX Filmic, Split-Tone,
+             Skin-Safe Vibrance, Bloom + Red-Orange Halation, 35mm Grain, Vignette)
      ========================================================================= */
   const VERT_SRC = `#version 300 es
     in vec2 aPos;
@@ -262,14 +382,78 @@
     }
   `;
 
-  const FRAG_SRC = `#version 300 es
+  const BRIGHT_FRAG_SRC = `#version 300 es
     precision highp float;
     uniform sampler2D uTex;
-    uniform float uExp, uCon, uHi, uSh, uFade, uTemp, uTint, uVib, uSat, uGrain, uVig, uMono;
+    in vec2 vUv;
+    out vec4 outColor;
+    void main() {
+      vec3 c = texture(uTex, vUv).rgb;
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float mask = smoothstep(0.62, 0.96, lum);
+      outColor = vec4(c * mask, 1.0);
+    }
+  `;
+
+  const BLUR_FRAG_SRC = `#version 300 es
+    precision highp float;
+    uniform sampler2D uTex;
+    uniform vec2 uDir;
+    in vec2 vUv;
+    out vec4 outColor;
+    void main() {
+      vec3 sum = texture(uTex, vUv).rgb * 0.227027;
+      sum += texture(uTex, vUv + uDir * 1.384615).rgb * 0.316216;
+      sum += texture(uTex, vUv - uDir * 1.384615).rgb * 0.316216;
+      sum += texture(uTex, vUv + uDir * 3.230769).rgb * 0.070270;
+      sum += texture(uTex, vUv - uDir * 3.230769).rgb * 0.070270;
+      outColor = vec4(sum, 1.0);
+    }
+  `;
+
+  const GRADE_FRAG_SRC = `#version 300 es
+    precision highp float;
+    uniform sampler2D uTex;
+    uniform sampler2D uBloomTex;
+    uniform float uExp, uCon, uHi, uSh, uFade, uTemp, uTint, uVib, uSat;
+    uniform float uAgx, uBloom, uHalation, uGrain, uVig, uMono;
     uniform vec3 uShTint, uHiTint;
     uniform mat3 uMat;
     in vec2 vUv;
     out vec4 outColor;
+
+    // AgX Filmic Tone Mapping (adapted from Blender AgX / dmnsgn/shaders-tone-map)
+    vec3 agxDefaultContrastApprox(vec3 x) {
+      vec3 x2 = x * x;
+      vec3 x4 = x2 * x2;
+      return + 15.5     * x4 * x2
+             - 40.14    * x4 * x
+             + 31.96    * x4
+             - 6.868    * x2 * x
+             + 0.4298   * x2
+             + 0.1191   * x
+             - 0.00232;
+    }
+
+    vec3 applyAgX(vec3 srgb) {
+      vec3 lin = pow(max(srgb, vec3(0.0)), vec3(2.2));
+      const mat3 agxMat = mat3(
+        0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+        0.0784335999999992, 0.878468636469772, 0.0784336,
+        0.0792237451477643, 0.0791661274605434, 0.879142973793104
+      );
+      const mat3 agxMatInv = mat3(
+        1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+        -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+        -0.0990297440797205, -0.0989611768448433, 1.15107367264116
+      );
+      vec3 v = agxMat * lin;
+      v = clamp(log2(max(v, vec3(1e-5))), -12.47393, 4.026069);
+      v = (v - (-12.47393)) / (4.026069 - (-12.47393));
+      v = agxDefaultContrastApprox(v);
+      v = agxMatInv * v;
+      return pow(clamp(v, 0.0, 1.0), vec3(1.0 / 2.2));
+    }
 
     float hash12(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -284,57 +468,84 @@
       // 1. Exposure
       c *= pow(2.0, uExp * 0.85);
 
-      // 2. Highlights & Shadows (smooth luma-weighted recovery)
+      // 2. Smooth Highlight Recovery & Shadow Lift
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      float shMask = pow(1.0 - clamp(luma, 0.0, 1.0), 2.2);
-      float hiMask = pow(clamp(luma, 0.0, 1.0), 2.2);
-      c += c * (uSh * 0.55 * shMask) + vec3(uSh * 0.08 * shMask);
-      c += (uHi * 0.45 * hiMask) * (1.0 - 0.35 * (1.0 - clamp(c, 0.0, 1.0)));
+      float shMask = pow(1.0 - clamp(luma, 0.0, 1.0), 2.1);
+      float hiMask = pow(clamp(luma, 0.0, 1.0), 2.0);
+      c += c * (uSh * 0.58 * shMask) + vec3(uSh * 0.075 * shMask);
+      // Soft shoulder highlight recovery (prevents flat grey clouds)
+      c += (uHi * 0.48 * hiMask) * (0.45 + 0.55 * clamp(c, 0.0, 1.0));
 
-      // 3. Temperature & Tint
-      c.r *= (1.0 + uTemp * 0.22 + uTint * 0.08);
-      c.g *= (1.0 + uTemp * 0.03 - uTint * 0.14);
-      c.b *= (1.0 - uTemp * 0.24 + uTint * 0.08);
+      // 3. White Balance (Temp & Tint)
+      c.r *= (1.0 + uTemp * 0.21 + uTint * 0.08);
+      c.g *= (1.0 + uTemp * 0.025 - uTint * 0.14);
+      c.b *= (1.0 - uTemp * 0.23 + uTint * 0.08);
 
       // 4. 3x3 Film Dye Matrix
       c = uMat * c;
 
-      // 5. Film Contrast + Lifted Matte Blacks (Fade)
+      // 5. AgX Filmic Highlight Rolloff (blended for natural punch without neon clipping)
+      if (uAgx > 0.001) {
+        vec3 agxC = applyAgX(c * 1.12);
+        c = mix(c, agxC, uAgx * 0.55);
+      }
+
+      // 6. Optical Pro-Mist Bloom & Red-Orange Film Halation
+      if (uBloom > 0.001 || uHalation > 0.001) {
+        vec3 glow = texture(uBloomTex, vUv).rgb;
+        if (uBloom > 0.001) {
+          vec3 bloomCol = glow * (uBloom * 0.46);
+          c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - clamp(bloomCol, 0.0, 0.85));
+        }
+        if (uHalation > 0.001) {
+          // Film halation scatters warm red-orange light around high-contrast highlights
+          float glowLum = dot(glow, vec3(0.299, 0.587, 0.114));
+          vec3 halCol = vec3(1.0, 0.26, 0.06) * glowLum * (uHalation * 0.62);
+          c = 1.0 - (1.0 - clamp(c, 0.0, 1.0)) * (1.0 - clamp(halCol, 0.0, 0.78));
+        }
+      }
+
+      // 7. Film S-Curve Contrast + Lifted Matte Blacks
       c = (c - 0.5) * (1.0 + uCon * 0.85) + 0.5;
-      c = mix(c, vec3(0.06) + c * 0.92, clamp(uFade * 2.5, 0.0, 0.5));
+      c = mix(c, vec3(0.055) + c * 0.925, clamp(uFade * 2.4, 0.0, 0.48));
 
-      // 6. Split-Toning (Shadow & Highlight tint)
+      // 8. Split-Toning (Shadow & Highlight tint)
       float l2 = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-      c += uShTint * (1.0 - smoothstep(0.0, 0.65, l2));
-      c += uHiTint * smoothstep(0.35, 1.0, l2);
+      c += uShTint * (1.0 - smoothstep(0.0, 0.62, l2));
+      c += uHiTint * smoothstep(0.36, 1.0, l2);
 
-      // 7. Vibrance & Saturation
+      // 9. Skin-Safe Vibrance & Saturation
       float maxC = max(c.r, max(c.g, c.b));
       float minC = min(c.r, min(c.g, c.b));
       float satCur = maxC - minC;
-      float vibBoost = uVib * (1.0 - satCur) * 0.85;
+      // Protect warm skin hues (R > G > B) from oversaturating into orange
+      float skinWeight = smoothstep(0.0, 0.25, c.r - c.g) * smoothstep(0.0, 0.25, c.g - c.b);
+      float skinGuard = 1.0 - skinWeight * 0.42;
+      float vibBoost = uVib * (1.0 - satCur) * 0.88 * skinGuard;
       float lum3 = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(lum3), c, max(0.0, 1.0 + uSat + vibBoost));
 
-      // 8. Documentary Monochrome (Ilford HP5 channel weighting)
+      // 10. Documentary Monochrome (Ilford HP5 weighting)
       if (uMono > 0.001) {
         float bw = dot(c, vec3(0.28, 0.59, 0.13));
         c = mix(c, vec3(bw), uMono);
       }
 
-      // 9. Organic Film Grain (stronger in midtones)
+      // 11. Organic 35mm Silver-Halide Film Grain (peaks in midtones)
       if (uGrain > 0.001) {
-        float n = (hash12(gl_FragCoord.xy * 0.75) - 0.5) * 2.0;
-        float midMask = 1.0 - abs(l2 - 0.5) * 1.4;
-        c += vec3(n * uGrain * 0.14 * clamp(midMask, 0.25, 1.0));
+        float n1 = hash12(gl_FragCoord.xy * 0.73);
+        float n2 = hash12(gl_FragCoord.xy * 0.73 + 17.3);
+        float n = (n1 + n2 - 1.0); // triangular distribution looks softer than raw uniform noise
+        float midMask = 1.0 - abs(l2 - 0.48) * 1.45;
+        c += vec3(n * uGrain * 0.145 * clamp(midMask, 0.2, 1.0));
       }
 
-      // 10. Soft Optical Vignette
+      // 12. Optical Lens Vignette
       if (uVig > 0.001) {
         vec2 d = (vUv - 0.5) * vec2(1.15, 1.0);
         float dist = length(d);
-        float vigFactor = smoothstep(0.38, 0.92, dist);
-        c *= (1.0 - vigFactor * uVig * 0.75);
+        float vigFactor = smoothstep(0.36, 0.94, dist);
+        c *= (1.0 - vigFactor * uVig * 0.76);
       }
 
       outColor = vec4(clamp(c, 0.0, 1.0), tex.a);
@@ -351,6 +562,7 @@
         sharedGl = false;
         return false;
       }
+
       const compile = (type, src) => {
         const s = gl.createShader(type);
         gl.shaderSource(s, src);
@@ -361,39 +573,87 @@
         }
         return s;
       };
-      const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
-      const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
-      if (!vs || !fs) {
+
+      const linkProg = (vsSrc, fsSrc) => {
+        const vs = compile(gl.VERTEX_SHADER, vsSrc);
+        const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+        if (!vs || !fs) return null;
+        const p = gl.createProgram();
+        gl.attachShader(p, vs);
+        gl.attachShader(p, fs);
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+        return p;
+      };
+
+      const brightProg = linkProg(VERT_SRC, BRIGHT_FRAG_SRC);
+      const blurProg = linkProg(VERT_SRC, BLUR_FRAG_SRC);
+      const gradeProg = linkProg(VERT_SRC, GRADE_FRAG_SRC);
+      if (!brightProg || !blurProg || !gradeProg) {
         sharedGl = false;
         return false;
       }
-      const prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-        sharedGl = false;
-        return false;
-      }
+
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-      const locPos = gl.getAttribLocation(prog, "aPos");
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+      const makeTex = () => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        return t;
+      };
+
+      const srcTex = makeTex();
+      const fboTexA = makeTex();
+      const fboTexB = makeTex();
+      const fboA = gl.createFramebuffer();
+      const fboB = gl.createFramebuffer();
+      let fboW = 0;
+      let fboH = 0;
+
+      const ensureFbos = (w, h) => {
+        const bw = Math.max(8, Math.round(w / 2));
+        const bh = Math.max(8, Math.round(h / 2));
+        if (bw === fboW && bh === fboH) return { bw, bh };
+        fboW = bw;
+        fboH = bh;
+        for (const [fbo, tex] of [[fboA, fboTexA], [fboB, fboTexB]]) {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, bw, bh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { bw, bh };
+      };
+
       const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+      const locBrightPos = gl.getAttribLocation(brightProg, "aPos");
+      const locBlurPos = gl.getAttribLocation(blurProg, "aPos");
+      const locGradePos = gl.getAttribLocation(gradeProg, "aPos");
+      const uBrightTex = gl.getUniformLocation(brightProg, "uTex");
+      const uBlurTex = gl.getUniformLocation(blurProg, "uTex");
+      const uBlurDir = gl.getUniformLocation(blurProg, "uDir");
 
       const uLoc = {};
       for (const name of [
-        "uTex", "uExp", "uCon", "uHi", "uSh", "uFade", "uTemp", "uTint",
-        "uVib", "uSat", "uGrain", "uVig", "uMono", "uShTint", "uHiTint", "uMat",
+        "uTex", "uBloomTex", "uExp", "uCon", "uHi", "uSh", "uFade", "uTemp", "uTint",
+        "uVib", "uSat", "uAgx", "uBloom", "uHalation", "uGrain", "uVig", "uMono",
+        "uShTint", "uHiTint", "uMat",
       ]) {
-        uLoc[name] = gl.getUniformLocation(prog, name);
+        uLoc[name] = gl.getUniformLocation(gradeProg, name);
       }
+
+      const bindQuad = (loc) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      };
 
       sharedGl = {
         maxTex,
@@ -405,16 +665,56 @@
             glCanvas.width = w;
             glCanvas.height = h;
           }
+
+          // Upload source photo
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, srcTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcCanvas);
+
+          // Multi-Pass Bloom & Halation Blur (only run when bloom or halation > 0)
+          const needGlow = u.bloom > 0.001 || u.halation > 0.001;
+          if (needGlow) {
+            const { bw, bh } = ensureFbos(w, h);
+            // Pass 1: Bright extraction -> fboA
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
+            gl.viewport(0, 0, bw, bh);
+            gl.useProgram(brightProg);
+            bindQuad(locBrightPos);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, srcTex);
+            gl.uniform1i(uBrightTex, 0);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+            // Pass 2 & 3: 2-iteration separable blur (wide silky optical spread)
+            gl.useProgram(blurProg);
+            bindQuad(locBlurPos);
+            gl.uniform1i(uBlurTex, 0);
+            for (const spread of [1.4, 2.8]) {
+              gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
+              gl.bindTexture(gl.TEXTURE_2D, fboTexA);
+              gl.uniform2f(uBlurDir, spread / bw, 0);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+              gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
+              gl.bindTexture(gl.TEXTURE_2D, fboTexB);
+              gl.uniform2f(uBlurDir, 0, spread / bh);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            }
+          }
+
+          // Pass 4: Master Cinema Grade -> Screen
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
           gl.viewport(0, 0, w, h);
-          gl.useProgram(prog);
-          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-          gl.enableVertexAttribArray(locPos);
-          gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+          gl.useProgram(gradeProg);
+          bindQuad(locGradePos);
 
           gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, tex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcCanvas);
+          gl.bindTexture(gl.TEXTURE_2D, srcTex);
           gl.uniform1i(uLoc.uTex, 0);
+
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, needGlow ? fboTexA : srcTex);
+          gl.uniform1i(uLoc.uBloomTex, 1);
 
           gl.uniform1f(uLoc.uExp, u.exp);
           gl.uniform1f(uLoc.uCon, u.con);
@@ -425,12 +725,15 @@
           gl.uniform1f(uLoc.uTint, u.tint);
           gl.uniform1f(uLoc.uVib, u.vib);
           gl.uniform1f(uLoc.uSat, u.sat);
+          gl.uniform1f(uLoc.uAgx, u.agx);
+          gl.uniform1f(uLoc.uBloom, u.bloom);
+          gl.uniform1f(uLoc.uHalation, u.halation);
           gl.uniform1f(uLoc.uGrain, u.grain);
           gl.uniform1f(uLoc.uVig, u.vig);
           gl.uniform1f(uLoc.uMono, u.mono);
           gl.uniform3fv(uLoc.uShTint, u.shTint);
           gl.uniform3fv(uLoc.uHiTint, u.hiTint);
-          // GLSL mat3 is column-major
+
           const m = u.mat;
           gl.uniformMatrix3fv(uLoc.uMat, false, [
             m[0], m[3], m[6],
@@ -455,11 +758,11 @@
     const d = imgData.data;
     const expMul = Math.pow(2, u.exp * 0.85);
     const conMul = 1 + u.con * 0.85;
-    const fadeMix = clamp(u.fade * 2.5, 0, 0.5);
+    const fadeMix = clamp(u.fade * 2.4, 0, 0.48);
     const m = u.mat;
-    const rTemp = 1 + u.temp * 0.22 + u.tint * 0.08;
-    const gTemp = 1 + u.temp * 0.03 - u.tint * 0.14;
-    const bTemp = 1 - u.temp * 0.24 + u.tint * 0.08;
+    const rTemp = 1 + u.temp * 0.21 + u.tint * 0.08;
+    const gTemp = 1 + u.temp * 0.025 - u.tint * 0.14;
+    const bTemp = 1 - u.temp * 0.23 + u.tint * 0.08;
 
     for (let i = 0; i < d.length; i += 4) {
       let r = (d[i] / 255) * expMul;
@@ -467,14 +770,14 @@
       let b = (d[i + 2] / 255) * expMul;
 
       const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const shM = Math.pow(1 - clamp(luma, 0, 1), 2.2);
-      const hiM = Math.pow(clamp(luma, 0, 1), 2.2);
-      const shGain = u.sh * 0.55 * shM;
-      const shOff = u.sh * 0.08 * shM;
-      const hiAdd = u.hi * 0.45 * hiM;
-      r = r + r * shGain + shOff + hiAdd * (1 - 0.35 * (1 - clamp(r, 0, 1)));
-      g = g + g * shGain + shOff + hiAdd * (1 - 0.35 * (1 - clamp(g, 0, 1)));
-      b = b + b * shGain + shOff + hiAdd * (1 - 0.35 * (1 - clamp(b, 0, 1)));
+      const shM = Math.pow(1 - clamp(luma, 0, 1), 2.1);
+      const hiM = Math.pow(clamp(luma, 0, 1), 2.0);
+      const shGain = u.sh * 0.58 * shM;
+      const shOff = u.sh * 0.075 * shM;
+      const hiAdd = u.hi * 0.48 * hiM;
+      r = r + r * shGain + shOff + hiAdd * (0.45 + 0.55 * clamp(r, 0, 1));
+      g = g + g * shGain + shOff + hiAdd * (0.45 + 0.55 * clamp(g, 0, 1));
+      b = b + b * shGain + shOff + hiAdd * (0.45 + 0.55 * clamp(b, 0, 1));
 
       r *= rTemp;
       g *= gTemp;
@@ -488,14 +791,14 @@
       b = (mb - 0.5) * conMul + 0.5;
 
       if (fadeMix > 0) {
-        r = lerp(r, 0.06 + r * 0.92, fadeMix);
-        g = lerp(g, 0.06 + g * 0.92, fadeMix);
-        b = lerp(b, 0.06 + b * 0.92, fadeMix);
+        r = lerp(r, 0.055 + r * 0.925, fadeMix);
+        g = lerp(g, 0.055 + g * 0.925, fadeMix);
+        b = lerp(b, 0.055 + b * 0.925, fadeMix);
       }
 
       const l2 = clamp(0.2126 * r + 0.7152 * g + 0.0722 * b, 0, 1);
-      const sw = 1 - clamp(l2 / 0.65, 0, 1);
-      const hw = clamp((l2 - 0.35) / 0.65, 0, 1);
+      const sw = 1 - clamp(l2 / 0.62, 0, 1);
+      const hw = clamp((l2 - 0.36) / 0.64, 0, 1);
       r += u.shTint[0] * sw + u.hiTint[0] * hw;
       g += u.shTint[1] * sw + u.hiTint[1] * hw;
       b += u.shTint[2] * sw + u.hiTint[2] * hw;
@@ -525,7 +828,7 @@
       const cx = w / 2;
       const cy = h / 2;
       const outer = Math.hypot(cx, cy);
-      const grad = ctx.createRadialGradient(cx, cy, outer * 0.42, cx, cy, outer);
+      const grad = ctx.createRadialGradient(cx, cy, outer * 0.4, cx, cy, outer);
       grad.addColorStop(0, "rgba(0,0,0,0)");
       grad.addColorStop(1, `rgba(8,12,10,${(u.vig * 0.75).toFixed(3)})`);
       ctx.fillStyle = grad;
@@ -673,12 +976,17 @@
     const workCanvas = document.createElement("canvas");
     const cropBoxEl = $("#studio-crop-box");
     const compareLineEl = $("#studio-compare-line");
+    const origPillEl = $("#studio-orig-pill");
+    const stageHudEl = $("#studio-stage-hud");
     const dimBadgeEl = $("#studio-dim-badge");
     const loadingEl = $("#photo-adjust-loading");
     const controlsEl = $("#photo-adjust-controls");
     const presetStripEl = $("#studio-presets");
     const aspectStripEl = $("#studio-aspects");
     const frameStripEl = $("#studio-frames");
+    const autoBtn = $("#studio-auto-grade");
+    const autoLabelEl = $("#studio-auto-label");
+    const autoNoteEl = $("#studio-auto-note");
 
     let img = null;
     let logoImg = null;
@@ -714,7 +1022,7 @@
 
     function updateCropBoxDom() {
       if (!cropBoxEl) return;
-      const showCrop = Boolean(img) && st.tab === "crop" && !st.compare;
+      const showCrop = Boolean(img) && st.tab === "crop" && !st.compare && !st.holdOrig;
       cropBoxEl.hidden = !showCrop;
       if (!showCrop) return;
       const rect = canvas.getBoundingClientRect();
@@ -728,7 +1036,7 @@
 
     function updateCompareDom() {
       if (!compareLineEl) return;
-      const showCmp = Boolean(img) && st.compare;
+      const showCmp = Boolean(img) && st.compare && !st.holdOrig;
       compareLineEl.hidden = !showCmp;
       if (!showCmp) return;
       const rect = canvas.getBoundingClientRect();
@@ -744,18 +1052,64 @@
       const o = getOrientedSize(img, st.rotate90);
       const rawW = Math.max(1, Math.round(o.w * st.crop.w));
       const rawH = Math.max(1, Math.round(o.h * st.crop.h));
-      const glTag = getWebGLGrader() ? "GPU" : "2D";
-      dimBadgeEl.textContent = `${rawW} × ${rawH} px · ${glTag}`;
+      const glTag = getWebGLGrader() ? "GPU AgX" : "2D";
+      dimBadgeEl.textContent = `${rawW} × ${rawH} · ${glTag}`;
       dimBadgeEl.hidden = false;
+    }
+
+    /**
+     * Render live GPU-graded mini thumbnails of the actual loaded photo into each preset card.
+     */
+    function renderLivePresetThumbnails() {
+      if (!img || !presetStripEl) return;
+      const tw = 156;
+      const th = 104;
+      const baseThumb = document.createElement("canvas");
+      baseThumb.width = tw;
+      baseThumb.height = th;
+      const bctx = baseThumb.getContext("2d");
+      const natW = img.naturalWidth || img.width || 1;
+      const natH = img.naturalHeight || img.height || 1;
+      const coverScale = Math.max(tw / natW, th / natH);
+      const dw = natW * coverScale;
+      const dh = natH * coverScale;
+      bctx.imageSmoothingEnabled = true;
+      bctx.imageSmoothingQuality = "high";
+      bctx.drawImage(img, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+
+      const scratch = document.createElement("canvas");
+      scratch.width = tw;
+      scratch.height = th;
+      const sctx = scratch.getContext("2d");
+
+      PRESETS.forEach((p) => {
+        const thumbCanvas = presetStripEl.querySelector(`[data-studio-preset="${p.id}"] canvas.studio-preset-thumb`);
+        if (!thumbCanvas) return;
+        thumbCanvas.width = tw;
+        thumbCanvas.height = th;
+        const tctx = thumbCanvas.getContext("2d");
+        sctx.drawImage(baseThumb, 0, 0);
+        if (p.id !== "none") {
+          const previewParams = computeEffectiveParams({
+            ...createDefaultState(),
+            preset: p.id,
+            presetStrength: 100,
+          });
+          applyColorGrading(scratch, sctx, previewParams);
+        }
+        tctx.drawImage(scratch, 0, 0);
+      });
     }
 
     function renderFrame() {
       if (!img) return;
       const oriented = getOrientedSize(img, st.rotate90);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const previewMax = Math.min(2048, Math.round(920 * dpr));
-      const isCropMode = st.tab === "crop" && !st.compare;
+      const previewMax = Math.min(2048, Math.round(980 * dpr));
+      const isCropMode = st.tab === "crop" && !st.compare && !st.holdOrig;
       const params = computeEffectiveParams(st);
+
+      if (origPillEl) origPillEl.hidden = !st.holdOrig;
 
       if (isCropMode) {
         const scale = Math.min(1, previewMax / Math.max(oriented.w, oriented.h));
@@ -803,34 +1157,40 @@
         const sy = Math.round(st.crop.y * fullH);
         pctx.drawImage(workCanvas, sx, sy, outW, outH, 0, 0, outW, outH);
 
-        if (st.compare) {
-          origCanvas.width = outW;
-          origCanvas.height = outH;
-          origCanvas.getContext("2d").drawImage(photoCanvas, 0, 0);
-        }
-
-        applyColorGrading(photoCanvas, pctx, params);
-
-        if (st.compare) {
-          drawBrandOverlay(pctx, outW, outH, { showLogo: st.showLogo, slogan: st.slogan, logoImg });
+        if (st.holdOrig) {
           canvas.width = outW;
           canvas.height = outH;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(photoCanvas, 0, 0);
-          const splitX = Math.round(outW * st.comparePos);
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, splitX, outH);
-          ctx.clip();
-          ctx.drawImage(origCanvas, 0, 0);
-          ctx.restore();
+          canvas.getContext("2d").drawImage(photoCanvas, 0, 0);
         } else {
-          const finalCanvas = wrapWithEditorialFrame(photoCanvas, st.frame, {
-            showLogo: st.showLogo, slogan: st.slogan, logoImg,
-          });
-          canvas.width = finalCanvas.width;
-          canvas.height = finalCanvas.height;
-          canvas.getContext("2d").drawImage(finalCanvas, 0, 0);
+          if (st.compare) {
+            origCanvas.width = outW;
+            origCanvas.height = outH;
+            origCanvas.getContext("2d").drawImage(photoCanvas, 0, 0);
+          }
+
+          applyColorGrading(photoCanvas, pctx, params);
+
+          if (st.compare) {
+            drawBrandOverlay(pctx, outW, outH, { showLogo: st.showLogo, slogan: st.slogan, logoImg });
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(photoCanvas, 0, 0);
+            const splitX = Math.round(outW * st.comparePos);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, 0, splitX, outH);
+            ctx.clip();
+            ctx.drawImage(origCanvas, 0, 0);
+            ctx.restore();
+          } else {
+            const finalCanvas = wrapWithEditorialFrame(photoCanvas, st.frame, {
+              showLogo: st.showLogo, slogan: st.slogan, logoImg,
+            });
+            canvas.width = finalCanvas.width;
+            canvas.height = finalCanvas.height;
+            canvas.getContext("2d").drawImage(finalCanvas, 0, 0);
+          }
         }
       }
 
@@ -865,11 +1225,25 @@
       setVal("tint", st.tint, "#studio-val-tint", (v) => `${v > 0 ? "+" : ""}${v}`);
       setVal("vibrance", st.vibrance, "#studio-val-vibrance", (v) => `${v > 0 ? "+" : ""}${v}`);
       setVal("saturation", st.saturation, "#studio-val-saturation", (v) => `${v > 0 ? "+" : ""}${v}`);
+      setVal("bloom", st.bloom, "#studio-val-bloom", (v) => `${v}%`);
+      setVal("halation", st.halation, "#studio-val-halation", (v) => `${v}%`);
       setVal("grain", st.grain, "#studio-val-grain", (v) => `${v}%`);
       setVal("vignette", st.vignette, "#studio-val-vignette", (v) => `${v}%`);
 
       const strWrap = $("#studio-strength-wrap");
       if (strWrap) strWrap.hidden = st.preset === "none";
+
+      if (autoBtn) {
+        autoBtn.setAttribute("aria-pressed", String(st.autoActive));
+        autoBtn.classList.toggle("is-active", st.autoActive);
+      }
+      if (autoLabelEl) {
+        autoLabelEl.textContent = st.autoActive ? "Đã tự động đẹp" : "Tự động đẹp";
+      }
+      if (autoNoteEl) {
+        autoNoteEl.textContent = st.autoSummary || "";
+        autoNoteEl.hidden = !st.autoActive || !st.autoSummary;
+      }
 
       const logoChk = $("#studio-opt-logo");
       if (logoChk) logoChk.checked = Boolean(st.showLogo);
@@ -879,7 +1253,8 @@
       const cmpBtn = $("#photo-adjust-compare");
       if (cmpBtn) {
         cmpBtn.setAttribute("aria-pressed", String(st.compare));
-        cmpBtn.textContent = st.compare ? "Tắt so sánh" : "So ảnh gốc";
+        cmpBtn.classList.toggle("is-active", st.compare);
+        cmpBtn.textContent = st.compare ? "Tắt chia đôi" : "Chia đôi";
       }
 
       dialogEl.querySelectorAll("[data-studio-tab]").forEach((btn) => {
@@ -919,15 +1294,61 @@
       if (presetStripEl && !presetStripEl.childElementCount) {
         presetStripEl.innerHTML = PRESETS.map(
           (p) =>
-            `<button type="button" class="studio-preset-btn" data-studio-preset="${p.id}">` +
-            `<span class="studio-preset-dot" style="background:${p.swatch}" aria-hidden="true"></span>` +
-            `<span>${p.label}</span></button>`
+            `<button type="button" class="studio-preset-card" data-studio-preset="${p.id}">` +
+            `<canvas class="studio-preset-thumb" width="156" height="104" aria-hidden="true"></canvas>` +
+            `<span class="studio-preset-meta">` +
+            `<span class="studio-preset-name">${p.label}</span>` +
+            `<span class="studio-preset-tag">${p.tag}</span>` +
+            `</span></button>`
         ).join("");
       }
     }
 
+    function toggleAutoGrade() {
+      if (!img) return;
+      if (st.autoActive) {
+        st.autoActive = false;
+        st.autoSummary = "";
+        st.preset = "none";
+        st.presetStrength = 100;
+        st.exposure = 0;
+        st.contrast = 0;
+        st.highlights = 0;
+        st.shadows = 0;
+        st.temp = 0;
+        st.tint = 0;
+        st.vibrance = 0;
+        st.saturation = 0;
+        st.bloom = 0;
+        st.halation = 0;
+        st.grain = 0;
+        st.vignette = 0;
+      } else {
+        const auto = analyzeImageForAutoGrade(img, st);
+        st.autoActive = true;
+        st.autoSummary = auto.summary;
+        st.preset = auto.preset;
+        st.presetStrength = auto.presetStrength;
+        st.exposure = auto.exposure;
+        st.contrast = auto.contrast;
+        st.highlights = auto.highlights;
+        st.shadows = auto.shadows;
+        st.temp = auto.temp;
+        st.tint = auto.tint;
+        st.vibrance = auto.vibrance;
+        st.saturation = auto.saturation;
+        st.bloom = auto.bloom;
+        st.halation = auto.halation;
+        st.grain = auto.grain;
+        st.vignette = auto.vignette;
+      }
+      syncControlsFromState();
+      scheduleRender();
+    }
+
     function onStagePointerDown(e) {
       if (!img) return;
+      if (e.target.closest("#studio-stage-hud")) return;
       const compareHandle = e.target.closest("#studio-compare-line");
       if (compareHandle && st.compare) {
         e.preventDefault();
@@ -1041,6 +1462,51 @@
         }
       });
 
+      // Keyboard shortcuts inside open studio: A = Auto-Grade, Space = Hold Original
+      window.addEventListener("keydown", (e) => {
+        if (!dialogEl.open || !img) return;
+        const tag = (e.target?.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea") return;
+        if (e.code === "Space" && !e.repeat) {
+          e.preventDefault();
+          st.holdOrig = true;
+          scheduleRender();
+        } else if ((e.key === "a" || e.key === "A") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          toggleAutoGrade();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (!dialogEl.open || !st.holdOrig) return;
+        if (e.code === "Space") {
+          st.holdOrig = false;
+          scheduleRender();
+        }
+      });
+
+      // Hold-to-Compare button
+      const holdBtn = $("#studio-hold-orig");
+      const startHold = (e) => {
+        if (!img) return;
+        e.preventDefault();
+        st.holdOrig = true;
+        holdBtn?.classList.add("is-active");
+        scheduleRender();
+      };
+      const endHold = () => {
+        if (!st.holdOrig) return;
+        st.holdOrig = false;
+        holdBtn?.classList.remove("is-active");
+        scheduleRender();
+      };
+      holdBtn?.addEventListener("pointerdown", startHold);
+      holdBtn?.addEventListener("pointerup", endHold);
+      holdBtn?.addEventListener("pointerleave", endHold);
+      holdBtn?.addEventListener("pointercancel", endHold);
+
+      autoBtn?.addEventListener("click", toggleAutoGrade);
+
       dialogEl.addEventListener("click", (e) => {
         const tabBtn = e.target.closest("[data-studio-tab]");
         if (tabBtn) {
@@ -1069,10 +1535,21 @@
         const presetBtn = e.target.closest("[data-studio-preset]");
         if (presetBtn) {
           st.preset = presetBtn.getAttribute("data-studio-preset") || "none";
+          if (st.preset !== "none" && st.presetStrength === 0) st.presetStrength = 100;
           syncControlsFromState();
           scheduleRender();
           return;
         }
+      });
+
+      // Double-click any range slider to reset to its default value (Darkroom / Lightroom standard)
+      dialogEl.addEventListener("dblclick", (e) => {
+        const slider = e.target.closest('input[type="range"]');
+        if (!slider || !slider.name) return;
+        const def = Number(slider.getAttribute("data-default") || "0");
+        st[slider.name] = def;
+        syncControlsFromState();
+        scheduleRender();
       });
 
       $("#photo-adjust-rotate")?.addEventListener("click", () => {
@@ -1121,7 +1598,7 @@
         const numFields = new Set([
           "straighten", "presetStrength", "exposure", "contrast",
           "highlights", "shadows", "temp", "tint", "vibrance",
-          "saturation", "grain", "vignette",
+          "saturation", "bloom", "halation", "grain", "vignette",
         ]);
         if (numFields.has(t.name)) st[t.name] = Number(t.value) || 0;
         else if (t.id === "studio-opt-logo") st.showLogo = Boolean(t.checked);
@@ -1141,20 +1618,27 @@
         logoImg = await loadLogoImage();
         if (loadingEl) loadingEl.hidden = true;
         if (canvas) canvas.hidden = false;
+        if (stageHudEl) stageHudEl.hidden = false;
         if (controlsEl) controlsEl.disabled = false;
         syncControlsFromState();
         scheduleRender();
+        // Generate live GPU thumbnails asynchronously on next idle frame
+        requestAnimationFrame(() => renderLivePresetThumbnails());
       },
       clear() {
         cancelAnimationFrame(rafId);
         img = null;
         drag = null;
+        st = createDefaultState();
         if (cropBoxEl) cropBoxEl.hidden = true;
         if (compareLineEl) compareLineEl.hidden = true;
+        if (origPillEl) origPillEl.hidden = true;
+        if (stageHudEl) stageHudEl.hidden = true;
         if (dimBadgeEl) dimBadgeEl.hidden = true;
+        if (autoNoteEl) autoNoteEl.hidden = true;
       },
       /**
-       * Exports the edited image.
+       * Exports the edited image using the exact same Multi-Pass WebGL2 Cinema Engine.
        * - maxEdge = 0 -> 100% full original cropped resolution (for lossless/high-res Download)
        * - maxEdge = 2560 -> Retina 2.5K web rendition (<= 4.5 MB, for Save to Album)
        */
@@ -1188,7 +1672,6 @@
           showLogo: st.showLogo, slogan: st.slogan, logoImg: logo,
         });
 
-        // Respect maxEdge even after adding editorial frame padding
         if (maxEdge > 0 && Math.max(finalCanvas.width, finalCanvas.height) > maxEdge) {
           const fScale = maxEdge / Math.max(finalCanvas.width, finalCanvas.height);
           const resized = document.createElement("canvas");
