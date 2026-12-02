@@ -49,7 +49,9 @@
 
   --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
   --font-serif: "Lora", Georgia, "Times New Roman", serif;
-  --font-hand: "Mali", "Be Vietnam Pro", cursive, sans-serif;
+  --font-voice: "Comfortaa", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hand: var(--font-voice);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --container-max: 1240px;
   --header-height: 64px;
@@ -1650,11 +1652,12 @@ html.has-motion .scrub-word {
 }
 .hero-voice-quote {
   margin: 0 0 11px;
-  font-family: var(--font-hand, "Mali", "Be Vietnam Pro", cursive, sans-serif);
+  font-family: var(--font-voice);
   font-style: normal;
   font-weight: 400;
-  font-size: 0.96rem;
-  line-height: 1.6;
+  font-size: 0.92rem;
+  line-height: 1.62;
+  letter-spacing: -0.01em;
   color: rgba(248, 251, 249, 0.93);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -6339,9 +6342,10 @@ form.form-grid[hidden] {
 }
 
 .testimonial-quote {
-  font-family: var(--font-hand);
-  font-size: 1.06rem;
-  line-height: 1.7;
+  font-family: var(--font-voice);
+  font-size: 0.98rem;
+  line-height: 1.72;
+  letter-spacing: -0.01em;
   color: var(--ink);
   font-style: normal;
   font-weight: 400;
@@ -9067,11 +9071,12 @@ body.nav-open .pwa-offline-bar {
 }
 .gb-pull-quote {
   margin: 0;
-  font-family: var(--font-hand);
+  font-family: var(--font-voice);
   font-style: normal;
-  font-weight: 400;
-  font-size: 1.1rem;
-  line-height: 1.62;
+  font-weight: 500;
+  font-size: 1.02rem;
+  line-height: 1.64;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 .gb-card-body {
@@ -16555,11 +16560,12 @@ body.is-memory-stage.is-header-light .site-header {
 
 .apple-ref-sheet-quote {
   margin: 0;
-  font-family: var(--font-hand, "Mali", "Be Vietnam Pro", cursive, sans-serif);
+  font-family: var(--font-voice);
   font-style: normal;
-  font-weight: 400;
-  font-size: 1rem;
-  line-height: 1.55;
+  font-weight: 500;
+  font-size: 0.94rem;
+  line-height: 1.58;
+  letter-spacing: -0.01em;
   color: var(--apple-ink);
 }
 
@@ -20816,12 +20822,13 @@ body.is-bio-hub .site-footer {
 }
 
 .hero-subbar--magazine .hero-voice-quote {
-  font-family: var(--font-hand);
+  font-family: var(--font-voice);
   font-style: normal;
   font-weight: 400;
   color: var(--ink);
-  font-size: clamp(1.06rem, 1rem + 0.32vw, 1.26rem);
-  line-height: 1.62;
+  font-size: clamp(0.98rem, 0.94rem + 0.25vw, 1.14rem);
+  line-height: 1.65;
+  letter-spacing: -0.01em;
   max-width: 64ch;
   -webkit-line-clamp: 3;
   margin: 10px 0 12px;

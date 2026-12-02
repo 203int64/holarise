@@ -27,13 +27,20 @@ Giao diện công khai HolaRise đi theo tinh thần xuất bản đương đạ
 
 ---
 
-## 3. Hệ Chữ (`Be Vietnam Pro` + `Lora` + `Mali`)
+## 3. Tiêu Chuẩn Hệ Chữ Toàn Hệ Sinh Thái (4 Vai Trò Cố Định)
+
+| Vai trò | Font Family | CSS Token | Phạm vi áp dụng | Ghi chú kỹ thuật |
+| :--- | :--- | :--- | :--- | :--- |
+| **Giao diện & Tiêu đề chính** | `Be Vietnam Pro` (`300–700`) | `--font-sans` | Toàn bộ UI, Display H1/H2, nút bấm, điều hướng, biểu mẫu, thân bài (`/*`, `/en/*`, `/admin/`, `/media/`, `/tv/[code]`) | Tối ưu dấu tiếng Việt chuẩn; H1 `letter-spacing: -0.035em` |
+| **Biên tập & Tuyên ngôn** | `Lora` (`400–700`, `italic`) | `--font-serif` | Tuyên ngôn tổ chức (`manifesto-quote`), chữ ký thư mời (`invite-signoff`), tiêu đề trang trọng trên Thẻ Thành Viên (`/tv/[code]`) | Tạo chiều sâu văn hóa & sắc thái xuất bản |
+| **Tiếng nói người trẻ (Cmt / Lưu bút)** | `Comfortaa` (`400–600`) | `--font-voice` | Cảm nhận dưới ảnh Hero (`.hero-voice-quote`), lưu bút sự kiện (`.gb-pull-quote`, `.apple-ref-sheet-quote`), trích dẫn cộng đồng (`.testimonial-quote`) | Nét bo tròn mềm mại, thân thiện nhưng hiện đại; **không dùng italic** (`font-style: normal`), `letter-spacing: -0.01em` |
+| **Mã định danh & Số liệu** | System Monospace (`ui-monospace`) | `--font-mono` | Mã thẻ `HR-YYMMDD-STT`, mã đơn, chỉ số kỹ thuật trong `/admin/` và `/tv/[code]` | `0 KB` tải thêm, bật `font-variant-numeric: tabular-nums` |
+
 - **Display H1 (Hero):** `Be Vietnam Pro`, `clamp(2.4rem, 1.5rem + 3vw, 4.25rem)`, `font-weight: 700`, `line-height: 1.08`, `letter-spacing: -0.035em`, `text-wrap: balance`.
 - **Section H2:** `Be Vietnam Pro`, `clamp(1.6rem, 1.2rem + 1.3vw, 2.5rem)`, `font-weight: 700`, `line-height: 1.18`, `letter-spacing: -0.025em`.
-- **Tuyên ngôn & Tiêu đề biên tập:** `Lora` (Serif italic/regular), tạo chiều sâu văn hóa cho tuyên ngôn tổ chức.
-- **Lưu bút & Cảm nhận người trẻ:** `Mali` (`--font-hand`), nét viết tay bo tròn mềm mại, dấu tiếng Việt thoáng và dễ đọc trên điện thoại.
 - **Eyebrow / Metadata:** `0.78rem`, uppercase, `letter-spacing: 0.14em`, `color: var(--ink-muted)`.
 - **Văn bản (Lead / Body):** `1rem – 1.1rem`, `line-height: 1.68`, `max-width: 56ch`, `text-wrap: pretty`.
+- **Email tự động:** Dùng system font stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif` + `Georgia, serif`) để hiển thị ổn định trên Gmail/Outlook.
 
 ---
 
