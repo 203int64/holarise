@@ -338,7 +338,11 @@ export async function checkMediaAssetAccess(env, request, { driveFileId = "", kv
   }
 
   if (!album) {
-    return { restricted: protectedVariant, allowed: !protectedVariant };
+    return {
+      restricted: protectedVariant,
+      allowed: !protectedVariant,
+      reasonCode: protectedVariant ? "protected_variant" : "",
+    };
   }
 
   // Safeguarding & moderation lock: unapproved/rejected photos or draft albums
@@ -348,43 +352,85 @@ export async function checkMediaAssetAccess(env, request, { driveFileId = "", kv
   if (approvalStatus !== "approved" || albumStatus !== "published") {
     const actor = await resolveActorContext(env, request);
     const allowed = Boolean(actor.isSoleAdmin || actor.isMediaTeam || actor.isMediaContributor);
+    const reasonCode =
+      approvalStatus === "rejected"
+        ? "photo_rejected"
+        : approvalStatus !== "approved"
+          ? "photo_pending"
+          : "album_draft";
     return {
       restricted: true,
       allowed,
       visibility: albumStatus !== "published" ? "draft" : approvalStatus,
+      reasonCode,
       albumId: album.id,
     };
   }
 
   if (String(album.visibility || "public") === "public") {
-    return { restricted: false, allowed: true };
+    return { restricted: false, allowed: true, reasonCode: "" };
   }
 
   const actor = await resolveActorContext(env, request);
   const allowed = await canActorViewAlbum(env.DB, album, actor);
-  return { restricted: true, allowed, visibility: album.visibility, albumId: album.id };
+  return {
+    restricted: true,
+    allowed,
+    visibility: album.visibility,
+    reasonCode: "album_visibility",
+    albumId: album.id,
+  };
 }
 
+const RESTRICTION_MESSAGES = {
+  album_draft:
+    "Ảnh thuộc album đang ở trạng thái Nháp. Hãy đặt album sang Công khai (hoặc tải trực tiếp ảnh mới) trước khi dùng làm ảnh bìa.",
+  album_visibility:
+    "Ảnh thuộc album đang giới hạn quyền xem (Thành viên / Người tham dự / Riêng tư). Hãy đổi album sang Công khai hoặc tải trực tiếp ảnh mới.",
+  photo_pending:
+    "Ảnh này đang chờ duyệt trong Kho Ảnh. Hãy duyệt ảnh trước khi đặt làm ảnh bìa công khai.",
+  photo_rejected:
+    "Ảnh này đã bị từ chối kiểm duyệt, không thể dùng làm ảnh bìa công khai.",
+  protected_variant:
+    "Ảnh chỉnh sửa này chưa được gắn công khai vào album. Hãy lưu/duyệt ảnh trong album hoặc tải trực tiếp ảnh bìa mới.",
+  invalid_url: "Chọn ảnh đã được duyệt và có thể hiển thị công khai.",
+};
+
 // Publishing must apply anonymous visibility, even when the editor can view the photo.
-export async function isRestrictedMediaUrl(env, request, publicUrl) {
+export async function describeMediaRestriction(env, request, publicUrl) {
   const origin = new URL(request.url).origin;
   let url;
   try {
     url = new URL(publicUrl, origin);
   } catch {
-    return true;
+    return { restricted: true, code: "invalid_url", reason: RESTRICTION_MESSAGES.invalid_url };
   }
   const local = url.origin === origin || ["holarise.org", "www.holarise.org", "holarise.pages.dev"].includes(url.hostname);
   const ref = local && /^\/api\/media\/(drive\/)?([^/]+)\/?$/.exec(url.pathname);
-  if (!ref) return false;
+  if (!ref) return { restricted: false, code: "", reason: "" };
   try {
     const id = decodeURIComponent(ref[2]);
-    if (!/^[A-Za-z0-9._-]+$/.test(id) || !env?.DB) return true;
+    if (!/^[A-Za-z0-9._-]+$/.test(id) || !env?.DB) {
+      return { restricted: true, code: "invalid_url", reason: RESTRICTION_MESSAGES.invalid_url };
+    }
     await ensureMediaApprovalSchema(env.DB);
     const anonymous = new Request(url);
     const asset = ref[1] ? { driveFileId: id } : { kvMediaKey: id };
-    return (await checkMediaAssetAccess(env, anonymous, { ...asset, strictLookup: true })).restricted;
+    const res = await checkMediaAssetAccess(env, anonymous, { ...asset, strictLookup: true });
+    if (!res.restricted) return { restricted: false, code: "", reason: "" };
+    const code = res.reasonCode || "invalid_url";
+    return {
+      restricted: true,
+      code,
+      albumId: res.albumId || "",
+      reason: RESTRICTION_MESSAGES[code] || RESTRICTION_MESSAGES.invalid_url,
+    };
   } catch {
-    return true;
+    return { restricted: true, code: "invalid_url", reason: RESTRICTION_MESSAGES.invalid_url };
   }
+}
+
+export async function isRestrictedMediaUrl(env, request, publicUrl) {
+  const check = await describeMediaRestriction(env, request, publicUrl);
+  return check.restricted;
 }

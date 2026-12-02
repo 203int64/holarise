@@ -38,8 +38,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=1441d21584">
-  <link rel="stylesheet" href="/assets/css/admin-system.css?v=1441d21584">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=474fb7606e">
+  <link rel="stylesheet" href="/assets/css/admin-system.css?v=474fb7606e">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Manager">
@@ -282,27 +282,19 @@
       <nav class="sidebar-nav" aria-label="Các mục quản trị">
         <div class="nav-group" data-nav-group="ngv" hidden>
           <div class="nav-group-label">Không gian NGV</div>
-          <button class="nav-item" type="button" data-tab="ngv-home" data-ngv-nav="dashboard">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-            <span>Tổng quan</span>
-          </button>
-          <button class="nav-item" type="button" data-ngv-nav="tasks" hidden>
+          <button class="nav-item" type="button" data-tab="ngv-home" data-ngv-nav="today">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            <span>Công việc &amp; Dấu ấn</span>
+            <span>Hôm nay</span>
             <span class="nav-badge" id="badge-ngv-open" hidden>0</span>
-          </button>
-          <button class="nav-item" type="button" data-ngv-nav="shifts" hidden>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span>Ca trực &amp; Đồng đội</span>
-            <span class="nav-badge" id="badge-ngv-shifts" hidden>0</span>
-          </button>
-          <button class="nav-item" type="button" data-ngv-nav="timeline" hidden>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span>Timeline đầy đủ</span>
           </button>
           <button class="nav-item" type="button" data-ngv-nav="checkin" id="ngv-nav-checkin" hidden>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
-            <span>Check-in &amp; Quét QR</span>
+            <span>Check-in</span>
+          </button>
+          <button class="nav-item" type="button" data-ngv-nav="schedule" hidden>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Lịch &amp; Đội</span>
+            <span class="nav-badge" id="badge-ngv-shifts" hidden>0</span>
           </button>
           <a class="nav-item" href="/media/" id="ngv-nav-media" hidden>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><polyline points="21 15 16 10 5 19"/></svg>
@@ -445,7 +437,35 @@
       <!-- PANEL NGV: PERSONAL WORKSPACE FOR NGƯỜI GIÚP VIỆC -->
       <section class="tab-panel" id="panel-ngv-home" data-panel="ngv-home" hidden>
         <div id="ngv-workspace-root"></div>
-        <div id="ngv-checkin-drawer" class="ngv-checkin-drawer" hidden></div>
+        <dialog class="cms-dialog" id="ngv-walkin-dialog" closedby="any" aria-labelledby="ngv-walkin-title">
+          <div class="dialog-shell">
+            <div class="dialog-head">
+              <div>
+                <h2 id="ngv-walkin-title">Ghi nhận khách đến thẳng</h2>
+                <p class="dialog-sub">Thêm khách chưa đăng ký trước và điểm danh ngay tại cửa.</p>
+              </div>
+              <button class="icon-btn" type="button" data-close-dialog="ngv-walkin-dialog" aria-label="Đóng">✕</button>
+            </div>
+            <form id="ngv-walkin-form" class="dialog-body admin-form">
+              <div class="field">
+                <label for="ngv-walkin-name">Họ và tên khách <span aria-hidden="true">*</span></label>
+                <input id="ngv-walkin-name" type="text" name="walkInName" required minlength="2" autocomplete="name" placeholder="Nguyễn Minh Anh">
+              </div>
+              <div class="field">
+                <label for="ngv-walkin-org">Trường / Đơn vị</label>
+                <input id="ngv-walkin-org" type="text" name="walkInOrg" placeholder="ĐH FPT, ĐHQGHN... (không bắt buộc)">
+              </div>
+              <div class="field">
+                <label for="ngv-walkin-phone">Số điện thoại</label>
+                <input id="ngv-walkin-phone" type="tel" name="walkInPhone" inputmode="tel" placeholder="Không bắt buộc">
+              </div>
+              <div class="dialog-foot">
+                <button class="btn btn--ghost" type="button" data-close-dialog="ngv-walkin-dialog">Hủy</button>
+                <button class="btn btn--primary" type="submit">Lưu &amp; Điểm danh luôn</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
       </section>
 
       <!-- PANEL 0: OVERVIEW DASHBOARD -->
@@ -1498,26 +1518,22 @@
         <span>Việc</span>
         <span class="bottom-badge" id="badge-open-tasks-mobile" hidden>0</span>
       </button>
-      <button class="bottom-nav-item" type="button" data-ngv-nav="dashboard" hidden>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        <span>Tổng quan</span>
-      </button>
-      <button class="bottom-nav-item" type="button" data-ngv-nav="tasks" hidden>
+      <button class="bottom-nav-item" type="button" data-ngv-nav="today" hidden>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        <span>Công việc</span>
+        <span>Hôm nay</span>
         <span class="bottom-badge" id="badge-ngv-open-mobile" hidden>0</span>
       </button>
-      <button class="bottom-nav-item" type="button" data-ngv-nav="shifts" hidden>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span>Ca trực</span>
+      <button class="bottom-nav-item" type="button" data-ngv-nav="checkin" id="ngv-nav-checkin-mobile" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+        <span>Check-in</span>
       </button>
-      <button class="bottom-nav-item" type="button" data-ngv-nav="timeline" hidden>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <span>Timeline</span>
+      <button class="bottom-nav-item" type="button" data-ngv-nav="schedule" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Lịch &amp; Đội</span>
       </button>
       <button class="bottom-nav-item" type="button" id="btn-mobile-more">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        <span>Quản lý</span>
+        <span id="mobile-more-label">Quản lý</span>
       </button>
     </nav>
   </div>
@@ -1721,8 +1737,10 @@
               <input id="ev-image-file" type="file" accept="image/*" class="file-input" data-upload-target="ev-image" data-preview-target="ev-image-preview" data-meta-target="ev-image-meta" data-upload-category="su-kien">
               <div class="upload-meta" id="ev-image-meta">Tải lên trực tiếp (giữ nguyên thư mục sự kiện trên Google Drive) hoặc bấm Cắt khung nếu cần.</div>
               <div class="btn-row">
+                <button class="btn btn--outline btn--sm" type="button" id="btn-ev-pick-album">Chọn ảnh thật từ Album</button>
                 <button class="btn btn--outline btn--sm" type="button" data-open-crop="ev-image" data-crop-preview="ev-image-preview" data-crop-meta="ev-image-meta" data-crop-category="su-kien" data-default-ratio="1.7778">Cắt &amp; Căn khung</button>
               </div>
+              <div id="ev-album-picker" class="ev-album-picker" hidden></div>
               <input id="ev-image" name="image" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="/api/media/... hoặc /assets/images/..." value="/assets/images/activity-workshop.jpg">
               <input id="ev-image-alt" name="imageAlt" type="text" placeholder="Mô tả ảnh (Alt text — để trống sẽ dùng tên sự kiện)">
             </div>
@@ -2627,13 +2645,13 @@
 
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=1441d21584" defer></script>
-  <script src="/assets/js/admin-charts.js?v=1441d21584" defer></script>
-  <script src="/assets/js/admin-manager.js?v=1441d21584" defer></script>
-  <script src="/assets/js/admin-ngv.js?v=1441d21584" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=1441d21584" defer></script>
-  <script src="/assets/js/admin.js?v=1441d21584" defer></script>
-  <script src="/assets/js/admin-desk.js?v=1441d21584" defer></script>
-  <script src="/assets/js/pwa.js?v=1441d21584" defer></script>
+  <script src="/assets/js/passkey-client.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/admin-charts.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/admin-manager.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/admin-ngv.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/admin.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/admin-desk.js?v=474fb7606e" defer></script>
+  <script src="/assets/js/pwa.js?v=474fb7606e" defer></script>
 </body>
 </html>

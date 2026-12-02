@@ -275,7 +275,7 @@
     if (editorialMediaLink) editorialMediaLink.hidden = isNgvMode;
     $$('[data-nav-group="ngv"] [data-ngv-nav]').forEach((btn) => {
       const navKey = btn.getAttribute("data-ngv-nav");
-      if (navKey === "dashboard") return; // controlled by data-tab="ngv-home"
+      if (navKey === "today") return; // controlled by data-tab="ngv-home"
       if (navKey === "checkin") {
         btn.hidden = !(isNgvMode && Boolean(state.user?.canCheckin));
       } else {
@@ -283,8 +283,15 @@
       }
     });
     $$(".mobile-bottom-nav [data-ngv-nav]").forEach((btn) => {
-      btn.hidden = !isNgvMode;
+      const navKey = btn.getAttribute("data-ngv-nav");
+      if (navKey === "checkin") {
+        btn.hidden = !(isNgvMode && Boolean(state.user?.canCheckin));
+      } else {
+        btn.hidden = !isNgvMode;
+      }
     });
+    const mobileMoreLabel = $("#mobile-more-label");
+    if (mobileMoreLabel) mobileMoreLabel.textContent = isNgvMode ? "Thêm" : "Quản lý";
     const ngvPassportLink = $("#ngv-nav-passport");
     if (ngvPassportLink) ngvPassportLink.hidden = !isNgvMode;
     const ngvMediaLink = $("#ngv-nav-media");
@@ -308,6 +315,9 @@
     };
     setHidden("#btn-open-cmdk", isNgvMode);
     setHidden("#btn-open-cmdk-mobile", isNgvMode);
+    setHidden("#btn-open-cmdk-top", isNgvMode);
+    const brandSub = $(".sidebar-brand span");
+    if (brandSub) brandSub.textContent = isNgvMode ? "Không gian NGV" : "Không gian nội bộ";
     const secBadge = $("#btn-open-account-security .user-pill-badge");
     if (secBadge) secBadge.textContent = isNgvMode ? "Thẻ TV ↗" : "Bảo mật";
     setHidden("#btn-export-csv", !effSuper);

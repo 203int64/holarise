@@ -4,8 +4,8 @@ import {
   ensureCategorySubfolder,
   isDriveConfigured,
 } from "../../../_lib/drive.js";
-import { ensureDeepControlSchema, isRestrictedMediaUrl } from "../../../_lib/media-access.js";
-import { resolveEventHref, resolvePublicEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
+import { describeMediaRestriction, ensureDeepControlSchema } from "../../../_lib/media-access.js";
+import { isEventFinished, resolveEventHref, resolvePublicEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { slugifyVi, validateEventInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
@@ -17,17 +17,11 @@ export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const kind = (url.searchParams.get("kind") || "").trim();
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100", 10) || 100, 1), 200);
+  const fetchLimit = kind === "upcoming" || kind === "past" ? 200 : limit;
 
-  let stmt;
-  if (kind === "upcoming" || kind === "past") {
-    stmt = context.env.DB.prepare(
-      "SELECT * FROM events WHERE kind = ? ORDER BY sort_order ASC, date ASC, created_at DESC LIMIT ?"
-    ).bind(kind, limit);
-  } else {
-    stmt = context.env.DB.prepare(
-      "SELECT * FROM events ORDER BY kind DESC, sort_order ASC, date ASC, created_at DESC LIMIT ?"
-    ).bind(limit);
-  }
+  const stmt = context.env.DB.prepare(
+    "SELECT * FROM events ORDER BY sort_order ASC, date ASC, created_at DESC LIMIT ?"
+  ).bind(fetchLimit);
 
   const [eventsRes, bookedRes, albumsRes] = await Promise.all([
     stmt.all(),
@@ -40,47 +34,129 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     context.env.DB.prepare(
-      `SELECT a.id, a.slug, a.title, a.drive_url,
+      `SELECT a.id, a.slug, a.title, a.event_id, a.event_date, a.drive_url,
+              COALESCE(a.status, 'published') AS status,
+              COALESCE(a.visibility, 'public') AS visibility,
               (SELECT COUNT(*) FROM media_photos p WHERE p.album_id = a.id) AS photo_count
        FROM media_albums a
        LIMIT 200`
     )
       .all()
-      .catch(() => ({ results: [] })),
+      .catch(() =>
+        context.env.DB.prepare(
+          `SELECT a.id, a.slug, a.title, a.drive_url, a.status,
+                  (SELECT COUNT(*) FROM media_photos p WHERE p.album_id = a.id) AS photo_count
+           FROM media_albums a
+           LIMIT 200`
+        )
+          .all()
+          .catch(() => ({ results: [] }))
+      ),
   ]);
 
   const bookedMap = new Map();
   for (const r of bookedRes.results || []) {
     bookedMap.set(r.event_id, Number(r.cnt || 0));
   }
+  const albumByEventId = new Map();
   const albumByTitle = new Map();
   const albumBySlug = new Map();
+  const albumByDate = new Map();
   for (const a of albumsRes.results || []) {
+    if (a.event_id) albumByEventId.set(String(a.event_id), a);
     if (a.slug) albumBySlug.set(String(a.slug).toLowerCase(), a);
+    if (a.event_date && /^\d{4}-\d{2}-\d{2}$/.test(String(a.event_date))) {
+      if (!albumByDate.has(a.event_date)) albumByDate.set(a.event_date, a);
+    }
     if (a.title) albumByTitle.set(String(a.title).trim().toLowerCase(), a);
   }
 
+  const now = new Date();
+  const staleUpcomingIds = [];
+
+  let items = (eventsRes.results || []).map((row) => {
+    const ev = serializeEventRow(row);
+    const finished = isEventFinished(ev, now);
+    const effectiveKind = finished ? "past" : "upcoming";
+    if (
+      ev.kind === "upcoming" &&
+      finished &&
+      String(ev.stageOverride || "auto").toLowerCase() === "auto"
+    ) {
+      staleUpcomingIds.push(ev.id);
+    }
+    const matchedAlbum =
+      albumByEventId.get(String(ev.id)) ||
+      albumBySlug.get(String(ev.slug || "").toLowerCase()) ||
+      (ev.date && albumByDate.get(ev.date)) ||
+      albumByTitle.get(String(ev.title || "").trim().toLowerCase()) ||
+      null;
+    return {
+      ...ev,
+      kind: effectiveKind,
+      effectiveKind,
+      storedKind: ev.kind,
+      isFinished: finished,
+      webBookedCount: bookedMap.get(ev.id) || 0,
+      album: matchedAlbum
+        ? {
+            id: matchedAlbum.id,
+            slug: matchedAlbum.slug,
+            title: matchedAlbum.title || "",
+            driveUrl: matchedAlbum.drive_url || "",
+            status: matchedAlbum.status || "published",
+            visibility: matchedAlbum.visibility || "public",
+            photoCount: Number(matchedAlbum.photo_count || 0),
+          }
+        : null,
+    };
+  });
+
+  // Best-effort sync of expired 'upcoming' rows in D1 so stored kind matches reality
+  if (staleUpcomingIds.length > 0) {
+    const nowIso = now.toISOString();
+    const syncPromise = Promise.all(
+      staleUpcomingIds.map((eventId) =>
+        context.env.DB.prepare(
+          "UPDATE events SET kind = 'past', updated_at = ? WHERE id = ? AND kind = 'upcoming'"
+        )
+          .bind(nowIso, eventId)
+          .run()
+          .catch(() => null)
+      )
+    );
+    if (typeof context.waitUntil === "function") {
+      context.waitUntil(syncPromise);
+    } else {
+      await syncPromise;
+    }
+  }
+
+  if (kind === "upcoming" || kind === "past") {
+    items = items.filter((ev) => ev.effectiveKind === kind);
+  }
+
+  items.sort((a, b) => {
+    if (a.effectiveKind !== b.effectiveKind) {
+      return a.effectiveKind === "upcoming" ? -1 : 1;
+    }
+    const sortDiff = (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+    if (sortDiff !== 0) return sortDiff;
+    if (a.effectiveKind === "past") {
+      return (
+        String(b.date || "").localeCompare(String(a.date || "")) ||
+        String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+      );
+    }
+    return (
+      String(a.date || "").localeCompare(String(b.date || "")) ||
+      String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+    );
+  });
+
   return jsonResponse({
     ok: true,
-    items: (eventsRes.results || []).map((row) => {
-      const ev = serializeEventRow(row);
-      const matchedAlbum =
-        albumBySlug.get(String(ev.slug || "").toLowerCase()) ||
-        albumByTitle.get(String(ev.title || "").trim().toLowerCase()) ||
-        null;
-      return {
-        ...ev,
-        webBookedCount: bookedMap.get(ev.id) || 0,
-        album: matchedAlbum
-          ? {
-              id: matchedAlbum.id,
-              slug: matchedAlbum.slug,
-              driveUrl: matchedAlbum.drive_url || "",
-              photoCount: Number(matchedAlbum.photo_count || 0),
-            }
-          : null,
-      };
-    }),
+    items: items.slice(0, limit),
   });
 }
 
@@ -97,10 +173,13 @@ export async function onRequestPost(context) {
   }
 
   const v = validated.value;
-  if (v.status === "published" && await isRestrictedMediaUrl(context.env, context.request, v.image)) {
-    return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", {
-      image: "Chọn ảnh đã được duyệt và có thể hiển thị công khai.",
-    });
+  if (v.status === "published") {
+    const restriction = await describeMediaRestriction(context.env, context.request, v.image);
+    if (restriction.restricted) {
+      return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", {
+        image: restriction.reason,
+      });
+    }
   }
   const baseSlug = slugifyVi(parsed.data.id || v.title).slice(0, 48);
   const id = `${baseSlug}-${crypto.randomUUID().slice(0, 6)}`;

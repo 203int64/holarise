@@ -1,6 +1,6 @@
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
-import { ensureDeepControlSchema, isRestrictedMediaUrl } from "../../../_lib/media-access.js";
-import { resolveEventHref, resolvePublicEventHrefEn, safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
+import { describeMediaRestriction, ensureDeepControlSchema } from "../../../_lib/media-access.js";
+import { isEventFinished, resolveEventHref, resolvePublicEventHrefEn, safeJsonParse, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { validateEventInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
@@ -14,7 +14,18 @@ export async function onRequestGet(context) {
   if (!row) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy sự kiện.");
   }
-  return jsonResponse({ ok: true, item: serializeEventRow(row) });
+  const ev = serializeEventRow(row);
+  const finished = isEventFinished(ev);
+  return jsonResponse({
+    ok: true,
+    item: {
+      ...ev,
+      kind: finished ? "past" : "upcoming",
+      effectiveKind: finished ? "past" : "upcoming",
+      storedKind: ev.kind,
+      isFinished: finished,
+    },
+  });
 }
 
 export async function onRequestPut(context) {
@@ -92,11 +103,13 @@ export async function onRequestPut(context) {
   }
 
   const v = validated.value;
-  if (v.status === "published" && (existing.status !== "published" || v.image !== existing.image) &&
-      await isRestrictedMediaUrl(context.env, context.request, v.image)) {
-    return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", {
-      image: "Chọn ảnh đã được duyệt và có thể hiển thị công khai.",
-    });
+  if (v.status === "published" && (existing.status !== "published" || v.image !== existing.image)) {
+    const restriction = await describeMediaRestriction(context.env, context.request, v.image);
+    if (restriction.restricted) {
+      return errorResponse(400, "VALIDATION_ERROR", "Thông tin sự kiện chưa hợp lệ.", {
+        image: restriction.reason,
+      });
+    }
   }
   const now = new Date().toISOString();
 
@@ -278,7 +291,15 @@ export async function onRequestPut(context) {
   }
 
   const updated = await context.env.DB.prepare("SELECT * FROM events WHERE id = ?").bind(id).first();
-  const item = serializeEventRow(updated);
+  const baseItem = serializeEventRow(updated);
+  const finished = isEventFinished(baseItem);
+  const item = {
+    ...baseItem,
+    kind: finished ? "past" : "upcoming",
+    effectiveKind: finished ? "past" : "upcoming",
+    storedKind: baseItem.kind,
+    isFinished: finished,
+  };
   if (item.status === "published") {
     queueAutoIndexNow(context, [resolveEventHref(item), resolvePublicEventHrefEn(item), "/lich-hoat-dong/", "/en/schedule/"]);
   }

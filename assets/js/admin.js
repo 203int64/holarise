@@ -1749,12 +1749,33 @@
   /* =========================================================================
      TAB 2: EVENTS
      ========================================================================= */
+  function getEventEffectiveKind(ev) {
+    if (!ev) return "upcoming";
+    if (ev.effectiveKind === "past" || ev.effectiveKind === "upcoming") return ev.effectiveKind;
+    const override = String(ev.stageOverride || "auto").toLowerCase();
+    if (override === "memory") return "past";
+    if (override === "invite") return "upcoming";
+    if (ev.kind === "past") return "past";
+    const dateStr = String(ev.date || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      const todayVn = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      if (dateStr < todayVn) return "past";
+    }
+    return "upcoming";
+  }
+
   function renderEventsList() {
     const box = $("#events-container");
     const q = state.eventSearch.trim().toLowerCase();
     const filtered = state.events.filter((ev) => {
-      if (state.eventFilter === "upcoming" && (ev.kind !== "upcoming" || ev.status !== "published")) return false;
-      if (state.eventFilter === "past" && ev.kind !== "past") return false;
+      const effectiveKind = getEventEffectiveKind(ev);
+      if (state.eventFilter === "upcoming" && (effectiveKind !== "upcoming" || ev.status !== "published")) return false;
+      if (state.eventFilter === "past" && effectiveKind !== "past") return false;
       if (state.eventFilter === "draft" && ev.status !== "draft") return false;
       if (q) {
         const hay = `${ev.title} ${ev.location} ${ev.type} ${ev.dateDisplay}`.toLowerCase();
@@ -1778,6 +1799,7 @@
 
     box.innerHTML = `<div class="item-list">${filtered
       .map((ev) => {
+        const effectiveKind = getEventEffectiveKind(ev);
         const slug = ev.slug || ev.id;
         const invitePath = `/su-kien/${slug}/`;
         const inviteFullUrl = `${SITE_ORIGIN}${invitePath}`;
@@ -1793,7 +1815,7 @@
           <img class="item-thumb" src="${esc(ev.image)}" alt="${esc(ev.imageAlt || ev.title)}" loading="lazy">
           <div class="item-body">
             <div class="item-meta">
-              <span class="badge badge--${ev.kind === "upcoming" ? "new" : "past"}">${ev.kind === "upcoming" ? "Sắp diễn ra" : "Đã tổ chức"}</span>
+              <span class="badge badge--${effectiveKind === "upcoming" ? "new" : "past"}">${effectiveKind === "upcoming" ? "Sắp diễn ra" : "Đã tổ chức"}</span>
               <span class="badge badge--${esc(ev.status)}">${ev.status === "published" ? "Công khai" : "Nháp"}</span>
               ${ev.rsvpClosed ? `<span class="badge badge--cancelled">Khóa giữ chỗ</span>` : ""}
               ${ev.stageOverride === "memory" ? `<span class="badge badge--attended">Ép Kỷ niệm</span>` : ev.stageOverride === "invite" ? `<span class="badge badge--pending">Ép Thư mời</span>` : ""}
@@ -1846,7 +1868,7 @@
     $("#event-dialog-title").textContent = ev && ev.id ? "Chỉnh sửa sự kiện" : "Đăng sự kiện mới";
 
     $("#ev-id").value = ev ? ev.id || "" : "";
-    $("#ev-kind").value = ev ? ev.kind || "upcoming" : "upcoming";
+    $("#ev-kind").value = ev ? getEventEffectiveKind(ev) : "upcoming";
     $("#ev-status").value = ev ? ev.status || "published" : "published";
     $("#ev-sort-order").value = ev ? Number(ev.sortOrder || 0) : 0;
     $("#ev-title").value = ev ? ev.title || "" : "";
@@ -1908,7 +1930,19 @@
     $("#ev-image").value = imgUrl;
     $("#ev-image-preview").src = imgUrl;
     $("#ev-image-alt").value = ev ? ev.imageAlt || "" : "";
-    $("#ev-image-meta").textContent = "Tải ảnh trực tiếp lên Google Drive hoặc bấm Cắt khung nếu cần.";
+    $("#ev-image-meta").textContent = "Tải ảnh trực tiếp lên Google Drive, chọn từ Album sự kiện hoặc bấm Cắt khung nếu cần.";
+
+    state.editingEventAlbumId = ev?.album?.id || "";
+    const pickBtn = $("#btn-ev-pick-album");
+    if (pickBtn) {
+      const count = Number(ev?.album?.photoCount || 0);
+      pickBtn.textContent = count > 0 ? `Chọn ảnh thật từ Album (${count})` : "Chọn ảnh thật từ Album";
+    }
+    const pickerBox = $("#ev-album-picker");
+    if (pickerBox) {
+      pickerBox.hidden = true;
+      pickerBox.innerHTML = "";
+    }
 
     const filters = new Set(ev?.filters || []);
     $$('input[name="filters"]', form).forEach((cb) => {
@@ -3703,8 +3737,8 @@
             <div class="field">
               <label for="evcmd-email-tpl">Loại thư</label>
               <select id="evcmd-email-tpl">
-                <option value="event_reminder" ${ev.kind === "upcoming" ? "selected" : ""}>Thư nhắc trước giờ G</option>
-                <option value="event_thankyou" ${ev.kind === "past" ? "selected" : ""}>Thư cảm ơn &amp; mở Kho ảnh sau buổi</option>
+                <option value="event_reminder" ${getEventEffectiveKind(ev) === "upcoming" ? "selected" : ""}>Thư nhắc trước giờ G</option>
+                <option value="event_thankyou" ${getEventEffectiveKind(ev) === "past" ? "selected" : ""}>Thư cảm ơn &amp; mở Kho ảnh sau buổi</option>
               </select>
             </div>
             <div class="field">
@@ -4597,6 +4631,150 @@
         });
         toast("Đã điền sẵn mẫu khung giờ & địa điểm.", "success");
       });
+    });
+
+    async function renderEventAlbumPicker(selectedAlbumId = "") {
+      const box = $("#ev-album-picker");
+      if (!box) return;
+      box.innerHTML = `<p class="ev-album-picker-empty">Đang tải ảnh từ Kho Ảnh...</p>`;
+
+      try {
+        const albumsRes = await api("/api/admin/albums?limit=100");
+        const albums = Array.isArray(albumsRes?.items) ? albumsRes.items : [];
+        if (albums.length === 0) {
+          box.innerHTML = `<p class="ev-album-picker-empty">Chưa có album ảnh nào. Bạn có thể tải trực tiếp ảnh từ máy ở ô trên.</p>`;
+          return;
+        }
+
+        const preferredId =
+          selectedAlbumId ||
+          state.editingEventAlbumId ||
+          (albums.find((a) => Number(a.photoCount || 0) > 0) || albums[0]).id;
+        const activeAlbumMeta = albums.find((a) => a.id === preferredId) || albums[0];
+
+        const detail = await api(`/api/admin/albums/${encodeURIComponent(activeAlbumMeta.id)}`);
+        const album = detail?.album || activeAlbumMeta;
+        const allPhotos = Array.isArray(detail?.photos) ? detail.photos : [];
+        const imagePhotos = allPhotos.filter((p) => p.mediaType !== "video");
+        const approvedPhotos = imagePhotos.filter((p) => (p.approvalStatus || "approved") === "approved");
+        const pendingCount = imagePhotos.filter((p) => p.approvalStatus === "pending").length;
+
+        const isPublished = (album.status || "published") === "published";
+        const isPublicVis = (album.visibility || "public") === "public";
+        const isAlbumPublic = isPublished && isPublicVis;
+        const currentImg = ($("#ev-image")?.value || "").trim();
+
+        const optionsHtml = albums
+          .map((a) => {
+            const count = Number(a.photoCount || 0);
+            const tag = a.id === state.editingEventAlbumId ? " ★ Album sự kiện này" : "";
+            return `<option value="${esc(a.id)}" ${a.id === album.id ? "selected" : ""}>${esc(a.title || a.slug)} (${count} ảnh)${tag}</option>`;
+          })
+          .join("");
+
+        let noticeHtml = "";
+        if (!isAlbumPublic) {
+          const reasonText = !isPublished
+            ? "Album này đang ở trạng thái <strong>Nháp</strong>."
+            : "Album này đang giới hạn quyền xem (không Công khai).";
+          noticeHtml = `<div class="ev-album-picker-notice">
+            <span>${reasonText} Mở Công khai album để ảnh thật hiển thị hợp lệ làm ảnh bìa sự kiện.</span>
+            <button class="btn btn--primary btn--sm" type="button" data-ev-publish-album="${esc(album.id)}">Mở Công khai Album này</button>
+          </div>`;
+        }
+
+        const gridHtml = approvedPhotos.length
+          ? `<div class="ev-album-picker-grid">${approvedPhotos
+              .map((p) => {
+                const chosenUrl = p.displayUrl || p.url;
+                const thumbUrl = chosenUrl.startsWith("/api/media/drive/") ? `${chosenUrl}?w=320` : chosenUrl;
+                const isSelected = currentImg === chosenUrl || currentImg === p.url;
+                return `<button type="button" class="ev-album-thumb ${isSelected ? "is-selected" : ""}" data-ev-pick-url="${esc(chosenUrl)}" data-ev-pick-alt="${esc(p.alt || p.caption || "")}" title="${esc(p.caption || p.alt || "Chọn làm ảnh bìa")}">
+                  <img src="${esc(thumbUrl)}" alt="${esc(p.alt || p.caption || "Ảnh thực tế")}" loading="lazy">
+                </button>`;
+              })
+              .join("")}</div>`
+          : `<p class="ev-album-picker-empty">Album này chưa có ảnh nào đã duyệt${pendingCount > 0 ? ` (đang có ${pendingCount} ảnh chờ duyệt trong Kho Ảnh)` : ""}.</p>`;
+
+        const footerNote = pendingCount > 0 && approvedPhotos.length > 0
+          ? `<p class="ev-album-picker-empty">Đang ẩn ${pendingCount} ảnh chờ duyệt (chỉ ảnh đã duyệt mới được dùng làm ảnh bìa công khai).</p>`
+          : "";
+
+        box.innerHTML = `
+          <div class="ev-album-picker-head">
+            <select id="ev-album-picker-select" aria-label="Chọn album ảnh">${optionsHtml}</select>
+            <button class="btn btn--ghost btn--sm" type="button" id="btn-ev-picker-close">Đóng</button>
+          </div>
+          ${noticeHtml}
+          ${gridHtml}
+          ${footerNote}
+        `;
+      } catch (err) {
+        box.innerHTML = `<p class="ev-album-picker-empty">Không tải được danh sách ảnh: ${esc(err.message)}</p>`;
+      }
+    }
+
+    $("#btn-ev-pick-album")?.addEventListener("click", () => {
+      const box = $("#ev-album-picker");
+      if (!box) return;
+      if (!box.hidden) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      renderEventAlbumPicker(state.editingEventAlbumId);
+    });
+
+    $("#ev-album-picker")?.addEventListener("change", (e) => {
+      const sel = e.target.closest("#ev-album-picker-select");
+      if (sel) {
+        renderEventAlbumPicker(sel.value);
+      }
+    });
+
+    $("#ev-album-picker")?.addEventListener("click", async (e) => {
+      if (e.target.closest("#btn-ev-picker-close")) {
+        const box = $("#ev-album-picker");
+        if (box) box.hidden = true;
+        return;
+      }
+
+      const pubBtn = e.target.closest("[data-ev-publish-album]");
+      if (pubBtn) {
+        const albumId = pubBtn.getAttribute("data-ev-publish-album");
+        if (!confirm("Chuyển album này sang trạng thái Công khai để dùng ảnh làm ảnh bìa sự kiện?")) return;
+        pubBtn.disabled = true;
+        pubBtn.textContent = "Đang mở...";
+        try {
+          await api(`/api/admin/albums/${encodeURIComponent(albumId)}`, {
+            method: "PUT",
+            body: { status: "published", visibility: "public" },
+          });
+          toast("Đã chuyển album sang Công khai.", "success");
+          await renderEventAlbumPicker(albumId);
+        } catch (err) {
+          toast(err.message, "error");
+          pubBtn.disabled = false;
+          pubBtn.textContent = "Mở Công khai Album này";
+        }
+        return;
+      }
+
+      const thumbBtn = e.target.closest("[data-ev-pick-url]");
+      if (thumbBtn) {
+        const chosenUrl = thumbBtn.getAttribute("data-ev-pick-url") || "";
+        const chosenAlt = thumbBtn.getAttribute("data-ev-pick-alt") || "";
+        if (!chosenUrl) return;
+        $("#ev-image").value = chosenUrl;
+        $("#ev-image-preview").src = chosenUrl;
+        if (chosenAlt && !$("#ev-image-alt").value.trim()) {
+          $("#ev-image-alt").value = chosenAlt;
+        }
+        $("#ev-image-meta").textContent = "Đã chọn ảnh thật từ Album — bấm Lưu & Cập nhật ngay để áp dụng.";
+        const box = $("#ev-album-picker");
+        if (box) box.hidden = true;
+        toast("Đã chọn ảnh bìa từ Album.", "success");
+      }
     });
 
     $("#event-form")?.addEventListener("submit", async (e) => {
