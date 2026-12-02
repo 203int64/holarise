@@ -42,14 +42,14 @@
   <meta name="twitter:image" content="__SSR_OG_IMAGE_URL__">
   <meta name="twitter:image:alt" content="__SSR_PAGE_TITLE__">
 
-  <!-- Editorial Typography: Be Vietnam Pro (UI/Display) + Lora (Manifesto) + Comfortaa (Community Voices) -->
+  <!-- 2-Font System: Be Vietnam Pro (UI/Editorial) + Comfortaa (Community Voices) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" crossorigin onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" crossorigin onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=fda9d8632d">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=5ae07413b0">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -1021,16 +1021,16 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=fda9d8632d" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/motion.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/main.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/join-pass.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/member.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/pwa.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/story-card.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/soft-nav.js?v=fda9d8632d" defer></script>
-  <script src="/assets/js/telemetry.js?v=fda9d8632d" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=5ae07413b0" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/motion.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/main.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/join-pass.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/member.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/pwa.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/story-card.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/soft-nav.js?v=5ae07413b0" defer></script>
+  <script src="/assets/js/telemetry.js?v=5ae07413b0" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

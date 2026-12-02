@@ -369,7 +369,7 @@ export async function onRequestGet({ params, request, env }) {
   <link rel="icon" type="image/png" href="/assets/images/favicon-96.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       --paper: #FAF8F4;
@@ -383,13 +383,16 @@ export async function onRequestGet({ params, request, env }) {
       --ink-2: #4B5751;
       --muted: #707C76;
       --line: #E6E0D4;
+      --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-voice: "Comfortaa", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--paper);
       color: var(--ink);
-      font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
       line-height: 1.6;
     }
@@ -398,7 +401,7 @@ export async function onRequestGet({ params, request, env }) {
 
     /* Top bar */
     .hp-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
-    .hp-brand { display: inline-flex; align-items: center; gap: 10px; font-family: "Lora", Georgia, serif; font-weight: 700; font-size: 1.05rem; color: var(--pine); }
+    .hp-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-sans); font-weight: 700; font-size: 1.05rem; color: var(--pine); }
     .hp-brand img { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
     .hp-top-links { display: inline-flex; align-items: center; gap: 8px; }
     .hp-pill-link { font-size: 0.8rem; font-weight: 500; color: var(--pine); padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: #fff; transition: border-color 0.18s ease, background 0.18s ease; }
@@ -447,7 +450,7 @@ export async function onRequestGet({ params, request, env }) {
     }
     .hp-pass-emblem img { width: 24px; height: 24px; border-radius: 6px; background: #FAF8F4; }
     .hp-code-chip {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--font-mono);
       font-size: 0.82rem;
       font-weight: 600;
       letter-spacing: 0.04em;
@@ -477,7 +480,7 @@ export async function onRequestGet({ params, request, env }) {
     .hp-avatar--fallback {
       display: grid;
       place-items: center;
-      font-family: "Lora", Georgia, serif;
+      font-family: var(--font-sans);
       font-weight: 700;
       font-size: 1.55rem;
       color: var(--pine);
@@ -493,7 +496,7 @@ export async function onRequestGet({ params, request, env }) {
     }
     .hp-name {
       margin: 0 0 4px;
-      font-family: "Lora", Georgia, serif;
+      font-family: var(--font-sans);
       font-size: clamp(1.45rem, 3.2vw, 1.95rem);
       font-weight: 600;
       line-height: 1.2;
@@ -503,7 +506,7 @@ export async function onRequestGet({ params, request, env }) {
     .hp-role { margin: 0; font-size: 0.9rem; color: rgba(250, 248, 244, 0.78); }
     .hp-bio {
       margin: 14px 0 0;
-      font-family: "Lora", Georgia, serif;
+      font-family: var(--font-sans);
       font-style: italic;
       font-size: 0.95rem;
       line-height: 1.6;
@@ -524,7 +527,7 @@ export async function onRequestGet({ params, request, env }) {
     }
     .hp-qr-card svg { display: block; border-radius: 6px; }
     .hp-qr-label {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--font-mono);
       font-size: 0.68rem;
       font-weight: 600;
       color: var(--pine);
@@ -590,7 +593,7 @@ export async function onRequestGet({ params, request, env }) {
     }
     .hp-metric-val {
       display: block;
-      font-family: "Lora", Georgia, serif;
+      font-family: var(--font-sans);
       font-size: 1.65rem;
       font-weight: 700;
       line-height: 1.15;
@@ -629,7 +632,7 @@ export async function onRequestGet({ params, request, env }) {
     .hp-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .hp-section h2 {
       margin: 0;
-      font-family: "Lora", Georgia, serif;
+      font-family: var(--font-sans);
       font-size: 1.3rem;
       font-weight: 600;
       color: var(--pine);
@@ -672,11 +675,11 @@ export async function onRequestGet({ params, request, env }) {
     .hp-tl-card:hover { transform: translateY(-2px); border-color: rgba(197, 155, 95, 0.7); box-shadow: 0 14px 30px rgba(27, 59, 43, 0.07); }
     .hp-tl-media { background: var(--paper-2); min-height: 124px; overflow: hidden; }
     .hp-tl-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .hp-tl-placeholder { width: 100%; height: 100%; display: grid; place-items: center; font-family: "Lora", Georgia, serif; font-weight: 600; color: var(--muted); }
+    .hp-tl-placeholder { width: 100%; height: 100%; display: grid; place-items: center; font-family: var(--font-sans); font-weight: 600; color: var(--muted); }
     .hp-tl-body { padding: 16px 20px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
     .hp-tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.76rem; color: var(--muted); font-weight: 500; }
     .hp-tl-pillar { font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.7rem; }
-    .hp-tl-body h3 { margin: 0; font-family: "Lora", Georgia, serif; font-size: 1.06rem; line-height: 1.35; color: var(--ink); }
+    .hp-tl-body h3 { margin: 0; font-family: var(--font-sans); font-size: 1.06rem; line-height: 1.35; color: var(--ink); }
     .hp-tl-loc { margin: 0; font-size: 0.82rem; color: var(--ink-2); }
     .hp-tl-badge {
       align-self: flex-start;
@@ -712,10 +715,12 @@ export async function onRequestGet({ params, request, env }) {
     .hp-ref-photo { width: 132px; height: 104px; object-fit: cover; border-radius: 10px; display: block; }
     .hp-ref-copy blockquote {
       margin: 0 0 8px;
-      font-family: "Lora", Georgia, serif;
-      font-style: italic;
-      font-size: 1.02rem;
-      line-height: 1.5;
+      font-family: var(--font-voice);
+      font-style: normal;
+      font-weight: 400;
+      font-size: 0.98rem;
+      line-height: 1.6;
+      letter-spacing: -0.01em;
       color: var(--pine);
     }
     .hp-ref-copy p { margin: 0 0 8px; font-size: 0.9rem; color: var(--ink-2); line-height: 1.6; }

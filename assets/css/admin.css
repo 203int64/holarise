@@ -1,6 +1,6 @@
 /* ==========================================================================
    HolaRise CMS & Media — Quiet-Luxury Editorial Design System
-   Aligned 1:1 with styles.css (Be Vietnam Pro + Lora · Deep Forest #145A40 · Obsidian #0B110F)
+   Aligned 1:1 with styles.css (Be Vietnam Pro · Deep Forest #145A40 · Obsidian #0B110F)
    ========================================================================== */
 
 :root {
@@ -27,7 +27,8 @@
   --danger-bg: #fef2f2;
   --danger-ink: #b91c1c;
   --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: var(--font-sans);
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 20px;
@@ -76,7 +77,7 @@ textarea {
 }
 
 code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--surface-hover);
   padding: 2px 6px;
@@ -489,7 +490,7 @@ code {
 .sidebar-cmdk-btn kbd,
 .cmdk-input-wrap kbd,
 .cmdk-foot kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 600;
   padding: 2px 6px;

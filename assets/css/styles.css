@@ -1,6 +1,6 @@
 /* ==========================================================================
    HolaRise – Hòa Lạc | v7 Dual-Tier Awwwards Editorial Design System
-   Typography: Be Vietnam Pro (300-700) + Lora Editorial Serif (Manifesto/Quotes)
+   Typography: Be Vietnam Pro (300-700) + Comfortaa (Community Voices) + System Mono
    Surfaces: Pure White #FFFFFF, Gallery Mist #F6F7F6, Obsidian #0B110F
    Accents: Emerald #0B6E4F + Brand Sunrise Amber #D97948 (from HR mark)
    ========================================================================== */
@@ -48,10 +48,10 @@
   --pillar-border: var(--green-border);
 
   --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Lora", Georgia, "Times New Roman", serif;
   --font-voice: "Comfortaa", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-hand: var(--font-voice);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif: var(--font-sans);
+  --font-hand: var(--font-voice);
 
   --container-max: 1240px;
   --header-height: 64px;
@@ -2601,7 +2601,7 @@ a.quick-pill:hover {
 }
 
 /* ==========================================================================
-   CHAPTER 4: Pure Obsidian Editorial Manifesto (Lora Serif Word-by-Word Scrub)
+   CHAPTER 4: Pure Obsidian Editorial Manifesto (Word-by-Word Scrub)
    ========================================================================== */
 .manifesto-section {
   padding: clamp(88px, 11vw, 160px) 0;
@@ -8387,7 +8387,7 @@ dialog.club-dialog--rsvp {
   justify-content: center;
   width: 22px;
   height: 22px;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-sans);
   font-style: italic;
   font-weight: 700;
   font-size: 0.74rem;
@@ -10030,7 +10030,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
   border-radius: 8px;
   background: #f4f6f5;
   color: var(--ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -11863,7 +11863,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 }
 
 .faq-live-num {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--ink-muted);
@@ -12021,7 +12021,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 
 .hl-env-salutation {
   margin-top: 10px;
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-style: italic;
   font-size: clamp(1.9rem, 5vw, 2.4rem);
   line-height: 1.2;
@@ -12151,7 +12151,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
   outline: 2px dashed rgba(255, 255, 255, 0.3);
   outline-offset: -10px;
   color: #FFFFFF;
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   font-size: 1.5rem;
   display: flex;
@@ -12337,7 +12337,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 }
 
 .hl-hw-body {
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-style: italic;
   font-size: 1.08rem;
   line-height: 40px;
@@ -12805,7 +12805,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 }
 
 .wallet-card-title {
-  font-family: var(--font-serif, "Lora", Georgia, serif);
+  font-family: var(--font-sans);
   font-size: 1.12rem;
   font-weight: 600;
   line-height: 1.35;
@@ -12831,7 +12831,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 }
 
 .wallet-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   color: #f5b38c;
@@ -12960,7 +12960,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 
 .wallet-full-title {
   margin: 0 0 6px;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
+  font-family: var(--font-sans);
   font-size: 1.32rem;
   line-height: 1.32;
   color: #ffffff;
@@ -13151,7 +13151,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
 }
 
 .faq-num {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   color: var(--ink-muted);
@@ -14240,7 +14240,7 @@ dialog.contribute-dialog::backdrop {
 
 .contribute-dlg-title {
   margin: 0;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
+  font-family: var(--font-sans);
   font-size: clamp(1.22rem, 2.4vw, 1.42rem);
   font-weight: 500;
   line-height: 1.25;
@@ -14927,7 +14927,7 @@ dialog.contribute-dialog::backdrop {
 
 .memory-title {
   margin: 0 0 14px;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
+  font-family: var(--font-sans);
   font-size: clamp(1.75rem, 3.8vw, 2.5rem);
   font-weight: 500;
   line-height: 1.22;
@@ -14982,7 +14982,7 @@ dialog.contribute-dialog::backdrop {
 
 .memory-sec-title {
   margin: 0;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
+  font-family: var(--font-sans);
   font-size: clamp(1.3rem, 2.4vw, 1.6rem);
   font-weight: 500;
   line-height: 1.25;
@@ -15113,9 +15113,10 @@ dialog.contribute-dialog::backdrop {
   border-bottom: 1px solid var(--line);
   background: transparent;
   padding: 6px 0;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
-  font-size: 0.96rem;
-  font-style: italic;
+  font-family: var(--font-voice);
+  font-size: 0.94rem;
+  font-style: normal;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 
@@ -17111,10 +17112,12 @@ body.is-memory-stage.is-header-light .site-header {
 
 .apple-reel-ref-quote {
   margin: 0;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
-  font-style: italic;
-  font-size: 0.98rem;
-  line-height: 1.42;
+  font-family: var(--font-voice);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.94rem;
+  line-height: 1.54;
+  letter-spacing: -0.01em;
   color: #ffffff;
 }
 
@@ -17885,7 +17888,7 @@ body.is-memory-stage.is-header-light .site-header {
 .member-pass-editorial .member-pass-initials {
   background: linear-gradient(135deg, #F5E8CE, #C59B5F) !important;
   color: #1B3B2B !important;
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
 }
 
 .member-pass-editorial .pass-program-tag {
@@ -17902,7 +17905,7 @@ body.is-memory-stage.is-header-light .site-header {
 }
 
 .member-pass-editorial .pass-member-name {
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 1.45rem;
   font-weight: 600;
   color: #FAF8F4;
@@ -17916,7 +17919,7 @@ body.is-memory-stage.is-header-light .site-header {
 }
 
 .member-pass-editorial .pass-greeting {
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-style: italic;
   font-size: 0.88rem;
   line-height: 1.55;
@@ -18061,7 +18064,7 @@ body.is-memory-stage.is-header-light .site-header {
 
 .member-journey-hero h2 {
   margin: 0;
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-size: clamp(1.35rem, 2.2vw, 1.65rem);
   font-weight: 600;
   color: #1B3B2B;
@@ -18083,7 +18086,7 @@ body.is-memory-stage.is-header-light .site-header {
 
 .member-metric-tile strong {
   display: block;
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.15;
@@ -18263,7 +18266,7 @@ body.is-memory-stage.is-header-light .site-header {
 }
 
 .member-profile-head .auth-dialog-title {
-  font-family: "Lora", Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 1.25rem;
   color: #1B3B2B;
   margin: 0 0 2px;

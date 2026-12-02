@@ -1,7 +1,7 @@
 /* ==========================================================================
    HolaRise CMS — Unified Design System (Ghost × Directus × Linear Craft)
    Single visual contract across all 12 panels & 18 native <dialog> overlays.
-   Aligned 1:1 with HolaRise Deep Forest (#145A40) · Be Vietnam Pro + Lora.
+   Aligned 1:1 with HolaRise Deep Forest (#145A40) · Be Vietnam Pro + System Mono.
    ========================================================================== */
 
 :root {
@@ -279,7 +279,7 @@ body {
   color: var(--ink);
 }
 .admin-topbar-search kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.68rem;
   font-weight: 600;
   padding: 1px 5px;
