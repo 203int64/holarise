@@ -8,9 +8,10 @@ import {
   AI_RETOUCH_PRESETS,
   BUILTIN_FALLBACK_IMAGE_MODEL,
   bytesToBase64,
+  CLASSIC_FALLBACK_IMAGE_MODEL,
   DEFAULT_GEMINI_IMAGE_MODEL,
   inspectDataUrlFast,
-  SECONDARY_FALLBACK_IMAGE_MODEL,
+  normalizeGeminiFileDownloadUrl,
 } from "../functions/_lib/ai-retouch.js";
 import { createSession } from "../functions/_lib/security.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
@@ -425,7 +426,7 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
     fetchImpl: async (url, init) => {
       const { model, response_format: format } = JSON.parse(init.body);
       formatAttempts.push([model, format]);
-      if (model === DEFAULT_GEMINI_IMAGE_MODEL || model === SECONDARY_FALLBACK_IMAGE_MODEL) {
+      if (model === DEFAULT_GEMINI_IMAGE_MODEL) {
         return new Response("unavailable", { status: 503 });
       }
       if (format.mime_type) return new Response("invalid response_format.mime_type", { status: 400 });
@@ -436,7 +437,6 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   const liteData = await liteRes.json();
   assert.deepEqual(formatAttempts, [
     [DEFAULT_GEMINI_IMAGE_MODEL, { type: "image", image_size: "4K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
-    [SECONDARY_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "4K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
     [BUILTIN_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "1K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
     [BUILTIN_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "1K", aspect_ratio: "4:5" }],
   ]);
@@ -527,21 +527,111 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   assert.equal(fastInfo?.headerBytes[0], 0xff);
   assert.equal(fastInfo?.headerBytes[1], 0xd8);
 
-  const triedModels = [];
-  const fallbackToSecondaryFetch = async (_url, init) => {
+  // 8. Verify SSRF-safe URI normalizer & hybrid delivery:"uri" binary streaming
+  assert.equal(
+    normalizeGeminiFileDownloadUrl("files/abc-123"),
+    "https://generativelanguage.googleapis.com/v1beta/files/abc-123:download?alt=media"
+  );
+  assert.equal(normalizeGeminiFileDownloadUrl("https://evil.example/steal"), "");
+  assert.equal(normalizeGeminiFileDownloadUrl("http://generativelanguage.googleapis.com/v1beta/files/x"), "");
+
+  const uriStreamCalls = [];
+  const uriDeliveryFetch = async (url, init) => {
+    uriStreamCalls.push({ url: String(url), method: init?.method || "GET", body: init?.body ? JSON.parse(init.body) : null });
+    if (String(url).includes("/interactions")) {
+      const body = JSON.parse(init.body);
+      if (body.model === DEFAULT_GEMINI_IMAGE_MODEL) {
+        return new Response("not found", { status: 404 });
+      }
+      return new Response(
+        JSON.stringify({
+          output_image: {
+            type: "image",
+            mime_type: "image/jpeg",
+            uri: "files/retouch-4k-99",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    assert.equal(String(url), "https://generativelanguage.googleapis.com/v1beta/files/retouch-4k-99:download?alt=media");
+    assert.equal(init.headers["x-goog-api-key"], "AIzaAdminBackupKey_8888");
+    return new Response(VALID_JPEG_BYTES, {
+      status: 200,
+      headers: { "Content-Type": "image/jpeg" },
+    });
+  };
+  const binRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: adminCookie,
+      body: {
+        action: "generate",
+        imageDataUrl: VALID_JPEG_DATA_URL,
+        presetId: "warm_film",
+        imageSize: "4K",
+        responseMode: "binary",
+      },
+    }),
+    params: { id: "pho-1" },
+    env: noEnv,
+    fetchImpl: uriDeliveryFetch,
+  });
+  assert.equal(binRes.status, 200);
+  assert.equal(binRes.headers.get("X-AI-Mode"), "binary");
+  assert.equal(binRes.headers.get("Content-Type"), "image/jpeg");
+  assert.equal(binRes.headers.get("X-AI-Model"), BUILTIN_FALLBACK_IMAGE_MODEL);
+  assert.equal(binRes.headers.get("X-AI-Image-Size"), "1K");
+  assert.equal(binRes.headers.get("X-AI-Preset-Id"), "warm_film");
+  const outBytes = new Uint8Array(await binRes.arrayBuffer());
+  assert.deepEqual(outBytes, VALID_JPEG_BYTES);
+  assert.equal(uriStreamCalls[0].body.response_format.delivery, "uri");
+
+  // 9. Verify zero-copy raw-json passthrough when Gemini returns large (>32 KB) inline base64 JSON
+  const largePayloadB64 = "A".repeat(48 * 1024);
+  const largeInlineFetch = async () =>
+    new Response(
+      JSON.stringify({
+        steps: [{ outputs: [{ type: "image", mime_type: "image/jpeg", data: largePayloadB64 }] }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  const largeRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: adminCookie,
+      body: {
+        action: "generate",
+        imageDataUrl: VALID_JPEG_DATA_URL,
+        presetId: "warm_film",
+        imageSize: "4K",
+        responseMode: "binary",
+      },
+    }),
+    params: { id: "pho-1" },
+    env: noEnv,
+    fetchImpl: largeInlineFetch,
+  });
+  assert.equal(largeRes.status, 200);
+  assert.equal(largeRes.headers.get("X-AI-Mode"), "raw-json");
+  assert.equal(largeRes.headers.get("X-AI-Model"), DEFAULT_GEMINI_IMAGE_MODEL);
+  const largeParsed = await largeRes.json();
+  assert.equal(largeParsed.steps[0].outputs[0].data.length, largePayloadB64.length);
+
+  // 10. Verify delivery param 400 retry -> zero-copy raw-json passthrough
+  const deliveryRetryFormats = [];
+  const delivery400Fetch = async (_url, init) => {
     const body = JSON.parse(init.body);
-    triedModels.push(body.model);
-    if (body.model === DEFAULT_GEMINI_IMAGE_MODEL) {
-      return new Response("not found", { status: 404 });
+    deliveryRetryFormats.push(body.response_format);
+    if (body.response_format?.delivery) {
+      return new Response("Unknown field response_format.delivery", { status: 400 });
     }
     return new Response(
       JSON.stringify({
-        steps: [{ outputs: [{ type: "image", mime_type: "image/jpeg", data: bytesToBase64(VALID_JPEG_BYTES) }] }],
+        output_image: { type: "image", mime_type: "image/jpeg", data: bytesToBase64(VALID_JPEG_BYTES) },
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
   };
-  const binRes = await aiRetouchPost({
+  const deliveryRetryRes = await aiRetouchPost({
     request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
       cookie: adminCookie,
       body: {
@@ -554,22 +644,15 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
     }),
     params: { id: "pho-1" },
     env: noEnv,
-    fetchImpl: fallbackToSecondaryFetch,
+    fetchImpl: delivery400Fetch,
   });
-  assert.equal(binRes.status, 200);
-  assert.deepEqual(triedModels, [DEFAULT_GEMINI_IMAGE_MODEL, SECONDARY_FALLBACK_IMAGE_MODEL]);
-  if (typeof Uint8Array.fromBase64 === "function") {
-    assert.equal(binRes.headers.get("Content-Type"), "image/jpeg");
-    assert.equal(binRes.headers.get("X-AI-Model"), SECONDARY_FALLBACK_IMAGE_MODEL);
-    assert.equal(binRes.headers.get("X-AI-Preset-Id"), "warm_film");
-    const outBytes = new Uint8Array(await binRes.arrayBuffer());
-    assert.deepEqual(outBytes, VALID_JPEG_BYTES);
-  } else {
-    const binJson = await binRes.json();
-    assert.equal(binJson.variants[0].usedModel, SECONDARY_FALLBACK_IMAGE_MODEL);
-  }
+  assert.equal(deliveryRetryRes.status, 200);
+  assert.equal(deliveryRetryRes.headers.get("X-AI-Mode"), "raw-json");
+  assert.equal(deliveryRetryFormats.length, 2);
+  assert.equal(deliveryRetryFormats[0].delivery, "uri");
+  assert.equal(deliveryRetryFormats[1].delivery, undefined);
 
-  // Verify automatic fallback to classic generateContent when Interactions API fails
+  // 11. Verify automatic fallback to classic generateContent in both JSON and zero-copy stream modes
   const gcUrls = [];
   const interactionsFailGcPass = async (url) => {
     gcUrls.push(String(url));
@@ -599,5 +682,29 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
     fetchImpl: interactionsFailGcPass,
   });
   assert.equal(gcRes.status, 200);
-  assert.ok(gcUrls.some((u) => u.includes(":generateContent")));
+  assert.ok(gcUrls.some((u) => u.includes(`${CLASSIC_FALLBACK_IMAGE_MODEL}:generateContent`)));
+
+  const gcStreamRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: adminCookie,
+      body: {
+        action: "generate",
+        imageDataUrl: VALID_JPEG_DATA_URL,
+        presetId: "warm_film",
+        imageSize: "1K",
+        responseMode: "binary",
+      },
+    }),
+    params: { id: "pho-1" },
+    env: noEnv,
+    fetchImpl: interactionsFailGcPass,
+  });
+  assert.equal(gcStreamRes.status, 200);
+  assert.equal(gcStreamRes.headers.get("X-AI-Mode"), "raw-json");
+  assert.equal(gcStreamRes.headers.get("X-AI-Model"), CLASSIC_FALLBACK_IMAGE_MODEL);
+  const gcStreamJson = await gcStreamRes.json();
+  assert.equal(
+    gcStreamJson.candidates[0].content.parts[0].inlineData.data,
+    bytesToBase64(VALID_JPEG_BYTES)
+  );
 });

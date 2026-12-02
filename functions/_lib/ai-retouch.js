@@ -6,13 +6,16 @@
  */
 
 export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-nano-banana-2.1";
-export const SECONDARY_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
+export const SECONDARY_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image"; // Deprecated upstream; kept exported for compatibility
 export const BUILTIN_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 export const CLASSIC_FALLBACK_IMAGE_MODEL = "gemini-2.5-flash-image";
 export const LEGACY_FALLBACK_IMAGE_MODEL = "gemini-2.0-flash-exp-image-generation";
 export const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const GEMINI_MODELS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+export const GEMINI_FILES_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 export const GEMINI_API_REVISION = "2026-05-20";
+const STREAM_PEEK_LIMIT_BYTES = 32 * 1024; // 32 KB ceiling to detect small URI JSON vs large inline base64 JSON
+const ERROR_SNIPPET_LIMIT_BYTES = 512;
 export const AI_CONFIG_SETTING_KEY = "ai_image_config";
 export const DEFAULT_BRAND_SLOGAN = "Together We Rise, Together We Serve.";
 
@@ -356,6 +359,182 @@ export function extractImageFromInteractionResponse(payload) {
   return null;
 }
 
+export function normalizeGeminiFileDownloadUrl(rawUri) {
+  const s = String(rawUri || "").trim();
+  if (!s) return "";
+  if (/^files\/[A-Za-z0-9._-]+$/.test(s)) {
+    return `${GEMINI_FILES_BASE_URL}/${s}:download?alt=media`;
+  }
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" || u.hostname !== "generativelanguage.googleapis.com") {
+      return "";
+    }
+    if (/^\/v1beta\/files\/[A-Za-z0-9._-]+$/.test(u.pathname) && !u.pathname.endsWith(":download")) {
+      u.pathname = `${u.pathname}:download`;
+      if (!u.searchParams.has("alt")) u.searchParams.set("alt", "media");
+    }
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+export function extractImageUriFromInteractionResponse(payload) {
+  if (!payload || typeof payload !== "object") return null;
+
+  if (payload.output_image && typeof payload.output_image.uri === "string" && payload.output_image.uri) {
+    const url = normalizeGeminiFileDownloadUrl(payload.output_image.uri);
+    if (url) {
+      return {
+        uri: url,
+        mimeType: payload.output_image.mime_type || payload.output_image.mimeType || "image/jpeg",
+      };
+    }
+  }
+
+  const pools = [];
+  if (Array.isArray(payload.outputs)) pools.push(...payload.outputs);
+  if (Array.isArray(payload.steps)) {
+    for (const step of payload.steps) {
+      if (Array.isArray(step?.outputs)) pools.push(...step.outputs);
+      if (Array.isArray(step?.content)) pools.push(...step.content);
+    }
+  }
+
+  for (const item of pools) {
+    if (!item || typeof item !== "object") continue;
+    if (item.type === "image" && typeof item.uri === "string" && item.uri) {
+      const url = normalizeGeminiFileDownloadUrl(item.uri);
+      if (url) {
+        return {
+          uri: url,
+          mimeType: item.mime_type || item.mimeType || "image/jpeg",
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+async function readErrorSnippet(res, maxBytes = ERROR_SNIPPET_LIMIT_BYTES) {
+  if (!res?.body || typeof res.body.getReader !== "function") {
+    const text = await res?.text?.().catch(() => "") || "";
+    return text.replace(/\s+/g, " ").trim().slice(0, 140);
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (total < maxBytes) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        const take = Math.min(value.byteLength, maxBytes - total);
+        chunks.push(take === value.byteLength ? value : value.subarray(0, take));
+        total += take;
+      }
+    }
+  } catch {
+    // ignore stream read error on error body
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder().decode(merged).replace(/\s+/g, " ").trim().slice(0, 140);
+}
+
+/**
+ * Peeks up to `maxPeekBytes` of a Response stream:
+ * - If the entire response fits within `maxPeekBytes` (e.g. ~1 KB URI JSON), returns `{ small: true, text }`.
+ * - If it exceeds `maxPeekBytes` (e.g. multi-MB inline base64 JSON), stops buffering immediately and
+ *   returns a zero-copy `ReadableStream` that replays the peeked prefix and pipes the rest straight through.
+ */
+async function peekSmallOrPassthrough(res, maxPeekBytes = STREAM_PEEK_LIMIT_BYTES) {
+  if (!res?.body || typeof res.body.getReader !== "function") {
+    const text = await res.text();
+    return { small: true, text };
+  }
+  const reader = res.body.getReader();
+  const prefix = [];
+  let total = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) {
+      const merged = new Uint8Array(total);
+      let offset = 0;
+      for (const c of prefix) {
+        merged.set(c, offset);
+        offset += c.byteLength;
+      }
+      return { small: true, text: new TextDecoder().decode(merged) };
+    }
+    if (value && value.byteLength > 0) {
+      prefix.push(value);
+      total += value.byteLength;
+      if (total > maxPeekBytes) {
+        let idx = 0;
+        const stream = new ReadableStream({
+          async pull(controller) {
+            if (idx < prefix.length) {
+              controller.enqueue(prefix[idx]);
+              prefix[idx] = null;
+              idx += 1;
+              return;
+            }
+            const next = await reader.read();
+            if (next.done) {
+              controller.close();
+              return;
+            }
+            if (next.value && next.value.byteLength > 0) {
+              controller.enqueue(next.value);
+            }
+          },
+          cancel(reason) {
+            return reader.cancel(reason).catch(() => {});
+          },
+        });
+        return { small: false, stream };
+      }
+    }
+  }
+}
+
+function orderKeyPool(keyPool, startIndex = 0, preferredSlotId = "") {
+  if (preferredSlotId && preferredSlotId !== "auto") {
+    const pref = keyPool.find((k) => k.id === preferredSlotId);
+    if (pref) {
+      return [pref, ...keyPool.filter((k) => k.id !== preferredSlotId)];
+    }
+  }
+  const offset = ((startIndex % keyPool.length) + keyPool.length) % keyPool.length;
+  return [...keyPool.slice(offset), ...keyPool.slice(0, offset)];
+}
+
+function buildInteractionsModelAttempts(model, fallbackModel, requestedSize) {
+  const modelIds = new Set([
+    model,
+    String(fallbackModel || "").trim(),
+    BUILTIN_FALLBACK_IMAGE_MODEL,
+  ]);
+  modelIds.delete("");
+  const modelAttempts = [...modelIds].map((modelId) => ({
+    model: modelId,
+    imageSize: modelId === BUILTIN_FALLBACK_IMAGE_MODEL ? "1K" : requestedSize,
+  }));
+  return [
+    ...modelAttempts.filter((attempt) => attempt.imageSize === requestedSize),
+    ...modelAttempts.filter((attempt) => attempt.imageSize !== requestedSize),
+  ];
+}
+
 export async function runGeminiImageEdit({
   apiKey,
   model = DEFAULT_GEMINI_IMAGE_MODEL,
@@ -409,11 +588,10 @@ export async function runGeminiImageEdit({
 
   let res = await callGemini({ ...responseFormat, mime_type: "image/jpeg" });
   if (!res.ok && res.status === 400) {
-    const errText = await res.text().catch(() => "");
-    if (/mime_type/i.test(errText)) {
+    const detail = await readErrorSnippet(res);
+    if (/mime_type/i.test(detail)) {
       res = await callGemini(responseFormat);
     } else {
-      const detail = errText.replace(/\s+/g, " ").trim().slice(0, 140);
       const err = new Error(detail ? `Gemini HTTP 400: ${detail}` : "Gemini HTTP 400");
       err.httpStatus = 400;
       throw err;
@@ -421,8 +599,7 @@ export async function runGeminiImageEdit({
   }
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    const detail = errText.replace(/\s+/g, " ").trim().slice(0, 140);
+    const detail = await readErrorSnippet(res);
     const err = new Error(detail ? `Gemini HTTP ${res.status}: ${detail}` : `Gemini HTTP ${res.status}`);
     err.httpStatus = res.status;
     throw err;
@@ -434,6 +611,154 @@ export async function runGeminiImageEdit({
     throw new Error("Gemini không trả về dữ liệu ảnh hợp lệ.");
   }
   return img;
+}
+
+/**
+ * Zero-copy streaming variant of `runGeminiImageEdit`:
+ * 1) Requests `delivery: "uri"` so Gemini returns a ~1 KB JSON pointing to a Google-hosted file,
+ *    then pipes the downloaded binary ReadableStream straight to the browser (~0 MB Worker heap).
+ * 2) If Gemini rejects `delivery` or ignores it and returns a large inline base64 JSON (>32 KB),
+ *    pipes `res.body` straight through (`mode: "raw-json"`) without ever calling `res.json()` or decoding base64.
+ */
+export async function runGeminiImageEditStream({
+  apiKey,
+  model = DEFAULT_GEMINI_IMAGE_MODEL,
+  imageBase64,
+  mimeType = "image/jpeg",
+  prompt,
+  imageSize = DEFAULT_IMAGE_SIZE,
+  aspectRatio = "auto",
+  fetchImpl = fetch,
+}) {
+  const normSize = normalizeImageSize(imageSize);
+  const normRatio = normalizeAspectRatio(aspectRatio);
+  const baseFormat = {
+    type: "image",
+    image_size: normSize,
+  };
+  if (normRatio !== "auto") {
+    baseFormat.aspect_ratio = normRatio;
+  }
+
+  const callGemini = (format) => {
+    const reqBody = {
+      model,
+      store: false,
+      input: [
+        { type: "text", text: prompt },
+        {
+          type: "image",
+          mime_type: mimeType,
+          data: imageBase64,
+        },
+      ],
+      response_format: format,
+    };
+    const timeoutMs = normSize === "4K" ? 45000 : 22000;
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(timeoutMs)
+        : undefined;
+    return fetchImpl(GEMINI_INTERACTIONS_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+        "Api-Revision": GEMINI_API_REVISION,
+      },
+      ...(signal ? { signal } : {}),
+      body: JSON.stringify(reqBody),
+    });
+  };
+
+  let requestedUriDelivery = true;
+  let res = await callGemini({ ...baseFormat, mime_type: "image/jpeg", delivery: "uri" });
+  if (!res.ok && res.status === 400) {
+    const detail = await readErrorSnippet(res);
+    const badDelivery = /delivery/i.test(detail);
+    const badMime = /mime_type/i.test(detail);
+    if (badDelivery || badMime) {
+      requestedUriDelivery = !badDelivery;
+      const retryFormat = { ...baseFormat };
+      if (!badMime) retryFormat.mime_type = "image/jpeg";
+      if (!badDelivery) retryFormat.delivery = "uri";
+      res = await callGemini(retryFormat);
+    } else {
+      const err = new Error(detail ? `Gemini HTTP 400: ${detail}` : "Gemini HTTP 400");
+      err.httpStatus = 400;
+      throw err;
+    }
+  }
+
+  if (!res.ok) {
+    const detail = await readErrorSnippet(res);
+    const err = new Error(detail ? `Gemini HTTP ${res.status}: ${detail}` : `Gemini HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+
+  if (!requestedUriDelivery) {
+    return {
+      mode: "raw-json",
+      body: res.body,
+      contentType: "application/json; charset=utf-8",
+    };
+  }
+
+  const peek = await peekSmallOrPassthrough(res, STREAM_PEEK_LIMIT_BYTES);
+  if (!peek.small) {
+    return {
+      mode: "raw-json",
+      body: peek.stream,
+      contentType: "application/json; charset=utf-8",
+    };
+  }
+
+  let parsed = null;
+  try {
+    parsed = JSON.parse(peek.text);
+  } catch {
+    throw new Error("Gemini trả về phản hồi không hợp lệ.");
+  }
+
+  const uriInfo = extractImageUriFromInteractionResponse(parsed);
+  if (uriInfo?.uri) {
+    const dlSignal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(25000)
+        : undefined;
+    const fileRes = await fetchImpl(uriInfo.uri, {
+      method: "GET",
+      headers: { "x-goog-api-key": apiKey },
+      ...(dlSignal ? { signal: dlSignal } : {}),
+    });
+    if (!fileRes.ok) {
+      const dlDetail = await readErrorSnippet(fileRes);
+      const err = new Error(
+        dlDetail ? `Gemini file HTTP ${fileRes.status}: ${dlDetail}` : `Gemini file HTTP ${fileRes.status}`
+      );
+      err.httpStatus = fileRes.status;
+      throw err;
+    }
+    const rawCt = String(fileRes.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    const contentType = rawCt.startsWith("image/") ? rawCt : uriInfo.mimeType || "image/jpeg";
+    return {
+      mode: "binary",
+      body: fileRes.body,
+      contentType,
+    };
+  }
+
+  const inline = extractImageFromInteractionResponse(parsed);
+  if (inline?.data) {
+    return {
+      mode: "raw-json",
+      body: new TextEncoder().encode(peek.text),
+      contentType: "application/json; charset=utf-8",
+    };
+  }
+
+  throw new Error("Gemini không trả về dữ liệu ảnh hợp lệ.");
 }
 
 /**
@@ -480,8 +805,7 @@ export async function runGeminiGenerateContentImageEdit({
     body: JSON.stringify(reqBody),
   });
   if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    const detail = errText.replace(/\s+/g, " ").trim().slice(0, 140);
+    const detail = await readErrorSnippet(res);
     const err = new Error(detail ? `Gemini generateContent HTTP ${res.status}: ${detail}` : `Gemini generateContent HTTP ${res.status}`);
     err.httpStatus = res.status;
     throw err;
@@ -492,6 +816,153 @@ export async function runGeminiGenerateContentImageEdit({
     throw new Error("Gemini generateContent không trả về dữ liệu ảnh hợp lệ.");
   }
   return img;
+}
+
+export async function runGeminiGenerateContentImageEditStream({
+  apiKey,
+  model = CLASSIC_FALLBACK_IMAGE_MODEL,
+  imageBase64,
+  mimeType = "image/jpeg",
+  prompt,
+  aspectRatio = "auto",
+  fetchImpl = fetch,
+}) {
+  const normRatio = normalizeAspectRatio(aspectRatio);
+  const fullPrompt =
+    normRatio !== "auto" ? `${prompt} Output aspect ratio: ${normRatio}.` : prompt;
+  const reqBody = {
+    contents: [
+      {
+        parts: [
+          { text: fullPrompt },
+          { inlineData: { mimeType, data: imageBase64 } },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseModalities: ["TEXT", "IMAGE"],
+    },
+  };
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(22000)
+      : undefined;
+  const url = `${GEMINI_MODELS_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
+  const res = await fetchImpl(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    ...(signal ? { signal } : {}),
+    body: JSON.stringify(reqBody),
+  });
+  if (!res.ok) {
+    const detail = await readErrorSnippet(res);
+    const err = new Error(detail ? `Gemini generateContent HTTP ${res.status}: ${detail}` : `Gemini generateContent HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+  return {
+    mode: "raw-json",
+    body: res.body,
+    contentType: "application/json; charset=utf-8",
+  };
+}
+
+/**
+ * Zero-copy streaming version of `runGeminiImageEditWithFallback`.
+ * Never buffers multi-MB base64 payloads inside Cloudflare Worker memory.
+ */
+export async function streamGeminiImageEditWithFallback({
+  keyPool = [],
+  startIndex = 0,
+  preferredSlotId = "",
+  model = DEFAULT_GEMINI_IMAGE_MODEL,
+  fallbackModel = "",
+  imageBase64,
+  mimeType = "image/jpeg",
+  prompt,
+  imageSize = DEFAULT_IMAGE_SIZE,
+  aspectRatio = "auto",
+  fetchImpl = fetch,
+}) {
+  if (!Array.isArray(keyPool) || keyPool.length === 0) {
+    throw new Error("Chưa cấu hình GEMINI_API_KEY.");
+  }
+
+  const ordered = orderKeyPool(keyPool, startIndex, preferredSlotId);
+  const requestedSize = normalizeImageSize(imageSize);
+  const orderedModels = buildInteractionsModelAttempts(model, fallbackModel, requestedSize);
+
+  const deadline = Date.now() + (requestedSize === "4K" ? 55000 : 38000);
+  const attemptErrors = [];
+  for (const attempt of orderedModels) {
+    if (Date.now() >= deadline) break;
+    for (const slot of ordered) {
+      if (Date.now() >= deadline) break;
+      try {
+        const out = await runGeminiImageEditStream({
+          apiKey: slot.key,
+          model: attempt.model,
+          imageBase64,
+          mimeType,
+          prompt,
+          imageSize: attempt.imageSize,
+          aspectRatio,
+          fetchImpl,
+        });
+        return {
+          ...out,
+          imageSize: attempt.imageSize,
+          usedSlotId: slot.id,
+          usedSlotLabel: slot.label,
+          usedModel: attempt.model,
+        };
+      } catch (err) {
+        const status = Number(err?.httpStatus || 0);
+        const msg = err?.message || "failed";
+        attemptErrors.push(`${slot.id}/${attempt.model}: ${msg}`);
+        if (status === 404 || status === 400) break;
+        if (!isRetryableGeminiError(status, msg) && ordered.length === 1 && orderedModels.length === 1) {
+          throw err;
+        }
+      }
+    }
+  }
+
+  const classicModels = [...new Set([CLASSIC_FALLBACK_IMAGE_MODEL].filter(Boolean))];
+  for (const classicModel of classicModels) {
+    if (Date.now() >= deadline) break;
+    for (const slot of ordered) {
+      if (Date.now() >= deadline) break;
+      try {
+        const out = await runGeminiGenerateContentImageEditStream({
+          apiKey: slot.key,
+          model: classicModel,
+          imageBase64,
+          mimeType,
+          prompt,
+          aspectRatio,
+          fetchImpl,
+        });
+        return {
+          ...out,
+          imageSize: "1K",
+          usedSlotId: slot.id,
+          usedSlotLabel: slot.label,
+          usedModel: classicModel,
+        };
+      } catch (err) {
+        const status = Number(err?.httpStatus || 0);
+        const msg = err?.message || "failed";
+        attemptErrors.push(`${slot.id}/${classicModel}(gc): ${msg}`);
+        if (status === 404 || status === 400) break;
+      }
+    }
+  }
+
+  throw new Error(attemptErrors[attemptErrors.length - 1] || "Tất cả API key Gemini đều gặp lỗi.");
 }
 
 /**
@@ -514,38 +985,11 @@ export async function runGeminiImageEditWithFallback({
     throw new Error("Chưa cấu hình GEMINI_API_KEY.");
   }
 
-  // Order keys: preferred slot first (if selected), otherwise rotated by startIndex
-  let ordered = [];
-  if (preferredSlotId && preferredSlotId !== "auto") {
-    const pref = keyPool.find((k) => k.id === preferredSlotId);
-    if (pref) {
-      ordered = [pref, ...keyPool.filter((k) => k.id !== preferredSlotId)];
-    }
-  }
-  if (ordered.length === 0) {
-    const offset = ((startIndex % keyPool.length) + keyPool.length) % keyPool.length;
-    ordered = [...keyPool.slice(offset), ...keyPool.slice(0, offset)];
-  }
-
+  const ordered = orderKeyPool(keyPool, startIndex, preferredSlotId);
   const requestedSize = normalizeImageSize(imageSize);
-  const modelIds = new Set([
-    model,
-    String(fallbackModel || "").trim(),
-    SECONDARY_FALLBACK_IMAGE_MODEL,
-    BUILTIN_FALLBACK_IMAGE_MODEL,
-  ]);
-  modelIds.delete("");
-  const modelAttempts = [...modelIds].map((modelId) => ({
-    model: modelId,
-    imageSize: modelId === BUILTIN_FALLBACK_IMAGE_MODEL ? "1K" : requestedSize,
-  }));
-  // Attempt the requested resolution before falling back to a smaller output.
-  const orderedModels = [
-    ...modelAttempts.filter((attempt) => attempt.imageSize === requestedSize),
-    ...modelAttempts.filter((attempt) => attempt.imageSize !== requestedSize),
-  ];
+  const orderedModels = buildInteractionsModelAttempts(model, fallbackModel, requestedSize);
 
-  const deadline = Date.now() + (requestedSize === "4K" ? 65000 : 45000);
+  const deadline = Date.now() + (requestedSize === "4K" ? 55000 : 38000);
   const attemptErrors = [];
   for (const attempt of orderedModels) {
     if (Date.now() >= deadline) break;
@@ -585,14 +1029,7 @@ export async function runGeminiImageEditWithFallback({
   }
 
   // Secondary protocol fallback: standard generateContent endpoint with responseModalities: ["TEXT", "IMAGE"]
-  const classicModels = [
-    ...new Set([
-      CLASSIC_FALLBACK_IMAGE_MODEL,
-      LEGACY_FALLBACK_IMAGE_MODEL,
-      model,
-      SECONDARY_FALLBACK_IMAGE_MODEL,
-    ].filter(Boolean)),
-  ];
+  const classicModels = [...new Set([CLASSIC_FALLBACK_IMAGE_MODEL].filter(Boolean))];
   for (const classicModel of classicModels) {
     if (Date.now() >= deadline) break;
     for (const slot of ordered) {

@@ -1476,6 +1476,45 @@
       let completed = 0;
       let smaller = false;
 
+      const extractImageFromGeminiPayload = (payload) => {
+        if (!payload || typeof payload !== "object") return null;
+        if (payload.output_image && typeof payload.output_image.data === "string" && payload.output_image.data) {
+          return {
+            data: payload.output_image.data,
+            mimeType: payload.output_image.mime_type || payload.output_image.mimeType || "image/jpeg",
+          };
+        }
+        const pools = [];
+        if (Array.isArray(payload.outputs)) pools.push(...payload.outputs);
+        if (Array.isArray(payload.steps)) {
+          for (const step of payload.steps) {
+            if (Array.isArray(step?.outputs)) pools.push(...step.outputs);
+            if (Array.isArray(step?.content)) pools.push(...step.content);
+          }
+        }
+        for (const item of pools) {
+          if (item && typeof item === "object" && item.type === "image" && typeof item.data === "string" && item.data) {
+            return {
+              data: item.data,
+              mimeType: item.mime_type || item.mimeType || "image/jpeg",
+            };
+          }
+        }
+        const parts = payload?.candidates?.[0]?.content?.parts;
+        if (Array.isArray(parts)) {
+          for (const part of parts) {
+            const inline = part?.inlineData || part?.inline_data;
+            if (inline?.data) {
+              return {
+                data: inline.data,
+                mimeType: inline.mimeType || inline.mime_type || "image/jpeg",
+              };
+            }
+          }
+        }
+        return null;
+      };
+
       const requestAiPreset = async (pid, reqSize) => {
         const res = await fetch(`/api/admin/photos/${encodeURIComponent(photo.id)}/ai-retouch`, {
           method: "POST",
@@ -1503,25 +1542,34 @@
           err.status = res.status;
           throw err;
         }
+        const spec = AI_PRESET_SPECS.find((s) => s.id === pid);
+        const decodeHeader = (h, fallback) => {
+          try { return h ? decodeURIComponent(h) : fallback; } catch { return fallback; }
+        };
+        const buildHeaderVariant = (mimeType, dataUrl) => ({
+          id: res.headers.get("X-AI-Preset-Id") || pid,
+          label: decodeHeader(res.headers.get("X-AI-Preset-Label"), spec?.title || pid),
+          subtitle: decodeHeader(res.headers.get("X-AI-Preset-Subtitle"), spec?.sub || ""),
+          imageSize: res.headers.get("X-AI-Image-Size") || reqSize,
+          aspectRatio: res.headers.get("X-AI-Aspect-Ratio") || aspectRatio,
+          usedModel: res.headers.get("X-AI-Model") || "",
+          usedSlotId: res.headers.get("X-AI-Slot-Id") || "",
+          usedSlotLabel: decodeHeader(res.headers.get("X-AI-Slot-Label"), ""),
+          mimeType,
+          dataUrl,
+        });
         if (contentType.startsWith("image/")) {
           const blob = await res.blob();
           const dataUrl = await blobToDataUrl(blob);
-          const spec = AI_PRESET_SPECS.find((s) => s.id === pid);
-          const decodeHeader = (h, fallback) => {
-            try { return h ? decodeURIComponent(h) : fallback; } catch { return fallback; }
-          };
-          return {
-            id: res.headers.get("X-AI-Preset-Id") || pid,
-            label: decodeHeader(res.headers.get("X-AI-Preset-Label"), spec?.title || pid),
-            subtitle: decodeHeader(res.headers.get("X-AI-Preset-Subtitle"), spec?.sub || ""),
-            imageSize: res.headers.get("X-AI-Image-Size") || reqSize,
-            aspectRatio: res.headers.get("X-AI-Aspect-Ratio") || aspectRatio,
-            usedModel: res.headers.get("X-AI-Model") || "",
-            usedSlotId: res.headers.get("X-AI-Slot-Id") || "",
-            usedSlotLabel: decodeHeader(res.headers.get("X-AI-Slot-Label"), ""),
-            mimeType: contentType.split(";")[0],
-            dataUrl,
-          };
+          return buildHeaderVariant(contentType.split(";")[0], dataUrl);
+        }
+        if (res.headers.get("X-AI-Mode") === "raw-json") {
+          const rawJson = await res.json();
+          const img = extractImageFromGeminiPayload(rawJson);
+          if (!img || !img.data) {
+            throw new Error("Gemini không trả về dữ liệu ảnh hợp lệ cho mẫu này.");
+          }
+          return buildHeaderVariant(img.mimeType, `data:${img.mimeType};base64,${img.data}`);
         }
         const json = await res.json();
         if (Array.isArray(json.slots)) populateAiKeySlots(json.slots);

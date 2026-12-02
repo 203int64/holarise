@@ -6,7 +6,7 @@
  */
 
 import {
-  base64ToBytes,
+  AI_RETOUCH_PRESETS,
   bytesToBase64,
   decodeDataUrl,
   generateThreeRetouchVariants,
@@ -14,6 +14,7 @@ import {
   normalizeAspectRatio,
   normalizeImageSize,
   resolveFullAiRuntime,
+  streamGeminiImageEditWithFallback,
 } from "../../../../_lib/ai-retouch.js";
 import {
   buildEventFolderName,
@@ -219,7 +220,43 @@ async function handleAiRetouchPost(context) {
     const aspectRatio = normalizeAspectRatio(parsed.data?.aspectRatio || runtime.defaultAspectRatio);
     const presetId = String(parsed.data?.presetId || "").trim().slice(0, 40);
     const preferredSlotId = String(parsed.data?.providerSlot || "auto").trim().slice(0, 24);
+    const responseMode = String(parsed.data?.responseMode || "").trim().toLowerCase();
+    const wantsStream = responseMode === "binary" || responseMode === "stream";
     try {
+      if (wantsStream) {
+        const preset =
+          AI_RETOUCH_PRESETS.find((p) => p.id === presetId) || AI_RETOUCH_PRESETS[0];
+        const streamed = await streamGeminiImageEditWithFallback({
+          keyPool: runtime.keyPool,
+          startIndex: Math.max(0, AI_RETOUCH_PRESETS.indexOf(preset)),
+          preferredSlotId,
+          model,
+          fallbackModel,
+          imageBase64: sourceBase64,
+          mimeType: sourceMime,
+          prompt: preset.prompt,
+          imageSize,
+          aspectRatio,
+          fetchImpl,
+        });
+        return new Response(streamed.body, {
+          status: 200,
+          headers: {
+            "Content-Type": streamed.contentType || "application/octet-stream",
+            "Cache-Control": "no-store",
+            "X-AI-Mode": streamed.mode || "binary",
+            "X-AI-Preset-Id": String(preset.id || ""),
+            "X-AI-Preset-Label": encodeURIComponent(String(preset.label || "")),
+            "X-AI-Preset-Subtitle": encodeURIComponent(String(preset.subtitle || "")),
+            "X-AI-Model": String(streamed.usedModel || model),
+            "X-AI-Image-Size": String(streamed.imageSize || imageSize),
+            "X-AI-Aspect-Ratio": String(aspectRatio),
+            "X-AI-Slot-Id": String(streamed.usedSlotId || ""),
+            "X-AI-Slot-Label": encodeURIComponent(String(streamed.usedSlotLabel || "")),
+          },
+        });
+      }
+
       const { variants, errors } = await generateThreeRetouchVariants({
         keyPool: runtime.keyPool,
         preferredSlotId,
@@ -243,30 +280,6 @@ async function handleAiRetouchPost(context) {
 
       const firstSize = variants[0].imageSize;
       const outputSize = variants.every((variant) => variant.imageSize === firstSize) ? firstSize : imageSize;
-      const wantsBinary = String(parsed.data?.responseMode || "").toLowerCase() === "binary";
-      if (wantsBinary && variants.length === 1 && typeof Uint8Array.fromBase64 === "function") {
-        const v = variants[0];
-        const commaIdx = v.dataUrl.indexOf(",");
-        const rawB64 = commaIdx >= 0 ? v.dataUrl.slice(commaIdx + 1) : "";
-        if (rawB64) {
-          const bytes = base64ToBytes(rawB64);
-          return new Response(bytes, {
-            status: 200,
-            headers: {
-              "Content-Type": v.mimeType || "image/jpeg",
-              "Cache-Control": "no-store",
-              "X-AI-Preset-Id": String(v.id || ""),
-              "X-AI-Preset-Label": encodeURIComponent(String(v.label || "")),
-              "X-AI-Preset-Subtitle": encodeURIComponent(String(v.subtitle || "")),
-              "X-AI-Model": String(v.usedModel || model),
-              "X-AI-Image-Size": String(v.imageSize || outputSize),
-              "X-AI-Aspect-Ratio": String(v.aspectRatio || aspectRatio),
-              "X-AI-Slot-Id": String(v.usedSlotId || ""),
-              "X-AI-Slot-Label": encodeURIComponent(String(v.usedSlotLabel || "")),
-            },
-          });
-        }
-      }
       return jsonResponse({
         ok: true,
         photoId: id,
