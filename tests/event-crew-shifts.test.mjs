@@ -64,6 +64,9 @@ function createMockD1({ include0031 = false } = {}) {
   for (const file of migrations) {
     db.exec(fs.readFileSync(path.join(ROOT, file), "utf8"));
   }
+  // Keep seeded fixture event in the future relative to wall-clock time so active-shift assertions never expire
+  const futureDateIso = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  db.prepare("UPDATE events SET date = ? WHERE id = ?").run(futureDateIso, "holaheart-cuoc-doi-cua-cha-2026-11-29");
 
   class Stmt {
     constructor(sql, params = []) {

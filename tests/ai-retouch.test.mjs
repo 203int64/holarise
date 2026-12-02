@@ -568,4 +568,36 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
     const binJson = await binRes.json();
     assert.equal(binJson.variants[0].usedModel, SECONDARY_FALLBACK_IMAGE_MODEL);
   }
+
+  // Verify automatic fallback to classic generateContent when Interactions API fails
+  const gcUrls = [];
+  const interactionsFailGcPass = async (url) => {
+    gcUrls.push(String(url));
+    if (String(url).includes("/interactions")) {
+      return new Response("interactions disabled", { status: 403 });
+    }
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [{ inlineData: { mimeType: "image/jpeg", data: bytesToBase64(VALID_JPEG_BYTES) } }],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const gcRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: adminCookie,
+      body: { action: "generate", imageDataUrl: VALID_JPEG_DATA_URL, presetId: "warm_film", imageSize: "1K" },
+    }),
+    params: { id: "pho-1" },
+    env: noEnv,
+    fetchImpl: interactionsFailGcPass,
+  });
+  assert.equal(gcRes.status, 200);
+  assert.ok(gcUrls.some((u) => u.includes(":generateContent")));
 });

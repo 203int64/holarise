@@ -52,7 +52,7 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&family=Mali:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" crossorigin></noscript>
 
   <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=e7bfa93772">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=bb88b69d3e">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -1268,14 +1268,14 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/motion.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/main.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/join-pass.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/member.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/pwa.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/story-card.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/soft-nav.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/telemetry.js?v=e7bfa93772" defer></script>
+  <script src="/assets/js/motion.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/main.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/join-pass.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/member.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/pwa.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/story-card.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/soft-nav.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/telemetry.js?v=bb88b69d3e" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=e7bfa93772">
-  <link rel="stylesheet" href="/assets/css/media.css?v=e7bfa93772">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=bb88b69d3e">
+  <link rel="stylesheet" href="/assets/css/media.css?v=bb88b69d3e">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Media">
@@ -340,7 +340,7 @@
           <button class="btn btn--primary btn--sm" type="button" id="lb-btn-approve" hidden>Hiển thị công khai</button>
           <a class="lb-action-btn" id="lb-btn-download" href="/assets/images/logo-mark.png" download hidden>↓ Tải bản gốc</a>
           <button class="lb-action-btn" type="button" id="lb-btn-adjust" hidden>Chỉnh ảnh</button>
-          <button class="lb-action-btn lb-action-btn--ai" type="button" id="lb-btn-ai-retouch" hidden title="Phím tắt: R"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>AI 3 mẫu</button>
+          <button class="lb-action-btn lb-action-btn--ai" type="button" id="lb-btn-ai-retouch" hidden title="Phím tắt: R"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Chỉnh màu AI</button>
           <button class="lb-action-btn" type="button" id="lb-btn-unapprove" hidden>Chỉ giữ trong kho</button>
           <button class="lb-action-btn" type="button" id="lb-btn-featured" hidden>Ghim Trang chủ</button>
           <button class="lb-action-btn" type="button" id="lb-btn-cover" hidden>Làm ảnh bìa</button>
@@ -372,17 +372,19 @@
         </div>
         <div class="ai-retouch-controls" id="ai-retouch-controls">
           <label class="ai-ctrl-group">
-            <span>API Key / Nguồn</span>
-            <select id="ai-opt-key">
-              <option value="auto" selected>Tự động xoay vòng</option>
+            <span>Phong cách màu AI</span>
+            <select id="ai-opt-preset">
+              <option value="warm_film" selected>Phim ấm Hòa Lạc (Portra 400)</option>
+              <option value="natural_clean">Sáng trong tự nhiên (Leica)</option>
+              <option value="cinematic_deep">Điện ảnh trầm sâu (Classic Chrome)</option>
             </select>
           </label>
           <label class="ai-ctrl-group">
             <span>Chất lượng</span>
             <select id="ai-opt-size">
-              <option value="2K" selected>2K · Chuẩn Web (3 mẫu)</option>
-              <option value="1K">1K · Xem nhanh (3 mẫu)</option>
-              <option value="4K">4K · In ấn / Lưu Drive (1 mẫu)</option>
+              <option value="1K" selected>1K · Nhanh &amp; Ổn định</option>
+              <option value="2K">2K · Chuẩn Web sắc nét</option>
+              <option value="4K">4K · In ấn / Lưu Drive</option>
             </select>
           </label>
           <label class="ai-ctrl-group">
@@ -396,17 +398,23 @@
               <option value="9:16">9:16 · Story / Reels</option>
             </select>
           </label>
+          <label class="ai-ctrl-group">
+            <span>API Key / Nguồn</span>
+            <select id="ai-opt-key">
+              <option value="auto" selected>Tự động xoay vòng</option>
+            </select>
+          </label>
           <label class="ai-ctrl-check">
             <input type="checkbox" id="ai-opt-logo" checked>
             <span>Gắn Logo HolaRise</span>
           </label>
-          <label class="ai-ctrl-group ai-ctrl-group--slogan">
-            <span>Slogan (đóng dấu trực tiếp, không tốn API)</span>
+          <label class="ai-ctrl-group">
+            <span>Slogan (đóng dấu trực tiếp)</span>
             <input type="text" id="ai-opt-slogan" maxlength="90" value="Together We Rise, Together We Serve." placeholder="Để trống nếu không gắn slogan...">
           </label>
         </div>
         <div class="form-alert" id="ai-retouch-alert" role="alert" hidden></div>
-        <div class="ai-retouch-grid" id="ai-retouch-grid" aria-live="polite"></div>
+        <div class="ai-retouch-grid ai-retouch-grid--single" id="ai-retouch-grid" aria-live="polite"></div>
       </div>
     </div>
   </dialog>
@@ -709,10 +717,10 @@
   </dialog>
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/gate-ui.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/media-photo-studio.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/media-portal.js?v=e7bfa93772" defer></script>
-  <script src="/assets/js/pwa.js?v=e7bfa93772" defer></script>
+  <script src="/assets/js/passkey-client.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/gate-ui.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/media-photo-studio.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/media-portal.js?v=bb88b69d3e" defer></script>
+  <script src="/assets/js/pwa.js?v=bb88b69d3e" defer></script>
 </body>
 </html>

@@ -1513,23 +1513,40 @@ def render_past_workshops(past_list: list, lang: str = "vi") -> str:
         raw_title = (item.get("titleEn") if is_en else None) or item["title"]
         title = esc(raw_title)
         raw_href = (item.get("hrefEn") if is_en else None) or item.get("href", "")
-        if raw_href.startswith("/"):
-            event_href = esc(raw_href)
-            title = f'<a class="past-item-title-link" href="{event_href}">{title}</a>'
+        event_href = esc(raw_href) if raw_href.startswith("/") else ""
         meta_parts = [
             (item.get("timeEn") if is_en else None) or item.get("time", ""),
             (item.get("locationEn") if is_en else None) or item.get("location", ""),
-            (item.get("participantsEn") if is_en else None) or item.get("participants", ""),
         ]
         meta = " · ".join(esc(part) for part in meta_parts if part)
         date_val = (item.get("dateEn") if is_en else None) or item["date"]
+        cta_label = "View memories" if is_en else "Xem ký ức"
+        tag_open = (
+            f'<a class="past-journey-card" href="{event_href}" data-stagger-item>'
+            if event_href
+            else '<article class="past-journey-card past-journey-card--static" data-stagger-item>'
+        )
+        tag_close = "</a>" if event_href else "</article>"
+        cta_html = (
+            f'<span class="past-journey-cta" aria-hidden="true">{cta_label} →</span>'
+            if event_href
+            else ""
+        )
         rows.append(
-            f"""<div class="past-item" data-stagger-item data-hover-photo="{esc(full_image_url(photo))}" data-hover-alt="{esc(alt)}">
-        <span class="past-item-date">{esc(date_val)}</span>
-        <h3 class="past-item-title">{title}</h3>
-        <span class="past-item-meta">{meta}</span>
-        <span class="past-item-arrow" aria-hidden="true">↗</span>
-      </div>"""
+            f"""{tag_open}
+        <span class="past-journey-node" aria-hidden="true"></span>
+        <div class="past-journey-media">
+          <img {image_attrs(photo, "(max-width: 640px) 84px, 168px")} alt="{esc(alt)}" width="240" height="160" loading="lazy" decoding="async">
+        </div>
+        <div class="past-journey-body">
+          <div class="past-journey-top">
+            <span class="past-journey-date">{esc(date_val)}</span>
+            {cta_html}
+          </div>
+          <h3 class="past-journey-title">{title}</h3>
+          <p class="past-journey-meta">{meta}</p>
+        </div>
+      {tag_close}"""
         )
     return "\n      ".join(rows)
 

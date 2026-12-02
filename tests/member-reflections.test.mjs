@@ -505,19 +505,21 @@ test("Editorial Guestbook Lifecycle (Create -> Pending -> Admin Approve -> Heart
   assert.equal(heart1Json.hearted, true);
   assert.equal(heart1Json.heartCount, 1);
 
-  // Second click with same reader cookie un-hearts back to 0 cleanly
+  // Second click with same reader cookie keeps adding hearts (multi-tap, no 1:1 limit)
   const heart2Res = await reflectionHeart({
     request: makeReq(`/api/reflections/${createdRef.id}/heart`, {
       method: "POST",
       cookie: readerCookie,
       ip: "10.0.2.1",
+      body: { reaction: "heart", delta: 4 },
     }),
     env,
     params: { id: createdRef.id },
   });
   const heart2Json = await heart2Res.json();
-  assert.equal(heart2Json.hearted, false);
-  assert.equal(heart2Json.heartCount, 0);
+  assert.equal(heart2Json.hearted, true);
+  assert.equal(heart2Json.added, 4);
+  assert.equal(heart2Json.heartCount, 5);
 
   // Editing an approved reflection AUTOMATICALLY reverts status to 'pending'!
   const editRes = await reflectionPatch({

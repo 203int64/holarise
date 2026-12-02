@@ -25,6 +25,7 @@ export async function onRequestGet(context) {
     regCountsRes,
     recentRegsRes,
     bookedByEventRes,
+    regTrendRes,
     eventsRes,
     postsRes,
     memRefRes,
@@ -47,10 +48,26 @@ export async function onRequestGet(context) {
       .catch(() => ({ results: [] })),
     db
       .prepare(
-        `SELECT event_id, COUNT(*) AS cnt
+        `SELECT event_id,
+                SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS booked_cnt,
+                SUM(CASE WHEN status = 'attended' THEN 1 ELSE 0 END) AS attended_cnt
          FROM registrations
-         WHERE status != 'cancelled' AND event_id != ''
+         WHERE ${PURE_REGISTRATION_SQL} AND event_id != ''
          GROUP BY event_id`
+      )
+      .all()
+      .catch(() => ({ results: [] })),
+    db
+      .prepare(
+        `SELECT substr(created_at, 1, 10) AS day,
+                SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS registered_cnt,
+                SUM(CASE WHEN status = 'attended' THEN 1 ELSE 0 END) AS attended_cnt,
+                SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt
+         FROM registrations
+         WHERE ${PURE_REGISTRATION_SQL}
+           AND created_at >= date('now', '-32 days')
+         GROUP BY day
+         ORDER BY day ASC`
       )
       .all()
       .catch(() => ({ results: [] })),

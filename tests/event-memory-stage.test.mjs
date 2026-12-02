@@ -249,7 +249,7 @@ test("Vivid reflections (mood + 3-emotion reactions switch/toggle) & Guest/Anony
   });
   assert.equal(appRef.status, 200);
 
-  // React: heart -> switch to warm -> switch to inspire -> toggle off inspire
+  // React: multi-tap heart (+1) -> batched warm (+3) -> batched warm (+2) keeps accumulating cleanly
   const r1 = await reflectionReact({
     request: makeReq(`/api/reflections/${refData.reflection.id}/heart`, {
       method: "POST",
@@ -261,22 +261,25 @@ test("Vivid reflections (mood + 3-emotion reactions switch/toggle) & Guest/Anony
   });
   const j1 = await r1.json();
   assert.equal(j1.myReaction, "heart");
+  assert.equal(j1.heartCount, 1);
   assert.deepEqual(j1.reactions, { heart: 1, warm: 0, inspire: 0 });
 
   const r2 = await reflectionReact({
     request: makeReq(`/api/reflections/${refData.reflection.id}/heart`, {
       method: "POST",
       cookie: memberCookie,
-      body: { reaction: "warm" },
+      body: { reaction: "warm", delta: 3 },
     }),
     params: { id: refData.reflection.id },
     env,
   });
   const j2 = await r2.json();
   assert.equal(j2.myReaction, "warm");
-  assert.deepEqual(j2.reactions, { heart: 0, warm: 1, inspire: 0 });
+  assert.equal(j2.added, 3);
+  assert.equal(j2.heartCount, 4);
+  assert.deepEqual(j2.reactions, { heart: 0, warm: 4, inspire: 0 });
 
-  // Verify GET /api/reflections returns mood + reactions + myReaction
+  // Verify GET /api/reflections returns mood + accumulated reactions + myReaction
   const getRefs = await reflectionsGet({
     request: makeReq("/api/reflections?slug=dem-nhac-ky-niem", { cookie: memberCookie }),
     env,
@@ -284,21 +287,23 @@ test("Vivid reflections (mood + 3-emotion reactions switch/toggle) & Guest/Anony
   const listJson = await getRefs.json();
   assert.equal(listJson.items[0].mood, "cham-sau");
   assert.equal(listJson.items[0].myReaction, "warm");
-  assert.deepEqual(listJson.items[0].reactions, { heart: 0, warm: 1, inspire: 0 });
+  assert.equal(listJson.items[0].heartCount, 4);
+  assert.deepEqual(listJson.items[0].reactions, { heart: 0, warm: 4, inspire: 0 });
 
-  // Toggle off warm
+  // Additional taps keep adding (no 1:1 toggle off)
   const r3 = await reflectionReact({
     request: makeReq(`/api/reflections/${refData.reflection.id}/heart`, {
       method: "POST",
       cookie: memberCookie,
-      body: { reaction: "warm" },
+      body: { reaction: "warm", delta: 2 },
     }),
     params: { id: refData.reflection.id },
     env,
   });
   const j3 = await r3.json();
-  assert.equal(j3.myReaction, "");
-  assert.equal(j3.heartCount, 0);
+  assert.equal(j3.hearted, true);
+  assert.equal(j3.myReaction, "warm");
+  assert.equal(j3.heartCount, 6);
 
   // 2. Guest submits open event feedback (no login required)
   const guestFb = await eventFeedbackCreate({

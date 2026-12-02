@@ -8,7 +8,9 @@
 export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-nano-banana-2.1";
 export const SECONDARY_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
 export const BUILTIN_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-lite-image";
+export const CLASSIC_FALLBACK_IMAGE_MODEL = "gemini-2.5-flash-image";
 export const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+export const GEMINI_MODELS_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 export const GEMINI_API_REVISION = "2026-05-20";
 export const AI_CONFIG_SETTING_KEY = "ai_image_config";
 export const DEFAULT_BRAND_SLOGAN = "Together We Rise, Together We Serve.";
@@ -434,6 +436,64 @@ export async function runGeminiImageEdit({
 }
 
 /**
+ * Fallback adapter for standard Gemini generateContent REST endpoint
+ * (used automatically if Interactions API is unavailable or rejected on a key/project).
+ */
+export async function runGeminiGenerateContentImageEdit({
+  apiKey,
+  model = CLASSIC_FALLBACK_IMAGE_MODEL,
+  imageBase64,
+  mimeType = "image/jpeg",
+  prompt,
+  aspectRatio = "auto",
+  fetchImpl = fetch,
+}) {
+  const normRatio = normalizeAspectRatio(aspectRatio);
+  const fullPrompt =
+    normRatio !== "auto" ? `${prompt} Output aspect ratio: ${normRatio}.` : prompt;
+  const reqBody = {
+    contents: [
+      {
+        parts: [
+          { text: fullPrompt },
+          { inlineData: { mimeType, data: imageBase64 } },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseModalities: ["TEXT", "IMAGE"],
+    },
+  };
+  const signal =
+    typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+      ? AbortSignal.timeout(50000)
+      : undefined;
+  const url = `${GEMINI_MODELS_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
+  const res = await fetchImpl(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    ...(signal ? { signal } : {}),
+    body: JSON.stringify(reqBody),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    const detail = errText.replace(/\s+/g, " ").trim().slice(0, 140);
+    const err = new Error(detail ? `Gemini generateContent HTTP ${res.status}: ${detail}` : `Gemini generateContent HTTP ${res.status}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+  const json = await res.json();
+  const img = extractImageFromInteractionResponse(json);
+  if (!img || !img.data) {
+    throw new Error("Gemini generateContent không trả về dữ liệu ảnh hợp lệ.");
+  }
+  return img;
+}
+
+/**
  * Runs a single Gemini image edit with automatic key rotation & fallback across the pool.
  */
 export async function runGeminiImageEditWithFallback({
@@ -516,6 +576,36 @@ export async function runGeminiImageEditWithFallback({
         if (!isRetryableGeminiError(status, msg) && ordered.length === 1 && orderedModels.length === 1) {
           throw err;
         }
+      }
+    }
+  }
+
+  // Secondary protocol fallback: standard generateContent endpoint with responseModalities: ["TEXT", "IMAGE"]
+  const classicModels = [...new Set([model, SECONDARY_FALLBACK_IMAGE_MODEL, CLASSIC_FALLBACK_IMAGE_MODEL].filter(Boolean))];
+  for (const classicModel of classicModels) {
+    for (const slot of ordered) {
+      try {
+        const img = await runGeminiGenerateContentImageEdit({
+          apiKey: slot.key,
+          model: classicModel,
+          imageBase64,
+          mimeType,
+          prompt,
+          aspectRatio,
+          fetchImpl,
+        });
+        return {
+          ...img,
+          imageSize: "1K",
+          usedSlotId: slot.id,
+          usedSlotLabel: slot.label,
+          usedModel: classicModel,
+        };
+      } catch (err) {
+        const status = Number(err?.httpStatus || 0);
+        const msg = err?.message || "failed";
+        attemptErrors.push(`${slot.id}/${classicModel}(gc): ${msg}`);
+        if (status === 404) break;
       }
     }
   }

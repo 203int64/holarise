@@ -1180,8 +1180,9 @@
 
   function getAiBrandOptions() {
     return {
+      presetId: $("#ai-opt-preset")?.value || "warm_film",
       providerSlot: $("#ai-opt-key")?.value || "auto",
-      imageSize: $("#ai-opt-size")?.value || "2K",
+      imageSize: $("#ai-opt-size")?.value || "1K",
       aspectRatio: $("#ai-opt-ratio")?.value || "auto",
       showLogo: Boolean($("#ai-opt-logo")?.checked),
       slogan: String($("#ai-opt-slogan")?.value || "").trim(),
@@ -1386,8 +1387,9 @@
     const regenBtn = $("#ai-retouch-regen");
     const origImg = $("#ai-retouch-orig-img");
     const opts = getAiBrandOptions();
-    const imageSize = forceSize || opts.imageSize || "2K";
+    const imageSize = forceSize || opts.imageSize || "1K";
     const aspectRatio = opts.aspectRatio || "auto";
+    const selectedPresetId = presetId || opts.presetId || AI_PRESET_SPECS[0].id;
     if (!dlg.open || aiRetouchState.photoId !== photo.id) {
       aiRetouchState = {
         photoId: photo.id,
@@ -1401,19 +1403,19 @@
         publicImage: photo.approvalStatus === "approved" && state.activeAlbum?.visibility === "public",
         sourceDataUrl: "",
       };
+    } else {
+      // Single-image AI mode: replace previous output cleanly when generating a new photo
+      aiRetouchState.variants = [];
+      aiRetouchState.failures.clear();
     }
-    const retryIds = retryFailed && aiRetouchState.imageSize === imageSize && aiRetouchState.aspectRatio === aspectRatio
-      ? [...aiRetouchState.failures.keys()]
-      : [];
-    const targetPresetIds = presetId ? [presetId] : retryIds.length ? retryIds
-      : imageSize === "4K" ? [AI_PRESET_SPECS[0].id] : AI_PRESET_SPECS.map((p) => p.id);
+    const targetPresetIds = [selectedPresetId];
     aiRetouchState.imageSize = imageSize;
     aiRetouchState.aspectRatio = aspectRatio;
     aiRetouchState.pending = new Set(targetPresetIds);
     targetPresetIds.forEach((id) => aiRetouchState.failures.delete(id));
     if (origImg) origImg.src = aiRetouchState.originalUrl;
     if (alertEl) showAlert(alertEl, "");
-    if (statusEl) statusEl.textContent = `Đang tạo ${targetPresetIds.length} mẫu ${imageSize}…`;
+    if (statusEl) statusEl.textContent = `Đang tạo ảnh AI (${imageSize})…`;
     if (regenBtn) regenBtn.disabled = true;
     renderAiRetouchVariants();
     if (dlg && !dlg.open) dlg.showModal();
@@ -1515,8 +1517,8 @@
       }
 
       if (statusEl) {
-        statusEl.textContent = completed ? `Đã tạo ${completed}/${targetPresetIds.length} mẫu.` : "Chưa tạo được mẫu mới.";
-        if (smaller) statusEl.textContent += " Có mẫu được trả về ở độ phân giải thấp hơn.";
+        statusEl.textContent = completed ? "Đã tạo xong ảnh AI." : "Chưa tạo được ảnh AI.";
+        if (smaller) statusEl.textContent += " (Tự động dùng 1K để ổn định)";
       }
       const firstError = aiRetouchState.failures.values().next().value;
       if (firstError) showAlert(alertEl, firstError);
@@ -1529,7 +1531,7 @@
       aiRetouchState.pending.clear();
       if (regenBtn) {
         regenBtn.disabled = false;
-        regenBtn.textContent = aiRetouchState.failures.size ? "Tạo lại mẫu lỗi" : "Tạo lại ảnh AI";
+        regenBtn.textContent = "Tạo ảnh AI";
       }
       renderAiRetouchVariants();
     }
@@ -2700,7 +2702,7 @@
 
     $("#ai-retouch-regen")?.addEventListener("click", () => {
       const photo = state.photos.find((p) => p.id === aiRetouchState.photoId);
-      if (photo) runAiRetouchGenerate(photo, { retryFailed: true });
+      if (photo) runAiRetouchGenerate(photo);
     });
 
     let aiSloganTimer = null;

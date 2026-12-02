@@ -1004,21 +1004,36 @@ export function renderPastWorkshopsHtml(pastList, lang = "vi") {
       const dateText = isEn
         ? compactDatePill(item.dateDisplay || item.date, "en")
         : item.dateDisplay || item.date;
-      const actionHint = isEn
-        ? href.startsWith("/en/events/")
+      const ctaLabel = isEn
+        ? href && href.startsWith("/en/")
           ? "View memories"
-          : "View Vietnamese event page"
-        : item.participants;
-      const meta = [item.time, item.location, actionHint]
+          : "View recap (VN)"
+        : "Xem ký ức";
+      const meta = [item.time, item.location]
         .filter(Boolean)
         .map(escHtml)
         .join(" · ");
-      return `<div class="past-item" data-stagger-item data-hover-photo="${escHtml(fullImageUrl(photo))}" data-hover-alt="${escHtml(alt)}">
-        <span class="past-item-date">${escHtml(dateText)}</span>
-        <h3 class="past-item-title">${href ? `<a class="past-item-title-link" href="${escHtml(href)}">${escHtml(title)}</a>` : escHtml(title)}</h3>
-        <span class="past-item-meta">${meta}</span>
-        <span class="past-item-arrow" aria-hidden="true">↗</span>
-      </div>`;
+      const tagOpen = href
+        ? `<a class="past-journey-card" href="${escHtml(href)}" data-stagger-item>`
+        : `<article class="past-journey-card past-journey-card--static" data-stagger-item>`;
+      const tagClose = href ? "</a>" : "</article>";
+      const ctaHtml = href
+        ? `<span class="past-journey-cta" aria-hidden="true">${escHtml(ctaLabel)} →</span>`
+        : "";
+      return `${tagOpen}
+        <span class="past-journey-node" aria-hidden="true"></span>
+        <div class="past-journey-media">
+          <img ${imageAttrs(photo, "(max-width: 640px) 84px, 168px")} alt="${escHtml(alt)}" width="240" height="160" loading="lazy" decoding="async">
+        </div>
+        <div class="past-journey-body">
+          <div class="past-journey-top">
+            <span class="past-journey-date">${escHtml(dateText)}</span>
+            ${ctaHtml}
+          </div>
+          <h3 class="past-journey-title">${escHtml(title)}</h3>
+          <p class="past-journey-meta">${meta}</p>
+        </div>
+      ${tagClose}`;
     })
     .join("\n      ");
 }

@@ -1804,6 +1804,19 @@ dialog.photo-adjust-dialog {
   gap: 14px;
 }
 
+.ai-retouch-grid--single {
+  grid-template-columns: minmax(0, 620px);
+  justify-content: center;
+}
+
+.ai-retouch-grid--single .ai-variant-frame {
+  aspect-ratio: 16 / 10;
+}
+
+.ai-retouch-grid--single .ai-variant-frame img {
+  object-fit: contain;
+}
+
 .ai-variant-card {
   display: flex;
   flex-direction: column;
