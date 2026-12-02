@@ -41,10 +41,11 @@ Giao diện công khai HolaRise đi theo tinh thần xuất bản đương đạ
 - **`R1` (0 tràn ngang ở `375px`):** Mọi trang và thanh lọc `.filter-bar` không được tràn ngang hay cắt cụt nhãn nút ở viewport `375px`.
 - **`M13` (Phẳng, không bóng đổ nặng):** Loại bỏ `box-shadow` trang trí trên toàn bộ card, khung ảnh, drawer và header khi cuộn; viền cấu trúc tối đa `1px` (cấm viền dày `>= 1.5px`).
 - **`I3` (1 nút chính mỗi vùng):** Mỗi chương nội dung chỉ có đúng 1 nút hành động chính nổi bật; hành động phụ dùng liên kết chữ không viền.
-- **`B1` (Thang bo góc 3 mức duy nhất):**
+- **`B1` (Thang bo góc & Hairline Craft):**
   - Ảnh Hero tràn khung: `0px`
-  - Nút, bộ lọc, input: `6px` (`--radius-sm`) — thống nhất giữa Header, Hero và toàn bộ trang con (cấm trộn `999px` pill với `6px`)
-  - Thẻ nội dung, khung ảnh trong lưới, drawer, CTA band: `10px` (`--radius-md/lg/xl`)
+  - Nút hành động chính, bộ lọc, input: `6px` (`--radius-sm`)
+  - Thẻ nội dung, khung ảnh trong lưới, drawer, CTA band: `10px – 12px` (áp dụng bo đồng tâm giữa vỏ ngoài và ảnh bên trong)
+  - **Micro-action cảm xúc (thả tim, phản hồi):** Tuyệt đối **không đóng hộp chữ nhật bo `6px` tô nền pastel/hồng kiểu thẻ báo lỗi**. Dùng **Borderless Editorial** (không khung, chỉ icon + số `tabular-nums`, vùng chạm vô hình `>= 40px`) trên nền tạp chí hoặc **Hairline Capsule (`999px`)** nền trong suốt với viền tóc `box-shadow: inset 0 0 0 1px rgba(14, 21, 18, 0.10)`.
 - **`C1` (Tương phản WCAG AA):** Toàn bộ chữ đọc đạt tương phản `>= 4.5:1`.
 
 ---
