@@ -236,7 +236,7 @@
     return photo?.displayUrl || photo?.url || "";
   }
 
-  function compressImageFile(file, maxDim = 1280, quality = 0.82) {
+  function compressImageFile(file, maxDim = 2048, quality = 0.92) {
     return new Promise((resolve, reject) => {
       const objectUrl = URL.createObjectURL(file);
       const img = new Image();
@@ -1098,9 +1098,9 @@
     save.disabled = false;
   }
 
-  async function exportAdjustedPhoto(edit) {
+  async function exportAdjustedPhoto(edit, { fullRes = false } = {}) {
     if (!edit?.img || !photoStudio) throw new Error("Chưa mở xong ảnh để xuất.");
-    return photoStudio.exportFile(1280);
+    return photoStudio.exportFile(fullRes ? 0 : 2560, fullRes ? 0.96 : 0.94);
   }
 
   async function savePhotoAdjustment(action) {
@@ -1570,8 +1570,8 @@
     if (alertEl) showAlert(alertEl, "");
 
     try {
-      // Web display copy <= 1280px with Logo/Slogan composited cleanly
-      const webOut = await composeBrandedImage(variant.dataUrl, { showLogo, slogan, maxDim: 1280, quality: 0.88 });
+      // High-res Retina web copy <= 2048px with Logo/Slogan composited cleanly
+      const webOut = await composeBrandedImage(variant.dataUrl, { showLogo, slogan, maxDim: 2048, quality: 0.94 });
       const payload = {
         action: "apply",
         presetId: variant.id,
@@ -1831,7 +1831,7 @@
           uploadFilename = item.name.replace(/\.[^.]+$/, "") + `.${compressed.ext}`;
         } else {
           try {
-            const compressed = await compressImageFile(item.file, 1280, 0.88);
+            const compressed = await compressImageFile(item.file, 2048, 0.92);
             if (compressed?.blob && compressed.blob.size > 0 && compressed.blob.size <= 1.45 * 1024 * 1024) {
               webPreview = compressed;
             }
@@ -2679,7 +2679,7 @@
     $("#photo-adjust-download")?.addEventListener("click", async () => {
       if (!photoAdjustState?.img) return;
       try {
-        const file = await exportAdjustedPhoto(photoAdjustState);
+        const file = await exportAdjustedPhoto(photoAdjustState, { fullRes: true });
         const url = URL.createObjectURL(file);
         const link = document.createElement("a");
         link.href = url;

@@ -843,6 +843,9 @@ export async function ensureReflectionsSchema(db) {
     if (heartCols.size > 0 && !heartCols.has("reaction_type")) {
       await db.prepare("ALTER TABLE reflection_hearts ADD COLUMN reaction_type TEXT NOT NULL DEFAULT 'heart'").run().catch(() => {});
     }
+    if (heartCols.size > 0 && !heartCols.has("clap_count")) {
+      await db.prepare("ALTER TABLE reflection_hearts ADD COLUMN clap_count INTEGER NOT NULL DEFAULT 1").run().catch(() => {});
+    }
   } catch (_err) {
     // Non-fatal: let caller surface concrete DB error cleanly
   }

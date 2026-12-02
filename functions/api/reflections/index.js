@@ -149,7 +149,7 @@ export async function onRequestGet(context) {
           .catch(() => ({ results: [] }))
       : Promise.resolve({ results: [] }),
     env.DB.prepare(
-      `SELECT h.reflection_id, COALESCE(NULLIF(h.reaction_type, ''), 'heart') AS reaction_type, COUNT(*) AS cnt
+      `SELECT h.reflection_id, COALESCE(NULLIF(h.reaction_type, ''), 'heart') AS reaction_type, SUM(COALESCE(h.clap_count, 1)) AS cnt
        FROM reflection_hearts h
        JOIN activity_reflections r ON r.id = h.reflection_id
        WHERE r.activity_slug = ? AND r.status = 'approved'

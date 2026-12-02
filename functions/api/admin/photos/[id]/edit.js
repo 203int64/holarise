@@ -2,8 +2,8 @@ import { ensureMediaApprovalSchema } from "../../../../_lib/media-approval-schem
 import { savePhotoWebVariant } from "../../../../_lib/photo-web-variant.js";
 import { errorResponse, jsonResponse, requireAdmin, sniffImageMime } from "../../../../_lib/security.js";
 
-const MAX_WEB_BYTES = 1.5 * 1024 * 1024;
-const MAX_WEB_EDGE = 1280;
+const MAX_WEB_BYTES = 4.5 * 1024 * 1024;
+const MAX_WEB_EDGE = 2560;
 
 function getImageDimensions(bytes, mime) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -50,7 +50,7 @@ export async function onRequestPost(context) {
 
   const { request, env, params } = context;
   if (Number(request.headers.get("Content-Length")) > MAX_WEB_BYTES + 16 * 1024) {
-    return errorResponse(413, "FILE_TOO_LARGE", "Ảnh hiển thị vượt quá 1,5 MB.");
+    return errorResponse(413, "FILE_TOO_LARGE", "Ảnh hiển thị vượt quá 4,5 MB.");
   }
   if (!request.headers.get("Content-Type")?.startsWith("multipart/form-data")) {
     return errorResponse(415, "UNSUPPORTED_FORM", "Định dạng yêu cầu lưu ảnh không hợp lệ.");
@@ -96,7 +96,7 @@ export async function onRequestPost(context) {
       return errorResponse(400, "MISSING_IMAGE", "Chưa có ảnh đã chỉnh để lưu.");
     }
     if (file.size > MAX_WEB_BYTES) {
-      return errorResponse(413, "FILE_TOO_LARGE", "Ảnh hiển thị vượt quá 1,5 MB.");
+      return errorResponse(413, "FILE_TOO_LARGE", "Ảnh hiển thị vượt quá 4,5 MB.");
     }
     bytes = new Uint8Array(await file.arrayBuffer());
     detected = sniffImageMime(bytes);
@@ -105,7 +105,7 @@ export async function onRequestPost(context) {
       return errorResponse(415, "INVALID_IMAGE", "Ảnh phải ở định dạng JPEG, PNG hoặc WebP hợp lệ.");
     }
     if (Math.max(...dimensions) > MAX_WEB_EDGE) {
-      return errorResponse(422, "IMAGE_TOO_WIDE", "Cạnh dài của ảnh hiển thị tối đa 1.280 pixel.");
+      return errorResponse(422, "IMAGE_TOO_WIDE", "Cạnh dài của ảnh hiển thị tối đa 2.560 pixel.");
     }
   }
 

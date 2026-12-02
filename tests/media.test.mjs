@@ -541,7 +541,7 @@ test("Manual photo revisions keep a KV-only source and remain private until the 
   });
 
   const large = Buffer.from(png);
-  large.writeUInt32BE(1281, 16);
+  large.writeUInt32BE(2561, 16);
   assert.equal((await postEdit(photo.updatedAt, { file: large })).status, 422);
   assert.equal((await postEdit(photo.updatedAt, { requestCookie: "" })).status, 401);
 

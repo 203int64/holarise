@@ -35,7 +35,7 @@ import {
 } from "../../../../_lib/security.js";
 const ALLOWED_ROLES = ["super_admin", "editor", "media"];
 const MAX_SOURCE_BYTES = 3 * 1024 * 1024; // 3 MB max for AI retouch input
-const MAX_APPLY_BYTES = 2.5 * 1024 * 1024; // 2.5 MB max for KV web display copy
+const MAX_APPLY_BYTES = 5 * 1024 * 1024; // 5 MB max for KV high-res web display copy
 const MAX_DRIVE_4K_BYTES = 18 * 1024 * 1024; // 18 MB max for optional 4K Drive export
 
 async function readDriveSource(fetched) {
@@ -300,7 +300,7 @@ async function handleAiRetouchPost(context) {
       return errorResponse(400, "MISSING_IMAGE", "Thiếu dữ liệu ảnh đã chọn để lưu thay thế.");
     }
     if (decoded.bytes.byteLength > MAX_APPLY_BYTES) {
-      return errorResponse(413, "FILE_TOO_LARGE", "Ảnh đã chỉnh vượt quá giới hạn 2.5 MB.");
+      return errorResponse(413, "FILE_TOO_LARGE", "Ảnh đã chỉnh vượt quá giới hạn 5 MB.");
     }
     const sniffed = sniffImageMime(decoded.bytes);
     if (!sniffed) {

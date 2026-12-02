@@ -49,6 +49,7 @@
 
   --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
   --font-serif: "Lora", Georgia, "Times New Roman", serif;
+  --font-hand: "Mali", "Be Vietnam Pro", cursive, sans-serif;
 
   --container-max: 1240px;
   --header-height: 64px;
@@ -1649,10 +1650,11 @@ html.has-motion .scrub-word {
 }
 .hero-voice-quote {
   margin: 0 0 11px;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
-  font-style: italic;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font-family: var(--font-hand, "Mali", "Be Vietnam Pro", cursive, sans-serif);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 0.96rem;
+  line-height: 1.6;
   color: rgba(248, 251, 249, 0.93);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -6219,11 +6221,12 @@ form.form-grid[hidden] {
 }
 
 .testimonial-quote {
-  font-family: var(--font-serif);
-  font-size: 1.05rem;
-  line-height: 1.68;
+  font-family: var(--font-hand);
+  font-size: 1.06rem;
+  line-height: 1.7;
   color: var(--ink);
-  font-style: italic;
+  font-style: normal;
+  font-weight: 400;
   position: relative;
 }
 
@@ -8946,10 +8949,11 @@ body.nav-open .pwa-offline-bar {
 }
 .gb-pull-quote {
   margin: 0;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 1.08rem;
-  line-height: 1.55;
+  font-family: var(--font-hand);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 1.1rem;
+  line-height: 1.62;
   color: var(--ink);
 }
 .gb-card-body {
@@ -16422,10 +16426,11 @@ body.is-memory-stage.is-header-light .site-header {
 
 .apple-ref-sheet-quote {
   margin: 0;
-  font-family: var(--font-serif, "Lora", Georgia, serif);
-  font-style: italic;
-  font-size: 0.96rem;
-  line-height: 1.45;
+  font-family: var(--font-hand, "Mali", "Be Vietnam Pro", cursive, sans-serif);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.55;
   color: var(--apple-ink);
 }
 
@@ -20682,25 +20687,75 @@ body.is-bio-hub .site-footer {
 }
 
 .hero-subbar--magazine .hero-voice-quote {
-  font-family: var(--font-serif);
-  font-style: italic;
+  font-family: var(--font-hand);
+  font-style: normal;
+  font-weight: 400;
   color: var(--ink);
-  font-size: clamp(1.06rem, 0.98rem + 0.3vw, 1.28rem);
-  line-height: 1.55;
+  font-size: clamp(1.06rem, 1rem + 0.32vw, 1.26rem);
+  line-height: 1.62;
   max-width: 64ch;
   -webkit-line-clamp: 3;
   margin: 10px 0 12px;
 }
 
 .hero-subbar--magazine .hero-voice-heart {
-  min-block-size: 36px;
-  padding: 6px 12px;
+  position: relative;
+  min-block-size: 38px;
+  padding: 6px 13px;
   background: var(--surface);
-  border: none;
+  border: 1px solid transparent;
   border-radius: 6px;
   color: var(--ink);
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.hero-subbar--magazine .hero-voice-heart.is-hearted {
+  background: rgba(212, 74, 58, 0.11);
+  border-color: rgba(212, 74, 58, 0.28);
+  color: #b83b2d;
+}
+
+.hero-voice-heart.is-popping,
+.gb-react-btn.is-popping {
+  animation: hr-heart-pop 0.28s var(--ease-expo);
+}
+
+.hr-heart-burst {
+  position: absolute;
+  top: -6px;
+  right: 8px;
+  pointer-events: none;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #b83b2d;
+  opacity: 0;
+  animation: hr-heart-float 0.65s var(--ease-expo) forwards;
+}
+
+@keyframes hr-heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes hr-heart-float {
+  0% { opacity: 0; transform: translateY(4px) scale(0.85); }
+  22% { opacity: 1; transform: translateY(-6px) scale(1); }
+  100% { opacity: 0; transform: translateY(-22px) scale(0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-voice-heart.is-popping,
+  .gb-react-btn.is-popping,
+  .hr-heart-burst {
+    animation: none;
+  }
 }
 
 .hero-subbar--magazine .hero-voice-foot {

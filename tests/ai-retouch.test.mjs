@@ -425,7 +425,9 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
     fetchImpl: async (url, init) => {
       const { model, response_format: format } = JSON.parse(init.body);
       formatAttempts.push([model, format]);
-      if (model === DEFAULT_GEMINI_IMAGE_MODEL) return new Response("unavailable", { status: 503 });
+      if (model === DEFAULT_GEMINI_IMAGE_MODEL || model === SECONDARY_FALLBACK_IMAGE_MODEL) {
+        return new Response("unavailable", { status: 503 });
+      }
       if (format.mime_type) return new Response("invalid response_format.mime_type", { status: 400 });
       return mockGeminiFetch(url, init);
     },
@@ -434,6 +436,7 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   const liteData = await liteRes.json();
   assert.deepEqual(formatAttempts, [
     [DEFAULT_GEMINI_IMAGE_MODEL, { type: "image", image_size: "4K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
+    [SECONDARY_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "4K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
     [BUILTIN_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "1K", aspect_ratio: "4:5", mime_type: "image/jpeg" }],
     [BUILTIN_FALLBACK_IMAGE_MODEL, { type: "image", image_size: "1K", aspect_ratio: "4:5" }],
   ]);

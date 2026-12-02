@@ -27,10 +27,11 @@ Giao diện công khai HolaRise đi theo tinh thần xuất bản đương đạ
 
 ---
 
-## 3. Hệ Chữ (`Be Vietnam Pro` + `Lora`)
+## 3. Hệ Chữ (`Be Vietnam Pro` + `Lora` + `Mali`)
 - **Display H1 (Hero):** `Be Vietnam Pro`, `clamp(2.4rem, 1.5rem + 3vw, 4.25rem)`, `font-weight: 700`, `line-height: 1.08`, `letter-spacing: -0.035em`, `text-wrap: balance`.
 - **Section H2:** `Be Vietnam Pro`, `clamp(1.6rem, 1.2rem + 1.3vw, 2.5rem)`, `font-weight: 700`, `line-height: 1.18`, `letter-spacing: -0.025em`.
-- **Trích dẫn & Tuyên ngôn:** `Lora` (Serif italic/regular), tạo chiều sâu văn hóa cho tiếng nói người trẻ.
+- **Tuyên ngôn & Tiêu đề biên tập:** `Lora` (Serif italic/regular), tạo chiều sâu văn hóa cho tuyên ngôn tổ chức.
+- **Lưu bút & Cảm nhận người trẻ:** `Mali` (`--font-hand`), nét viết tay bo tròn mềm mại, dấu tiếng Việt thoáng và dễ đọc trên điện thoại.
 - **Eyebrow / Metadata:** `0.78rem`, uppercase, `letter-spacing: 0.14em`, `color: var(--ink-muted)`.
 - **Văn bản (Lead / Body):** `1rem – 1.1rem`, `line-height: 1.68`, `max-width: 56ch`, `text-wrap: pretty`.
 

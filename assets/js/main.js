@@ -2399,31 +2399,32 @@
     loadPublicReflections();
     window.addEventListener("hola:member-changed", loadPublicReflections);
 
-    gbSection.addEventListener("click", function (e) {
-      var reactBtn = e.target.closest("[data-heart-reflection]");
-      if (!reactBtn || reactBtn.disabled) return;
-      var refId = reactBtn.getAttribute("data-heart-reflection");
-      var reactionType = reactBtn.getAttribute("data-reaction-type") || "heart";
-      if (!refId) return;
-      var card = reactBtn.closest("[data-reflection-id]");
-      var allBtns = card ? Array.prototype.slice.call(card.querySelectorAll("[data-heart-reflection]")) : [reactBtn];
-      allBtns.forEach(function (b) { b.disabled = true; });
+    var gbPendingBatches = {};
+    function flushGbHeart(batchKey) {
+      var entry = gbPendingBatches[batchKey];
+      if (!entry || entry.delta <= 0) return;
+      var sendDelta = entry.delta;
+      var refId = entry.refId;
+      var reactionType = entry.reactionType;
+      var card = entry.card;
+      entry.delta = 0;
+      if (entry.timer) {
+        clearTimeout(entry.timer);
+        entry.timer = null;
+      }
       fetch("/api/reflections/" + encodeURIComponent(refId) + "/heart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reaction: reactionType }),
+        body: JSON.stringify({ reaction: reactionType, delta: sendDelta }),
       })
         .then(parseJsonSafe)
         .then(function (res) {
-          if (!res.ok || !res.data) return;
-          var activeKey = res.data.myReaction || "";
+          if (!res.ok || !res.data || (gbPendingBatches[batchKey] && gbPendingBatches[batchKey].delta > 0)) return;
           var reactions = res.data.reactions || { heart: Number(res.data.heartCount || 0), warm: 0, inspire: 0 };
+          var allBtns = card ? Array.prototype.slice.call(card.querySelectorAll("[data-heart-reflection]")) : [];
           allBtns.forEach(function (b) {
             var k = b.getAttribute("data-reaction-type") || "heart";
-            var isOn = activeKey === k;
             var cnt = Number(reactions[k] || 0);
-            b.classList.toggle("is-active", isOn);
-            b.setAttribute("aria-pressed", isOn ? "true" : "false");
             var cntEl = b.querySelector(".gb-react-count");
             if (cntEl) {
               cntEl.textContent = String(cnt);
@@ -2431,10 +2432,43 @@
             }
           });
         })
-        .catch(function () {})
-        .finally(function () {
-          allBtns.forEach(function (b) { b.disabled = false; });
-        });
+        .catch(function () {});
+    }
+
+    gbSection.addEventListener("click", function (e) {
+      var reactBtn = e.target.closest("[data-heart-reflection]");
+      if (!reactBtn) return;
+      var refId = reactBtn.getAttribute("data-heart-reflection");
+      var reactionType = reactBtn.getAttribute("data-reaction-type") || "heart";
+      if (!refId) return;
+      var card = reactBtn.closest("[data-reflection-id]");
+      var cntEl = reactBtn.querySelector(".gb-react-count");
+      var curCnt = Number(cntEl && !cntEl.hidden ? cntEl.textContent : 0) || 0;
+      var nextCnt = curCnt + 1;
+      reactBtn.classList.add("is-active");
+      reactBtn.setAttribute("aria-pressed", "true");
+      if (cntEl) {
+        cntEl.textContent = String(nextCnt);
+        cntEl.hidden = false;
+      }
+      reactBtn.classList.remove("is-popping");
+      void reactBtn.offsetWidth;
+      reactBtn.classList.add("is-popping");
+
+      var batchKey = refId + "::" + reactionType;
+      if (!gbPendingBatches[batchKey]) {
+        gbPendingBatches[batchKey] = { refId: refId, reactionType: reactionType, card: card, delta: 0, timer: null };
+      }
+      gbPendingBatches[batchKey].delta += 1;
+      gbPendingBatches[batchKey].card = card;
+      if (gbPendingBatches[batchKey].delta >= 15) {
+        flushGbHeart(batchKey);
+      } else {
+        if (gbPendingBatches[batchKey].timer) clearTimeout(gbPendingBatches[batchKey].timer);
+        gbPendingBatches[batchKey].timer = setTimeout(function () {
+          flushGbHeart(batchKey);
+        }, 480);
+      }
     });
 
     if (prForm) {
@@ -5827,24 +5861,49 @@
     );
 
     if (heartBtn) {
-      heartBtn.addEventListener("click", function () {
-        var vId = heartBtn.getAttribute("data-voice-id") || "";
-        if (!vId || heartBtn.disabled) return;
-        userPaused = true;
-        stopAuto();
-        heartBtn.disabled = true;
+      var pendingDeltas = {};
+      var pendingTimers = {};
+      var sessionBurst = {};
 
-        var prevCnt = Number(heartCountEl ? heartCountEl.textContent : 0) || 0;
-        var wasHearted = Boolean(heartedMap[vId]);
-        var optimistic = wasHearted ? Math.max(0, prevCnt - 1) : prevCnt + 1;
-        heartedMap[vId] = !wasHearted;
-        countOverrides[vId] = optimistic;
-        syncHeartUi(vId, optimistic);
+      function spawnHeartBurst(btn, count) {
+        if (reduceMotion) return;
+        btn.classList.remove("is-popping");
+        void btn.offsetWidth;
+        btn.classList.add("is-popping");
+        var old = btn.querySelector(".hr-heart-burst");
+        if (old) old.remove();
+        var badge = document.createElement("span");
+        badge.className = "hr-heart-burst";
+        badge.setAttribute("aria-hidden", "true");
+        badge.textContent = "+" + String(count);
+        btn.appendChild(badge);
+        setTimeout(function () {
+          if (badge.parentNode) badge.remove();
+        }, 700);
+      }
 
-        fetch("/api/reflections/" + encodeURIComponent(vId) + "/heart", {
+      function flushHeroHeart(voiceId, useBeacon) {
+        var delta = Number(pendingDeltas[voiceId] || 0);
+        if (!voiceId || delta <= 0) return;
+        pendingDeltas[voiceId] = 0;
+        if (pendingTimers[voiceId]) {
+          clearTimeout(pendingTimers[voiceId]);
+          pendingTimers[voiceId] = null;
+        }
+        var url = "/api/reflections/" + encodeURIComponent(voiceId) + "/heart";
+        var payload = JSON.stringify({ reaction: "heart", delta: Math.min(25, delta) });
+
+        if (useBeacon && navigator.sendBeacon) {
+          try {
+            navigator.sendBeacon(url, new Blob([payload], { type: "application/json" }));
+            return;
+          } catch (_e) {}
+        }
+
+        fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reaction: "heart" }),
+          body: payload,
         })
           .then(function (r) {
             return r.ok ? r.json() : null;
@@ -5852,18 +5911,51 @@
           .then(function (data) {
             if (data && data.ok) {
               var finalCnt = Number(data.heartCount);
-              if (!isNaN(finalCnt)) countOverrides[vId] = finalCnt;
-              heartedMap[vId] = Boolean(data.hearted);
-              try {
-                localStorage.setItem(HEART_KEY, JSON.stringify(heartedMap));
-              } catch (_e) {}
-              syncHeartUi(vId, countOverrides[vId]);
+              var stillPending = Number(pendingDeltas[voiceId] || 0);
+              if (!isNaN(finalCnt) && stillPending === 0) {
+                countOverrides[voiceId] = finalCnt;
+                if ((heartBtn.getAttribute("data-voice-id") || "") === voiceId) {
+                  syncHeartUi(voiceId, finalCnt);
+                }
+              }
             }
           })
-          .catch(function () {})
-          .finally(function () {
-            heartBtn.disabled = false;
-          });
+          .catch(function () {});
+      }
+
+      window.addEventListener("pagehide", function () {
+        Object.keys(pendingDeltas).forEach(function (vId) {
+          if (pendingDeltas[vId] > 0) flushHeroHeart(vId, true);
+        });
+      });
+
+      heartBtn.addEventListener("click", function () {
+        var vId = heartBtn.getAttribute("data-voice-id") || "";
+        if (!vId) return;
+        userPaused = true;
+        stopAuto();
+
+        var prevCnt = Number(heartCountEl ? heartCountEl.textContent : 0) || 0;
+        var nextCnt = prevCnt + 1;
+        heartedMap[vId] = true;
+        countOverrides[vId] = nextCnt;
+        try {
+          localStorage.setItem(HEART_KEY, JSON.stringify(heartedMap));
+        } catch (_e) {}
+        syncHeartUi(vId, nextCnt);
+
+        sessionBurst[vId] = (sessionBurst[vId] || 0) + 1;
+        spawnHeartBurst(heartBtn, sessionBurst[vId]);
+
+        pendingDeltas[vId] = (pendingDeltas[vId] || 0) + 1;
+        if (pendingDeltas[vId] >= 15) {
+          flushHeroHeart(vId, false);
+        } else {
+          if (pendingTimers[vId]) clearTimeout(pendingTimers[vId]);
+          pendingTimers[vId] = setTimeout(function () {
+            flushHeroHeart(vId, false);
+          }, 480);
+        }
       });
     }
 

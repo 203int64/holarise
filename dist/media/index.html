@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=277ab1a4a7">
-  <link rel="stylesheet" href="/assets/css/media.css?v=277ab1a4a7">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=e7bfa93772">
+  <link rel="stylesheet" href="/assets/css/media.css?v=e7bfa93772">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Media">
@@ -447,12 +447,68 @@
           <legend class="visually-hidden">Công cụ chỉnh ảnh</legend>
 
           <div class="studio-tabs" role="tablist" aria-label="Nhóm công cụ chỉnh ảnh">
-            <button class="studio-tab is-active" type="button" role="tab" aria-selected="true" data-studio-tab="crop">Cắt &amp; Xoay</button>
-            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="color">Màu &amp; Phim</button>
-            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="brand">Logo &amp; Chữ</button>
+            <button class="studio-tab is-active" type="button" role="tab" aria-selected="true" data-studio-tab="color">Màu phim</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="crop">Cắt &amp; Xoay</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="brand">Khung &amp; Logo</button>
           </div>
 
-          <div class="studio-panel" data-studio-panel="crop">
+          <div class="studio-panel" data-studio-panel="color">
+            <div class="studio-section-label">12 Mẫu màu phim thế giới</div>
+            <div class="studio-presets" id="studio-presets"></div>
+
+            <label class="field studio-slider-field" id="studio-strength-wrap" hidden>
+              <span class="studio-slider-head"><span>Cường độ màu phim</span><output id="studio-val-strength">100%</output></span>
+              <input type="range" name="presetStrength" min="0" max="100" value="100">
+            </label>
+
+            <details class="studio-fine-tune">
+              <summary>Tinh chỉnh chi tiết (Ánh sáng · Màu · Hạt phim)</summary>
+              <div class="studio-fine-grid">
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Phơi sáng</span><output id="studio-val-exposure">0</output></span>
+                  <input type="range" name="exposure" min="-80" max="80" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Tương phản</span><output id="studio-val-contrast">0</output></span>
+                  <input type="range" name="contrast" min="-50" max="50" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Vùng sáng</span><output id="studio-val-highlights">0</output></span>
+                  <input type="range" name="highlights" min="-60" max="60" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Vùng tối</span><output id="studio-val-shadows">0</output></span>
+                  <input type="range" name="shadows" min="-60" max="60" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Độ ấm (Temp)</span><output id="studio-val-temp">0</output></span>
+                  <input type="range" name="temp" min="-50" max="50" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Sắc độ (Tint)</span><output id="studio-val-tint">0</output></span>
+                  <input type="range" name="tint" min="-40" max="40" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Độ rực (Vibrance)</span><output id="studio-val-vibrance">0</output></span>
+                  <input type="range" name="vibrance" min="-60" max="60" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Bão hòa</span><output id="studio-val-saturation">0</output></span>
+                  <input type="range" name="saturation" min="-100" max="60" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Hạt phim (Grain)</span><output id="studio-val-grain">0%</output></span>
+                  <input type="range" name="grain" min="0" max="50" value="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Tối góc nhẹ</span><output id="studio-val-vignette">0%</output></span>
+                  <input type="range" name="vignette" min="0" max="60" value="0">
+                </label>
+              </div>
+            </details>
+          </div>
+
+          <div class="studio-panel" data-studio-panel="crop" hidden>
             <div class="studio-section-label">Tỉ lệ khung cắt</div>
             <div class="studio-chips" id="studio-aspects"></div>
 
@@ -469,33 +525,10 @@
             </label>
           </div>
 
-          <div class="studio-panel" data-studio-panel="color" hidden>
-            <div class="studio-section-label">Bộ lọc phim nhanh</div>
-            <div class="studio-presets" id="studio-presets"></div>
-
-            <label class="field studio-slider-field">
-              <span class="studio-slider-head"><span>Độ sáng</span><output id="studio-val-brightness">0</output></span>
-              <input type="range" name="brightness" min="-40" max="40" value="0">
-            </label>
-            <label class="field studio-slider-field">
-              <span class="studio-slider-head"><span>Tương phản</span><output id="studio-val-contrast">0</output></span>
-              <input type="range" name="contrast" min="-40" max="40" value="0">
-            </label>
-            <label class="field studio-slider-field">
-              <span class="studio-slider-head"><span>Độ đậm màu</span><output id="studio-val-saturation">0</output></span>
-              <input type="range" name="saturation" min="-80" max="60" value="0">
-            </label>
-            <label class="field studio-slider-field">
-              <span class="studio-slider-head"><span>Độ ấm màu</span><output id="studio-val-warmth">0</output></span>
-              <input type="range" name="warmth" min="-40" max="40" value="0">
-            </label>
-            <label class="field studio-slider-field">
-              <span class="studio-slider-head"><span>Tối góc nhẹ</span><output id="studio-val-vignette">0%</output></span>
-              <input type="range" name="vignette" min="0" max="60" value="0">
-            </label>
-          </div>
-
           <div class="studio-panel" data-studio-panel="brand" hidden>
+            <div class="studio-section-label">Định khung viền ảnh</div>
+            <div class="studio-chips" id="studio-frames"></div>
+
             <label class="ai-ctrl-check studio-brand-check">
               <input type="checkbox" id="studio-opt-logo">
               <span>Gắn Logo HolaRise (góc trái dưới)</span>
@@ -515,7 +548,7 @@
       </div>
       <div class="dialog-foot photo-adjust-footer">
         <button class="btn btn--ghost btn--sm" type="button" id="photo-adjust-restore" hidden>Đưa ảnh gốc về album</button>
-        <button class="btn btn--outline btn--sm" type="button" id="photo-adjust-download" disabled>Tải bản chỉnh</button>
+        <button class="btn btn--outline btn--sm" type="button" id="photo-adjust-download" disabled>Tải bản gốc đã sửa</button>
         <button class="btn btn--primary btn--sm" type="submit" id="photo-adjust-save" disabled>Lưu bản chỉnh</button>
       </div>
     </form>
@@ -676,10 +709,10 @@
   </dialog>
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=277ab1a4a7" defer></script>
-  <script src="/assets/js/gate-ui.js?v=277ab1a4a7" defer></script>
-  <script src="/assets/js/media-photo-studio.js?v=277ab1a4a7" defer></script>
-  <script src="/assets/js/media-portal.js?v=277ab1a4a7" defer></script>
-  <script src="/assets/js/pwa.js?v=277ab1a4a7" defer></script>
+  <script src="/assets/js/passkey-client.js?v=e7bfa93772" defer></script>
+  <script src="/assets/js/gate-ui.js?v=e7bfa93772" defer></script>
+  <script src="/assets/js/media-photo-studio.js?v=e7bfa93772" defer></script>
+  <script src="/assets/js/media-portal.js?v=e7bfa93772" defer></script>
+  <script src="/assets/js/pwa.js?v=e7bfa93772" defer></script>
 </body>
 </html>

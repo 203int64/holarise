@@ -1503,6 +1503,47 @@ dialog.photo-adjust-dialog {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+  max-height: 224px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.studio-fine-tune {
+  border: 1px solid var(--line, rgba(11, 17, 15, 0.1));
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--surface, #f7f9f8);
+}
+
+.studio-fine-tune summary {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink, #101915);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.studio-fine-tune summary::after {
+  content: "▾";
+  font-size: 0.72rem;
+  color: var(--muted, #5c6b64);
+}
+
+.studio-fine-tune[open] summary::after {
+  content: "▴";
+}
+
+.studio-fine-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .studio-preset-btn {

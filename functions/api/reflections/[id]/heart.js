@@ -23,15 +23,20 @@ export async function onRequestPost(context) {
     return errorResponse(400, "MISSING_ID", "Thiếu mã lưu bút.");
   }
 
-  // Optional reaction type: 'heart' | 'warm' | 'inspire' (defaults to 'heart' for backwards compatibility)
+  // Optional reaction type ('heart' | 'warm' | 'inspire') and batched multi-tap delta (1..25)
   let requestedReaction = "heart";
+  let delta = 1;
   const ct = String(request.headers.get("Content-Type") || "");
-  if (ct.includes("application/json")) {
+  if (ct.includes("application/json") || ct.includes("text/plain")) {
     try {
       const body = await request.json();
       const raw = cleanStr(body?.reaction || body?.reactionType, 24).toLowerCase();
       if (VALID_REACTION_TYPES.has(raw)) {
         requestedReaction = raw;
+      }
+      const parsedDelta = Number(body?.delta);
+      if (Number.isFinite(parsedDelta) && parsedDelta >= 1) {
+        delta = Math.min(25, Math.floor(parsedDelta));
       }
     } catch {
       // Ignore empty/malformed optional JSON body
@@ -39,7 +44,7 @@ export async function onRequestPost(context) {
   }
 
   const ipHash = await getClientIpHash(request);
-  const rl = await checkRateLimit(env.DB, `heart:${ipHash}`, 30, 5 * 60 * 1000);
+  const rl = await checkRateLimit(env.DB, `heart:${ipHash}`, 60, 5 * 60 * 1000);
   if (!rl.allowed) {
     return errorResponse(
       429,
@@ -69,9 +74,9 @@ export async function onRequestPost(context) {
       return errorResponse(404, "NOT_FOUND", "Không tìm thấy bài lưu bút công khai.");
     }
     await env.DB.prepare(
-      "UPDATE community_testimonials SET heart_count = COALESCE(heart_count, 0) + 1 WHERE id = ?"
+      "UPDATE community_testimonials SET heart_count = COALESCE(heart_count, 0) + ? WHERE id = ?"
     )
-      .bind(id)
+      .bind(delta, id)
       .run();
     const refreshedComm = await env.DB.prepare(
       "SELECT heart_count FROM community_testimonials WHERE id = ?"
@@ -84,6 +89,7 @@ export async function onRequestPost(context) {
         ok: true,
         id,
         hearted: true,
+        added: delta,
         heartCount: nextCnt,
         myReaction: requestedReaction,
         reactions: { heart: nextCnt, warm: 0, inspire: 0 },
@@ -98,57 +104,38 @@ export async function onRequestPost(context) {
 
   const { actorKey, setCookie } = await resolveHeartActor(context);
   const existingHeart = await env.DB.prepare(
-    "SELECT reflection_id, COALESCE(NULLIF(reaction_type, ''), 'heart') AS reaction_type FROM reflection_hearts WHERE reflection_id = ? AND actor_key = ?"
+    "SELECT reflection_id, COALESCE(NULLIF(reaction_type, ''), 'heart') AS reaction_type, COALESCE(clap_count, 1) AS clap_count FROM reflection_hearts WHERE reflection_id = ? AND actor_key = ?"
   )
     .bind(id, actorKey)
     .first();
 
   const now = new Date().toISOString();
-  let myReaction = "";
+  const myReaction = requestedReaction;
 
-  if (existingHeart && existingHeart.reaction_type === requestedReaction) {
-    // Clicking the same reaction toggles it off
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM reflection_hearts WHERE reflection_id = ? AND actor_key = ?").bind(id, actorKey),
-      env.DB.prepare(
-        `UPDATE activity_reflections
-         SET heart_count = (SELECT COUNT(*) FROM reflection_hearts WHERE reflection_id = ?)
-         WHERE id = ?`
-      ).bind(id, id),
-    ]);
-    myReaction = "";
-  } else if (existingHeart) {
-    // Switching from one reaction to another
+  if (existingHeart) {
     await env.DB.batch([
       env.DB.prepare(
-        "UPDATE reflection_hearts SET reaction_type = ?, created_at = ? WHERE reflection_id = ? AND actor_key = ?"
-      ).bind(requestedReaction, now, id, actorKey),
+        "UPDATE reflection_hearts SET reaction_type = ?, clap_count = COALESCE(clap_count, 1) + ?, created_at = ? WHERE reflection_id = ? AND actor_key = ?"
+      ).bind(requestedReaction, delta, now, id, actorKey),
       env.DB.prepare(
-        `UPDATE activity_reflections
-         SET heart_count = (SELECT COUNT(*) FROM reflection_hearts WHERE reflection_id = ?)
-         WHERE id = ?`
-      ).bind(id, id),
+        "UPDATE activity_reflections SET heart_count = COALESCE(heart_count, 0) + ? WHERE id = ?"
+      ).bind(delta, id),
     ]);
-    myReaction = requestedReaction;
   } else {
-    // Adding a new reaction
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT OR IGNORE INTO reflection_hearts (reflection_id, actor_key, reaction_type, created_at) VALUES (?, ?, ?, ?)"
-      ).bind(id, actorKey, requestedReaction, now),
+        "INSERT OR IGNORE INTO reflection_hearts (reflection_id, actor_key, reaction_type, clap_count, created_at) VALUES (?, ?, ?, ?, ?)"
+      ).bind(id, actorKey, requestedReaction, delta, now),
       env.DB.prepare(
-        `UPDATE activity_reflections
-         SET heart_count = (SELECT COUNT(*) FROM reflection_hearts WHERE reflection_id = ?)
-         WHERE id = ?`
-      ).bind(id, id),
+        "UPDATE activity_reflections SET heart_count = COALESCE(heart_count, 0) + ? WHERE id = ?"
+      ).bind(delta, id),
     ]);
-    myReaction = requestedReaction;
   }
 
   const [refreshed, summaryRes] = await Promise.all([
     env.DB.prepare("SELECT heart_count FROM activity_reflections WHERE id = ?").bind(id).first(),
     env.DB.prepare(
-      `SELECT COALESCE(NULLIF(reaction_type, ''), 'heart') AS reaction_type, COUNT(*) AS cnt
+      `SELECT COALESCE(NULLIF(reaction_type, ''), 'heart') AS reaction_type, SUM(COALESCE(clap_count, 1)) AS cnt
        FROM reflection_hearts
        WHERE reflection_id = ?
        GROUP BY COALESCE(NULLIF(reaction_type, ''), 'heart')`
@@ -169,7 +156,8 @@ export async function onRequestPost(context) {
     {
       ok: true,
       id,
-      hearted: Boolean(myReaction),
+      hearted: true,
+      added: delta,
       heartCount: Math.max(0, Number(refreshed?.heart_count || 0)),
       myReaction,
       reactions,
