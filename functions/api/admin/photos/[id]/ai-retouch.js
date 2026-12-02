@@ -6,9 +6,11 @@
  */
 
 import {
+  base64ToBytes,
   bytesToBase64,
   decodeDataUrl,
   generateThreeRetouchVariants,
+  inspectDataUrlFast,
   normalizeAspectRatio,
   normalizeImageSize,
   resolveFullAiRuntime,
@@ -121,6 +123,18 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
+  try {
+    return await handleAiRetouchPost(context);
+  } catch (err) {
+    return errorResponse(
+      502,
+      "AI_RETOUCH_UNEXPECTED",
+      `Lỗi xử lý ảnh AI: ${String(err?.message || "không xác định").slice(0, 220)}`
+    );
+  }
+}
+
+async function handleAiRetouchPost(context) {
   const auth = await requireAdmin(context, { allowedRoles: ALLOWED_ROLES });
   if (!auth.ok) return auth.response;
 
@@ -173,15 +187,15 @@ export async function onRequestPost(context) {
     let sourceMime = "image/jpeg";
 
     if (typeof parsed.data?.imageDataUrl === "string" && parsed.data.imageDataUrl) {
-      const decoded = decodeDataUrl(parsed.data.imageDataUrl);
-      if (!decoded || decoded.bytes.byteLength === 0 || decoded.bytes.byteLength > MAX_SOURCE_BYTES) {
+      const inspected = inspectDataUrlFast(parsed.data.imageDataUrl);
+      if (!inspected || inspected.byteLength === 0 || inspected.byteLength > MAX_SOURCE_BYTES) {
         return errorResponse(400, "INVALID_IMAGE", "Ảnh nguồn gửi lên không hợp lệ hoặc vượt quá 3 MB.");
       }
-      const sniffed = sniffImageMime(decoded.bytes);
+      const sniffed = sniffImageMime(inspected.headerBytes);
       if (!sniffed) {
         return errorResponse(415, "UNSUPPORTED_IMAGE", "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.");
       }
-      sourceBase64 = decoded.base64;
+      sourceBase64 = inspected.base64;
       sourceMime = sniffed.mime;
     } else {
       const loaded = await loadPhotoBytesFromStorage(env, existing, fetchImpl);
@@ -229,6 +243,30 @@ export async function onRequestPost(context) {
 
       const firstSize = variants[0].imageSize;
       const outputSize = variants.every((variant) => variant.imageSize === firstSize) ? firstSize : imageSize;
+      const wantsBinary = String(parsed.data?.responseMode || "").toLowerCase() === "binary";
+      if (wantsBinary && variants.length === 1 && typeof Uint8Array.fromBase64 === "function") {
+        const v = variants[0];
+        const commaIdx = v.dataUrl.indexOf(",");
+        const rawB64 = commaIdx >= 0 ? v.dataUrl.slice(commaIdx + 1) : "";
+        if (rawB64) {
+          const bytes = base64ToBytes(rawB64);
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              "Content-Type": v.mimeType || "image/jpeg",
+              "Cache-Control": "no-store",
+              "X-AI-Preset-Id": String(v.id || ""),
+              "X-AI-Preset-Label": encodeURIComponent(String(v.label || "")),
+              "X-AI-Preset-Subtitle": encodeURIComponent(String(v.subtitle || "")),
+              "X-AI-Model": String(v.usedModel || model),
+              "X-AI-Image-Size": String(v.imageSize || outputSize),
+              "X-AI-Aspect-Ratio": String(v.aspectRatio || aspectRatio),
+              "X-AI-Slot-Id": String(v.usedSlotId || ""),
+              "X-AI-Slot-Label": encodeURIComponent(String(v.usedSlotLabel || "")),
+            },
+          });
+        }
+      }
       return jsonResponse({
         ok: true,
         photoId: id,

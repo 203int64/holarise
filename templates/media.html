@@ -368,7 +368,7 @@
             <strong>Ảnh gốc hiện tại</strong>
             <span id="ai-retouch-status" role="status"></span>
           </div>
-          <button class="btn btn--outline btn--sm" type="button" id="ai-retouch-regen">↻ Tạo lại</button>
+          <button class="btn btn--primary btn--sm" type="button" id="ai-retouch-regen">Tạo ảnh AI</button>
         </div>
         <div class="ai-retouch-controls" id="ai-retouch-controls">
           <label class="ai-ctrl-group">
@@ -413,39 +413,103 @@
 
   <dialog class="cms-dialog photo-adjust-dialog" id="photo-adjust-dialog" aria-labelledby="photo-adjust-title">
     <form class="dialog-shell" id="photo-adjust-form">
-      <div class="dialog-head">
-        <h2 id="photo-adjust-title">Chỉnh ảnh</h2>
-        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng chỉnh ảnh">×</button>
+      <div class="dialog-head photo-studio-head">
+        <div class="photo-studio-title-wrap">
+          <h2 id="photo-adjust-title">Chỉnh ảnh</h2>
+          <span class="studio-dim-badge" id="studio-dim-badge" hidden>—</span>
+        </div>
+        <div class="photo-studio-head-actions">
+          <button class="btn btn--outline btn--sm studio-ai-pill" type="button" id="studio-open-ai">Chỉnh màu AI</button>
+          <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng chỉnh ảnh">×</button>
+        </div>
       </div>
       <div class="dialog-body photo-adjust-body">
-        <div class="photo-adjust-stage">
+        <div class="photo-adjust-stage" id="studio-stage">
           <canvas id="photo-adjust-preview" aria-label="Ảnh xem trước" hidden></canvas>
+          <div class="studio-crop-box" id="studio-crop-box" hidden>
+            <div class="studio-crop-grid" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <span class="studio-crop-handle studio-crop-handle--nw" data-crop-handle="nw"></span>
+            <span class="studio-crop-handle studio-crop-handle--n" data-crop-handle="n"></span>
+            <span class="studio-crop-handle studio-crop-handle--ne" data-crop-handle="ne"></span>
+            <span class="studio-crop-handle studio-crop-handle--e" data-crop-handle="e"></span>
+            <span class="studio-crop-handle studio-crop-handle--se" data-crop-handle="se"></span>
+            <span class="studio-crop-handle studio-crop-handle--s" data-crop-handle="s"></span>
+            <span class="studio-crop-handle studio-crop-handle--sw" data-crop-handle="sw"></span>
+            <span class="studio-crop-handle studio-crop-handle--w" data-crop-handle="w"></span>
+          </div>
+          <div class="studio-compare-line" id="studio-compare-line" hidden>
+            <span class="studio-compare-knob" aria-hidden="true">⇄</span>
+          </div>
           <span id="photo-adjust-loading" role="status">Đang mở ảnh…</span>
         </div>
+
         <fieldset class="photo-adjust-controls" id="photo-adjust-controls" disabled>
           <legend class="visually-hidden">Công cụ chỉnh ảnh</legend>
-          <div class="photo-adjust-actions">
-            <button class="btn btn--outline btn--sm" type="button" id="photo-adjust-rotate">Xoay 90°</button>
-            <button class="btn btn--outline btn--sm" type="button" id="photo-adjust-compare" aria-pressed="false">So với ảnh gốc</button>
+
+          <div class="studio-tabs" role="tablist" aria-label="Nhóm công cụ chỉnh ảnh">
+            <button class="studio-tab is-active" type="button" role="tab" aria-selected="true" data-studio-tab="crop">Cắt &amp; Xoay</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="color">Màu &amp; Phim</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="brand">Logo &amp; Chữ</button>
+          </div>
+
+          <div class="studio-panel" data-studio-panel="crop">
+            <div class="studio-section-label">Tỉ lệ khung cắt</div>
+            <div class="studio-chips" id="studio-aspects"></div>
+
+            <div class="studio-section-label">Xoay &amp; Lật</div>
+            <div class="photo-adjust-actions">
+              <button class="btn btn--outline btn--sm" type="button" id="photo-adjust-rotate">Xoay 90°</button>
+              <button class="btn btn--outline btn--sm" type="button" id="studio-flip-h" aria-pressed="false">Lật ngang</button>
+              <button class="btn btn--outline btn--sm" type="button" id="studio-flip-v" aria-pressed="false">Lật dọc</button>
+            </div>
+
+            <label class="field studio-slider-field">
+              <span class="studio-slider-head"><span>Cân thẳng góc</span><output id="studio-val-straighten">0°</output></span>
+              <input type="range" name="straighten" min="-45" max="45" step="1" value="0">
+            </label>
+          </div>
+
+          <div class="studio-panel" data-studio-panel="color" hidden>
+            <div class="studio-section-label">Bộ lọc phim nhanh</div>
+            <div class="studio-presets" id="studio-presets"></div>
+
+            <label class="field studio-slider-field">
+              <span class="studio-slider-head"><span>Độ sáng</span><output id="studio-val-brightness">0</output></span>
+              <input type="range" name="brightness" min="-40" max="40" value="0">
+            </label>
+            <label class="field studio-slider-field">
+              <span class="studio-slider-head"><span>Tương phản</span><output id="studio-val-contrast">0</output></span>
+              <input type="range" name="contrast" min="-40" max="40" value="0">
+            </label>
+            <label class="field studio-slider-field">
+              <span class="studio-slider-head"><span>Độ đậm màu</span><output id="studio-val-saturation">0</output></span>
+              <input type="range" name="saturation" min="-80" max="60" value="0">
+            </label>
+            <label class="field studio-slider-field">
+              <span class="studio-slider-head"><span>Độ ấm màu</span><output id="studio-val-warmth">0</output></span>
+              <input type="range" name="warmth" min="-40" max="40" value="0">
+            </label>
+            <label class="field studio-slider-field">
+              <span class="studio-slider-head"><span>Tối góc nhẹ</span><output id="studio-val-vignette">0%</output></span>
+              <input type="range" name="vignette" min="0" max="60" value="0">
+            </label>
+          </div>
+
+          <div class="studio-panel" data-studio-panel="brand" hidden>
+            <label class="ai-ctrl-check studio-brand-check">
+              <input type="checkbox" id="studio-opt-logo">
+              <span>Gắn Logo HolaRise (góc trái dưới)</span>
+            </label>
+            <label class="field">
+              <span>Dòng chữ / Slogan góc phải dưới</span>
+              <input type="text" id="studio-opt-slogan" maxlength="90" placeholder="Ví dụ: Together We Rise, Together We Serve.">
+            </label>
+          </div>
+
+          <div class="photo-adjust-actions studio-util-row">
+            <button class="btn btn--outline btn--sm" type="button" id="photo-adjust-compare" aria-pressed="false">So ảnh gốc</button>
             <button class="btn btn--ghost btn--sm" type="button" id="photo-adjust-reset">Đặt lại</button>
           </div>
-          <label class="field">
-            <span>Tỉ lệ khung cắt</span>
-            <select id="photo-adjust-ratio" name="ratio">
-              <option value="original">Theo ảnh</option>
-              <option value="1">Vuông · 1:1</option>
-              <option value="0.8">Dọc · 4:5</option>
-              <option value="1.5">Ngang · 3:2</option>
-              <option value="1.7777777777777777">Ngang · 16:9</option>
-              <option value="0.5625">Dọc · 9:16</option>
-            </select>
-          </label>
-          <label class="field">Thu khung <input type="range" name="zoom" min="100" max="300" value="100"></label>
-          <label class="field">Vị trí ngang <input type="range" name="cropX" min="0" max="100" value="50"></label>
-          <label class="field">Vị trí dọc <input type="range" name="cropY" min="0" max="100" value="50"></label>
-          <label class="field">Độ sáng <input type="range" name="brightness" min="-35" max="35" value="0"></label>
-          <label class="field">Tương phản <input type="range" name="contrast" min="-35" max="35" value="0"></label>
-          <label class="field">Độ đậm màu <input type="range" name="saturation" min="-60" max="60" value="0"></label>
         </fieldset>
         <div class="form-alert" id="photo-adjust-alert" role="alert" hidden></div>
       </div>
@@ -614,6 +678,7 @@
 
   <script src="/assets/js/passkey-client.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/gate-ui.js?v={{CACHE_BUST}}" defer></script>
+  <script src="/assets/js/media-photo-studio.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/media-portal.js?v={{CACHE_BUST}}" defer></script>
   <script src="/assets/js/pwa.js?v={{CACHE_BUST}}" defer></script>
 </body>

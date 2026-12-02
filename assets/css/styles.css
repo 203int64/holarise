@@ -20863,6 +20863,7 @@ body.is-bio-hub .site-footer {
    DARKROOM EDITORIAL PHOTOSWIPE V5 THEME (Warm Charcoal #0B0D0C)
    ========================================================================== */
 .pswp.pswp--holarise {
+  z-index: 100000;
   --pswp-bg: #0b0d0c;
   --pswp-placeholder-bg: #141715;
   --pswp-icon-color: #f4f3ef;
@@ -20922,6 +20923,108 @@ body.is-bio-hub .site-footer {
   display: inline-block;
   max-width: 68ch;
   text-wrap: pretty;
+}
+
+/* ==========================================================================
+   MOBILE PRECISION FIXES (375px–768px Audit Remediation)
+   ========================================================================== */
+body:has(.pswp--open) .feedback-pulse-fab {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* /su-kien/ Memory Stage Hero: Restore 20px side gutters, dark scrim & visible nav-toggle */
+.apple-hero-content {
+  padding-inline: clamp(20px, 5vw, 32px);
+}
+
+.apple-hero::after,
+.apple-hero-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 14, 12, 0.56) 0%,
+    rgba(10, 14, 12, 0.72) 52%,
+    rgba(10, 14, 12, 0.92) 100%
+  );
+}
+
+.site-header .nav-toggle {
+  background: rgba(14, 21, 18, 0.06);
+  color: var(--ink);
+}
+
+.site-header .nav-toggle-bars span {
+  background: currentColor;
+}
+
+body.is-memory-stage .site-header:not(.is-scrolled) .nav-toggle,
+body.has-dark-hero .site-header:not(.is-scrolled) .nav-toggle {
+  background: rgba(14, 21, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  /* Prevent /hanh-trinh/ activity card image bounding overflow (x=-9 / w=393) */
+  .editorial-card-media img,
+  .editorial-card--clean img,
+  .archive-card-media img {
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    transform: none;
+    object-fit: cover;
+  }
+
+  /* Fix / 3-Pillar tab truncation ("03 · HolaCon...") */
+  .story-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .story-nav-glider {
+    display: none;
+  }
+
+  .story-nav-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-block-size: 44px;
+    padding: 10px 12px;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+
+  /* Raise all interactive touch targets to >= 44px */
+  .site-header .lang-switch {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .filter-btn,
+  .btn,
+  .btn--sm,
+  .btn--primary,
+  .btn--outline,
+  .apple-link-action,
+  .bio-pillar-chip {
+    min-block-size: 44px;
+  }
+
+  /* Resize FAB to 44x44px and anchor cleanly bottom-right away from left reading margin */
+  .feedback-pulse-fab {
+    left: auto;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* Bold, Clear Event Date & Address Under Poster (Middle-Age Readability) */

@@ -6,6 +6,7 @@
  */
 
 export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-nano-banana-2.1";
+export const SECONDARY_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
 export const BUILTIN_FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-lite-image";
 export const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const GEMINI_API_REVISION = "2026-05-20";
@@ -244,19 +245,59 @@ export function bytesToBase64(bytes) {
   return btoa(bin);
 }
 
+export function base64ToBytes(cleanB64) {
+  if (typeof Uint8Array.fromBase64 === "function") {
+    return Uint8Array.fromBase64(cleanB64);
+  }
+  const bin = atob(cleanB64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * O(1) data-URL inspector for AI retouch generation: avoids decoding the entire
+ * multi-hundred-KB image into a Uint8Array just to verify size & magic bytes.
+ */
+export function inspectDataUrlFast(dataUrl) {
+  if (typeof dataUrl !== "string") return null;
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx < 16 || commaIdx > 48) return null;
+  const prefix = dataUrl.slice(0, commaIdx).toLowerCase();
+  const mimeMatch = prefix.match(/^data:(image\/(?:jpeg|png|webp));base64$/);
+  if (!mimeMatch) return null;
+  const rawB64 = dataUrl.slice(commaIdx + 1);
+  const cleanB64 = /\s/.test(rawB64) ? rawB64.replace(/\s+/g, "") : rawB64;
+  if (!cleanB64 || cleanB64.length % 4 === 1) return null;
+  const pad = cleanB64.endsWith("==") ? 2 : cleanB64.endsWith("=") ? 1 : 0;
+  const byteLength = Math.floor((cleanB64.length * 3) / 4) - pad;
+  if (byteLength <= 0) return null;
+  try {
+    const headSlice = cleanB64.slice(0, Math.min(cleanB64.length, 32));
+    const headLen = headSlice.length - (headSlice.length % 4);
+    if (headLen < 4) return null;
+    const headerBytes = base64ToBytes(headSlice.slice(0, headLen));
+    return { mime: mimeMatch[1], base64: cleanB64, byteLength, headerBytes };
+  } catch {
+    return null;
+  }
+}
+
 export function decodeDataUrl(dataUrl) {
   if (typeof dataUrl !== "string") return null;
-  const match = dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
-  if (!match) return null;
-  const mime = match[1].toLowerCase();
-  const cleanB64 = match[2].replace(/\s+/g, "");
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx < 16 || commaIdx > 48) return null;
+  const prefix = dataUrl.slice(0, commaIdx).toLowerCase();
+  const mimeMatch = prefix.match(/^data:(image\/(?:jpeg|png|webp));base64$/);
+  if (!mimeMatch) return null;
+  const rawB64 = dataUrl.slice(commaIdx + 1);
+  const cleanB64 = /\s/.test(rawB64) ? rawB64.replace(/\s+/g, "") : rawB64;
+  if (!cleanB64) return null;
   try {
-    const bin = atob(cleanB64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) {
-      bytes[i] = bin.charCodeAt(i);
-    }
-    return { mime, bytes, base64: cleanB64 };
+    const bytes = base64ToBytes(cleanB64);
+    return { mime: mimeMatch[1], bytes, base64: cleanB64 };
   } catch {
     return null;
   }
@@ -346,6 +387,11 @@ export async function runGeminiImageEdit({
       ],
       response_format: format,
     };
+    const timeoutMs = normSize === "4K" ? 90000 : 50000;
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(timeoutMs)
+        : undefined;
     return fetchImpl(GEMINI_INTERACTIONS_URL, {
       method: "POST",
       headers: {
@@ -353,7 +399,7 @@ export async function runGeminiImageEdit({
         "x-goog-api-key": apiKey,
         "Api-Revision": GEMINI_API_REVISION,
       },
-      signal: AbortSignal.timeout(normSize === "4K" ? 90000 : 45000),
+      ...(signal ? { signal } : {}),
       body: JSON.stringify(reqBody),
     });
   };
@@ -363,11 +409,18 @@ export async function runGeminiImageEdit({
     const errText = await res.text().catch(() => "");
     if (/mime_type/i.test(errText)) {
       res = await callGemini(responseFormat);
+    } else {
+      const detail = errText.replace(/\s+/g, " ").trim().slice(0, 140);
+      const err = new Error(detail ? `Gemini HTTP 400: ${detail}` : "Gemini HTTP 400");
+      err.httpStatus = 400;
+      throw err;
     }
   }
 
   if (!res.ok) {
-    const err = new Error(`Gemini HTTP ${res.status}`);
+    const errText = await res.text().catch(() => "");
+    const detail = errText.replace(/\s+/g, " ").trim().slice(0, 140);
+    const err = new Error(detail ? `Gemini HTTP ${res.status}: ${detail}` : `Gemini HTTP ${res.status}`);
     err.httpStatus = res.status;
     throw err;
   }
@@ -414,7 +467,12 @@ export async function runGeminiImageEditWithFallback({
   }
 
   const requestedSize = normalizeImageSize(imageSize);
-  const modelIds = new Set([model, String(fallbackModel || "").trim(), BUILTIN_FALLBACK_IMAGE_MODEL]);
+  const modelIds = new Set([
+    model,
+    String(fallbackModel || "").trim(),
+    SECONDARY_FALLBACK_IMAGE_MODEL,
+    BUILTIN_FALLBACK_IMAGE_MODEL,
+  ]);
   modelIds.delete("");
   const modelAttempts = [...modelIds].map((modelId) => ({
     model: modelId,

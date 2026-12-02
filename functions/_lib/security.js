@@ -191,7 +191,7 @@ export async function readJsonBody(request, maxBytes = 256 * 1024) {
     return { ok: false, response: errorResponse(413, "PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên vượt quá dung lượng cho phép.") };
   }
   const raw = await request.text();
-  if (enc.encode(raw).byteLength > maxBytes) {
+  if (raw.length > maxBytes || (raw.length * 3 > maxBytes && enc.encode(raw).byteLength > maxBytes)) {
     return { ok: false, response: errorResponse(413, "PAYLOAD_TOO_LARGE", "Dữ liệu gửi lên vượt quá dung lượng cho phép.") };
   }
   if (!raw.trim()) {

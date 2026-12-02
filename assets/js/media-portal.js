@@ -992,7 +992,6 @@
   }
 
   let photoAdjustState = null;
-  let photoAdjustFrame = 0;
 
   function canSavePhotoEdit() {
     const { role, canonicalRole, extraRoles, permissions } = state.user || {};
@@ -1028,81 +1027,44 @@
     }
   }
 
-  function drawAdjustedPhoto(canvas, img, options, maxDimension) {
-    const { rotation = 0, ratio = 0, zoom = 1, cropX = 0.5, cropY = 0.5,
-      brightness = 0, contrast = 0, saturation = 0 } = options;
-    const { naturalWidth, naturalHeight } = img;
-    const swapped = rotation % 180 !== 0;
-    const width = swapped ? naturalHeight : naturalWidth;
-    const height = swapped ? naturalWidth : naturalHeight;
-    const cropWidth = (ratio ? Math.min(width, height * ratio) : width) / zoom;
-    const cropHeight = (ratio ? Math.min(height, width / ratio) : height) / zoom;
-    const scale = Math.min(1, maxDimension / Math.max(cropWidth, cropHeight));
-    canvas.width = Math.max(1, Math.round(cropWidth * scale));
-    canvas.height = Math.max(1, Math.round(cropHeight * scale));
+  let photoStudio = null;
 
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("Trình duyệt này chưa mở được công cụ chỉnh ảnh.");
-    ctx.save();
-    ctx.scale(canvas.width / cropWidth, canvas.height / cropHeight);
-    ctx.translate(width / 2 - (width - cropWidth) * cropX, height / 2 - (height - cropHeight) * cropY);
-    ctx.rotate(rotation * Math.PI / 180);
-    ctx.drawImage(img, -naturalWidth / 2, -naturalHeight / 2);
-    ctx.restore();
-
-    if (brightness === 0 && contrast === 0 && saturation === 0) return;
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const gain = (1 + brightness / 100) * (1 + contrast / 100);
-    const offset = -128 * contrast / 100;
-    const color = 1 + saturation / 100;
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const red = pixels.data[i];
-      const green = pixels.data[i + 1];
-      const blue = pixels.data[i + 2];
-      const luma = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-      pixels.data[i] = gain * (luma + color * (red - luma)) + offset;
-      pixels.data[i + 1] = gain * (luma + color * (green - luma)) + offset;
-      pixels.data[i + 2] = gain * (luma + color * (blue - luma)) + offset;
-    }
-    ctx.putImageData(pixels, 0, 0);
-  }
-
-  function getPhotoAdjustOptions(edit) {
-    const fields = $("#photo-adjust-form").elements;
-    return {
-      rotation: edit.rotation,
-      ratio: Number(fields.ratio.value) || 0,
-      zoom: Number(fields.zoom.value) / 100,
-      cropX: Number(fields.cropX.value) / 100,
-      cropY: Number(fields.cropY.value) / 100,
-      brightness: Number(fields.brightness.value),
-      contrast: Number(fields.contrast.value),
-      saturation: Number(fields.saturation.value),
-    };
-  }
-
-  function refreshPhotoAdjustPreview() {
-    cancelAnimationFrame(photoAdjustFrame);
-    photoAdjustFrame = requestAnimationFrame(() => {
-      const edit = photoAdjustState;
-      if (!edit?.img) return;
-      const canvas = $("#photo-adjust-preview");
-      const compare = $("#photo-adjust-compare");
-      compare.setAttribute("aria-pressed", String(edit.compare));
-      compare.textContent = edit.compare ? "Xem bản chỉnh" : "So với ảnh gốc";
-      const options = getPhotoAdjustOptions(edit);
-      drawAdjustedPhoto(canvas, edit.img, edit.compare ? {} : options, 820);
-      const movable = options.zoom > 1 || options.ratio > 0;
-      const fields = $("#photo-adjust-form").elements;
-      fields.cropX.disabled = !movable;
-      fields.cropY.disabled = !movable;
+  function ensurePhotoStudio() {
+    if (photoStudio) return photoStudio;
+    const dialog = $("#photo-adjust-dialog");
+    if (!dialog || !window.HolaPhotoStudio?.createStudio) return null;
+    photoStudio = window.HolaPhotoStudio.createStudio({
+      dialogEl: dialog,
+      onOpenAi: () => {
+        const photo = photoAdjustState?.photo;
+        if (!photo) return;
+        closeDialogSmooth(dialog).then(() => runAiRetouchGenerate(photo));
+      },
     });
+    return photoStudio;
+  }
+
+  function renderAiSourceDataUrl(img, maxDimension = 896, quality = 0.84) {
+    const natW = img.naturalWidth || img.width || 1;
+    const natH = img.naturalHeight || img.height || 1;
+    const scale = Math.min(1, maxDimension / Math.max(natW, natH));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(natW * scale));
+    canvas.height = Math.max(1, Math.round(natH * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Trình duyệt này chưa mở được công cụ xử lý ảnh.");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", quality);
   }
 
   async function openPhotoAdjust(photo) {
     const dialog = $("#photo-adjust-dialog");
-    const edit = { photo, img: null, rotation: 0, compare: false, saving: false };
+    const studio = ensurePhotoStudio();
+    const edit = { photo, img: null, saving: false };
     photoAdjustState = edit;
+    studio?.clear();
     $("#photo-adjust-form").reset();
     $("#photo-adjust-preview").hidden = true;
     $("#photo-adjust-loading").hidden = false;
@@ -1129,28 +1091,16 @@
       return;
     }
     if (photoAdjustState !== edit) return;
-    $("#photo-adjust-loading").hidden = true;
-    $("#photo-adjust-preview").hidden = false;
-    $("#photo-adjust-controls").disabled = false;
+    if (studio) {
+      await studio.setImage(edit.img);
+    }
     $("#photo-adjust-download").disabled = false;
     save.disabled = false;
-    refreshPhotoAdjustPreview();
   }
 
   async function exportAdjustedPhoto(edit) {
-    const canvas = document.createElement("canvas");
-    drawAdjustedPhoto(canvas, edit.img, getPhotoAdjustOptions(edit), 1280);
-    let blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.92));
-    if (!blob?.size || blob.size > 1.5 * 1024 * 1024) {
-      const ctx = canvas.getContext("2d");
-      ctx.globalCompositeOperation = "destination-over";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.90));
-    }
-    if (!blob?.size) throw new Error("Không thể xuất bản chỉnh.");
-    const extension = { "image/webp": "webp", "image/png": "png", "image/jpeg": "jpg" }[blob.type];
-    return new File([blob], `holarise-anh-da-chinh.${extension || "jpg"}`, { type: blob.type });
+    if (!edit?.img || !photoStudio) throw new Error("Chưa mở xong ảnh để xuất.");
+    return photoStudio.exportFile(1280);
   }
 
   async function savePhotoAdjustment(action) {
@@ -1470,31 +1420,78 @@
 
     try {
       if (!aiRetouchState.sourceDataUrl) {
-        const canvas = document.createElement("canvas");
-        drawAdjustedPhoto(canvas, await loadPhotoSource(photo), {}, 1024);
-        aiRetouchState.sourceDataUrl = canvas.toDataURL("image/jpeg", 0.88);
+        aiRetouchState.sourceDataUrl = renderAiSourceDataUrl(await loadPhotoSource(photo), 896, 0.84);
       }
       if (origImg) origImg.src = aiRetouchState.sourceDataUrl;
       let completed = 0;
       let smaller = false;
 
+      const requestAiPreset = async (pid, reqSize) => {
+        const res = await fetch(`/api/admin/photos/${encodeURIComponent(photo.id)}/ai-retouch`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "generate",
+            imageDataUrl: aiRetouchState.sourceDataUrl,
+            imageSize: reqSize,
+            aspectRatio,
+            presetId: pid,
+            providerSlot: opts.providerSlot || "auto",
+            responseMode: "binary",
+          }),
+        });
+        const contentType = String(res.headers.get("Content-Type") || "").toLowerCase();
+        if (!res.ok) {
+          if (res.status === 401 && state.user) {
+            state.user = null;
+            showAuthScreen();
+          }
+          const errData = contentType.includes("json") ? await res.json().catch(() => null) : null;
+          const err = new Error(errData?.error?.message || `Lỗi máy chủ (HTTP ${res.status}).`);
+          err.status = res.status;
+          throw err;
+        }
+        if (contentType.startsWith("image/")) {
+          const blob = await res.blob();
+          const dataUrl = await blobToDataUrl(blob);
+          const spec = AI_PRESET_SPECS.find((s) => s.id === pid);
+          const decodeHeader = (h, fallback) => {
+            try { return h ? decodeURIComponent(h) : fallback; } catch { return fallback; }
+          };
+          return {
+            id: res.headers.get("X-AI-Preset-Id") || pid,
+            label: decodeHeader(res.headers.get("X-AI-Preset-Label"), spec?.title || pid),
+            subtitle: decodeHeader(res.headers.get("X-AI-Preset-Subtitle"), spec?.sub || ""),
+            imageSize: res.headers.get("X-AI-Image-Size") || reqSize,
+            aspectRatio: res.headers.get("X-AI-Aspect-Ratio") || aspectRatio,
+            usedModel: res.headers.get("X-AI-Model") || "",
+            usedSlotId: res.headers.get("X-AI-Slot-Id") || "",
+            usedSlotLabel: decodeHeader(res.headers.get("X-AI-Slot-Label"), ""),
+            mimeType: contentType.split(";")[0],
+            dataUrl,
+          };
+        }
+        const json = await res.json();
+        if (Array.isArray(json.slots)) populateAiKeySlots(json.slots);
+        if (Number(json.keyCount) > 0) aiServerKeyCount = Number(json.keyCount);
+        const v = Array.isArray(json.variants) ? json.variants[0] : null;
+        if (!v) throw new Error("Gemini không trả về ảnh cho mẫu này.");
+        return v;
+      };
+
       const generateOnePreset = async (pid) => {
         try {
-          const res = await apiFetch(`/api/admin/photos/${encodeURIComponent(photo.id)}/ai-retouch`, {
-            method: "POST",
-            json: {
-              action: "generate",
-              imageDataUrl: aiRetouchState.sourceDataUrl,
-              imageSize,
-              aspectRatio,
-              presetId: pid,
-              providerSlot: opts.providerSlot || "auto",
-            },
-          });
-          if (Array.isArray(res.slots)) populateAiKeySlots(res.slots);
-          if (Number(res.keyCount) > 0) aiServerKeyCount = Number(res.keyCount);
-          const v = Array.isArray(res.variants) ? res.variants[0] : null;
-          if (!v) throw new Error("Gemini không trả về ảnh cho mẫu này.");
+          let v;
+          try {
+            v = await requestAiPreset(pid, imageSize);
+          } catch (firstErr) {
+            if ((firstErr?.status === 502 || firstErr?.status === 504) && imageSize !== "1K") {
+              v = await requestAiPreset(pid, "1K");
+            } else {
+              throw firstErr;
+            }
+          }
           const idx = aiRetouchState.variants.findIndex((variant) => variant.id === pid);
           if (idx === -1) aiRetouchState.variants.push(v);
           else aiRetouchState.variants[idx] = v;
@@ -1532,7 +1529,7 @@
       aiRetouchState.pending.clear();
       if (regenBtn) {
         regenBtn.disabled = false;
-        regenBtn.textContent = aiRetouchState.failures.size ? "Tạo lại mẫu lỗi" : "Tạo lại";
+        regenBtn.textContent = aiRetouchState.failures.size ? "Tạo lại mẫu lỗi" : "Tạo lại ảnh AI";
       }
       renderAiRetouchVariants();
     }
@@ -2672,34 +2669,11 @@
     const adjustForm = $("#photo-adjust-form");
     $("#photo-adjust-dialog")?.addEventListener("close", () => {
       photoAdjustState = null;
-      cancelAnimationFrame(photoAdjustFrame);
-    });
-    adjustForm?.addEventListener("input", () => {
-      if (!photoAdjustState?.img) return;
-      photoAdjustState.compare = false;
-      refreshPhotoAdjustPreview();
+      photoStudio?.clear();
     });
     adjustForm?.addEventListener("submit", (event) => {
       event.preventDefault();
       savePhotoAdjustment("save");
-    });
-    $("#photo-adjust-rotate")?.addEventListener("click", () => {
-      if (!photoAdjustState?.img) return;
-      photoAdjustState.rotation = (photoAdjustState.rotation + 90) % 360;
-      photoAdjustState.compare = false;
-      refreshPhotoAdjustPreview();
-    });
-    $("#photo-adjust-compare")?.addEventListener("click", () => {
-      if (!photoAdjustState?.img) return;
-      photoAdjustState.compare = !photoAdjustState.compare;
-      refreshPhotoAdjustPreview();
-    });
-    $("#photo-adjust-reset")?.addEventListener("click", () => {
-      if (!photoAdjustState?.img) return;
-      adjustForm.reset();
-      photoAdjustState.rotation = 0;
-      photoAdjustState.compare = false;
-      refreshPhotoAdjustPreview();
     });
     $("#photo-adjust-restore")?.addEventListener("click", () => savePhotoAdjustment("reset"));
     $("#photo-adjust-download")?.addEventListener("click", async () => {

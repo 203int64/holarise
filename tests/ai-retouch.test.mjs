@@ -9,6 +9,8 @@ import {
   BUILTIN_FALLBACK_IMAGE_MODEL,
   bytesToBase64,
   DEFAULT_GEMINI_IMAGE_MODEL,
+  inspectDataUrlFast,
+  SECONDARY_FALLBACK_IMAGE_MODEL,
 } from "../functions/_lib/ai-retouch.js";
 import { createSession } from "../functions/_lib/security.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
@@ -514,4 +516,53 @@ test("AI Photo Retouch Studio: 1-click generates 3 authentic variants & applies 
   assert.equal(rmRes.status, 200);
   const rmData = await rmRes.json();
   assert.equal(rmData.keyCount, 1);
+
+  // Verify O(1) header-only data-URL inspector & secondary fallback model + binary mode
+  const fastInfo = inspectDataUrlFast(VALID_JPEG_DATA_URL);
+  assert.equal(fastInfo?.mime, "image/jpeg");
+  assert.equal(fastInfo?.byteLength, VALID_JPEG_BYTES.byteLength);
+  assert.equal(fastInfo?.headerBytes[0], 0xff);
+  assert.equal(fastInfo?.headerBytes[1], 0xd8);
+
+  const triedModels = [];
+  const fallbackToSecondaryFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    triedModels.push(body.model);
+    if (body.model === DEFAULT_GEMINI_IMAGE_MODEL) {
+      return new Response("not found", { status: 404 });
+    }
+    return new Response(
+      JSON.stringify({
+        steps: [{ outputs: [{ type: "image", mime_type: "image/jpeg", data: bytesToBase64(VALID_JPEG_BYTES) }] }],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  };
+  const binRes = await aiRetouchPost({
+    request: makeReq("/api/admin/photos/pho-1/ai-retouch", {
+      cookie: adminCookie,
+      body: {
+        action: "generate",
+        imageDataUrl: VALID_JPEG_DATA_URL,
+        presetId: "warm_film",
+        imageSize: "2K",
+        responseMode: "binary",
+      },
+    }),
+    params: { id: "pho-1" },
+    env: noEnv,
+    fetchImpl: fallbackToSecondaryFetch,
+  });
+  assert.equal(binRes.status, 200);
+  assert.deepEqual(triedModels, [DEFAULT_GEMINI_IMAGE_MODEL, SECONDARY_FALLBACK_IMAGE_MODEL]);
+  if (typeof Uint8Array.fromBase64 === "function") {
+    assert.equal(binRes.headers.get("Content-Type"), "image/jpeg");
+    assert.equal(binRes.headers.get("X-AI-Model"), SECONDARY_FALLBACK_IMAGE_MODEL);
+    assert.equal(binRes.headers.get("X-AI-Preset-Id"), "warm_film");
+    const outBytes = new Uint8Array(await binRes.arrayBuffer());
+    assert.deepEqual(outBytes, VALID_JPEG_BYTES);
+  } else {
+    const binJson = await binRes.json();
+    assert.equal(binJson.variants[0].usedModel, SECONDARY_FALLBACK_IMAGE_MODEL);
+  }
 });
