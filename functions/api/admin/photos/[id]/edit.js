@@ -76,8 +76,10 @@ export async function onRequestPost(context) {
   const id = String(params?.id || "");
   const photo = await env.DB.prepare("SELECT * FROM media_photos WHERE id = ?").bind(id).first();
   if (!photo) return errorResponse(404, "NOT_FOUND", "Không tìm thấy ảnh trong kho.");
-  if (photo.updated_at !== expected) {
-    return errorResponse(409, "PHOTO_EDIT_STALE", "Ảnh đã được cập nhật. Mở lại ảnh trước khi lưu.");
+  if ((photo.updated_at || "") !== expected) {
+    return errorResponse(409, "PHOTO_EDIT_STALE", "Ảnh đã được cập nhật. Mở lại ảnh trước khi lưu.", {
+      currentUpdatedAt: photo.updated_at || "",
+    });
   }
   if ((photo.media_type && photo.media_type !== "image") ||
     /[?&]kind=(?:audio|video)\b|\.(?:mp4|mov|m4v|webm)(?:[?#]|$)/i.test(photo.url)) {

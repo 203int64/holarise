@@ -18,7 +18,7 @@ import {
   serializeCrewRow,
 } from "../../_lib/event-crew.js";
 import { logAudit } from "../../_lib/rbac.js";
-import { resolveEventSlug } from "../../_lib/render.js";
+import { isEventFinished, resolveEventSlug } from "../../_lib/render.js";
 import {
   errorResponse,
   getSessionMember,
@@ -99,6 +99,9 @@ export async function onRequestGet(context) {
               e.date_display AS ev_date_display,
               e.time AS ev_time,
               e.location AS ev_location,
+              e.kind AS ev_kind,
+              e.status AS ev_status,
+              e.stage_override AS ev_stage_override,
               e.zalo_group_url AS ev_zalo_url,
               e.summary AS ev_summary
        FROM event_crew_assignments c
@@ -111,7 +114,7 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     env.DB.prepare(
-      `SELECT id, title, date, date_display, time, location, kind, status, summary, zalo_group_url, seat_capacity, external_booked
+      `SELECT id, title, date, date_display, time, location, kind, status, stage_override, summary, zalo_group_url, seat_capacity, external_booked
        FROM events
        WHERE status = 'published'
        ORDER BY CASE WHEN kind = 'upcoming' THEN 0 ELSE 1 END ASC, date ASC
@@ -190,6 +193,12 @@ export async function onRequestGet(context) {
 
   const upcomingEvents = allPublicEvents.map((ev) => {
     const prof = profileMap.get(ev.id) || { stats: { total: 0, attended: 0, remaining: 0 } };
+    const finished = isEventFinished({
+      kind: ev.kind,
+      date: ev.date,
+      time: ev.time,
+      stageOverride: ev.stage_override,
+    });
     const myShiftsForEv = rows
       .filter((r) => r.event_id === ev.id)
       .map((r) => ({
@@ -208,7 +217,8 @@ export async function onRequestGet(context) {
       dateDisplay: ev.date_display || "",
       time: ev.time || "",
       location: ev.location || "",
-      kind: ev.kind || "upcoming",
+      kind: finished ? "past" : "upcoming",
+      isFinished: finished,
       summary: ev.summary || "",
       zaloGroupUrl: ev.zalo_group_url || "",
       seatCapacity: Number(ev.seat_capacity || 0),
@@ -220,7 +230,7 @@ export async function onRequestGet(context) {
   });
 
   if (!rows.length) {
-    return jsonResponse({ ok: true, items: [], upcomingEvents });
+    return jsonResponse({ ok: true, items: [], activeCount: 0, upcomingEvents });
   }
 
   const items = rows.map((row) => {
@@ -228,6 +238,12 @@ export async function onRequestGet(context) {
     const profile = profileMap.get(row.event_id) || { stats: { total: 0, attended: 0, remaining: 0 } };
     const fullRoster = rosterMap.get(row.event_id) || [];
     const evSlug = resolveEventSlug({ id: row.event_id });
+    const eventFinished = isEventFinished({
+      kind: row.ev_kind,
+      date: row.ev_date,
+      time: row.ev_time,
+      stageOverride: row.ev_stage_override,
+    });
 
     // Teammates in the SAME station/ban (Zero-PII: Name, Code, Lead badge, Arrival & Checklist progress)
     const teammates = fullRoster
@@ -261,6 +277,7 @@ export async function onRequestGet(context) {
 
     const out = {
       ...base,
+      eventFinished,
       event: {
         id: row.event_id,
         slug: evSlug,
@@ -269,6 +286,8 @@ export async function onRequestGet(context) {
         dateDisplay: row.ev_date_display || "",
         time: row.ev_time || "",
         location: row.ev_location || "",
+        kind: eventFinished ? "past" : "upcoming",
+        isFinished: eventFinished,
         zaloGroupUrl: row.ev_zalo_url || "",
         summary: row.ev_summary || "",
       },
@@ -300,7 +319,19 @@ export async function onRequestGet(context) {
     return out;
   });
 
-  return jsonResponse({ ok: true, items, upcomingEvents });
+  // Sort active shifts first (nearest event first), finished shifts after (most recent first)
+  items.sort((a, b) => {
+    const aFin = a.eventFinished ? 1 : 0;
+    const bFin = b.eventFinished ? 1 : 0;
+    if (aFin !== bFin) return aFin - bFin;
+    const aDate = String(a.event?.date || "9999-12-31");
+    const bDate = String(b.event?.date || "9999-12-31");
+    if (aDate !== bDate) return aFin ? bDate.localeCompare(aDate) : aDate.localeCompare(bDate);
+    return String(a.callTime || "").localeCompare(String(b.callTime || ""));
+  });
+
+  const activeCount = items.filter((it) => !it.eventFinished).length;
+  return jsonResponse({ ok: true, items, activeCount, upcomingEvents });
 }
 
 export async function onRequestPost(context) {

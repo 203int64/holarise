@@ -1702,5 +1702,14 @@
     };
   }
 
-  window.HolaPhotoStudio = { createStudio, PRESETS, ASPECTS, FRAMES };
+  window.HolaPhotoStudio = {
+    createStudio,
+    PRESETS,
+    ASPECTS,
+    FRAMES,
+    createDefaultState,
+    computeEffectiveParams,
+    applyColorGrading,
+    loadLogoImage,
+  };
 })();

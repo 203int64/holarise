@@ -4,7 +4,7 @@ import { getSettingsMap } from "../../_lib/gas.js";
 import { getMediaAccessPin } from "../../_lib/gate-token.js";
 import { ensureMediaApprovalSchema } from "../../_lib/media-approval-schema.js";
 import { ensureManagerSchema, roleHasPermission } from "../../_lib/rbac.js";
-import { serializeEventRow, splitEventsByDate } from "../../_lib/render.js";
+import { isEventFinished, serializeEventRow, splitEventsByDate } from "../../_lib/render.js";
 import { ensureEventFeedbackSchema, jsonResponse, requireAdmin } from "../../_lib/security.js";
 import { PURE_REGISTRATION_SQL } from "./registrations/index.js";
 
@@ -168,12 +168,31 @@ export async function onRequestGet(context) {
 
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const taskRowsRes = await db
-    .prepare("SELECT status, due_at, assignee_type, assignee_id FROM ops_tasks LIMIT 500")
+    .prepare(
+      `SELECT t.status, t.due_at, t.phase, t.event_id, t.assignee_type, t.assignee_id,
+              COALESCE(e.date, '') AS event_date,
+              COALESCE(e.time, '') AS event_time,
+              COALESCE(e.kind, '') AS event_kind,
+              COALESCE(e.stage_override, 'auto') AS event_stage_override
+       FROM ops_tasks t
+       LEFT JOIN events e ON e.id = t.event_id
+       LIMIT 500`
+    )
     .all()
     .catch(() => ({ results: [] }));
   const tasksSummary = { open: 0, inProgress: 0, done: 0, overdue: 0, mine: 0, total: 0 };
   for (const t of taskRowsRes.results || []) {
+    const evFin = t.event_id
+      ? isEventFinished({
+          kind: t.event_kind,
+          date: t.event_date,
+          time: t.event_time,
+          stageOverride: t.event_stage_override,
+        })
+      : false;
+    const isClosedLive = Boolean(evFin && (t.phase === "before" || t.phase === "during") && t.status !== "done");
     tasksSummary.total += 1;
+    if (isClosedLive) continue;
     if (t.status === "done") tasksSummary.done += 1;
     else {
       tasksSummary.open += 1;

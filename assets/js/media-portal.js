@@ -1028,6 +1028,18 @@
   }
 
   let photoStudio = null;
+  let photoboothStudio = null;
+
+  function ensurePhotobooth() {
+    if (photoboothStudio) return photoboothStudio;
+    const dialog = $("#photobooth-dialog");
+    if (!dialog || !window.HolaPhotobooth?.createPhotobooth) return null;
+    photoboothStudio = window.HolaPhotobooth.createPhotobooth({
+      dialogEl: dialog,
+      loadPhoto: loadPhotoSource,
+    });
+    return photoboothStudio;
+  }
 
   function ensurePhotoStudio() {
     if (photoStudio) return photoStudio;
@@ -1117,14 +1129,30 @@
     showAlert(alertEl, "");
 
     try {
-      const form = new FormData();
-      form.set("action", action);
-      form.set("expectedUpdatedAt", edit.photo.updatedAt);
-      if (action === "save") form.set("file", await exportAdjustedPhoto(edit));
-      const result = await apiFetch(`/api/admin/photos/${encodeURIComponent(edit.photo.id)}/edit`, {
-        method: "POST",
-        body: form,
-      });
+      const exportedFile = action === "save" ? await exportAdjustedPhoto(edit) : null;
+      const sendSave = async (expectedVersion) => {
+        const form = new FormData();
+        form.set("action", action);
+        form.set("expectedUpdatedAt", expectedVersion || "");
+        if (exportedFile) form.set("file", exportedFile);
+        return apiFetch(`/api/admin/photos/${encodeURIComponent(edit.photo.id)}/edit`, {
+          method: "POST",
+          body: form,
+        });
+      };
+
+      let result;
+      try {
+        result = await sendSave(edit.photo.updatedAt);
+      } catch (firstErr) {
+        const freshVersion = firstErr?.data?.error?.fields?.currentUpdatedAt;
+        if (firstErr?.status === 409 && freshVersion && freshVersion !== edit.photo.updatedAt) {
+          edit.photo.updatedAt = freshVersion;
+          result = await sendSave(freshVersion);
+        } else {
+          throw firstErr;
+        }
+      }
       const index = state.photos.findIndex((p) => p.id === edit.photo.id);
       if (index !== -1) {
         state.photos[index] = result.item;
@@ -2759,6 +2787,15 @@
     $("#lb-btn-edit")?.addEventListener("click", () => {
       const photo = state.photos.find((p) => p.id === state.lightboxPhotoId);
       if (photo) openPhotoDialog(photo);
+    });
+
+    $("#btn-open-photobooth")?.addEventListener("click", () => {
+      const booth = ensurePhotobooth();
+      if (!booth) return;
+      booth.open({
+        photos: state.activeAlbum ? state.photos : [],
+        albumTitle: state.activeAlbum?.title || "HolaRise · Hòa Lạc",
+      });
     });
 
     $("#lb-btn-adjust")?.addEventListener("click", () => {

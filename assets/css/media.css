@@ -2086,6 +2086,260 @@ dialog.photo-adjust-dialog::backdrop {
   }
 }
 
+/* ==========================================================================
+   Photobooth 4-Cut Studio (Darkroom Extension)
+   ========================================================================== */
+.pb-stage {
+  padding: 20px 24px;
+}
+
+.pb-stage canvas {
+  max-height: 100%;
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+.pb-camera-box {
+  position: absolute;
+  inset: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #050706;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  z-index: 6;
+}
+
+.pb-camera-box[hidden] {
+  display: none;
+}
+
+.pb-camera-box video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pb-camera-box video.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.pb-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(4.5rem, 12vw, 7.5rem);
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.72);
+  background: rgba(5, 8, 7, 0.28);
+  pointer-events: none;
+}
+
+.pb-countdown[hidden] {
+  display: none;
+}
+
+.pb-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pb-flash.is-flashing {
+  animation: pb-flash-pop 0.34s ease-out;
+}
+
+@keyframes pb-flash-pop {
+  0% { opacity: 0.94; }
+  100% { opacity: 0; }
+}
+
+.pb-camera-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(14, 18, 17, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+
+.pb-shutter-btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  background: #f3d58d;
+  color: #141710;
+  font: 700 0.78rem/1 inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pb-shutter-btn:hover {
+  background: #fae2a8;
+}
+
+.pb-upload-mini {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #7ee3b8;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 194, 138, 0.32);
+  background: rgba(52, 194, 138, 0.1);
+}
+
+.pb-upload-mini:hover {
+  background: rgba(52, 194, 138, 0.2);
+}
+
+.pb-slots-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.pb-slot-pill {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(237, 241, 239, 0.56);
+  font: 600 0.78rem/1 inherit;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.pb-slot-pill.is-active {
+  border-color: #34c28a;
+  box-shadow: 0 0 0 1px rgba(52, 194, 138, 0.45);
+}
+
+.pb-slot-pill img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pb-slot-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(10, 13, 12, 0.8);
+  color: #ffffff;
+  font-size: 0.74rem;
+  display: grid;
+  place-items: center;
+}
+
+.pb-album-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 148px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pb-picker-empty {
+  grid-column: 1 / -1;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: rgba(237, 241, 239, 0.55);
+  padding: 8px 4px;
+}
+
+.pb-pick-thumb {
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  overflow: hidden;
+  background: #1a201e;
+  cursor: pointer;
+}
+
+.pb-pick-thumb:hover {
+  border-color: #6ee7b7;
+}
+
+.pb-pick-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pb-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pb-theme-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(237, 241, 239, 0.84);
+  font: 500 0.74rem/1 inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pb-theme-btn.is-active {
+  border-color: #34c28a;
+  background: rgba(52, 194, 138, 0.16);
+  color: #ffffff;
+}
+
+.pb-theme-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+}
+
+.pb-toggle-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pb-mini-check {
+  padding: 8px 10px;
+  font-size: 0.74rem;
+}
+
 /* 1-Click AI Photo Retouch Studio (3 Authentic Documentary Variants) */
 .lb-action-btn--ai {
   background: rgba(217, 119, 6, 0.22);

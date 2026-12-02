@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=142aa29a43">
-  <link rel="stylesheet" href="/assets/css/media.css?v=142aa29a43">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=5b8a8d65d1">
+  <link rel="stylesheet" href="/assets/css/media.css?v=5b8a8d65d1">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
 </head>
 <body data-pwa-app-name="HolaRise Media">
@@ -172,6 +172,11 @@
 
         <!-- Single-Row Right Controls -->
         <div class="media-topbar-actions">
+          <button class="btn btn--outline btn--sm" type="button" id="btn-open-photobooth" title="Ghép dải ảnh 4-Cut Hàn Quốc hoặc chụp Camera trực tiếp">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Photobooth</span>
+          </button>
+
           <button class="btn btn--primary btn--sm" type="button" id="btn-new-album">+ Album</button>
 
           <button class="btn btn--primary btn--sm" type="button" id="btn-upload-trigger" hidden>
@@ -599,6 +604,111 @@
     </form>
   </dialog>
 
+  <dialog class="cms-dialog photo-adjust-dialog photobooth-dialog" id="photobooth-dialog" aria-labelledby="photobooth-title">
+    <div class="dialog-shell studio-shell">
+      <header class="studio-topbar">
+        <div class="studio-topbar-left">
+          <h2 id="photobooth-title">Photobooth 4-Cut</h2>
+          <span class="studio-dim-badge" id="pb-slot-badge">0 / 4 ảnh</span>
+        </div>
+
+        <div class="studio-topbar-center">
+          <button class="studio-magic-btn" type="button" id="pb-camera-toggle" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span id="pb-camera-label">Chụp Camera</span>
+          </button>
+          <button class="studio-ghost-btn" type="button" id="pb-random-fill" hidden>Chọn ngẫu nhiên</button>
+        </div>
+
+        <div class="studio-topbar-right">
+          <button class="studio-ghost-btn" type="button" id="pb-clear-slots">Xóa khung</button>
+          <button class="studio-close-btn" type="button" data-close-dialog aria-label="Đóng Photobooth">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="photo-adjust-body pb-body">
+        <div class="photo-adjust-stage pb-stage" id="pb-stage">
+          <!-- Live Strip Canvas -->
+          <canvas id="pb-preview" aria-label="Bản xem trước Photobooth"></canvas>
+
+          <!-- Live Camera Overlay (when Camera Mode active) -->
+          <div class="pb-camera-box" id="pb-camera-box" hidden>
+            <video id="pb-video" autoplay playsinline muted></video>
+            <div class="pb-countdown" id="pb-countdown" hidden>3</div>
+            <div class="pb-flash" id="pb-flash" aria-hidden="true"></div>
+            <div class="pb-camera-bar">
+              <button class="studio-hud-btn" type="button" id="pb-mirror-btn" aria-pressed="true">Lật gương</button>
+              <button class="pb-shutter-btn" type="button" id="pb-snap-auto">Chụp tự động (3s)</button>
+              <button class="studio-hud-btn" type="button" id="pb-snap-one">Chụp 1 tấm</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="photo-adjust-controls pb-controls">
+          <div class="studio-inspector-scroll">
+            <div class="studio-panel">
+              <div class="studio-section-label">1. Kiểu dải ảnh</div>
+              <div class="studio-chips" id="pb-layouts"></div>
+
+              <div class="studio-section-head">
+                <span class="studio-section-label">2. Chọn ảnh vào khung</span>
+                <label class="pb-upload-mini">
+                  <span>+ Từ máy</span>
+                  <input type="file" id="pb-file-input" accept="image/*" multiple hidden>
+                </label>
+              </div>
+              <div class="pb-slots-bar" id="pb-slots-bar"></div>
+              <div class="pb-album-picker" id="pb-album-picker"></div>
+
+              <div class="studio-section-label">3. Màu khung Photobooth</div>
+              <div class="pb-theme-grid" id="pb-themes"></div>
+
+              <div class="studio-section-label">4. Màu phim (GPU WebGL2)</div>
+              <div class="studio-chips pb-filter-chips" id="pb-filters"></div>
+
+              <div class="studio-fx-card">
+                <div class="studio-section-label">5. Nhãn kỷ niệm</div>
+                <label class="field studio-text-field">
+                  <span>Tiêu đề dưới dải ảnh</span>
+                  <input type="text" id="pb-caption" maxlength="60" placeholder="HolaRise · Hòa Lạc">
+                </label>
+                <div class="pb-toggle-row">
+                  <label class="studio-check-row pb-mini-check">
+                    <input type="checkbox" id="pb-opt-date" checked>
+                    <span>Tem ngày</span>
+                  </label>
+                  <label class="studio-check-row pb-mini-check">
+                    <input type="checkbox" id="pb-opt-logo" checked>
+                    <span>Logo HolaRise</span>
+                  </label>
+                </div>
+                <div class="pb-toggle-row">
+                  <label class="studio-check-row pb-mini-check">
+                    <input type="checkbox" id="pb-opt-rounded" checked>
+                    <span>Bo góc ảnh</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="photo-adjust-footer">
+        <div class="studio-footer-left">
+          <div class="form-alert studio-footer-alert" id="pb-alert" role="alert" hidden></div>
+          <span class="studio-auto-note" id="pb-status-note">Chọn ảnh từ album hoặc bật Camera để chụp 4-Cut</span>
+        </div>
+        <div class="studio-footer-right">
+          <button class="studio-secondary-btn" type="button" id="pb-share-btn" hidden>Chia sẻ</button>
+          <button class="studio-primary-btn" type="button" id="pb-download-btn" disabled>Tải dải ảnh PNG</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- DIALOG 2: CREATE / EDIT ALBUM (Fast 2-Field Default + Collapsible Extras) -->
   <dialog class="cms-dialog" id="album-dialog" closedby="any" aria-labelledby="album-dialog-title">
     <div class="dialog-shell">
@@ -754,10 +864,11 @@
   </dialog>
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=142aa29a43" defer></script>
-  <script src="/assets/js/gate-ui.js?v=142aa29a43" defer></script>
-  <script src="/assets/js/media-photo-studio.js?v=142aa29a43" defer></script>
-  <script src="/assets/js/media-portal.js?v=142aa29a43" defer></script>
-  <script src="/assets/js/pwa.js?v=142aa29a43" defer></script>
+  <script src="/assets/js/passkey-client.js?v=5b8a8d65d1" defer></script>
+  <script src="/assets/js/gate-ui.js?v=5b8a8d65d1" defer></script>
+  <script src="/assets/js/media-photo-studio.js?v=5b8a8d65d1" defer></script>
+  <script src="/assets/js/media-photobooth.js?v=5b8a8d65d1" defer></script>
+  <script src="/assets/js/media-portal.js?v=5b8a8d65d1" defer></script>
+  <script src="/assets/js/pwa.js?v=5b8a8d65d1" defer></script>
 </body>
 </html>

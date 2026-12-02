@@ -1,5 +1,6 @@
 import { ensureEventCrewSchema } from "../../_lib/event-crew.js";
 import { ensureManagerSchema, logAudit, serializeTaskRow } from "../../_lib/rbac.js";
+import { isEventFinished } from "../../_lib/render.js";
 import {
   errorResponse,
   getSessionMember,
@@ -71,7 +72,12 @@ export async function onRequestGet(context) {
 
   const [tasksRes, capsRes, crewEventsRes] = await Promise.all([
     env.DB.prepare(
-      `SELECT t.*, COALESCE(e.title, '') AS event_title, COALESCE(e.date, '') AS event_date
+      `SELECT t.*,
+              COALESCE(e.title, '') AS event_title,
+              COALESCE(e.date, '') AS event_date,
+              COALESCE(e.time, '') AS event_time,
+              COALESCE(e.kind, '') AS event_kind,
+              COALESCE(e.stage_override, 'auto') AS event_stage_override
        FROM ops_tasks t
        LEFT JOIN events e ON e.id = t.event_id
        WHERE ${taskWhere}
@@ -96,8 +102,25 @@ export async function onRequestGet(context) {
       .catch(() => ({ results: [] })),
   ]);
 
-  const items = (tasksRes.results || []).map(serializeTaskRow);
+  const items = (tasksRes.results || []).map((row) => {
+    const base = serializeTaskRow(row);
+    const eventFinished = row.event_id
+      ? isEventFinished({
+          kind: row.event_kind,
+          date: row.event_date,
+          time: row.event_time,
+          stageOverride: row.event_stage_override,
+        })
+      : false;
+    const isClosedEventLiveTask = Boolean(eventFinished && (base.phase === "before" || base.phase === "during"));
+    return {
+      ...base,
+      eventFinished,
+      isClosedEventLiveTask,
+    };
+  });
   const completedTasks = items.filter((t) => t.status === "done").length;
+  const openTasks = items.filter((t) => t.status !== "done" && !t.isClosedEventLiveTask).length;
   const servedEventIds = new Set();
   for (const t of items) {
     if (t.status === "done" && t.eventId) servedEventIds.add(t.eventId);
@@ -118,7 +141,7 @@ export async function onRequestGet(context) {
     items,
     serviceRecord: {
       completedTasks,
-      openTasks: items.length - completedTasks,
+      openTasks,
       eventsServed: servedEventIds.size,
       rolesCount: roleCountMap,
     },

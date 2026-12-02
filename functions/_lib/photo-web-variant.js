@@ -34,10 +34,10 @@ export async function savePhotoWebVariant(context, { photo, bytes, detected, aut
   const [updated, cover] = await DB.batch([
     DB.prepare(
       `UPDATE media_photos SET web_url = ?, web_media_key = ?, updated_at = ?
-       WHERE id = ? AND updated_at = ? AND url = ? AND COALESCE(media_key, '') = ?
-         AND COALESCE(web_media_key, '') = ? AND COALESCE(approval_status, 'approved') = ?`
+       WHERE id = ? AND COALESCE(updated_at, '') = ? AND url = ? AND COALESCE(media_key, '') = ?
+         AND COALESCE(web_media_key, '') = ? AND COALESCE(NULLIF(approval_status, ''), 'approved') = ?`
     ).bind(
-      nextUrl, nextKey, now, photo.id, photo.updated_at, photo.url,
+      nextUrl, nextKey, now, photo.id, photo.updated_at || "", photo.url,
       photo.media_key || "", previousKey, photo.approval_status || "approved"
     ),
     DB.prepare(
@@ -46,7 +46,8 @@ export async function savePhotoWebVariant(context, { photo, bytes, detected, aut
     ).bind(nextUrl || photo.url, now, photo.album_id, photo.url, previousUrl, previousUrl),
   ]);
 
-  if (Number(updated?.meta?.changes || 0) === 0) {
+  const changedRows = Number(updated?.meta?.changes ?? updated?.meta?.rows_written ?? 0);
+  if (changedRows === 0) {
     if (nextKey) await MEDIA_KV.delete(`media:${nextKey}`).catch(() => {});
     throw editError(409, "PHOTO_EDIT_STALE", "Ảnh đã được cập nhật. Mở lại ảnh trước khi lưu.");
   }

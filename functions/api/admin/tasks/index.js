@@ -5,6 +5,7 @@ import {
   logAudit,
   serializeTaskRow,
 } from "../../../_lib/rbac.js";
+import { isEventFinished } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { cleanStr, VALID_TASK_PHASES, VALID_TASK_STATUSES, validateTaskInput } from "../../../_lib/validation.js";
 
@@ -52,12 +53,15 @@ export async function onRequestGet(context) {
 
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
-  const [tasksRes, allCountsRes, staffRes, membersRes, eventsRes] = await Promise.all([
+  const [tasksRes, allCountsRes, staffRes, membersRes, eventsRes, crewSummaryRes] = await Promise.all([
     db
       .prepare(
         `SELECT t.*,
                 COALESCE(e.title, '') AS event_title,
-                COALESCE(e.date, '') AS event_date
+                COALESCE(e.date, '') AS event_date,
+                COALESCE(e.time, '') AS event_time,
+                COALESCE(e.kind, '') AS event_kind,
+                COALESCE(e.stage_override, 'auto') AS event_stage_override
          FROM ops_tasks t
          LEFT JOIN events e ON e.id = t.event_id
          ${whereSql}
@@ -72,7 +76,16 @@ export async function onRequestGet(context) {
       .bind(...binds)
       .all(),
     db
-      .prepare("SELECT status, due_at, assignee_type, assignee_id FROM ops_tasks LIMIT 500")
+      .prepare(
+        `SELECT t.status, t.due_at, t.phase, t.event_id, t.assignee_type, t.assignee_id,
+                COALESCE(e.date, '') AS event_date,
+                COALESCE(e.time, '') AS event_time,
+                COALESCE(e.kind, '') AS event_kind,
+                COALESCE(e.stage_override, 'auto') AS event_stage_override
+         FROM ops_tasks t
+         LEFT JOIN events e ON e.id = t.event_id
+         LIMIT 500`
+      )
       .all()
       .catch(() => ({ results: [] })),
     db
@@ -84,15 +97,38 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     db
-      .prepare("SELECT id, title, date, kind, status, zalo_group_url FROM events ORDER BY date DESC LIMIT 60")
+      .prepare("SELECT id, title, date, date_display, time, location, kind, status, stage_override, zalo_group_url FROM events ORDER BY date DESC LIMIT 60")
+      .all()
+      .catch(() => ({ results: [] })),
+    db
+      .prepare(
+        `SELECT event_id,
+                COUNT(*) AS total_crew,
+                SUM(CASE WHEN status IN ('checked_in', 'done') THEN 1 ELSE 0 END) AS arrived_crew
+         FROM event_crew_assignments
+         GROUP BY event_id`
+      )
       .all()
       .catch(() => ({ results: [] })),
   ]);
 
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const counts = { all: 0, todo: 0, in_progress: 0, review: 0, done: 0, overdue: 0, mine: 0 };
+  const counts = { all: 0, todo: 0, in_progress: 0, review: 0, done: 0, overdue: 0, mine: 0, closedArchived: 0 };
   for (const row of allCountsRes.results || []) {
+    const evFin = row.event_id
+      ? isEventFinished({
+          kind: row.event_kind,
+          date: row.event_date,
+          time: row.event_time,
+          stageOverride: row.event_stage_override,
+        })
+      : false;
+    const isClosedLive = Boolean(evFin && (row.phase === "before" || row.phase === "during") && row.status !== "done");
     counts.all += 1;
+    if (isClosedLive) {
+      counts.closedArchived += 1;
+      continue;
+    }
     if (row.status in counts) counts[row.status] += 1;
     if (isOverdue(row.due_at, row.status, todayIso)) counts.overdue += 1;
     if (row.assignee_type === "staff" && row.assignee_id === auth.user.id && row.status !== "done") {
@@ -100,10 +136,38 @@ export async function onRequestGet(context) {
     }
   }
 
+  const crewSummaryByEvent = {};
+  for (const c of crewSummaryRes.results || []) {
+    if (!c.event_id) continue;
+    crewSummaryByEvent[c.event_id] = {
+      total: Number(c.total_crew || 0),
+      arrived: Number(c.arrived_crew || 0),
+    };
+  }
+
+  const items = (tasksRes.results || []).map((row) => {
+    const base = serializeTaskRow(row);
+    const eventFinished = row.event_id
+      ? isEventFinished({
+          kind: row.event_kind,
+          date: row.event_date,
+          time: row.event_time,
+          stageOverride: row.event_stage_override,
+        })
+      : false;
+    const isClosedEventLiveTask = Boolean(eventFinished && (base.phase === "before" || base.phase === "during"));
+    return {
+      ...base,
+      eventFinished,
+      isClosedEventLiveTask,
+    };
+  });
+
   return jsonResponse({
     ok: true,
-    items: (tasksRes.results || []).map(serializeTaskRow),
+    items,
     counts,
+    crewSummaryByEvent,
     departments: DEPARTMENTS,
     assignees: {
       staff: (staffRes.results || []).map((s) => ({
@@ -118,14 +182,27 @@ export async function onRequestGet(context) {
         memberCode: m.member_code || "",
       })),
     },
-    events: (eventsRes.results || []).map((e) => ({
-      id: e.id,
-      title: e.title,
-      date: e.date,
-      kind: e.kind,
-      status: e.status,
-      zaloGroupUrl: e.zalo_group_url || "",
-    })),
+    events: (eventsRes.results || []).map((e) => {
+      const finished = isEventFinished({
+        kind: e.kind,
+        date: e.date,
+        time: e.time,
+        stageOverride: e.stage_override,
+      });
+      return {
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        dateDisplay: e.date_display || "",
+        time: e.time || "",
+        location: e.location || "",
+        kind: finished ? "past" : "upcoming",
+        isFinished: finished,
+        status: e.status,
+        zaloGroupUrl: e.zalo_group_url || "",
+        crewCount: crewSummaryByEvent[e.id]?.total || 0,
+      };
+    }),
   });
 }
 

@@ -218,7 +218,7 @@ export function normalizeChecklist(rawInput) {
   for (let i = 0; i < list.length && out.length < 20; i += 1) {
     const item = list[i];
     if (typeof item === "string") {
-      const text = cleanStr(item.replace(/^[-*•\d.)\s]+/, ""), 240);
+      const text = cleanStr(item.replace(/^(?:[-*•]\s*|\d+[.)]\s+)/, ""), 240);
       if (!text) continue;
       out.push({ id: `chk-${i + 1}`, text, done: false, doneAt: "" });
     } else if (item && typeof item === "object") {
