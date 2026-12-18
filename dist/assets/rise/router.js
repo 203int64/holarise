@@ -92,25 +92,6 @@
     window.id=body.dataset.id=selected
     body.dataset.page=base(selected)
     body.dataset.tt=mode==='home'?window.demo:'empty'
-    if (base(selected)==='journey') {
-      // Reuse the live CMS list for published stories beyond the four curated albums.
-      const content = document.getElementById('cms-source').content
-      const extra = document.createElement('div')
-      extra.className='rows'
-      for (const card of content.querySelectorAll('[data-news-card]')) {
-        const source=card.querySelector('a.card-link')
-        if (!source || source.origin!==location.origin) continue
-        const link=document.createElement('a')
-        link.href=source.href
-        for(const [tag,text] of [['small',card.querySelector('time')?.textContent],['strong',source.textContent]]){
-          const item=document.createElement(tag)
-          item.textContent=text||''
-          link.append(item)
-        }
-        extra.append(link)
-      }
-      if (extra.childElementCount) main.querySelector('.archive')?.append(extra)
-    }
     main.style.visibility=''
     window.setupRise()
     await window.live.mount(window)
@@ -122,6 +103,7 @@
       const lang=document.querySelector('#cms-source').content.querySelector('.lang-switch')
       if (lang) document.querySelectorAll('.lang-switch,.drawer-en').forEach(a=>a.href=lang.href)
     }
+    restorePublicSections(base(selected), main, en)
     body.dataset.ready='true'
   } catch(error) {
     console.error(error)
@@ -133,3 +115,180 @@
     main.replaceChildren(retry)
   }
 })()
+
+// Only project public content already rendered by the CMS. Never publish journal entries.
+function restorePublicSections(page,main,en){
+ const source=document.querySelector('#cms-source').content
+ const t=(vi,english)=>en?english:vi
+ const add=(parent,tag,text,cls)=>{
+  const node=document.createElement(tag)
+  if(cls)node.className=cls
+  if(text)node.textContent=text
+  parent.append(node)
+  return node
+ }
+ const section=title=>{
+  const block=add(main,'section','','public-copy')
+  add(block,'h2',title)
+  return block
+ }
+ if(page==='about'){
+  for(const [selector,title] of [
+   ['.about-mv-item',t('Sứ mệnh và tầm nhìn','Mission and vision')],
+   ['.editorial-strip-item',t('Hệ giá trị','Our values')],
+   ['.editorial-index-row',t('Nguyên tắc hoạt động','Our principles')],
+   ['.sdg-editorial-item',t('Định hướng','Our priorities')]
+  ]){
+   const rows=source.querySelectorAll(selector)
+   if(!rows.length)continue
+   const grid=add(section(title),'div','','public-grid')
+   for(const row of rows){
+    const item=add(grid,'article')
+    add(item,'h3',row.querySelector('h3,.value-num')?.textContent)
+    add(item,'p',row.querySelector('p')?.textContent)
+   }
+  }
+ }
+ if(page==='home'||page==='about'){
+  const quotes=new Map()
+  for(const card of source.querySelectorAll('[data-voice-quote],.testimonial-card')){
+   const quote=card.dataset.voiceQuote||card.querySelector('.testimonial-quote')?.textContent
+   const author=card.dataset.voiceName||card.querySelector('.testimonial-author strong')?.textContent
+   if(quote&&author)quotes.set(quote.replace(/[“”]/g,''),author)
+  }
+  if(quotes.size){
+   const block=section(t('Sau buổi gặp','After the gathering'))
+   const list=add(block,'div','','public-grid voices')
+   for(const [quote,author] of quotes){
+    const item=add(list,'blockquote')
+    add(item,'p','“'+quote+'”')
+    add(item,'cite',author)
+   }
+   const link=add(block,'a',t('Viết cảm nghĩ','Write a reflection'),'textlink')
+   link.href=window.riseLink(en?'en-reflection':'reflection')
+  }
+ }
+ if(page==='journey'){
+  const archive=main.querySelector('.archive')
+  const stories=document.createElement('section')
+  stories.className='story-list'
+  for(const card of source.querySelectorAll('[data-news-card]')){
+   const original=card.querySelector('a.card-link')
+   const href=original?.getAttribute('href')
+   if(!href)continue
+   const url=new URL(href,location.href)
+   if(url.origin!==location.origin||!url.pathname.startsWith(en?'/en/journey/':'/hanh-trinh/'))continue
+   const link=add(stories,'a')
+   link.href=url.href
+   const image=card.querySelector('img')
+   if(image)link.append(image.cloneNode())
+   const copy=add(link,'div')
+   add(copy,'small',t('Bài viết','Story')+' · '+(card.querySelector('time')?.textContent||''))
+   add(copy,'h2',original.textContent)
+   add(copy,'p',card.querySelector('.card-text')?.textContent)
+   add(copy,'span',t('Đọc bài viết','Read story'),'textlink')
+  }
+  if(stories.childElementCount)archive?.querySelector('.mast')?.after(stories)
+ }
+ if(page==='invite'&&window.eventData&&!session9.draft){
+  const ev=window.eventData, letter=main.querySelector('.inv'), body=letter.querySelector('.invitebody')
+  letter.classList.add('paper')
+  const intro=letter.querySelector('.intro')
+  intro.querySelector('small').textContent=t('Thư mời','An invitation')+'  ·  '+ev.pillar
+  const title=intro.querySelector('h1')
+  const [headline,...subtitle]=ev.title.split(' – ')
+  if(subtitle.length){
+   title.textContent=headline
+   add(title,'span',subtitle.join(' – '),'letter-subtitle')
+  }
+  const copy=body.firstElementChild
+  copy.prepend(add(copy,'strong',t('Gửi bạn,','Dear friend,'),'salute'))
+  copy.querySelector('.act').before(add(copy,'i',t('Hẹn gặp bạn,','See you soon,')+' '+ev.pillar,'signed'))
+  const photo=body.querySelector('figure')
+  const first=letter.querySelector('.facts b')
+  if(first)first.textContent=first.textContent.replace(ev.time,ev.time.replaceAll(' ','\u00a0'))
+  if(!en&&ev.host==='Ban điều phối HolaRise')copy.querySelector('p+p').textContent='Nếu bạn đến một mình, sẽ có người ra đón. Bạn không cần giới thiệu trước cả nhóm.'
+
+  if(ev.image&&ev.image!=='/assets/images/activity-workshop.jpg'){
+   const img=add(photo,'img')
+   img.alt=ev.title
+   img.onerror=()=>{photo.hidden=true;body.classList.add('unillustrated')}
+   img.src=ev.image
+   photo.hidden=false
+  }else body.classList.add('unillustrated')
+  const place=letter.querySelector('.facts')?.children[1]
+  if(place&&ev.location){
+   const map=add(place,'a',ev.location)
+   map.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(ev.location)
+   map.target='_blank';map.rel='noopener noreferrer'
+   place.replaceChildren(map)
+  }
+  const times=ev.time.match(/\d{1,2}[:h]\d{2}/g)||[]
+  const line=add(letter,'ol','','visit-line')
+  const step=(time,label)=>{
+   const li=add(line,'li')
+   add(li,'strong',time)
+   add(li,'span',label)
+  }
+  step(t('Sau khi giữ chỗ','Once reserved'),ev.zaloGroupUrl?t('Lưu lịch và vào nhóm Zalo để hỏi đường hoặc ghép xe.','Save the date and join the Zalo group for directions or a shared ride.'):t('Lưu lịch. Nếu cần chỉ đường, hãy nhắn người đón.','Save the date. Message your host for directions.'))
+  if(times[0])step(times[0],t('Bắt đầu buổi gặp','Gathering starts'))
+  if(times[1])step(times[1],t('Kết thúc','Gathering ends'))
+ }
+ if(page==='reflection'){
+  const form=main.querySelector('form'),choice=form.querySelectorAll('select')[1],submit=form.querySelector('button.go')
+  if(!window.live.member){
+   choice.closest('label').hidden=true
+   choice.selectedIndex=1
+   main.querySelector('.intro p').textContent=t('Lời nhắn sẽ được gửi ẩn danh cho ban tổ chức. Đừng ghi thông tin nhận dạng nếu bạn muốn giữ kín danh tính.','Your note will be sent anonymously to the organisers. Leave out identifying details to protect your privacy.')
+   const login=add(main.querySelector('.intro'),'a',t('Đăng nhập để lưu nhật ký riêng','Sign in to keep a private journal'),'textlink')
+   login.href=window.riseLink(en?'en-join':'login')
+  }
+  const update=()=>submit.textContent=submit.dataset.label=choice.selectedIndex?t('Gửi ẩn danh','Send anonymously'):t('Lưu vào nhật ký','Save to journal')
+  choice.addEventListener('change',update)
+  update()
+ }
+ if(main.classList.contains('ops'))return
+ const launcher=add(document.body,'button','','ask-launch')
+ launcher.setAttribute('aria-label',t('Hỏi Hola hoặc góp ý','Ask Hola or send feedback'))
+ launcher.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20v-14a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8Z"/><path d="M8 9h8M8 12h5"/></svg>'
+ const panel=add(document.body,'dialog','','ask-panel')
+ panel.setAttribute('aria-label',launcher.getAttribute('aria-label'))
+ launcher.onclick=()=>panel.showModal()
+ const close=add(panel,'button','×','dismiss')
+ close.setAttribute('aria-label',t('Đóng','Close'))
+ close.onclick=()=>panel.close()
+ const tabs=add(panel,'div','','ask-tabs')
+ const ask=add(tabs,'button',t('Hỏi Hola · AI','Ask Hola · AI'))
+ const feedback=add(tabs,'button',t('Góp ý','Feedback'))
+ const form=add(panel,'form'),input=add(form,'textarea'),trap=add(form,'input')
+ trap.hidden=true;trap.name='website'
+ input.required=true;input.rows=4
+ const send=add(form,'button',t('Gửi','Send'),'go')
+ const result=add(form,'output')
+ result.setAttribute('aria-live','polite')
+ const drafts=['',''],responses=['','']
+ let mode=0
+ function switchTo(i){
+  drafts[mode]=input.value;mode=i
+  ask.setAttribute('aria-pressed',String(!i))
+  feedback.setAttribute('aria-pressed',String(!!i))
+  input.value=drafts[i];result.textContent=responses[i]
+  input.placeholder=i?t('Bạn muốn HolaRise cải thiện điều gì?','What could we improve?'):t('Bạn muốn hỏi gì về HolaRise?','What would you like to know about HolaRise?')
+  input.setAttribute('aria-label',input.placeholder)
+  input.minLength=i?8:2;input.maxLength=500
+ }
+ ask.onclick=()=>switchTo(0);feedback.onclick=()=>switchTo(1);switchTo(0)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const message=input.value.trim(), i=mode,lang=en?'en':'vi',website=trap.value
+  if(send.disabled||message.length<input.minLength)return
+  send.disabled=input.disabled=true
+  try{
+   const data=i?await live.request('registrations',{source:'feedback',note:message,role:t('Góp ý','Feedback'),lang,website}):await live.request('chat/assistant',{message,lang,website,pageUrl:location.pathname,stream:false})
+   responses[i]=i?t('Cảm ơn bạn đã góp ý.','Thank you for your feedback.'):data.reply
+   drafts[i]=''
+   if(mode===i)input.value=''
+  }catch(err){responses[i]=err.message}
+  finally{send.disabled=input.disabled=false;result.textContent=responses[mode]}
+ }
+}

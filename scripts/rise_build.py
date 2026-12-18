@@ -1,4 +1,5 @@
 """Compile the approved templates independently of the default Pages build."""
+import html
 import json
 import re
 import shutil
@@ -45,6 +46,17 @@ def render(root, dist, version):
             content = content.replace("@LAYOUT@", shell["sections"]["en-" if lang == "en" else ""])
             entries[key] = [title, markup(content)]
         (assets / f"{lang}.json").write_text(json.dumps(entries, ensure_ascii=False))
+
+    # Reuse the original local directory on both language routes.
+    directories = {}
+    clubs = json.loads((root / "data/local-clubs.json").read_text())
+    for locale, filename in (("vi", "base.html"), ("en", "base_en.html")):
+        base = (root / "templates" / filename).read_text()
+        presets = re.search(r'<datalist id="holarise-org-presets">(.*?)</datalist>', base, re.S)[1]
+        names = re.findall(r'<option value="([^"]+)"', presets.split("<!-- Đại học &")[0])
+        names = [html.unescape(name) for name in names] + clubs[locale]
+        options = "".join(f'<option value="{html.escape(name, quote=True)}"></option>' for name in dict.fromkeys(names))
+        directories[locale] = '<datalist id="local-organisations">' + options + '</datalist>'
 
     for path in [*dist.rglob("*.html"), *dist.glob("_templates/*.tpl")]:
         rel = "/" + path.relative_to(dist).as_posix().removesuffix("index.html")
@@ -95,7 +107,11 @@ def render(root, dist, version):
         body += f'<main class="{main_class}">{content}</main>'
         body += shell["engFooter" if en else "footer"]
         body += shell["extras"].replace("Lên đầu trang", "Back to top").replace("Đóng", "Close") if en else shell["extras"]
-        body += shell["partnerForm"][lang]
+        body += shell["partnerForm"][lang].replace('maxlength="150"', 'maxlength="150" list="local-organisations"')
+        body += directories[lang]
+        address = 'phungsu@holarise.org'
+        contact = f'<a href="mailto:{address}">{address}</a>'
+        body = body.replace(contact, '<!--email_off-->' + contact + '<!--/email_off-->')
         # Below-fold photos keep the approved composition without delaying the hero.
         body = re.sub(r'<img(?![^>]*(?:loading=|id="heroimg"|brand-part))', '<img loading="lazy"', body)
         if en:

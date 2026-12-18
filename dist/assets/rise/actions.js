@@ -191,6 +191,10 @@ window.live={
  default:
  if(kind==='apply'&&en)values.splice(0,2,'Membership',a)
  await api('community',{kind:kind==='reflection'?(fields[2].selectedIndex?'anonymous':'private'):kind,values,website,eventId:window.eventId})
+ if(kind==='reflection'){
+  message=fields[2].selectedIndex?t('Đã gửi ẩn danh cho ban tổ chức.','Sent anonymously to the organisers.'):t('Đã lưu vào nhật ký riêng.','Saved to your private journal.')
+  fields[1].value=''
+ }
  if(kind==='apply')model.pending=true
 
  }

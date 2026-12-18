@@ -93,13 +93,13 @@
 </script>
   __SSR_STORY_HREFLANG__
   __SSR_EXTRA_JSON_LD__
-<link rel="stylesheet" href="/assets/rise/styles.css?v=ddbc214042">
-<script defer src="/assets/rise/config.js?v=ddbc214042"></script>
-<script defer src="/assets/rise/programme.js?v=ddbc214042"></script>
-<script defer src="/assets/rise/actions.js?v=ddbc214042"></script>
-<script defer src="/assets/rise/bindings.js?v=ddbc214042"></script>
-<script defer src="/assets/rise/surface.js?v=ddbc214042"></script>
-<script defer src="/assets/rise/router.js?v=ddbc214042"></script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=22b997b6fe">
+<script defer src="/assets/rise/config.js?v=22b997b6fe"></script>
+<script defer src="/assets/rise/programme.js?v=22b997b6fe"></script>
+<script defer src="/assets/rise/actions.js?v=22b997b6fe"></script>
+<script defer src="/assets/rise/bindings.js?v=22b997b6fe"></script>
+<script defer src="/assets/rise/surface.js?v=22b997b6fe"></script>
+<script defer src="/assets/rise/router.js?v=22b997b6fe"></script>
 </head>
 <body class="a inside" data-id="article" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part brand-part--h" alt="" src="/assets/rise/img/h.png"><img aria-hidden="true" class="brand-part brand-part--ola" alt="" src="/assets/rise/img/ola.png"><img aria-hidden="true" class="brand-part brand-part--r" alt="" src="/assets/rise/img/r.png"><img aria-hidden="true" class="brand-part brand-part--ise" alt="" src="/assets/rise/img/ise.png"></span></span></a>
 <nav><button data-info="about">Về HolaRise</button><details><summary>Chương trình</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Lịch hoạt động</button><a href="#story">Hành trình</a><a href="#partner">Hợp tác</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">English</a></nav><button id="hamb" aria-expanded="false" aria-label="Mở menu">=</button></header>
@@ -152,7 +152,7 @@
           <ul class="footer-links">
             <li>Tân Xã – Hòa Lạc – Thạch Thất, Hà Nội</li>
             <li><a href="tel:0777771948">077.777.1948</a></li>
-            <li><a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></li>
+            <li><!--email_off--><a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a><!--/email_off--></li>
           </ul>
         </div>
       </div>
@@ -176,10 +176,10 @@
           <div class="proposal-head"><h2 id="proposal-title">Hợp tác cùng HolaRise</h2>
           <button type="button" class="proposal-x" aria-label="Đóng" autofocus><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"/></svg></button></div>
           <form autocomplete="off"><label>Họ và tên <i>*</i><input required maxlength="100"></label>
-<label>Câu lạc bộ, nhà trường hoặc tổ chức <i>*</i><input required maxlength="150"></label>
+<label>Câu lạc bộ, nhà trường hoặc tổ chức <i>*</i><input required maxlength="150" list="local-organisations"></label>
 <label>Số điện thoại hoặc email liên hệ <i>*</i><input required maxlength="160"></label>
 <label class="check"><input type="checkbox" required><span>Tôi đồng ý với <a href="https://holarise.org/chinh-sach/" target="_blank" rel="noopener">Chính sách bảo mật</a>. *</span></label>
-<button type="submit">Gửi thông tin</button><output aria-live="polite" hidden></output></form></dialog>
+<button type="submit">Gửi thông tin</button><output aria-live="polite" hidden></output></form></dialog><datalist id="local-organisations"><option value="Đại học FPT Hà Nội (Hòa Lạc)"></option><option value="Đại học Quốc gia Hà Nội – Cơ sở Hòa Lạc (ĐHQGHN)"></option><option value="Trường Đại học Việt Nhật (VJU – Hòa Lạc)"></option><option value="Trường Đại học Công nghệ – ĐHQGHN (UET)"></option><option value="Trường Đại học Khoa học Tự nhiên – ĐHQGHN (HUS)"></option><option value="Trường Đại học Giáo dục – ĐHQGHN (UEd)"></option><option value="Trường Đại học Luật – ĐHQGHN (UL)"></option><option value="Trường Đại học Y Dược – ĐHQGHN (UMP)"></option><option value="Trường Quốc tế – ĐHQGHN (VNU-IS)"></option><option value="Trường Quản trị và Kinh doanh – ĐHQGHN (HSB)"></option><option value="Trường Đại học Lâm Nghiệp (Xuân Mai)"></option><option value="Đại học Công nghiệp Việt – Hung (Sơn Tây)"></option><option value="Học viện Viettel (Hòa Lạc)"></option><option value="Trường Sĩ quan Chính trị (Hòa Lạc)"></option><option value="Trường Sĩ quan Lục quân 1 (Sơn Tây)"></option><option value="THPT FPT Hà Nội (Hòa Lạc)"></option><option value="THPT Thạch Thất"></option><option value="THPT Hai Bà Trưng – Thạch Thất"></option><option value="THPT Phan Huy Chú – Thạch Thất"></option><option value="THPT Sơn Tây"></option><option value="THPT Quốc Oai"></option><option value="THPT Xuân Mai"></option><option value="THPT Chương Mỹ A"></option><option value="Khu Công nghệ cao Hòa Lạc (HHTP)"></option><option value="FPT Software Hòa Lạc (F-Ville)"></option><option value="Viettel High Tech (Khu CNC Hòa Lạc)"></option><option value="VNPT Technology (Khu CNC Hòa Lạc)"></option><option value="Hanwha Aero Engines (Khu CNC Hòa Lạc)"></option><option value="Nidec Vietnam (Khu CNC Hòa Lạc)"></option><option value="Viện Khoa học &amp; Công nghệ Việt Nam – Hàn Quốc (VKIST)"></option><option value="Trung tâm Đổi mới sáng tạo Quốc gia (NIC Hòa Lạc)"></option><option value="Tập đoàn Phenikaa / Trường Đại học Phenikaa"></option><option value="Câu lạc bộ Nghệ thuật – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Thể thao – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Xanh – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Bóng đá – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Bóng rổ – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Bóng chuyền – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Pickleball – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Bóng bàn – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Cầu lông – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Đá cầu – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Nhảy cổ động – Khiêu vũ thể thao – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Võ cổ truyền – Karatedo – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ Cờ vua – ĐHQGHN Hòa Lạc"></option><option value="Câu lạc bộ FPTU Debate – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ JS – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Guitar – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Vovinam – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Nhạc cụ truyền thống – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Street Workout – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Photography – Đại học FPT Hà Nội"></option><option value="Ban Đại diện sinh viên ĐHQGHN tại Hòa Lạc"></option><option value="Câu lạc bộ Văn hóa nghệ thuật Hebe – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Melody – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Tiếng Trung – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Business – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Tình nguyện iGo – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ F-Code – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Design – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ iSkate – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ No Shy – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Mây Mưa – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Sách – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Bóng chuyền – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Esports – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Cầu lông – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Hip Hop – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Cờ vây – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Cờ – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Yosakoi – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Gym – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Chứng khoán – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Tiếng Anh – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ AI – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Tâm lý học – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Bóng đá – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Taekwondo – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Điện ảnh – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Côn nhị khúc – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Nhảy hiện đại Soleil Crew – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Dango – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Bóng bàn – Đại học FPT Hà Nội"></option><option value="Câu lạc bộ Muay Thái – Đại học FPT Hà Nội"></option><option value="Đội tuyển bóng đá – Đại học FPT Hà Nội"></option><option value="Hội sinh viên – Đại học FPT Hà Nội"></option><option value="Color Team – Đại học FPT Hà Nội"></option><option value="Unicamp – Đại học FPT Hà Nội"></option><option value="Quỹ Vỏ Chai – Đại học FPT Hà Nội"></option></datalist>
 <template id="cms-source">
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   <div class="float-preview" id="float-preview" aria-hidden="true">
@@ -1082,16 +1082,16 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=ddbc214042" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/motion.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/main.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/join-pass.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/member.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/pwa.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/story-card.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/soft-nav.js?v=ddbc214042" defer></script>
-  <script src="/assets/js/telemetry.js?v=ddbc214042" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=22b997b6fe" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/motion.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/main.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/join-pass.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/member.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/pwa.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/story-card.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/soft-nav.js?v=22b997b6fe" defer></script>
+  <script src="/assets/js/telemetry.js?v=22b997b6fe" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [
