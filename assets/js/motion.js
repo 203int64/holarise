@@ -57,7 +57,7 @@
     var updateProgress = function () {
       var scrollable = document.documentElement.scrollHeight - window.innerHeight;
       var pct = scrollable > 0 ? Math.min(Math.max(window.scrollY / scrollable, 0), 1) : 0;
-      progressBar.style.transform = "scaleX(" + pct + ")";
+      progressBar.style.transform = desktopMq.matches ? "scaleY(" + pct + ")" : "scaleX(" + pct + ")";
     };
     window.addEventListener(
       "scroll",
@@ -921,7 +921,7 @@
 
     /* Optical Specular Glare + Subtle 3D Perspective Tilt on Photo Plates & Hola Member Pass */
     document
-      .querySelectorAll(".plate-media, .event-card-media, .horizontal-frame, [data-sunrise-pass], [data-ws-pass]")
+      .querySelectorAll(".plate-media, .event-card-media, [data-sunrise-pass], [data-ws-pass]")
       .forEach(function (plate) {
         var maxDeg = plate.hasAttribute("data-sunrise-pass") || plate.hasAttribute("data-ws-pass") ? 6.5 : 4.5;
         var rX = gsap.quickTo(plate, "rotateX", { duration: 0.32, ease: "power3.out" });
@@ -1004,6 +1004,214 @@
       });
     });
   });
+
+  /* 9. Brand-Agnostic Kinetic Motion Pack (Text Roll, Word-by-Word Title Reveal, Auto-Stagger & Clamped Magnetic) */
+  if (!prefersReduced) {
+    var canHoverDesktop = isFinePointer && desktopMq.matches;
+
+    /* 9a. Vertical Text Roll on nav, footer links & CTAs (works on any viewport width, exact ECC flip) */
+    document.querySelectorAll(".footer-links a, .cta-band .btn").forEach(function (el) {
+      if (el.dataset.hrRolled === "1" || el.querySelector("[data-header-member-label]")) return;
+      var textNodes = Array.prototype.slice.call(el.childNodes).filter(function (n) {
+        return n.nodeType === 3 && n.textContent && n.textContent.trim();
+      });
+      if (!textNodes.length) {
+        var firstSpan = el.querySelector("span:not([aria-hidden])");
+        if (firstSpan && !firstSpan.children.length && firstSpan.textContent && firstSpan.textContent.trim()) {
+          el.dataset.hrRolled = "1";
+          var sLabel = firstSpan.textContent.trim();
+          firstSpan.classList.add("hr-roll");
+          firstSpan.textContent = "";
+          var sInner = document.createElement("span");
+          sInner.className = "hr-roll-in";
+          sInner.setAttribute("data-text", sLabel);
+          sInner.textContent = sLabel;
+          firstSpan.appendChild(sInner);
+        }
+        return;
+      }
+      el.dataset.hrRolled = "1";
+      textNodes.forEach(function (tn) {
+        var label = tn.textContent.trim();
+        var wrap = document.createElement("span");
+        wrap.className = "hr-roll";
+        var inner = document.createElement("span");
+        inner.className = "hr-roll-in";
+        inner.setAttribute("data-text", label);
+        inner.textContent = label;
+        wrap.appendChild(inner);
+        tn.parentNode.replaceChild(wrap, tn);
+      });
+    });
+
+    if (canHoverDesktop) {
+
+      /* 9b. Clamped Magnetic Pull (±6px X / ±5px Y via CSS vars) */
+      document.querySelectorAll(".header-cta, .cta-band .btn--light, .hr-plane-btn, [data-magnetic]").forEach(function (btn) {
+        if (btn.dataset.hrMag === "1") return;
+        btn.dataset.hrMag = "1";
+        btn.classList.add("hr-magnetic");
+        btn.addEventListener("pointermove", function (e) {
+          var r = btn.getBoundingClientRect();
+          var nx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+          var ny = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+          btn.style.setProperty("--mgx", (Math.max(-1, Math.min(1, nx)) * 6).toFixed(1) + "px");
+          btn.style.setProperty("--mgy", (Math.max(-1, Math.min(1, ny)) * 5).toFixed(1) + "px");
+        }, { signal: signal });
+        btn.addEventListener("pointerleave", function () {
+          btn.style.setProperty("--mgx", "0px");
+          btn.style.setProperty("--mgy", "0px");
+        }, { signal: signal });
+      });
+
+      /* 9e. Subtle 3D Tilt on [data-tilt-area] */
+      document.querySelectorAll("[data-tilt-area]").forEach(function (card) {
+        if (card.dataset.hrTilt === "1") return;
+        card.dataset.hrTilt = "1";
+        card.addEventListener("pointermove", function (e) {
+          var r = card.getBoundingClientRect();
+          card.style.setProperty("--mx", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+          card.style.setProperty("--my", ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+        }, { signal: signal });
+        card.addEventListener("pointerleave", function () {
+          card.style.setProperty("--mx", "0");
+          card.style.setProperty("--my", "0");
+        }, { signal: signal });
+      });
+
+      /* 9f. Smooth Floating Cursor Label ([data-cursor]) */
+      var cursorPill = document.getElementById("hr-cursor-pill");
+      if (!cursorPill) {
+        cursorPill = document.createElement("div");
+        cursorPill.id = "hr-cursor-pill";
+        cursorPill.className = "hr-cursor-pill";
+        cursorPill.setAttribute("aria-hidden", "true");
+        document.body.appendChild(cursorPill);
+      }
+      var cTx = -200, cTy = -200, cCx = -200, cCy = -200, cOn = false, cRaf = 0;
+      var tickCursor = function () {
+        cCx += (cTx - cCx) * 0.18;
+        cCy += (cTy - cCy) * 0.18;
+        cursorPill.style.setProperty("--cx", cCx.toFixed(1) + "px");
+        cursorPill.style.setProperty("--cy", cCy.toFixed(1) + "px");
+        cRaf = (Math.abs(cTx - cCx) + Math.abs(cTy - cCy) > 0.3 || cOn) ? requestAnimationFrame(tickCursor) : 0;
+      };
+      document.addEventListener("pointermove", function (e) {
+        cTx = e.clientX;
+        cTy = e.clientY;
+        var hit = e.target && e.target.closest ? e.target.closest("[data-cursor]") : null;
+        if (hit) cursorPill.textContent = hit.getAttribute("data-cursor") || "Xem thêm";
+        if (!cOn && hit) { cCx = cTx; cCy = cTy; }
+        cOn = !!hit;
+        cursorPill.toggleAttribute("data-on", cOn);
+        if (!cRaf && cOn) cRaf = requestAnimationFrame(tickCursor);
+      }, { passive: true, signal: signal });
+    }
+
+    /* 9g. Touch & Click Ripple on [data-ripple] and primary buttons */
+    document.addEventListener("pointerdown", function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest("[data-ripple], .btn--primary") : null;
+      if (!btn) return;
+      var r = btn.getBoundingClientRect();
+      var wrap = document.createElement("span");
+      wrap.className = "hr-ripple-wrap";
+      var dot = document.createElement("span");
+      dot.className = "hr-ripple";
+      dot.style.left = (e.clientX - r.left) + "px";
+      dot.style.top = (e.clientY - r.top) + "px";
+      wrap.appendChild(dot);
+      btn.appendChild(wrap);
+      setTimeout(function () { wrap.remove(); }, 680);
+    }, { signal: signal });
+
+    /* 9c. Word-by-Word Masked Reveal on below-the-fold .section-title + Auto-Stagger Siblings (80ms cap 6) */
+    if (typeof window.IntersectionObserver === "function") {
+      var vh = window.innerHeight || 800;
+      var pendingNodes = [];
+      var revealObs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("hr-in");
+            if (entry.target.hasAttribute("data-hr-draw")) {
+              entry.target.classList.add("is-drawn");
+            }
+            revealObs.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.14 });
+
+      document.querySelectorAll("main .section-title").forEach(function (title) {
+        if (title.dataset.hrWords === "1" || title.getBoundingClientRect().top < vh * 0.92) return;
+        title.dataset.hrWords = "1";
+        var wIdx = 0;
+        var splitNode = function (node) {
+          Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+            if (child.nodeType === 3) {
+              var parts = (child.textContent || "").split(/(\s+)/);
+              var frag = document.createDocumentFragment();
+              parts.forEach(function (part) {
+                if (!part) return;
+                if (/^\s+$/.test(part)) {
+                  frag.appendChild(document.createTextNode(part));
+                  return;
+                }
+                var outer = document.createElement("span");
+                outer.className = "hr-w";
+                var inner = document.createElement("span");
+                inner.textContent = part;
+                inner.style.setProperty("--wi", String(Math.min(wIdx++, 14)));
+                outer.appendChild(inner);
+                frag.appendChild(outer);
+              });
+              child.parentNode.replaceChild(frag, child);
+            } else if (child.nodeType === 1 && child.tagName !== "BR") {
+              splitNode(child);
+            }
+          });
+        };
+        splitNode(title);
+        title.classList.add("hr-words");
+        pendingNodes.push(title);
+        revealObs.observe(title);
+      });
+
+      document.querySelectorAll(".rhythm-strip > *, .editorial-strip-4 > *, .sdg-editorial-grid > *, .editorial-index-list > *").forEach(function (item, idx) {
+        if (item.getBoundingClientRect().top < vh * 0.95) return;
+        item.classList.add("hr-stagger-item");
+        item.style.setProperty("--hr-delay", Math.min(idx % 6, 6) * 80 + "ms");
+        pendingNodes.push(item);
+        revealObs.observe(item);
+      });
+
+      /* 9d. Hand-drawn Inline SVG Stroke-Drawing Engine ([data-hr-draw]) */
+      document.querySelectorAll("[data-hr-draw]").forEach(function (svg) {
+        var strokes = svg.querySelectorAll("path, circle, ellipse, line, polyline");
+        strokes.forEach(function (el, i) {
+          el.style.setProperty("--di", String(Math.min(i, 18)));
+        });
+        if (svg.getBoundingClientRect().top < vh * 0.95) {
+          requestAnimationFrame(function () { svg.classList.add("is-drawn"); });
+        } else {
+          pendingNodes.push(svg);
+          revealObs.observe(svg);
+        }
+      });
+
+      if (pendingNodes.length) {
+        var safetyId = setTimeout(function () {
+          pendingNodes.forEach(function (n) {
+            n.classList.add("hr-in");
+            if (n.hasAttribute("data-hr-draw")) n.classList.add("is-drawn");
+          });
+        }, 2000);
+        activeTimers.push(safetyId);
+      }
+
+      if (signal) {
+        signal.addEventListener("abort", function () { revealObs.disconnect(); }, { once: true });
+      }
+    }
+  }
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function () {

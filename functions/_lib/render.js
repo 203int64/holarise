@@ -52,12 +52,17 @@ export function buildEventIsoTimes(dateStr, timeStr) {
   const endHh = endMatch ? Math.min(23, Math.max(hh, Number(endMatch[1]))) : Math.min(23, hh + 2);
   const endMm = endMatch ? Math.min(59, Math.max(0, Number(endMatch[2]))) : mm;
   const pad = (n) => String(n).padStart(2, "0");
-  const ymd = date.replace(/-/g, "");
+  const startIso = `${date}T${pad(hh)}:${pad(mm)}:00+07:00`;
+  const endIso = `${date}T${pad(endHh)}:${pad(endMm)}:00+07:00`;
+  const toIcs = iso => {
+    const value = new Date(iso);
+    return Number.isFinite(value.getTime()) ? value.toISOString().replace(/[-:]/g, "").replace(".000Z", "Z") : "";
+  };
   return {
-    startIso: `${date}T${pad(hh)}:${pad(mm)}:00+07:00`,
-    endIso: `${date}T${pad(endHh)}:${pad(endMm)}:00+07:00`,
-    icsStart: `${ymd}T${pad(Math.max(0, hh - 7))}${pad(mm)}00Z`,
-    icsEnd: `${ymd}T${pad(Math.max(0, endHh - 7))}${pad(endMm)}00Z`,
+    startIso,
+    endIso,
+    icsStart: toIcs(startIso),
+    icsEnd: toIcs(endIso),
   };
 }
 
@@ -223,7 +228,9 @@ export function serializeEventRow(row) {
     image: row.image,
     imageAlt: row.image_alt,
     zaloGroupUrl: row.zalo_group_url || "",
-    rsvpClosed: Number(row.rsvp_closed || 0) === 1,
+    rsvpClosed: Boolean(row.closure_reason) || Number(row.rsvp_closed || 0) === 1,
+    closureReason: row.closure_reason || "",
+    webBooked: row.web_booked,
     stageOverride: row.stage_override || "auto",
     reelAudioUrl: row.reel_audio_url || "",
     reelAudioTitle: row.reel_audio_title || "",
@@ -256,6 +263,14 @@ export function isEventFinished(ev, now = new Date()) {
   return false;
 }
 
+// Count published seats in the same query as the calendar, including external reservations at render time.
+export const publicCalendarSql = `SELECT e.*,
+  CASE WHEN e.seat_capacity > 0 THEN
+    (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.status != 'cancelled')
+    ELSE 0 END AS web_booked
+  FROM events e WHERE e.status = 'published'
+  ORDER BY e.sort_order ASC, e.date ASC, e.created_at DESC`;
+
 export function splitEventsByDate(rows, now = new Date()) {
   const upcoming = [];
   const past = [];
@@ -264,7 +279,7 @@ export function splitEventsByDate(rows, now = new Date()) {
     const ev = row && row.pillar ? row : serializeEventRow(row);
     if (!ev) continue;
     if (isEventFinished(ev, now)) {
-      past.push(ev);
+      if (!ev.closureReason) past.push(ev);
     } else {
       upcoming.push(ev);
     }
@@ -286,6 +301,95 @@ export function splitEventsByDate(rows, now = new Date()) {
   return { upcoming, past };
 }
 
+export function renderNextGathering(rows, current, lang = "vi", now = new Date()) {
+  const isEn = lang === "en";
+  const today = getTodayVnIso(now);
+  const currentStart = current && buildEventIsoTimes(current.date, current.time).startIso;
+  const cutoff = Math.max(now.getTime(), Date.parse(currentStart) || 0);
+  let next = null;
+  let earliest = "";
+  for (const row of rows) {
+    const event = serializeEventRow(row);
+    if (event.id === current?.id || event.status !== "published" || isEventFinished(event, now)) continue;
+    if (!getEventBookingState(event, row.web_booked).canBook) continue;
+    const { startIso } = buildEventIsoTimes(event.date, event.time);
+    const startMs = Date.parse(startIso);
+    if (!Number.isFinite(startMs) || !resolveEventSlug(event)) continue;
+    // A date-only invitation has no confirmed hour, so compare by local day.
+    const afterCutoff = startIso.length === 10
+      ? event.date >= today && event.date >= (current?.date || "")
+      : startMs > cutoff;
+    if (!afterCutoff) continue;
+    if (!next || startIso < earliest) {
+      next = event;
+      earliest = startIso;
+    }
+  }
+  const heading = isEn ? "Next gathering" : "Buổi gặp tiếp theo";
+  let href = isEn ? "/en/schedule/" : "/lich-hoat-dong/";
+  let label = isEn ? "See the gathering schedule" : "Xem lịch hoạt động";
+  if (next) {
+    const enHref = resolvePublicEventHrefEn(next);
+    href = (isEn && enHref) || resolveEventHref(next);
+    const title = isEn ? (enHref ? next.titleEn : "Gathering in Vietnamese") : next.title;
+    const date = isEn
+      ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(next.date))
+      : next.date.split("-").reverse().join("/");
+    label = `${title} · ${date}`;
+  }
+  return `<section class="next-gathering"><h2>${heading}</h2><a href="${escHtml(href)}">${escHtml(label)}</a></section>`;
+}
+
+export async function applyNextGathering(html, db, current = null, lang = "vi") {
+  if (!db || !html.includes("<!-- CMS:NEXT_GATHERING:START -->")) return html;
+  const now = new Date();
+  let rows = [];
+  try {
+    const result = await db.prepare(
+      `SELECT e.*, CASE WHEN e.seat_capacity > 0 THEN
+         (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.status != 'cancelled')
+         ELSE 0 END AS web_booked
+       FROM events e WHERE e.status = 'published' AND e.date >= ?
+         AND COALESCE(e.rsvp_closed, 0) = 0 ORDER BY e.date, e.id`
+    ).bind(getTodayVnIso(now)).all();
+    rows = result.results || [];
+  } catch {
+    // Keep a route to the schedule if availability cannot be verified.
+  }
+  return replaceMarker(html, "NEXT_GATHERING", renderNextGathering(rows, current, lang, now));
+}
+
+function rsvpFollowupAttributes(event) {
+  const { icsStart, icsEnd } = buildEventIsoTimes(event.date, event.time);
+  return `data-zalo-group="${escHtml(event.zaloGroupUrl)}" data-ics-start="${icsStart}" data-ics-end="${icsEnd}"`;
+}
+
+export function syncInvitationRsvpAttributes(html, event, lang = "vi") {
+  const followup = rsvpFollowupAttributes(event);
+  const { startIso, icsStart, icsEnd } = buildEventIsoTimes(event.date, event.time);
+  const isEn = lang === "en";
+  const date = new Date(event.date + "T00:00:00Z");
+  const dateLabel = Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat(isEn ? "en-GB" : "vi-VN", { day: "numeric", month: isEn ? "short" : "numeric", year: "numeric", timeZone: "UTC" }).format(date)
+    : "";
+  const timeLabel = [event.time, dateLabel].filter(Boolean).join(", ");
+  const calendar = new URL("https://calendar.google.com/calendar/render");
+  calendar.search = new URLSearchParams({ action: "TEMPLATE", text: isEn ? event.titleEn || event.title : event.title, dates: icsStart && icsEnd ? icsStart + "/" + icsEnd : "", location: event.location || "" }).toString();
+  html = html.replace(/<a data-rsvp-calendar-link href="[^"]*"/g, () => '<a data-rsvp-calendar-link href="' + escHtml(calendar.href) + '"');
+  html = html.replace(/<(time|div|p)\b([^>]*data-event-time-label[^>]*)>[\s\S]*?<\/\1>/g, (_, tag, attrs) => {
+    const liveAttrs = attrs.replace(/datetime="[^"]*"/g, () => 'datetime="' + escHtml(startIso) + '"');
+    return "<" + tag + liveAttrs + ">" + escHtml(timeLabel) + "</" + tag + ">";
+  });
+  html = html.replace(/data-rsvp-group-note(?: hidden)?/g, event.zaloGroupUrl ? "data-rsvp-group-note" : "data-rsvp-group-note hidden");
+  html = html.replace(/data-rsvp-calendar-note(?: hidden)?/g, icsStart && icsEnd ? "data-rsvp-calendar-note" : "data-rsvp-calendar-note hidden");
+  return html.replace(/<button\b[^>]*\bdata-register-event="[^"]*"[^>]*>/g, button =>
+    button.replace(/ data-(?:zalo-group|ics-start|ics-end)="[^"]*"/g, "")
+      .replace(/data-event-time="[^"]*"/g, () => 'data-event-time="' + escHtml(timeLabel) + '"')
+      .replace(/data-event-date="[^"]*"/g, () => 'data-event-date="' + escHtml(dateLabel) + '"')
+      .replace(/>$/, () => ` ${followup}>`)
+  );
+}
+
 export function renderHeroUpcomingBar(upcoming) {
   if (!upcoming || upcoming.length === 0) return "";
   const ws = upcoming[0];
@@ -296,9 +400,9 @@ export function renderHeroUpcomingBar(upcoming) {
   const actionsHtml = eventHref
     ? `<div class="upcoming-bar-actions">
       <a class="btn btn--primary btn--sm" href="${escHtml(eventHref)}">Xem thư mời &amp; Giữ chỗ →</a>
-      <button class="btn btn--outline btn--sm" type="button" data-register-event="${escHtml(ws.title)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}" data-event-href="${escHtml(eventHref)}">Giữ chỗ nhanh</button>
+      <button class="btn btn--outline btn--sm" type="button" ${rsvpFollowupAttributes(ws)} data-register-event="${escHtml(ws.title)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}" data-event-href="${escHtml(eventHref)}">Giữ chỗ nhanh</button>
     </div>`
-    : `<button class="btn btn--outline btn--sm" type="button" data-register-event="${escHtml(ws.title)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}">Giữ chỗ tham gia</button>`;
+    : `<button class="btn btn--outline btn--sm" type="button" ${rsvpFollowupAttributes(ws)} data-register-event="${escHtml(ws.title)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}">Giữ chỗ tham gia</button>`;
 
   return `<div class="upcoming-bar" aria-label="Sự kiện sắp diễn ra">
   <div class="container upcoming-bar-inner">
@@ -353,9 +457,15 @@ export function eventArchiveSummary(event, lang = "vi") {
   return isEn ? `Gathering archive. ${facts}` : `Tư liệu buổi gặp. ${facts}`;
 }
 
+const FREE_ADMISSION = /^(?:miễn phí(?: tham dự)?|free(?: admission)?)(?=$|\s*[·(])/i;
+
+export function formatEventFeeVi(event) {
+  return String(event?.fee || "Chi phí đang được xác nhận").trim().replace(FREE_ADMISSION, "0 đồng");
+}
+
 export function getEventAdmissionPrice(fee) {
   const value = String(fee || "").trim();
-  if (/^(?:miễn phí|free admission)(?:$|[\s·,.])/i.test(value) || /^free$/i.test(value)) return 0;
+  if (FREE_ADMISSION.test(value)) return 0;
   const amount = value.match(/^(?:phí tham dự\s*:?\s*)?(\d+(?:[., ]\d{3})*)\s*(?:vnd|vnđ|đ|₫)$/i)?.[1];
   if (!amount) return null;
   const price = Number(amount.replace(/[., ]/g, ""));
@@ -364,7 +474,7 @@ export function getEventAdmissionPrice(fee) {
 
 export function formatEventFeeEn(event) {
   const price = getEventAdmissionPrice(event?.fee);
-  if (price === 0) return "Free admission";
+  if (price === 0) return "0 VND";
   if (price !== null) return `${new Intl.NumberFormat("en").format(price)} VND`;
   return "See admission details in the Vietnamese invitation";
 }
@@ -445,7 +555,8 @@ export function getEventBookingState(ev, webBookedCount = 0) {
   const web = Math.max(0, Number(webBookedCount || 0));
   const totalBooked = web + ext;
   const remaining = cap > 0 ? Math.max(0, cap - totalBooked) : null;
-  const isClosed = Boolean(ev?.rsvpClosed);
+  const reason = ev?.closureReason || "";
+  const isClosed = Boolean(ev?.rsvpClosed || reason || (cap > 0 && webBookedCount == null));
   const isFull = cap > 0 && remaining === 0;
   return {
     cap,
@@ -454,20 +565,60 @@ export function getEventBookingState(ev, webBookedCount = 0) {
     totalBooked,
     remaining,
     isClosed,
+    reason,
     isFull,
     canBook: !isClosed && !isFull,
   };
 }
 
+function bookingLabel(booking, lang) {
+  const en = lang === "en";
+  if (booking.reason === "cancelled") return en ? "Cancelled" : "Đã hủy";
+  if (booking.reason === "postponed") return en ? "Postponed" : "Tạm hoãn";
+  if (booking.isClosed) return en ? "RSVP closed" : "Đã đóng giữ chỗ";
+  return en ? "All seats filled" : "Đã đủ chỗ tham dự";
+}
+
+export function applyInvitationActions(html, event, booking, lang, group, companions = []) {
+  if (booking.canBook) {
+    const en = lang === "en";
+    const names = companions.map(c => c.name).filter(Boolean).join(", ");
+    const action = names
+      ? (en ? "Ask your host" : "Hỏi người đón")
+      : (en ? "Ask the coordinator" : "Hỏi người điều phối");
+    const trigger = `<button class="invite-text-btn" type="button" data-open-event-chat
+      data-event-id="${escHtml(event.id)}" data-event-title="${escHtml(en ? event.titleEn : event.title)}"
+      data-zalo-group="${escHtml(event.zaloGroupUrl || "")}"
+      data-companion-names="${escHtml(names || (en ? "HolaRise Coordinator" : "Ban Điều phối HolaRise"))}">${action}</button>`;
+    // Keep the second share action lower on the invitation.
+    return html.replace(/<button[^>]* data-open-invite-share[^>]*>[\s\S]*?<\/button>/, () => trigger);
+  }
+  const label = bookingLabel(booking, lang);
+  const schedule = lang === "en" ? "/en/schedule/" : "/lich-hoat-dong/";
+  const link = lang === "en" ? "View the schedule" : "Xem lịch hoạt động";
+  if (booking.reason) {
+    // An old invitation can include travel plans and personal notes for an obsolete date.
+    html = replaceMarker(html, "EVENT_SEAT_BAR", "")
+      .replace(/<section class="section invite-letter-section"[^>]*>[\s\S]*?<\/section>/g, "")
+      .replace(/<div class="invite-meta-bar invite-meta-bar--luma">\s*<dl class="invite-meta-facts">[\s\S]*?<\/dl>/,
+        '<div class="invite-meta-bar invite-meta-bar--luma">')
+      .replace(/<div class="invite-rsvp-facts">[\s\S]*?<\/div>/g, "");
+  }
+  html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, lang));
+  html = replaceMarker(html, "EVENT_RSVP_BLOCK", renderClosedRsvpBlockHtml(event, booking, lang, group));
+  return html
+    .replace(/<section class="hl-env-stage"[^>]*>[\s\S]*?<\/section>/g, "")
+    .replace(/<p class="invite-closing">[\s\S]*?<\/p>/g, "")
+    .replace(/<div class="invite-rsvp-card-top">[\s\S]*?<\/div>/g, "")
+    .replace(/<p class="invite-arrival-note">[\s\S]*?<\/p>/g, "")
+    .replace(/<button[^>]* data-open-invite-share[^>]*>[\s\S]*?<\/button>/g,
+      '<a class="invite-text-btn" href="' + schedule + '">' + link + '</a>')
+    .replace(/<p class="invite-rsvp-footnote">[\s\S]*?<\/p>/g, "")
+    .replace(/(<h2 id="ws-rsvp-heading"[^>]*>)[\s\S]*?<\/h2>/, "$1" + label + "</h2>");
+}
+
 export function renderClosedHeroRsvpBtnHtml(booking, lang = "vi") {
-  const isEn = lang === "en";
-  const label = booking?.isClosed
-    ? isEn
-      ? "RSVP closed"
-      : "Đã đóng giữ chỗ"
-    : isEn
-      ? "All seats filled"
-      : "Đã đủ chỗ tham dự";
+  const label = bookingLabel(booking, lang);
   return `<span class="btn btn--disabled btn--sm" aria-disabled="true">${escHtml(label)}</span>`;
 }
 
@@ -475,6 +626,9 @@ export function renderClosedRsvpBlockHtml(ev, booking, lang = "vi", defaultZalo 
   const isEn = lang === "en";
   const zaloUrl = escHtml(ev?.zaloGroupUrl || defaultZalo);
   const scheduleHref = isEn ? "/en/schedule/" : "/lich-hoat-dong/";
+  if (booking?.reason) {
+    return `<a class="btn btn--primary" href="${scheduleHref}">${isEn ? "View the schedule" : "Xem lịch hoạt động"}</a>`;
+  }
   if (booking?.isClosed) {
     const lead = isEn
       ? "Seat reservation for this gathering is currently closed. Please follow our schedule for upcoming HolaRise sessions."
@@ -547,7 +701,7 @@ export function renderEventCompanionsHtml(ev, companions = [], lang = "vi") {
   const isEn = lang === "en";
   const safeEventId = escHtml(ev.id);
   const safeTitle = escHtml(isEn ? ev.titleEn || ev.title || "HolaRise Gathering" : ev.title || "Buổi gặp HolaRise");
-  const safeZalo = escHtml(ev.zaloGroupUrl || "https://zalo.me/g/7fock88aizzrdkmr9ggf");
+  const safeZalo = escHtml(ev.zaloGroupUrl || "");
   const list = Array.isArray(companions) ? companions.filter(Boolean) : [];
 
   if (list.length === 0) {
@@ -663,7 +817,7 @@ export function renderWorkshopsHtml(upcoming) {
             </a>
           </div>`
         : `<div class="card-footer">
-            <button class="btn btn--primary btn--sm event-card-cta" type="button" data-register-event="${escHtml(ws.title)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}">
+            <button class="btn btn--primary btn--sm event-card-cta" type="button" ${rsvpFollowupAttributes(ws)} data-register-event="${escHtml(ws.title)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}">
               <span data-i18n="cta.reserveSeat">Giữ chỗ tham dự</span>
               <span aria-hidden="true">→</span>
             </button>
@@ -711,15 +865,18 @@ export function renderHomeUpcomingCardsHtml(upcoming, keepFullLocation = false, 
       const datePill = compactDatePill(ws.dateDisplay, lang);
       const pillarLabel = compactPillarLabel(ws.type);
       const feeLabel = compactFeeLabel(ws.fee, lang);
-      const seatsLabel = compactSeatsLabel(ws.seats, lang);
+      const booking = getEventBookingState(ws, ws.webBooked);
+      const seatsLabel = booking.canBook ? compactSeatsLabel(ws.seats, lang) : bookingLabel(booking, lang);
       const langTag = isEn && !enHref ? "Vietnamese event page" : "";
       const metaRight = [feeLabel, seatsLabel, langTag].filter(Boolean).join(" · ");
       const locText = keepFullLocation ? String(ws.location || "").trim() : compactLocation(ws.location);
       const infoLine = [ws.time || "", locText].filter(Boolean).join(" · ");
 
-      const titleHtml = eventHref
+      const titleHtml = !eventHref && !booking.canBook
+        ? `<h3 class="card-title">${escHtml(displayTitle)}</h3>`
+        : eventHref
         ? `<h3 class="card-title"><a class="card-link" href="${escHtml(eventHref)}">${escHtml(displayTitle)}</a></h3>`
-        : `<h3 class="card-title"><button class="card-link card-link--btn" type="button" data-register-event="${escHtml(displayTitle)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}">${escHtml(displayTitle)}</button></h3>`;
+        : `<h3 class="card-title"><button class="card-link card-link--btn" type="button" ${rsvpFollowupAttributes(ws)} data-register-event="${escHtml(displayTitle)}" data-event-id="${escHtml(ws.id)}" data-event-date="${escHtml(ws.dateDisplay)}" data-event-time="${escHtml(ws.time)}" data-event-location="${escHtml(ws.location)}" data-event-fee="${escHtml(ws.fee)}" data-event-type="${escHtml(ws.type)}">${escHtml(displayTitle)}</button></h3>`;
 
       return `<article class="event-card event-card--editorial" data-stagger-item${catAttr}>
         <div class="event-card-media" data-curtain>
@@ -779,8 +936,9 @@ function resolveVoiceHref(slug, past = [], lang = "vi") {
 
 export function renderHeroLivePillHtml(upcoming = [], past = [], lang = "vi") {
   const isEn = lang === "en";
-  if (upcoming && upcoming.length > 0) {
-    const ws = upcoming[0];
+  const nextOpen = upcoming?.find(ws => getEventBookingState(ws, ws.webBooked).canBook);
+  if (nextOpen) {
+    const ws = nextOpen;
     const href = isEn
       ? resolvePublicEventHrefEn(ws) || "/en/schedule/"
       : resolveEventHref(ws) || "/lich-hoat-dong/";
@@ -876,13 +1034,13 @@ export function renderHeroVoiceCardHtml({ voices = [], past = [], lang = "vi" } 
     const rawImg = String(ev.image || "").trim();
     const img = rawImg && isSafeMediaUrl(rawImg) ? rawImg : "";
     const imgAlt = (isEn ? ev.imageAltEn : "") || ev.imageAlt || title;
-    const eyebrow = isEn ? `Just held · ${dateLabel}` : `Vừa khép lại · ${dateLabel}`;
-    const cta = isEn ? (enHref ? "Browse photos & share a reflection" : "View the schedule") : "Xem ảnh thực tế & nêu cảm nghĩ";
+    const eyebrow = isEn ? `Gathering · ${dateLabel}` : `Hành trình · ${dateLabel}`;
+    const cta = isEn ? (enHref ? "View the gathering" : "View the schedule") : "Xem lại buổi gặp";
     const aria = isEn ? "Recent gathering" : "Buổi gặp vừa khép lại";
     const avatarHtml = img
       ? `<span class="hero-voice-avatar hero-voice-avatar--photo"><img src="${escHtml(img)}" alt="${escHtml(imgAlt)}" width="36" height="36" loading="lazy" decoding="async"></span>`
       : `<span class="hero-voice-avatar" aria-hidden="true">HR</span>`;
-    return `<aside class="hero-voice-card hero-voice-card--recap" aria-label="${escHtml(aria)}"><a class="hero-voice-recap-link" href="${escHtml(href)}"><div class="hero-voice-head"><div class="hero-voice-person">${avatarHtml}<div class="hero-voice-who"><strong class="hero-voice-name">${escHtml(eyebrow)}</strong><span class="hero-voice-org">${escHtml(loc)}</span></div></div><span class="hero-voice-recap-arrow" aria-hidden="true">→</span></div><p class="hero-voice-quote">“${escHtml(title)}”</p><div class="hero-voice-foot hero-voice-foot--recap"><span class="hero-voice-recap-cta">${escHtml(cta)}</span></div></a></aside>`;
+    return `<aside class="hero-voice-card hero-voice-card--recap" aria-label="${escHtml(aria)}"><a class="hero-voice-recap-link" href="${escHtml(href)}"><div class="hero-voice-head"><div class="hero-voice-person">${avatarHtml}<div class="hero-voice-who"><strong class="hero-voice-name">${escHtml(eyebrow)}</strong><span class="hero-voice-org">${escHtml(loc)}</span></div></div><span class="hero-voice-recap-arrow" aria-hidden="true">→</span></div><p class="hero-voice-quote">${escHtml(title)}</p><div class="hero-voice-foot hero-voice-foot--recap"><span class="hero-voice-recap-cta">${escHtml(cta)}</span></div></a></aside>`;
   }
 
   return "";
@@ -918,25 +1076,23 @@ export function renderScheduleUpcomingContentHtml(upcoming, lang = "vi") {
     if (isEn) {
       return `<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Schedule updates</span>
-        <h3>Our coordinating team is preparing the next gatherings in Hoa Lac</h3>
+        <h3>No upcoming dates yet</h3>
         <p>Confirmed dates will be posted here.</p>
       </div>
       <div class="schedule-empty-actions">
-        <a class="btn btn--primary" href="/en/join/">Get your Member Pass for updates →</a>
-        <a class="btn btn--outline" href="/en/about/#pillars">Explore 3 Pillars</a>
+        <a class="btn btn--primary" href="/en/journey/">Explore past gatherings →</a>
+        <a class="btn btn--outline" href="/en/about/#pillars">Explore our programs</a>
       </div>
     </div>`;
     }
     return `<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Cập nhật lịch</span>
-        <h3>Ban Điều Phối đang chuẩn bị cho những cuộc gặp tiếp theo tại Hòa Lạc</h3>
-        <p>Lịch sẽ được cập nhật khi có ngày và điểm hẹn chính thức.</p>
+        <h3>Chưa có lịch mới</h3>
+        <p>Chúng mình sẽ đăng thời gian và địa điểm ngay khi có lịch.</p>
       </div>
       <div class="schedule-empty-actions">
-        <a class="btn btn--primary" href="/tham-gia/">Tạo Thẻ Thành Viên nhận lịch mới →</a>
-        <a class="btn btn--outline" href="/gioi-thieu/#chuong-trinh">Tìm hiểu 3 trụ cột</a>
+        <a class="btn btn--primary" href="/hanh-trinh/">Xem các buổi đã qua →</a>
+        <a class="btn btn--outline" href="/gioi-thieu/#chuong-trinh">Khám phá chương trình</a>
       </div>
     </div>`;
   }
@@ -955,6 +1111,7 @@ export function renderJoinEventOptionsHtml(upcoming, lang = "vi") {
   const isEn = lang === "en";
   const cards = [];
   for (const ws of upcoming || []) {
+    if (!getEventBookingState(ws, ws.webBooked).canBook) continue;
     const safeId = escHtml(ws.id);
     const title = isEn ? ws.titleEn || "Gathering in Vietnamese" : ws.title;
     cards.push(`<div class="join-event-option">
@@ -1199,7 +1356,8 @@ export function buildEventsJsonLd(events, lang = "vi", { booking = null, archive
         name: title,
         startDate: times.startIso,
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        eventStatus: "https://schema.org/EventScheduled",
+        eventStatus: ws.closureReason === "cancelled" ? "https://schema.org/EventCancelled"
+          : ws.closureReason === "postponed" ? "https://schema.org/EventPostponed" : "https://schema.org/EventScheduled",
         description: finished ? eventArchiveSummary(ws, lang) : (isEn ? ws.summaryEn : ws.summary),
         location: {
           "@type": "Place",
@@ -1216,7 +1374,7 @@ export function buildEventsJsonLd(events, lang = "vi", { booking = null, archive
       if (eventImage) schemaObj.image = [eventImage];
       if (times.endIso) schemaObj.endDate = times.endIso;
       if (price !== null) schemaObj.isAccessibleForFree = price === 0;
-      if (!finished && price !== null && booking && (booking.canBook || booking.isFull)) {
+      if (!finished && price !== null && booking && !booking.isClosed && (booking.canBook || booking.isFull)) {
         schemaObj.offers = {
           "@type": "Offer",
           price,
@@ -1442,7 +1600,7 @@ export function applySiteVisualsSsr(html, rawVisualsJson, lang = "vi") {
     out = replaceMarker(
       out,
       "HERO_MEDIA",
-      `<img class="hero-card-img" ${imageAttrs(parsed.heroImage, "(max-width: 820px) 96vw, 1280px")} alt="${heroAlt}" width="1376" height="768" fetchpriority="high" decoding="async" data-cinema-img>${badgeHtml}`
+      `<img class="hero-card-img" ${imageAttrs(parsed.heroImage, "(max-aspect-ratio: 3/2) 150vh, 100vw")} alt="${heroAlt}" width="1376" height="768" fetchpriority="high" decoding="async" data-cinema-img>${badgeHtml}`
     );
   }
 
@@ -1460,10 +1618,12 @@ export function applySiteVisualsSsr(html, rawVisualsJson, lang = "vi") {
   }
 
   const pillars = parsed.pillars && typeof parsed.pillars === "object" ? parsed.pillars : {};
-  const pillarIndices = { holaheart: 0, holagreen: 1, holaconnect: 2 };
+  const pillarIndices = { holaconnect: 0, holaheart: 1, holagreen: 2 };
   for (const [key, idx] of Object.entries(pillarIndices)) {
     const p = pillars[key];
     if (!p || !p.image || !isSafeMediaUrl(p.image)) continue;
+    if (key === "holagreen" && !p.isIllustration) continue;
+    if (key === "holaconnect" && p.image === "/assets/images/illustrations/holaconnect/C04.jpg") continue;
     const authoredAlt = isEn ? p.imageAltEn : p.imageAlt;
     const alt = escHtml(authoredAlt || driveWebAsset(p.image)?.alt[lang] || key);
     const orientChip = p.isIllustration

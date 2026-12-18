@@ -263,7 +263,9 @@ export async function onRequestPut(context) {
   // Keep linked media_albums title & event_date in sync when an event is renamed
   await context.env.DB.prepare(
     `UPDATE media_albums
-     SET title = ?, event_date = ?, updated_at = ?
+     SET title = ?, event_date = ?, updated_at = CASE
+       WHEN id LIKE 'alb-auto-%' AND status='draft' AND created_at=updated_at THEN updated_at
+       ELSE ? END
      WHERE event_id = ?`
   )
     .bind(v.title, v.date, now, id)

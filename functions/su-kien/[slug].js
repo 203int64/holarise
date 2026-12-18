@@ -4,19 +4,21 @@ import { canActorViewAlbum, ensureDeepControlSchema, resolveActorContext } from 
 import { ensureMediaApprovalSchema } from "../_lib/media-approval-schema.js";
 import {
   absUrl,
+  applyNextGathering,
   BRAND_SHORT_NAME,
   buildEventIsoTimes,
+  syncInvitationRsvpAttributes,
   buildEventsJsonLd,
   escHtml,
   eventArchiveSummary,
   findPublishedEvent,
   fullImageUrl,
+  formatEventFeeVi,
   getEventBookingState,
   getEventSeoImage,
   imageAttrs,
   isEventFinished,
-  renderClosedHeroRsvpBtnHtml,
-  renderClosedRsvpBlockHtml,
+  applyInvitationActions,
   renderEventCompanionsHtml,
   renderEventLocaleLinks,
   renderSeatBarHtml,
@@ -248,10 +250,11 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     __SSR_MEMORY_REEL_AUDIO_TITLE__: escHtml(matched.reelAudioTitle || ""),
   };
 
-  const html = (await shellRes.text()).replace(/__SSR_[A-Z0-9_]+__/g, (token) =>
+  let html = (await shellRes.text()).replace(/__SSR_[A-Z0-9_]+__/g, (token) =>
     Object.prototype.hasOwnProperty.call(replacements, token) ? replacements[token] : token
   );
 
+  html = await applyNextGathering(html, env.DB, matched, "vi");
   return new Response(renderEventLocaleLinks(html, matched), {
     status: 200,
     headers: {
@@ -350,7 +353,7 @@ export async function onRequestGet({ request, env, params }) {
       return Response.redirect(absUrl(`/su-kien/${matchedEvent.slug}/`) + reqUrl.search, 301);
     }
 
-    if (matchedEvent && isEventFinished(matchedEvent) && env?.ASSETS) {
+    if (matchedEvent && !matchedEvent.closureReason && isEventFinished(matchedEvent) && env?.ASSETS) {
       const memoryRes = await renderMemoryStageResponse({
         request,
         env,
@@ -371,6 +374,7 @@ export async function onRequestGet({ request, env, params }) {
         html = injectPersonalizedTitleTags(html, recipientParam);
       }
       if (matchedEvent && env?.DB) {
+        html = await applyNextGathering(html, env.DB, matchedEvent, "vi");
         const needsCount = Boolean(matchedEvent.showSeatBar || Number(matchedEvent.seatCapacity || 0) > 0);
         const [webBooked, companions] = await Promise.all([
           needsCount ? countWebRegistrations(env.DB, matchedEvent.id) : Promise.resolve(0),
@@ -383,16 +387,9 @@ export async function onRequestGet({ request, env, params }) {
         }));
         html = renderEventLocaleLinks(html, matchedEvent);
         html = replaceMarker(html, "EVENT_COMPANIONS", renderEventCompanionsHtml(matchedEvent, companions, "vi"));
-        if (!booking.canBook) {
-          html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, "vi"));
-          html = replaceMarker(html, "EVENT_RSVP_BLOCK", renderClosedRsvpBlockHtml(matchedEvent, booking, "vi", DEFAULT_ZALO_GROUP));
-        }
-        if (matchedEvent.fee) {
-          html = replaceMarker(html, "EVENT_FEE", escHtml(matchedEvent.fee));
-        }
-        if (matchedEvent.zaloGroupUrl) {
-          html = html.replaceAll(DEFAULT_ZALO_GROUP, escHtml(matchedEvent.zaloGroupUrl));
-        }
+        html = syncInvitationRsvpAttributes(html, matchedEvent);
+        html = applyInvitationActions(html, matchedEvent, booking, "vi", DEFAULT_ZALO_GROUP, companions);
+        html = replaceMarker(html, "EVENT_FEE", escHtml(formatEventFeeVi(matchedEvent)));
       }
       const headers = new Headers(staticRes.headers);
       headers.set("Content-Type", "text/html; charset=utf-8");
@@ -436,7 +433,7 @@ export async function onRequestGet({ request, env, params }) {
     );
   }
   letterParts.push(
-    `<p class="invite-closing">Mời bạn giữ chỗ trước để chúng mình sắp xếp chu đáo và gửi định vị chi tiết trong Nhóm Zalo buổi gặp.</p>`
+    `<p class="invite-closing">Mời bạn giữ chỗ để chúng mình biết có bao nhiêu người đến.</p>`
   );
 
   const needsCount = Boolean(matched.showSeatBar || Number(matched.seatCapacity || 0) > 0);
@@ -465,13 +462,15 @@ export async function onRequestGet({ request, env, params }) {
     __SSR_EVENT_TITLE__: escHtml(matched.title),
     __SSR_EVENT_DATE_DISPLAY__: escHtml(matched.dateDisplay || matched.date),
     __SSR_EVENT_LOCATION__: escHtml(matched.location || "Hòa Lạc, Hà Nội"),
-    __SSR_EVENT_FEE__: escHtml(matched.fee || "Chi phí đang được xác nhận"),
+    __SSR_EVENT_FEE__: escHtml(formatEventFeeVi(matched)),
     __SSR_EVENT_SEATS__: escHtml(matched.seats || ""),
     __SSR_EVENT_SEAT_BAR_HTML__: seatBarHtml,
     __SSR_EVENT_COMPANIONS_HTML__: companionsHtml,
     __SSR_EVENT_IMAGE__: escHtml(matched.image),
     __SSR_EVENT_IMAGE_ALT__: escHtml(matched.imageAlt || matched.title),
-    __SSR_EVENT_ZALO_GROUP__: escHtml(matched.zaloGroupUrl || DEFAULT_ZALO_GROUP),
+    __SSR_EVENT_ZALO_GROUP__: escHtml(matched.zaloGroupUrl || ""),
+    __SSR_GROUP_HIDDEN__: matched.zaloGroupUrl ? "" : " hidden",
+    __SSR_CALENDAR_HIDDEN__: times.icsStart && times.icsEnd ? "" : " hidden",
     __SSR_EVENT_HOST_SIGNATURE__: escHtml(`${(matched.type || "HolaRise").split("·")[0].trim()} · ${BRAND_SHORT_NAME}`),
     __SSR_EVENT_RSVP_HEADING__: escHtml(`Giữ chỗ cho ${matched.dateDisplay || matched.date}`),
     __SSR_INVITE_HEADLINE__: escHtml(matched.title),
@@ -488,11 +487,9 @@ export async function onRequestGet({ request, env, params }) {
   let html = (await shellRes.text()).replace(/__SSR_[A-Z0-9_]+__/g, (token) =>
     Object.prototype.hasOwnProperty.call(replacements, token) ? replacements[token] : token
   );
-  if (!booking.canBook) {
-    html = replaceMarker(html, "EVENT_HERO_RSVP_BTN", renderClosedHeroRsvpBtnHtml(booking, "vi"));
-    html = replaceMarker(html, "EVENT_RSVP_BLOCK", renderClosedRsvpBlockHtml(matched, booking, "vi", DEFAULT_ZALO_GROUP));
-  }
+  html = applyInvitationActions(html, matched, booking, "vi", DEFAULT_ZALO_GROUP, companions);
 
+  html = await applyNextGathering(html, env.DB, matched, "vi");
   return new Response(renderEventLocaleLinks(html, matched), {
     status: 200,
     headers: {

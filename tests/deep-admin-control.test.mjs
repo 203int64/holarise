@@ -956,3 +956,22 @@ test("Full or closed event hides RSVP buttons on VN & EN invitation pages and bl
   assert.ok(!closedVnHtml.includes("data-register-event="));
   assert.match(closedVnHtml, /Đã đóng giữ chỗ/);
 });
+
+
+test("admin closure reasons lock booking, reject invalid values and allow explicit reopening", async () => {
+  const { env, d1, adminCookie } = await setupEnvAndActors();
+  const id = "holaheart-cuoc-doi-cua-cha-2026-11-29";
+  d1.rawDb.exec(fs.readFileSync(path.join(ROOT, "migrations/0033_event_closure_reason.sql"), "utf8"));
+  const patch = body => adminEventCmdPatch({
+    request: makeReq(`/api/admin/events/${id}/command`, {method: "PATCH", cookie: adminCookie, body}),
+    params: {id}, env,
+  });
+  assert.equal((await patch({closureReason: "other"})).status, 400);
+  for (const closureReason of ["postponed", "cancelled", ""]) {
+    const res = await patch({closureReason, rsvpClosed: false});
+    assert.equal(res.status, 200);
+    const {event} = await res.json();
+    assert.equal(event.closureReason, closureReason);
+    assert.equal(event.rsvpClosed, Boolean(closureReason));
+  }
+});

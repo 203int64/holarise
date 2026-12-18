@@ -1,6 +1,6 @@
 # HolaRise – Cộng đồng Thanh niên Hòa Lạc
 
-> Cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc, đồng hành cùng người trẻ qua ba trụ cột: lắng nghe và gia đình (HolaHeart), cảnh quan xanh (HolaGreen), tri thức và phụng sự (HolaConnect).
+> Cộng đồng thanh niên phi lợi nhuận khởi nguồn từ Hòa Lạc, vận hành minh bạch và thực chất.
 
 - Website: https://holarise.org
 - Địa bàn khởi nguồn: Khởi nguồn từ Hòa Lạc, Hà Nội
@@ -11,28 +11,28 @@
 - Nguyên tắc: Cộng đồng phi lợi nhuận, công khai minh bạch chi phí (nếu phát sinh) trước mỗi hoạt động.
 
 ## Các trang chính (Flagship 3+1)
-- [Trang chủ](https://holarise.org/): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và ba trụ cột HolaHeart, HolaGreen, HolaConnect.
-- [Về HolaRise](https://holarise.org/gioi-thieu/): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và 6 UN SDGs.
-- [Lịch hoạt động](https://holarise.org/lich-hoat-dong/): Lịch 1–2 buổi/tuần lọc theo HolaHeart, HolaGreen, HolaConnect.
+- [Trang chủ](https://holarise.org/): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và ba trụ cột HolaConnect, HolaHeart, HolaGreen.
+- [Về HolaRise](https://holarise.org/gioi-thieu/): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.
+- [Lịch hoạt động](https://holarise.org/lich-hoat-dong/): Lịch các buổi đã chốt, lọc theo HolaConnect, HolaHeart, HolaGreen.
 - [Hành trình](https://holarise.org/hanh-trinh/): Tường thuật sự kiện, lưu bút cảm nhận thành viên và triển lãm khoảnh khắc tại Hòa Lạc.
 - [Tham gia & Thẻ Thành Viên](https://holarise.org/tham-gia/): Tạo Thẻ Thành Viên Hola (giữ chỗ 1 chạm, viết lưu bút) và cổng kết nối đối tác, nhà trường, CLB.
 - [Chuẩn mực Minh bạch & An toàn](https://holarise.org/chinh-sach/): Quy tắc cộng đồng và quyền riêng tư dữ liệu, hình ảnh.
 
 ## English Experience (`/en/*`)
 - [Home (English)](https://holarise.org/en/): Non-profit youth community in Hoa Lac, 3 impact pillars, upcoming gatherings, and photo moments.
-- [About HolaRise (English)](https://holarise.org/en/about/): Origin story, mission & vision, 3 pillars, 4 values, 5 transparency principles, and 6 UN SDGs.
-- [Schedule (English)](https://holarise.org/en/schedule/): Live weekly gatherings with 15-second RSVP and language policy.
+- [About HolaRise (English)](https://holarise.org/en/about/): Origin story, mission & vision, 3 pillars, 4 values, 5 transparency principles, and the related UN Sustainable Development Goals.
+- [Schedule (English)](https://holarise.org/en/schedule/): Confirmed dates, guest reservations and the language of each gathering.
 - [Journey (English)](https://holarise.org/en/journey/): Past gathering stories, photo archives, and participant guestbook.
 - [Join & Partner (English)](https://holarise.org/en/join/): Member Pass sign-in, institutional partnerships, and FAQs.
 - [Transparency & Privacy (English)](https://holarise.org/en/privacy/): NGO safeguarding standards and Decree 13/2023/ND-CP data privacy.
 
 ## Ba trụ cột (Heart → Green → Connect)
-- **HolaHeart (Lắng nghe & Gia đình)**: Những buổi ngồi lại không sân khấu để trò chuyện thẳng thắn về gia đình, lắng nghe góc nhìn của nhau và học cách sống vững vàng hơn mỗi ngày.
-- **HolaGreen (Giữ sạch nơi mình sống)**: HolaGreen đang chuẩn bị khởi động các buổi giữ sạch tuyến đường bộ công cộng an toàn quanh khu đại học, cùng nhau thực hành phân loại rác tại nguồn và chăm sóc cây xanh.
-- **HolaConnect (Kết nối & Tủ sách cộng đồng)**: Những chặng đi bộ ngoài trời kết nối sinh viên đa trường để mở rộng góc nhìn, học hỏi lẫn nhau và chung tay dựng tủ sách thiếu nhi minh bạch cùng nhà trường địa phương.
+- **HolaConnect (Kết nối và ngoài trời)**: Dã ngoại, âm nhạc và hoạt động ngoài trời giúp người trẻ Hòa Lạc gặp gỡ tự nhiên, mở rộng kết nối liên trường và thể hiện thế mạnh riêng.
+- **HolaHeart (Đối thoại và trưởng thành)**: Các buổi trò chuyện ngang hàng về gia đình, kỹ năng sống và định hướng tuổi 18–25, kết hợp đêm nhạc mộc. Ai muốn chỉ ngồi nghe đều được tôn trọng.
+- **HolaGreen (Chiến dịch môi trường)**: Chiến dịch bảo vệ môi trường tổ chức theo từng đợt, liên minh cùng các câu lạc bộ, nhà trường và đối tác. Hiện đang mời đối tác đồng tổ chức chiến dịch đầu tiên.
 
 ## Lịch hoạt động sắp tới
-- Nhịp hoạt động định kỳ 1–2 buổi/tuần tại Hòa Lạc. Theo dõi lịch cập nhật tại https://holarise.org/lich-hoat-dong/.
+- Ngày và điểm hẹn được công bố theo từng buổi. Theo dõi lịch cập nhật tại https://holarise.org/lich-hoat-dong/.
 
 ## Dấu mốc đã tổ chức
 - Chủ Nhật, 29/11/2026 (19:15 – 21:30): [Workshop "Cuộc Đời Của Cha"](https://holarise.org/su-kien/cuoc-doi-cua-cha/) — Mây Lang Thang Cafe (ngõ 2 đường vào TTGDQP, Hòa Lạc)
@@ -47,6 +47,6 @@
 ## Câu hỏi thường gặp (FAQ)
 - **HolaRise dành cho ai và hoạt động ở đâu?** HolaRise khởi nguồn từ Hòa Lạc, chào đón sinh viên các trường đại học, thanh niên đi làm và những bạn trẻ thích học hỏi, sống chân thành và làm việc có ích. Dù bắt đầu từ Hòa Lạc, mạng lưới kết nối của HolaRise đồng hành cùng bạn trên nhiều chặng đường trưởng thành.
 - **Làm sao để giữ chỗ tham gia một buổi gặp?** Bạn chỉ cần chọn buổi phù hợp tại Lịch hoạt động, để lại tên gọi và số Zalo (không cần tạo tài khoản), sau đó vào Nhóm Zalo buổi gặp để nhận định vị và ghép xe.
-- **Đi một mình lần đầu có ngại không?** Hơn một nửa số bạn đến với HolaRise lần đầu đều đi một mình. Luôn có người điều phối đón bạn từ cửa, và bạn hoàn toàn có thể chỉ ngồi lắng nghe trọn buổi mà không bị thúc ép phát biểu.
+- **Đi một mình lần đầu có ngại không?** Bạn có thể đến một mình. Người đón buổi gặp sẽ chỉ chỗ ngồi. Bạn cứ lắng nghe nếu chưa muốn kể chuyện.
 - **Tham gia các hoạt động của HolaRise có mất phí không?** Vé tham dự hoàn toàn miễn phí. Với những buổi tổ chức tại quán cà phê, bạn tự chọn đồ uống của riêng mình tại quán (khoảng 35.000đ – 50.000đ); mọi chi phí nếu phát sinh đều ghi rõ trên thư mời.
-- **Nhà trường, CLB hoặc không gian muốn đồng tổ chức thì liên hệ thế nào?** Quý đơn vị có thể gửi đề xuất tại mục Hợp tác Tổ chức trên trang Tham gia, gửi email về phungsu@holarise.org hoặc nhắn trực tiếp Zalo điều phối 077.777.1948.
+- **Nhà trường, câu lạc bộ hoặc không gian muốn đồng tổ chức thì liên hệ thế nào?** Quý đơn vị có thể gửi thông tin tại mục Dành cho đối tác trên Trang chủ hoặc trang Tham gia, gửi email về phungsu@holarise.org hoặc nhắn Zalo điều phối 077.777.1948.

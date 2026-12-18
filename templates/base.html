@@ -7,7 +7,7 @@
   <meta name="description" content="{{PAGE_DESCRIPTION}}">
   <meta name="keywords" content="{{PAGE_KEYWORDS}}">
   <meta name="robots" content="{{ROBOTS_CONTENT}}">{{VERIFICATION_META}}
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#0A3936">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="HolaRise">
@@ -78,12 +78,7 @@
       </nav>
 
       <div class="header-actions">
-        <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}">
-          <span class="lang-switch-opt">{{LANG_SWITCH_LABEL}}</span>
-        </a>
-        <a class="btn btn--primary btn--sm header-cta" href="/tham-gia/" data-header-member-btn>
-          <span data-header-member-label>Thẻ Thành Viên</span>
-        </a>
+        <a class="member-chip" href="/tham-gia/?tab=member" data-header-member-btn hidden><span data-header-member-label></span></a>
         <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Mở menu điều hướng">
           <span class="nav-toggle-bars" aria-hidden="true">
             <span></span>
@@ -95,33 +90,14 @@
   </header>
 
   <!-- Full-Screen Mobile Editorial Glass Menu -->
-  <div class="mobile-drawer" id="mobile-drawer" data-mobile-drawer aria-hidden="true">
+  <div class="mobile-drawer" id="mobile-drawer" data-mobile-drawer aria-hidden="true" inert>
     <div class="mobile-drawer-inner">
       <nav class="mobile-drawer-nav" aria-label="Menu di động">
         {{MOBILE_NAV_LINKS}}
       </nav>
       <div class="mobile-drawer-footer">
-        <a class="btn btn--primary" href="/tham-gia/" data-drawer-member-btn style="width: 100%; justify-content: space-between; padding: 15px 22px;">
-          <span data-drawer-member-label>Thẻ Thành Viên</span>
-          <span aria-hidden="true">→</span>
-        </a>
-        <button class="btn btn--outline pwa-install-drawer-btn" type="button" data-pwa-install hidden>
-          <span>Cài ứng dụng HolaRise về máy</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v12"></path>
-            <path d="m7 10 5 5 5-5"></path>
-            <path d="M5 21h14"></path>
-          </svg>
-        </button>
-        <div class="mobile-drawer-channels" aria-label="Kênh chính thức HolaRise">
-          <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-          <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
-          <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
-        </div>
-        <div class="mobile-drawer-meta">
-          <span><a href="tel:{{CONTACT_PHONE_RAW}}" style="color: var(--ink); font-weight: 500; text-decoration: none;">Hotline / Zalo: {{CONTACT_PHONE}}</a></span>
-          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal style="margin-top: 6px;"><span>Góp ý &amp; Báo lỗi</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
-        </div>
+        <a class="member-chip" href="/tham-gia/?tab=member" data-drawer-member-btn hidden><span data-drawer-member-label></span></a>
+        <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
       </div>
     </div>
   </div>
@@ -138,7 +114,7 @@
             <img src="{{LOGO_LIGHT}}" alt="{{BRAND_FULL_NAME}}" width="104" height="24" loading="lazy" style="height: 22px; width: auto;">
           </a>
           <p class="footer-web-only footer-brand-name">{{BRAND_FULL_NAME}}</p>
-          <p class="footer-web-only footer-brand-motto">Hola · {{BRAND_TAGLINE}}</p>{{FOOTER_SOCIAL_HTML}}
+          {{FOOTER_SOCIAL_HTML}}
         </div>
 
         <div>
@@ -148,7 +124,7 @@
             <li><a href="/lich-hoat-dong/">Lịch hoạt động</a></li>
             <li><a href="/hanh-trinh/">Hành trình</a></li>
             <li><a href="/bio/">Kết nối nhanh</a></li>
-            <li><a href="/chinh-sach/">Minh bạch &amp; Quy tắc</a></li>
+            <li><a href="/chinh-sach/">Minh bạch và quy tắc</a></li>
             <li>
               <button class="pwa-install-footer-btn" type="button" data-pwa-install hidden>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -156,19 +132,20 @@
                   <path d="m7 10 5 5 5-5"></path>
                   <path d="M5 21h14"></path>
                 </svg>
-                <span>Cài ứng dụng về máy</span>
+                <span>Cài ứng dụng</span>
               </button>
             </li>
           </ul>
         </div>
 
         <div>
-          <h2 class="footer-heading">3 Trụ cột</h2>
+          <h2 class="footer-heading">Chương trình</h2>
           <ul class="footer-links">
-            <li><a href="/lich-hoat-dong/?nhom=holaheart">HolaHeart</a></li>
-            <li><a href="/lich-hoat-dong/?nhom=holagreen">HolaGreen</a></li>
-            <li><a href="/lich-hoat-dong/?nhom=holaconnect">HolaConnect</a></li>
-            <li><a href="/tham-gia/">Tham gia &amp; Hợp tác</a></li>
+            <li><a href="/gioi-thieu/#holaconnect">HolaConnect</a></li>
+            <li><a href="/gioi-thieu/#holaheart">HolaHeart</a></li>
+            <li><a href="/gioi-thieu/#holagreen">HolaGreen</a></li>
+            <li><a href="/tham-gia/">Đồng hành</a></li>
+            <li><a href="/tham-gia/?tab=member">Cổng thành viên</a></li>
           </ul>
         </div>
 
@@ -189,9 +166,9 @@
           <span class="footer-web-only">© 2026 {{BRAND_FULL_NAME}}</span>
         </div>
         <div class="footer-bottom-meta">
-          <a class="footer-web-only" href="/chinh-sach/">Minh bạch &amp; Quy tắc</a>
+          <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
           <span class="footer-web-only" aria-hidden="true">·</span>
-          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal><span>Đóng góp &amp; Báo lỗi</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
+          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal><span>Góp ý</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
         </div>
       </div>
     </div>
@@ -218,15 +195,14 @@
         <a class="rsvp-event-detail-link" id="modal-event-detail-link" href="/lich-hoat-dong/" hidden>Đọc thư mời chi tiết →</a>
       </header>
 
-      <div class="modal-member-bar" id="modal-member-rsvp-bar" hidden>
-        <div class="modal-member-bar-copy">
-          <strong id="modal-member-bar-title">Đang giữ chỗ bằng tài khoản HolaRise</strong>
-          <span id="modal-member-bar-sub">Chỉ cần xác nhận bên dưới để giữ chỗ ngay.</span>
+      <form class="form-grid rsvp-modal-form" id="modal-rsvp-form" action="/api/registrations" method="POST" aria-labelledby="modal-heading" data-club-form data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" data-zalo-group="{{CONTACT_ZALO_GROUP}}" novalidate>
+        <div class="modal-member-bar" id="modal-member-rsvp-bar" hidden>
+          <div class="modal-member-bar-copy">
+            <strong id="modal-member-bar-title">Đang giữ chỗ bằng tài khoản HolaRise</strong>
+            <span id="modal-member-bar-sub">Chỉ cần xác nhận bên dưới để giữ chỗ ngay.</span>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" id="modal-member-onetap-btn">Giữ chỗ 1 chạm</button>
         </div>
-        <button class="btn btn--primary btn--sm" type="button" id="modal-member-onetap-btn">Giữ chỗ 1 chạm</button>
-      </div>
-
-      <form class="form-grid rsvp-modal-form" id="modal-rsvp-form" action="/api/registrations" method="POST" aria-labelledby="modal-heading" data-club-form data-draft-key="quick-register" data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" data-zalo-group="{{CONTACT_ZALO_GROUP}}" novalidate>
         <input type="hidden" name="source" value="event_modal">
         <input type="hidden" name="activity" id="modal-event-input" value="">
         <input type="hidden" name="eventId" id="modal-event-id" value="">
@@ -258,7 +234,7 @@
         </div>
 
         <details class="rsvp-optional-note" id="modal-note-details">
-          <summary id="modal-note-summary">+ Ghi chú cho người điều phối (tùy chọn)</summary>
+          <summary id="modal-note-summary">Ghi chú về việc đi lại hoặc đón tiếp (tùy chọn)</summary>
           <div class="field" style="margin-top: 10px;">
             <div class="note-preset-row" role="group" aria-label="Mẫu lời nhắn nhanh">
               <button type="button" class="note-preset-chip" data-note-preset="Mình đi một mình lần đầu, mong được đón tiếp.">Đi 1 mình lần đầu</button>
@@ -267,11 +243,7 @@
               <button type="button" class="note-preset-chip" data-note-preset="Mình muốn đến ngồi lắng nghe trọn buổi.">Chỉ muốn ngồi nghe</button>
             </div>
             <label for="modal-note" id="modal-note-label" class="visually-hidden">Lời nhắn cho người điều phối</label>
-            <textarea id="modal-note" name="note" rows="2" maxlength="750" placeholder="Chọn nhanh gợi ý ở trên hoặc viết ghi chú riêng..."></textarea>
-            <div class="invite-check-inline" id="modal-anon-wrap" hidden>
-              <input type="checkbox" id="modal-anon-share" name="anonShare" value="yes" checked>
-              <label for="modal-anon-share">Giữ ẩn danh hoàn toàn nếu Ban Điều Phối trích đọc chia sẻ này tại chương trình</label>
-            </div>
+            <textarea id="modal-note" name="note" rows="2" maxlength="750" placeholder="Ví dụ: Mình cần ghép xe từ cổng trường."></textarea>
           </div>
         </details>
 
@@ -279,7 +251,7 @@
 
         <div class="rsvp-submit-block">
           <button class="btn btn--primary rsvp-submit-btn" type="submit" id="modal-submit-btn">Xác nhận giữ chỗ</button>
-          <p class="rsvp-trust-note">Đi một mình luôn có người đón · <a href="/chinh-sach/">Minh bạch &amp; An toàn</a><span data-rsvp-guest-prompt> · <button type="button" class="inline-text-link" data-open-member-auth>Đã có Thẻ Thành Viên?</button></span></p>
+          <p class="rsvp-trust-note">Đi một mình luôn có người đón · <a href="/chinh-sach/">Minh bạch &amp; An toàn</a></p>
         </div>
       </form>
 
@@ -337,7 +309,7 @@
         <option value="Người đi làm / Tự do"></option>
       </datalist>
 
-      <div class="rsvp-confirmed" id="modal-pass-success" hidden>
+      <div class="rsvp-confirmed" id="modal-pass-success" tabindex="-1" hidden>
         <div class="rsvp-confirmed-card">
           <div class="rsvp-confirmed-top">
             <span class="rsvp-confirmed-badge">
@@ -368,26 +340,9 @@
           <p class="rsvp-confirmed-note" id="modal-pass-summary"></p>
         </div>
 
-        <span id="modal-pass-invite-text" class="visually-hidden"></span>
-
         <div class="rsvp-confirmed-actions">
-          <a class="btn btn--primary rsvp-submit-btn" href="{{CONTACT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer" id="modal-zalo-group-btn">Vào Nhóm Zalo buổi gặp ↗</a>
-          <div class="rsvp-secondary-actions">
-            <button type="button" class="btn btn--outline btn--sm" data-ics-download="modal" id="modal-ics-btn" hidden>Lưu lịch (.ics)</button>
-            <button type="button" class="btn btn--outline btn--sm" data-pass-share="modal">Rủ bạn cùng đi</button>
-          </div>
-          <div class="rsvp-more-links">
-            <button type="button" class="inline-text-link" data-pass-download="modal">Tải thiệp (PNG)</button>
-            <span aria-hidden="true">·</span>
-            <span class="copy-control">
-              <button type="button" class="inline-text-link" command="--copy" commandfor="modal-pass-invite-text" data-copy-invite>
-                <span>Sao chép lời mời</span>
-              </button>
-              <span class="copy-tip" role="status"></span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <button type="button" class="inline-text-link" data-pass-new="modal">Giữ chỗ cho bạn</button>
-          </div>
+          <a class="btn btn--primary rsvp-submit-btn" target="_blank" rel="noopener noreferrer" id="modal-zalo-group-btn" hidden>Vào nhóm Zalo buổi gặp ↗</a>
+          <button type="button" class="inline-text-link" data-ics-download="modal" id="modal-ics-btn" hidden>Lưu lịch (.ics)</button>
         </div>
       </div>
     </div>
@@ -623,19 +578,6 @@
   <div class="mobile-dock-fade" aria-hidden="true"></div>
   {{MOBILE_DOCK}}
 
-  <!-- Non-blocking Floating PWA Install Banner (Chrome/Edge/Safari, hidden in standalone & in-app WebViews) -->
-  <aside class="pwa-install-banner" id="pwa-install-banner" aria-label="Cài ứng dụng HolaRise" hidden>
-    <img class="pwa-banner-icon" src="/assets/images/pwa/icon-192.png" alt="Biểu tượng ứng dụng HolaRise" width="38" height="38" loading="lazy">
-    <div class="pwa-banner-copy">
-      <strong class="pwa-banner-title">Cài ứng dụng HolaRise</strong>
-      <span class="pwa-banner-sub">Mở nhanh lịch hoạt động và Thẻ Thành Viên</span>
-    </div>
-    <div class="pwa-banner-actions">
-      <button class="btn btn--primary btn--sm pwa-banner-install-btn" type="button" data-pwa-install>Cài ngay</button>
-      <button class="pwa-banner-close" type="button" data-pwa-banner-dismiss aria-label="Đóng gợi ý cài ứng dụng">×</button>
-    </div>
-  </aside>
-
   <!-- Native HTML5 <dialog> Đóng Góp Sau Buổi Gặp (2 Tab: Góp ý kín & Gửi ảnh/video gốc lên Google Drive) -->
   <dialog class="club-dialog contribute-dialog" id="member-contribute-dialog" closedby="any" aria-labelledby="contribute-dlg-title">
     <div class="contribute-dlg-shell">
@@ -818,7 +760,7 @@
       <div data-pwa-guide="ios">
         <span class="kicker" style="margin-bottom: 8px;">Cài đặt trên iPhone / iPad</span>
         <h2 id="pwa-dialog-title-ios" class="pwa-dialog-title">Thêm HolaRise vào Màn hình chính</h2>
-        <p class="pwa-dialog-lead">Mở nhanh từ màn hình chính để xem lịch hoạt động và Thẻ Thành Viên chỉ trong một chạm.</p>
+        <p class="pwa-dialog-lead">Mở nhanh từ màn hình chính để xem lịch hoạt động và cập nhật mới nhất chỉ trong một chạm.</p>
         <ol class="pwa-steps">
           <li class="pwa-step">
             <span class="pwa-step-num" aria-hidden="true">1</span>

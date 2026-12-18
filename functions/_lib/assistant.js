@@ -365,8 +365,8 @@ const STOPWORDS = new Set([
 
 const DOMAIN_SYNONYMS = [
   { re: /\b(gia\s*dinh|cha|bo|me|tam\s*su|lang\s*nghe|tinh\s*tai|biet\s*on|buon|ap\s*luc|stress|family|gratitude|listening)\b/i, add: ["holaheart", "workshop"] },
-  { re: /\b(moi\s*truong|nhat\s*rac|cay|xanh|leo\s*nui|trekking|di\s*bo|rung|thien\s*nhien|ecology|trail|green|hike)\b/i, add: ["holagreen", "trekking"] },
-  { re: /\b(sach|doc\s*sach|tre\s*em|thieu\s*nhi|tri\s*thuc|phung\s*su|ket\s*noi|bookshelf|library|reading|connect)\b/i, add: ["holaconnect"] },
+  { re: /\b(moi\s*truong|nhat\s*rac|cay|xanh|phan\s*loai\s*rac|ecology|green)\b/i, add: ["holagreen", "trekking"] },
+  { re: /\b(di\s*bo|da\s*ngoai|leo\s*nui|trekking|hike|ket\s*ban|ket\s*noi|walking|outdoors|connect)\b/i, add: ["holaconnect"] },
   { re: /\b(nhac|am\s*nhac|acoustic|ca\s*nhac|cafe|ca\s*phe|music)\b/i, add: ["musicspace"] },
 ];
 
@@ -702,10 +702,10 @@ export function buildSystemInstruction(grounding, lang = "vi", pageUrl = "/", me
       "",
       dataOpen,
       "ORGANIZATION IDENTITY:",
-      "HolaRise is a non-profit youth community initiative rooted in Hoa Lac (Hanoi) with an open mission across 3 pillars aligned with UN SDGs (3, 4, 11, 13, 15, 17):",
-      "1) HolaHeart — quiet reflection, peer listening, and family gratitude circles (strictly peer-led; NEVER clinical therapy or psychological diagnosis).",
-      "2) HolaGreen — local ecology, safe public green trails, waste sorting, and sustainable living.",
-      "3) HolaConnect — youth knowledge sharing, reading culture, children's community bookshelves, and social service.",
+      "HolaRise is a non-profit youth community initiative rooted in Hoa Lac (Hanoi) with an open mission across 3 pillars aligned with UN SDGs (3, 11, 15):",
+      "1) HolaConnect — outdoor walks and friendships across campuses.",
+      "2) HolaHeart — peer listening circles and acoustic evenings about family and growing up (peer support only, never clinical therapy).",
+      "3) HolaGreen — preparing a first weekend session to care for a shared outdoor space.",
       `Verified partners: ${grounding.partnerLines || "MusicSpace"}`,
       "",
       "VERIFIED PRACTICAL FACTS & HOA LAC LOGISTICS:",
@@ -751,10 +751,10 @@ export function buildSystemInstruction(grounding, lang = "vi", pageUrl = "/", me
     "",
     dataOpen,
     "BẢN SẮC TỔ CHỨC:",
-    "HolaRise là tổ chức cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc (Hà Nội), sứ mệnh mở rộng qua 3 trụ cột gắn với UN SDGs (3, 4, 11, 13, 15, 17):",
-    "1) HolaHeart — tĩnh tại nội tâm, lắng nghe đồng đẳng & biết ơn gia đình (KHÔNG phải tham vấn hay trị liệu tâm lý lâm sàng).",
-    "2) HolaGreen — sinh thái, giữ sạch tuyến đường công cộng an toàn, phân loại rác và lối sống bền vững.",
-    "3) HolaConnect — kết nối tri thức, văn hóa đọc, tủ sách thiếu nhi và phụng sự cộng đồng.",
+    "HolaRise là tổ chức cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc (Hà Nội), sứ mệnh mở rộng qua 3 trụ cột gắn với UN SDGs (3, 11, 15):",
+    "1) HolaConnect — đi bộ ngoài trời và kết bạn khác trường.",
+    "2) HolaHeart — vòng lắng nghe và đêm nhạc mộc về gia đình, trưởng thành (chia sẻ đồng đẳng, không trị liệu lâm sàng).",
+    "3) HolaGreen — đang chuẩn bị buổi đầu chăm không gian xanh công cộng.",
     `Đơn vị đồng hành đã xác thực: ${grounding.partnerLines || "MusicSpace (Đồng hành không gian)"}`,
     "",
     "DỮ KIỆN THỰC TẾ & ĐỜI SỐNG HÒA LẠC ĐÃ KIỂM CHỨNG:",
@@ -1191,8 +1191,8 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   if (/tru cot|la gi|holaheart|holagreen|holaconnect|pillar|about|sdg/i.test(q)) {
     return {
       reply: isEn
-        ? "HolaRise is a non-profit youth community rooted in Hoa Lac with 3 pillars aligned with UN SDGs:\n• HolaHeart — quiet reflection, peer listening, and family gratitude\n• HolaGreen — local ecology, clean green routes, and sustainable living\n• HolaConnect — youth knowledge sharing, reading culture, and children's bookshelves"
-        : "HolaRise là cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc với 3 trụ cột gắn với UN SDGs:\n• HolaHeart — tĩnh tại nội tâm, lắng nghe đồng đẳng và biết ơn gia đình\n• HolaGreen — sinh thái, giữ sạch cảnh quan và lối sống bền vững\n• HolaConnect — tri thức, văn hóa đọc và tủ sách thiếu nhi cộng đồng",
+        ? "HolaRise is a non-profit youth community rooted in Hoa Lac with 3 pillars aligned with UN SDGs:\n• HolaConnect — outdoor walks and friendships across campuses\n• HolaHeart — peer listening circles and acoustic evenings about family and growing up\n• HolaGreen — preparing a first weekend session to care for a shared outdoor space"
+        : "HolaRise là cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc với 3 trụ cột gắn với UN SDGs:\n• HolaConnect — đi bộ ngoài trời và kết bạn khác trường\n• HolaHeart — vòng lắng nghe và đêm nhạc mộc về gia đình, trưởng thành\n• HolaGreen — đang chuẩn bị buổi đầu chăm không gian xanh công cộng",
       mode: "grounded_fallback",
       handoffSuggested: false,
       suggestedLinks: links.length

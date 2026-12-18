@@ -1685,6 +1685,31 @@ test("EN Post-Event Memory Stage: /en/schedule/ links finished events to /en/eve
   assert.ok(leoEnHtml.includes('class="is-memory-stage"'), "Seeded static event leo-nui-luot must transform to EN Memory Stage when finished");
   assert.ok(leoEnHtml.includes('href="/su-kien/leo-nui-luot/"'));
 
+  // A memory page and the media portal both surface the first bookable gathering.
+  // Use real registrations here so a filled last seat disappears without editing the event.
+  const { onRequestGet: mediaPortal } = await import("../functions/media/index.js");
+  const insertGathering = db.prepare(`INSERT INTO events
+    (id, date, date_display, time, title, title_en, summary_en, seat_capacity, created_at, updated_at)
+    VALUES (?, ?, '', '09:00', ?, ?, 'A morning walk.', 1, ?, ?)`);
+  for (const [id, day] of [["first-walk", "01"], ["second-walk", "02"]]) {
+    insertGathering.run(id, `2099-06-${day}`, "Đi bộ", "Morning walk", now, now);
+  }
+  db.prepare(`INSERT INTO registrations (id, event_id, full_name, phone, created_at, updated_at)
+    VALUES ('test-seat', 'first-walk', 'Fixture', '', ?, ?)`).run(now, now);
+  let reply = await ssrEnEvent({ request: makeReq("/en/events/leo-nui-luot/"), env, params: { slug: "leo-nui-luot" } });
+  let hook = (await reply.text()).split("<!-- CMS:NEXT_GATHERING:START -->")[1].split("<!-- CMS:NEXT_GATHERING:END -->")[0];
+  assert.match(hook, /href="\/en\/events\/second-walk\/"/);
+  assert.doesNotMatch(hook, /first-walk/);
+  db.exec("UPDATE registrations SET status = 'cancelled' WHERE id = 'test-seat'");
+  reply = await mediaPortal({ request: makeReq("/media/"), env });
+  hook = (await reply.text()).split("<!-- CMS:NEXT_GATHERING:START -->")[1].split("<!-- CMS:NEXT_GATHERING:END -->")[0];
+  assert.match(hook, /href="\/su-kien\/first-walk\/"/);
+  db.exec("UPDATE events SET rsvp_closed = 1 WHERE id = 'second-walk'");
+  reply = await ssrEventInvite({ request: makeReq("/su-kien/first-walk/"), env, params: { slug: "first-walk" } });
+  hook = (await reply.text()).split("<!-- CMS:NEXT_GATHERING:START -->")[1].split("<!-- CMS:NEXT_GATHERING:END -->")[0];
+  assert.match(hook, /href="\/lich-hoat-dong\/"/);
+  assert.doesNotMatch(hook, /first-walk|second-walk/);
+
   // 5. POST /api/event-feedback with lang: "en" returns English confirmation message
   const fbRes = await postEventFeedback({
     request: makeReq("/api/event-feedback", {

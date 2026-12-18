@@ -52,3 +52,14 @@ test("Edge HTML cache allows anonymous public editorial routes and bypasses stat
   const key = buildEdgeCacheKey(new URL("https://holarise.org/?source=pwa"));
   assert.equal(key.url, "https://holarise.org/");
 });
+
+test("public HTML stays isolated across deployments and legacy rollback", () => {
+  const url = new URL("https://holarise.org/?source=pwa&__deployment=fake");
+  const first = { CF_PAGES_URL: "https://first.holarise.pages.dev" };
+  const next = { CF_PAGES_URL: "https://next.holarise.pages.dev" };
+  const key = buildEdgeCacheKey(url, first).url;
+  assert.equal(key, buildEdgeCacheKey(new URL(url.origin), first).url);
+  assert.notEqual(key, buildEdgeCacheKey(url, next).url);
+  assert.notEqual(key, buildEdgeCacheKey(url).url);
+  assert.notEqual(buildEdgeCacheKey(url, {}).url, buildEdgeCacheKey(url).url);
+});

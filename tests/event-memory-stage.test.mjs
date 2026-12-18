@@ -30,6 +30,21 @@ import { onRequestGet as driveMediaGet } from "../functions/api/media/drive/[id]
 
 const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 
+test("archived invitations retain their Vietnamese and English memory pages", () => {
+  const workshops = JSON.parse(fs.readFileSync(path.join(ROOT, "data/workshops.json"), "utf8"));
+  for (const slug of ["cuoc-doi-cua-cha", "leo-nui-luot"]) {
+    const archived = workshops.pastTopics.find((event) => event.landing?.slug === slug);
+    assert.ok(archived);
+    assert.ok(!workshops.upcoming.some((event) => event.id === archived.id));
+    for (const route of [archived.href, archived.hrefEn]) {
+      const html = fs.readFileSync(path.join(ROOT, "dist", route, "index.html"), "utf8");
+      assert.match(html, /class="memory-stage-root/);
+      assert.ok(html.includes(archived.eventDate));
+      assert.ok(!html.includes('id="ws-open-rsvp-btn"'));
+    }
+  }
+});
+
 function createMockD1() {
   const db = new DatabaseSync(":memory:");
   for (const file of [

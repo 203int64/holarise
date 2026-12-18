@@ -12,7 +12,7 @@
         <div class="hl-env-letter" aria-hidden="true">
           <div class="hl-env-letter-kicker">INVITATION · {{EVENT_PILLAR_LABEL}}</div>
           <div class="hl-env-letter-title">{{INVITE_HEADLINE}}</div>
-          <div class="hl-env-letter-meta">{{INVITE_TIME_LABEL}}</div>
+          <div class="hl-env-letter-meta" data-event-time-label>{{INVITE_TIME_LABEL}}</div>
           <div class="hl-env-letter-line"></div>
           <div class="hl-env-letter-for">For <span id="hl-env-card-recipient">you</span></div>
         </div>
@@ -33,22 +33,32 @@
 
 <div class="hl-invite-main-flow" id="hl-invite-main-flow">
 <section class="page-hero invite-hero">
-  <div class="container invite-narrow">
+  <div class="container gathering-invite">
+    <div class="gathering-details">
+      <div class="kicker invite-pillar-kicker">{{EVENT_KICKER}} · {{EVENT_LANG_BADGE}}</div>
+      <h1 class="invite-title">{{INVITE_HEADLINE}}</h1>
 
-    <div class="kicker invite-pillar-kicker" style="margin-top: 18px;">{{EVENT_KICKER}} · {{EVENT_LANG_BADGE}}</div>
-    <h1 class="invite-title">{{INVITE_HEADLINE}}</h1>
-
-    <div class="invite-meta-bar invite-meta-bar--luma">
-      <div class="invite-meta-facts">
-        <time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time>
-        <span aria-hidden="true">·</span>
-        <span>{{INVITE_VENUE_HTML}}</span>
-      </div>
-      <div class="invite-meta-links invite-meta-cta-row">
-        <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/en/events/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Reserve a seat</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
-        <button class="btn btn--outline btn--sm" type="button" data-open-invite-share>Send invitation</button>
+      <div class="invite-meta-bar invite-meta-bar--luma">
+        <dl class="invite-meta-facts">
+          <dt>When</dt>
+          <dd><time data-event-time-label datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time></dd>
+          <dt>Where</dt>
+          <dd>{{INVITE_VENUE_HTML}}</dd>
+          <dt>Cost</dt>
+          <dd class="invite-rsvp-fee"><!-- CMS:EVENT_FEE:START -->{{EVENT_FEE}}<!-- CMS:EVENT_FEE:END --></dd>
+        </dl>
+        <p class="invite-arrival-note">Coming alone? Someone will welcome you. You can just listen. Ask for a ride when you book. <span data-rsvp-calendar-note{{CALENDAR_HIDDEN}}>After booking, add the event to your calendar.</span> <span data-rsvp-group-note{{GROUP_HIDDEN}}>Join the gathering’s Zalo group for directions.</span></p>
+        <div class="invite-meta-links invite-meta-cta-row">
+          <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/en/events/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}">Reserve a seat</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
+          <button class="invite-text-btn" type="button" data-open-invite-share>Invite a friend</button>
+        </div>
       </div>
     </div>
+    <figure class="invite-poster-figure">
+      <button class="invite-poster-btn" type="button" aria-label="View full poster for {{EVENT_TITLE}}" data-lightbox-src="{{EVENT_IMAGE}}" data-lightbox-alt="{{EVENT_IMAGE_ALT}}" data-lightbox-caption="{{EVENT_TITLE}} · {{INVITE_TIME_LABEL}} at {{INVITE_VENUE_NAME}}">
+        <img src="{{EVENT_IMAGE}}" alt="{{EVENT_IMAGE_ALT}}" width="1024" height="576" fetchpriority="high" decoding="async">
+      </button>
+    </figure>
   </div>
 </section>
 
@@ -57,23 +67,6 @@
     <div class="hl-handnote-wrap" id="hl-handnote-wrap" hidden>
       <div class="hl-ltr" id="hl-ltr-card">
         <div class="hl-hw-body" id="hl-hw-body"></div>
-      </div>
-    </div>
-
-    <figure class="invite-poster-figure">
-      <button class="invite-poster-btn" type="button" aria-label="View full poster for {{EVENT_TITLE}}" data-lightbox-src="{{EVENT_IMAGE}}" data-lightbox-alt="{{EVENT_IMAGE_ALT}}" data-lightbox-caption="{{EVENT_TITLE}} · {{INVITE_TIME_LABEL}} at {{INVITE_VENUE_NAME}}">
-        <img src="{{EVENT_IMAGE}}" alt="{{EVENT_IMAGE_ALT}}" width="1024" height="576" fetchpriority="high" decoding="async">
-      </button>
-    </figure>
-
-    <div class="invite-poster-facts" aria-label="Gathering time and venue">
-      <div class="invite-poster-fact-row">
-        <span class="invite-poster-fact-label">Time:</span>
-        <strong class="invite-poster-fact-val"><time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time></strong>
-      </div>
-      <div class="invite-poster-fact-row">
-        <span class="invite-poster-fact-label">Venue:</span>
-        <strong class="invite-poster-fact-val">{{INVITE_VENUE_HTML}}</strong>
       </div>
     </div>
 
@@ -97,8 +90,7 @@
 
     <div class="invite-rsvp-card">
       <div class="invite-rsvp-card-top">
-        <span class="kicker">RSVP Confirmation</span>
-        <span class="invite-rsvp-fee"><!-- CMS:EVENT_FEE:START -->{{EVENT_FEE}}<!-- CMS:EVENT_FEE:END --></span>
+        <span class="kicker">Attendance</span>
       </div>
 
       <h2 id="ws-rsvp-heading" class="invite-rsvp-heading">{{EVENT_RSVP_HEADING}}</h2>
@@ -106,24 +98,26 @@
       <!-- CMS:EVENT_SEAT_BAR:START -->{{EVENT_SEAT_BAR_HTML}}<!-- CMS:EVENT_SEAT_BAR:END -->
 
       <div class="invite-rsvp-facts">
-        <time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time>
+        <time data-event-time-label datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time>
         <span class="invite-rsvp-sep" aria-hidden="true">·</span>
         <span>{{INVITE_VENUE_HTML}}</span>
       </div>
 
-      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Just leave your name and phone, Zalo, or email so we can save your seat and share location pins. Solo guests are always welcomed, no pressure to speak.</p>
+      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Enter your name and phone or Zalo number to reserve a seat. You can book without an account.</p>
 
       <div class="invite-rsvp-actions">
-        <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="rsvp" data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/en/events/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Confirm attendance</button>
-        <button class="btn btn--outline" type="button" data-open-invite-share>Send invitation</button>
+        <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="rsvp" data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/en/events/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}">Confirm attendance</button>
+        <button class="invite-text-btn" type="button" data-open-invite-share>Invite a friend</button>
       </div><!-- CMS:EVENT_RSVP_BLOCK:END -->
 
       <!-- CMS:EVENT_COMPANIONS:START -->{{EVENT_COMPANIONS_HTML}}<!-- CMS:EVENT_COMPANIONS:END -->
 
-      <p class="invite-rsvp-footnote">Free admission · No account required · <a href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Gathering Zalo Group ↗</a> · <a href="/en/privacy/">Transparency &amp; Privacy</a></p>
+      <p class="invite-rsvp-footnote"><span data-rsvp-calendar-note{{CALENDAR_HIDDEN}}><a data-rsvp-calendar-link href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · </span><a href="/en/privacy/">Transparency &amp; Privacy</a></p>
     </div>
   </div>
 </section>
+
+<!-- CMS:NEXT_GATHERING:START -->{{NEXT_GATHERING_HTML}}<!-- CMS:NEXT_GATHERING:END -->
 
 <dialog class="club-dialog club-dialog--chat" id="event-companion-chat-dialog" closedby="any" aria-labelledby="evchat-heading">
   <div class="dialog-inner evchat-dialog-inner">
@@ -137,7 +131,7 @@
       <h2 id="evchat-heading" class="evchat-title">Gathering Help Desk</h2>
       <div class="evchat-context-bar">
         <span class="evchat-sub" id="evchat-sub">Message the coordinator welcoming guests at this session.</span>
-        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
+        <a class="evchat-zalo-pill" id="evchat-zalo-escape" hidden target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
       </div>
     </div>
     <div class="evchat-messages" id="evchat-messages" role="log" aria-live="polite"></div>
@@ -187,7 +181,7 @@
       <div class="share-preview-body">
         <span class="share-preview-eyebrow">{{EVENT_PILLAR_LABEL}}, Gathering · holarise.org</span>
         <strong class="share-preview-title" id="share-preview-title">{{EVENT_SHARE_TITLE}}</strong>
-        <p class="share-preview-meta">{{INVITE_TIME_LABEL}} · {{INVITE_VENUE_NAME}}</p>
+        <p class="share-preview-meta" data-event-time-label>{{INVITE_TIME_LABEL}} · {{INVITE_VENUE_NAME}}</p>
       </div>
     </div>
 

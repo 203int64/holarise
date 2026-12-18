@@ -4,15 +4,15 @@ Tài liệu này là **nguồn sự thật tối cao (Single Source of Truth)** 
 
 ---
 
-## 0. Giao Thức Nghiên Cứu, Phản Biện & 3 Lựa Chọn Trước Khi Lên Kế Hoạch (Bắt Buộc Dừng Chờ Duyệt)
+## 0. Nghiên cứu, phản biện và quyền quyết định
 
-Trước khi lên kế hoạch chi tiết hay sửa bất kỳ dòng code, schema hoặc nội dung nào (ngoại lệ duy nhất: lỗi chính tả hoặc sửa lỗi hiển nhiên 1–2 dòng không đổi hành vi, trừ khi chủ dự án yêu cầu bàn phương án), Agent **BẮT BUỘC** thực hiện đủ 4 bước dưới đây ngay trong hội thoại và **DỪNG CHỜ DUYỆT**:
+Áp dụng các bước 0.1–0.3 theo phạm vi công việc. Với quyết định sản phẩm mới, hoàn tất cả ba bước trước khi đề xuất. Với việc đã duyệt, dùng lại kết quả còn hiệu lực và kiểm tra phần thay đổi. Mục 0.4 quy định khi nào phải dừng.
 
 ### 0.1. Giải mã Ý định — Cấm sao chép Lời nháp (Intent Distillation)
 Mọi yêu cầu ngắn từ chủ dự án là **đề bài thô (raw brief)**, không phải văn bản xuất bản hay thiết kế cuối cùng. Agent cấm làm "thư ký chép ý" bê nguyên câu nháp hay ví dụ hội thoại vào giao diện, dữ liệu hoặc quy chuẩn; bắt buộc bóc tách động cơ cốt lõi, phản biện độ vênh với người đọc cuối và tự chưng cất thành phương án/ngôn từ sắc gọn nhất.
 
 ### 0.2. Tra cứu Thực tế Thế giới & GitHub (Mandatory World & GitHub Research)
-Cấm đề xuất theo cảm tính hoặc chỉ dựa vào trí nhớ cũ. Trước khi lên kế hoạch, Agent **BẮT BUỘC** tra cứu thực tế (qua công cụ tìm kiếm web/tài liệu) trên cả 2 mặt:
+Cấm đề xuất theo cảm tính hoặc chỉ dựa vào trí nhớ cũ. Với quyết định sản phẩm mới theo mục 0.4, trước khi lên kế hoạch, Agent **BẮT BUỘC** tra cứu thực tế qua công cụ tìm kiếm hoặc tài liệu trên cả hai mặt sau.
 1. **Thế giới đang làm thế nào?** Khảo sát chuẩn mực thực tế từ ít nhất `2–3` sản phẩm đầu ngành tương đồng (như *Luma* cho sự kiện thực địa, *Ghost* cho xuất bản & thành viên, *Linear* cho điều phối tác vụ, *Circle* cho cộng đồng...) để chắt lọc cấu trúc UX/kiến trúc đã được kiểm chứng.
 2. **GitHub & Mã nguồn mở đang giải bài toán này ra sao?** Soi các repo tiêu biểu, kiến trúc tham chiếu, thư viện nhẹ hoặc pattern thực chiến trên **GitHub** (nêu rõ tên sản phẩm/repo/pattern cụ thể đã tham khảo, điểm đáng học và điểm cần loại bỏ).
 3. **Lọc qua Thang 4 bậc chống tự chế bánh xe** từ trên xuống dưới (chỉ xuống bậc dưới khi bậc trên không đáp ứng được):
@@ -33,23 +33,24 @@ Bắt buộc đọc codebase thật và kiểm tra kỹ toàn bộ ảnh hưởn
    - *Tái sử dụng tự động:* Giải pháp phải chạy chung cho sự kiện thứ 2, thứ 10, thứ 50 (kể cả khi tạo từ `/admin`); **cấm tuyệt đối** fix cứng ID/đường dẫn một sự kiện đơn lẻ vào logic dùng chung.
    - *Độ mở tổ chức & An toàn chuyển đổi:* Đón nhận tự nhiên khi cả 3 trụ cột và mạng lưới CLB/đối tác cùng mở rộng; đổi URL bắt buộc kèm `301` tại `functions/_middleware.js`; thay đổi D1 schema phải tương thích ngược với dữ liệu production.
 
-### 0.4. Đề xuất Đúng 3 Lựa chọn, Lý do Phù hợp & Chốt chặn Duyệt (3-Option Gate)
-- Trước khi lập kế hoạch chi tiết hoặc chạm file, Agent **BẮT BUỘC** trình bày **đúng 3 lựa chọn khác biệt rõ ràng** (ví dụ: *Tinh gọn/Tối thiểu*, *Cân bằng/Khuyến nghị `(Recommended)`*, và *Mở rộng/Chuyên sâu*).
-- Với **mỗi lựa chọn**, bắt buộc nêu rõ: **(1) Cách triển khai cốt lõi**, **(2) Lý do phù hợp (hoặc vì sao kém phù hợp hơn)** dựa trên khảo sát Thế giới/GitHub và 3 trục tác động ở `0.3`, và **(3) Rủi ro thất bại / Chi phí đánh đổi**.
-- Nếu yêu cầu gốc vi phạm các tầng khóa bên dưới hoặc có chi phí vận hành lớn hơn lợi ích thực, Agent **phải phủ quyết thẳng** và đặt phương án tinh gọn đúng chuẩn vào vị trí `(Recommended)`.
-- **Chỉ lập kế hoạch triển khai và chạm vào file sau khi chủ dự án chọn phương án & duyệt rõ ràng.**
+### 0.4. Phân quyền theo phạm vi và tác động
+
+- **Ý tưởng, chiến lược hoặc thay đổi trải nghiệm chưa duyệt.** Trước khi lập kế hoạch chi tiết hay sửa tệp, trình bày đúng ba phương án khác biệt. Nêu cách làm, lý do phù hợp theo 0.2–0.3 và đánh đổi của từng phương án. Đánh dấu phương án khuyến nghị và chờ chủ dự án chọn. Phản biện thẳng giải pháp vi phạm các tầng khóa hoặc tốn công hơn giá trị mang lại.
+- **Thực thi trong phạm vi đã duyệt.** Chủ động lập kế hoạch, lập trình, sửa lỗi, sửa chính tả, kiểm thử, tối ưu, chuẩn bị bản phát hành và diễn tập khôi phục trên dữ liệu mẫu cô lập. Không hỏi lại về lựa chọn đã duyệt. Giữ nguyên trải nghiệm đã chốt, kiểm tra theo mục 5 và báo cáo bằng chứng cùng rủi ro còn lại. Nếu phát sinh quyết định sản phẩm mới, chỉ dừng phần phụ thuộc vào quyết định đó.
+- **Phát hành và dữ liệu thật.** Phải có xác nhận rõ ràng của chủ dự án cho đúng hành động và môi trường trước khi phát hành chính thức, chuyển lưu lượng, đổi cấu hình production, quay lại bản cũ trên production hoặc ghi, di chuyển, xóa hay khôi phục dữ liệu thật. Duyệt chuẩn bị hoặc diễn tập không cấp quyền thực thi trên production. Chỉ đưa bản thử lên mạng trong phạm vi đã được cho phép.
 
 ---
 
 ## 1. Bản Sắc Tổ Chức, Tầm Vóc & Phân Vai Hệ Sinh Thái
 
-- **Bản chất & Tầm vóc (`Khởi nguồn Hòa Lạc · Sứ mệnh Mở rộng`):** **HolaRise** là tổ chức cộng đồng / sáng kiến xã hội phi lợi nhuận khởi nguồn tại Hòa Lạc, đồng hành cùng thế hệ trẻ qua 3 trụ cột gắn kết: **HolaHeart** (tĩnh tại nội tâm, lắng nghe & gia đình), **HolaGreen** (sinh thái & cảnh quan bền vững), và **HolaConnect** (tri thức, tủ sách thiếu nhi & phụng sự cộng đồng), đóng góp thiết thực vào các Mục tiêu Phát triển Bền vững (**UN SDGs**). *Hòa Lạc là cái nôi khởi phát và thao trường thực chứng đầu tiên — nhưng hệ giá trị và sứ mệnh của HolaRise không đóng khung trong một địa giới, mà đi cùng người trẻ và các đối tác đến mọi vùng đất trên hành trình trưởng thành.*
-- **Đối tượng trọng tâm:** Khởi đầu từ sinh viên các trường đại học tại Hòa Lạc (ĐH FPT, ĐHQGHN Hòa Lạc...) và thanh niên đi làm tại KCNC Hòa Lạc làm lực lượng nòng cốt, kết nối mở rộng cùng mạng lưới nhà trường, không gian văn hóa và tổ chức xã hội trong và ngoài Hòa Lạc.
-- **North Star:**
-  > *Đưa một người trẻ từ lúc mở link trong Zalo → cảm nhận chiều sâu và tin tưởng trong 15 giây → giữ chỗ không rào cản → có mặt thật ngoài đời → mang về kỷ niệm đẹp và chủ động rủ bạn đồng hành chặng tiếp theo.*
-- **Phân vai Website (`holarise.org`) ↔ Kênh Cộng đồng:**
-  - Website đảm nhiệm 3 vai trò: **(1) Trang Thư mời Sự kiện (`/su-kien/<slug>`) & Giữ chỗ nhanh không mật khẩu**, **(2) Hồ sơ uy tín, tầm nhìn xã hội & chuẩn mực minh bạch của tổ chức**, **(3) Kho ký ức chọn lọc (`/hanh-trinh/`) & Cổng kết nối đồng tổ chức**.
-  - Mọi tương tác giữ nhiệt thường nhật, ghép xe, nhắc trước giờ G và trả album ảnh gốc phân giải cao diễn ra qua **Nhóm Zalo & liên kết lưu trữ riêng của từng buổi** — không ép người tham dự tạo tài khoản để đăng nhập web hằng ngày.
+- **Bản sắc:** HolaRise là **cộng đồng của người trẻ Hòa Lạc** hoạt động phi lợi nhuận, nuôi dưỡng thế hệ thanh niên có tài, có đức và biết phụng sự xã hội. Quy mô hướng tới toàn bộ người trẻ tại Hòa Lạc, đồng thời kết nối cùng các câu lạc bộ, nhà trường, tổ chức và địa phương.
+- **Ba trụ cột hoạt động (không gò theo lịch tuần cố định — vận hành linh hoạt theo lịch thực tế):**
+  1. **HolaConnect (Kết nối và hoạt động ngoài trời):** Dã ngoại, âm nhạc và hoạt động ngoài trời (rừng thông FPT, Vườn Tri Thức ĐHQG, Núi Luốt...) giúp người trẻ Hòa Lạc gặp gỡ tự nhiên và thể hiện thế mạnh riêng.
+  2. **HolaHeart (Đối thoại và trưởng thành):** Các buổi trò chuyện ngang hàng về gia đình, kỹ năng sống và định hướng tuổi 18–25, kết hợp đêm nhạc mộc. Ai muốn chỉ ngồi nghe đều được tôn trọng.
+  3. **HolaGreen (Chiến dịch môi trường):** Các chiến dịch bảo vệ môi trường tổ chức theo từng đợt, liên minh cùng các câu lạc bộ, nhà trường và đối tác. Hiện đang mời đối tác đồng tổ chức chiến dịch đầu tiên.
+- **Tủ sách thiếu nhi và giáo dục:** Tạm gác trong giai đoạn hiện tại; chỉ mở lại theo đợt khi 3 trụ cột chính đã vận hành ổn định.
+- **Vai trò của Website và Kênh cộng đồng:** Website `holarise.org` là mặt tiền quảng bá chuyên nghiệp tạo độ uy tín khi hợp tác cùng các câu lạc bộ, nhà trường, tổ chức và địa phương; đồng thời đăng lịch hoạt động, nhận giữ chỗ không cần tài khoản trong dưới 15 giây và lưu trữ hành trình thực tế. Nhóm Zalo dùng để ghép xe, nhắc giờ và gửi ảnh sau buổi gặp. Cổng thành viên chỉ dành cho người muốn đồng hành dài hạn.
+- **Chuẩn ngôn ngữ ứng dụng:** Ngắn gọn, rõ ràng, uy tín; không viết tắt suồng sã trên văn bản công khai (viết đầy đủ *câu lạc bộ*, *số điện thoại*); không dùng văn triết lý xa vời, khẩu hiệu rỗng hay dấu chấm than `!`.
 
 ---
 
@@ -110,3 +111,8 @@ Mọi tính năng hoặc trang mới phải vượt qua **cả 3 phép thử ph�
   1. `python3 build.py --check` (gồm cả kiểm tra `[COPY-WARN]` / `--strict-copy`)
   2. `node --test tests/*.test.mjs`
   3. Đối chiếu toàn bộ thay đổi qua **Tầng 1, Tầng 2 & Tầng 3** (`0` pha tạp ngôn ngữ nửa vời, `0` văn sáo rỗng/tự thanh minh, `0` ảnh AI giả tư liệu thật, `0` rò rỉ dữ liệu cá nhân).
+
+
+<!-- hana:begin -->
+Read `.hana/entry.md` once per request for the pinned Hana workflow. Existing project instructions remain authoritative.
+<!-- hana:end -->

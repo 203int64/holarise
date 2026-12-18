@@ -39,16 +39,19 @@ export function isEdgeCacheableHtmlRequest(request, url) {
   return true;
 }
 
-export function buildEdgeCacheKey(url) {
+export function buildEdgeCacheKey(url, env) {
   const canonicalPath = url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`;
-  return new Request(`${url.origin}${canonicalPath}`, { method: "GET" });
+  // A cached shell must reference assets from the same deployment, including on rollback.
+  const key = new URL(url.origin + canonicalPath);
+  if (env) key.searchParams.set("__deployment", env.CF_PAGES_URL || env.CF_PAGES_COMMIT_SHA || "v2");
+  return new Request(key, { method: "GET" });
 }
 
-export async function matchEdgeHtmlCache(request, url) {
+export async function matchEdgeHtmlCache(request, url, env) {
   if (typeof caches === "undefined" || !caches?.default) return null;
   if (!isEdgeCacheableHtmlRequest(request, url)) return null;
   try {
-    const key = buildEdgeCacheKey(url);
+    const key = buildEdgeCacheKey(url, env);
     return (await caches.default.match(key)) || null;
   } catch {
     return null;
@@ -64,7 +67,7 @@ export function storeEdgeHtmlCache(context, request, url, response) {
   if (response.headers.get("Set-Cookie")) return;
 
   try {
-    const key = buildEdgeCacheKey(url);
+    const key = buildEdgeCacheKey(url, context.env);
     const cacheHeaders = new Headers(response.headers);
     cacheHeaders.set(
       "Cache-Control",

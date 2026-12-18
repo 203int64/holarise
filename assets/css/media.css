@@ -18,7 +18,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(249, 247, 240, 0.95);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
@@ -305,7 +305,7 @@ html.is-standalone .media-topbar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  min-height: 40px;
   padding: 0 13px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -339,8 +339,8 @@ html.is-standalone .media-topbar {
 }
 
 .seg-pill.is-active .seg-count {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: #b6e9d2;
+  color: var(--ink);
 }
 
 .seg-count--warn {
@@ -360,7 +360,7 @@ html.is-standalone .media-topbar {
 .media-search-wrap input {
   width: 240px;
   max-width: 100%;
-  height: 36px;
+  height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -369,7 +369,7 @@ html.is-standalone .media-topbar {
 }
 
 .media-search-wrap input:focus {
-  outline: none;
+  outline: 3px solid #b6e9d2;
   border-color: var(--accent);
 }
 
@@ -2575,3 +2575,7 @@ dialog.photo-adjust-dialog::backdrop {
     flex-wrap: wrap;
   }
 }
+
+.next-gathering { padding-block: 1.5rem; overflow-wrap: anywhere; }
+.next-gathering h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.next-gathering a { color: var(--accent, #145a40); text-decoration: underline; }

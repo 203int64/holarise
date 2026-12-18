@@ -376,12 +376,15 @@ export async function onRequestPost(context) {
       }
     }
 
-    const albumId = `alb-${crypto.randomUUID().slice(0, 12)}`;
+    const linked = await context.env.DB.prepare(
+      "SELECT 1 FROM pragma_table_info('media_albums') WHERE name='event_id'"
+    ).first();
+    const albumId = `alb-auto-${crypto.randomUUID().slice(0, 12)}`;
     await context.env.DB.prepare(
       `INSERT INTO media_albums (
          id, slug, title, description, event_date, date_display, location,
-         filters_json, drive_url, cover_url, status, sort_order, created_by, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, ?, ?, ?)`
+         filters_json, drive_url, cover_url, status, sort_order, created_by, created_at, updated_at${linked ? ", event_id" : ""}
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 0, ?, ?, ?${linked ? ", ?" : ""})`
     )
       .bind(
         albumId,
@@ -396,7 +399,8 @@ export async function onRequestPost(context) {
         v.image || "",
         auth.user.email,
         now,
-        now
+        now,
+        ...(linked ? [id] : [])
       )
       .run();
 

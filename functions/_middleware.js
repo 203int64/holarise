@@ -154,7 +154,7 @@ export async function onRequest(context) {
   }
 
   // Edge HTML Cache fast-path for anonymous public editorial routes (45s TTL)
-  const cachedEdgeHtml = await matchEdgeHtmlCache(context.request, url);
+  const cachedEdgeHtml = await matchEdgeHtmlCache(context.request, url, context.env);
   if (cachedEdgeHtml) {
     return cachedEdgeHtml;
   }

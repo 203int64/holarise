@@ -12,7 +12,7 @@
         <div class="hl-env-letter" aria-hidden="true">
           <div class="hl-env-letter-kicker">THIỆP MỜI · {{EVENT_PILLAR_LABEL}}</div>
           <div class="hl-env-letter-title">{{INVITE_HEADLINE}}</div>
-          <div class="hl-env-letter-meta">{{INVITE_TIME_LABEL}}</div>
+          <div class="hl-env-letter-meta" data-event-time-label>{{INVITE_TIME_LABEL}}</div>
           <div class="hl-env-letter-line"></div>
           <div class="hl-env-letter-for">Dành cho <span id="hl-env-card-recipient">bạn</span></div>
         </div>
@@ -26,29 +26,39 @@
     <p class="hl-env-hint">Chạm vào con dấu để mở thiệp</p>
     <div class="hl-env-actions">
       <button type="button" class="hl-env-open-btn" id="hl-env-open-btn">Mở thiệp</button>
-      <button type="button" class="hl-env-skip-btn" id="hl-env-skip-btn">Xem thẳng thư mời</button>
+      <button type="button" class="hl-env-skip-btn" id="hl-env-skip-btn">Đọc thư mời</button>
     </div>
   </div>
 </section>
 
 <div class="hl-invite-main-flow" id="hl-invite-main-flow">
 <section class="page-hero invite-hero">
-  <div class="container invite-narrow">
+  <div class="container gathering-invite">
+    <div class="gathering-details">
+      <div class="kicker invite-pillar-kicker">{{EVENT_KICKER}}</div>
+      <h1 class="invite-title">{{INVITE_HEADLINE}}</h1>
 
-    <div class="kicker invite-pillar-kicker" style="margin-top: 18px;">{{EVENT_KICKER}}</div>
-    <h1 class="invite-title">{{INVITE_HEADLINE}}</h1>
-
-    <div class="invite-meta-bar invite-meta-bar--luma">
-      <div class="invite-meta-facts">
-        <time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time>
-        <span aria-hidden="true">·</span>
-        <span>{{INVITE_VENUE_HTML}}</span>
-      </div>
-      <div class="invite-meta-links invite-meta-cta-row">
-        <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Giữ chỗ tham dự</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
-        <button class="btn btn--outline btn--sm" type="button" data-open-invite-share>Gửi thiệp cho bạn</button>
+      <div class="invite-meta-bar invite-meta-bar--luma">
+        <dl class="invite-meta-facts">
+          <dt>Thời gian</dt>
+          <dd><time data-event-time-label datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time></dd>
+          <dt>Địa điểm</dt>
+          <dd>{{INVITE_VENUE_HTML}}</dd>
+          <dt>Chi phí</dt>
+          <dd class="invite-rsvp-fee"><!-- CMS:EVENT_FEE:START -->{{EVENT_FEE}}<!-- CMS:EVENT_FEE:END --></dd>
+        </dl>
+        <p class="invite-arrival-note">Đi một mình, bạn sẽ có người đón. Bạn có thể chỉ ngồi nghe. Nếu cần ghép xe, hãy ghi chú khi giữ chỗ. <span data-rsvp-calendar-note{{CALENDAR_HIDDEN}}>Giữ chỗ xong, bạn có thể lưu lịch.</span> <span data-rsvp-group-note{{GROUP_HIDDEN}}>Vào nhóm Zalo của buổi gặp để nhận chỉ đường.</span></p>
+        <div class="invite-meta-links invite-meta-cta-row">
+          <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}">Giữ chỗ tham dự</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
+          <button class="invite-text-btn" type="button" data-open-invite-share>Mời bạn bè</button>
+        </div>
       </div>
     </div>
+    <figure class="invite-poster-figure">
+      <button class="invite-poster-btn" type="button" aria-label="Xem ảnh lớn {{EVENT_TITLE}}" data-lightbox-src="{{EVENT_IMAGE}}" data-lightbox-alt="{{EVENT_IMAGE_ALT}}" data-lightbox-caption="{{EVENT_TITLE}} · {{INVITE_TIME_LABEL}} tại {{INVITE_VENUE_NAME}}">
+        <img src="{{EVENT_IMAGE}}" alt="{{EVENT_IMAGE_ALT}}" width="1024" height="576" fetchpriority="high" decoding="async">
+      </button>
+    </figure>
   </div>
 </section>
 
@@ -58,23 +68,6 @@
     <div class="hl-handnote-wrap" id="hl-handnote-wrap" hidden>
       <div class="hl-ltr" id="hl-ltr-card">
         <div class="hl-hw-body" id="hl-hw-body"></div>
-      </div>
-    </div>
-
-    <figure class="invite-poster-figure">
-      <button class="invite-poster-btn" type="button" aria-label="Xem ảnh lớn {{EVENT_TITLE}}" data-lightbox-src="{{EVENT_IMAGE}}" data-lightbox-alt="{{EVENT_IMAGE_ALT}}" data-lightbox-caption="{{EVENT_TITLE}} · {{INVITE_TIME_LABEL}} tại {{INVITE_VENUE_NAME}}">
-        <img src="{{EVENT_IMAGE}}" alt="{{EVENT_IMAGE_ALT}}" width="1024" height="576" fetchpriority="high" decoding="async">
-      </button>
-    </figure>
-
-    <div class="invite-poster-facts" aria-label="Thời gian và địa điểm buổi gặp">
-      <div class="invite-poster-fact-row">
-        <span class="invite-poster-fact-label">Thời gian:</span>
-        <strong class="invite-poster-fact-val"><time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time></strong>
-      </div>
-      <div class="invite-poster-fact-row">
-        <span class="invite-poster-fact-label">Địa điểm:</span>
-        <strong class="invite-poster-fact-val">{{INVITE_VENUE_HTML}}</strong>
       </div>
     </div>
 
@@ -99,7 +92,6 @@
     <div class="invite-rsvp-card">
       <div class="invite-rsvp-card-top">
         <span class="kicker">Xác nhận tham dự</span>
-        <span class="invite-rsvp-fee"><!-- CMS:EVENT_FEE:START -->{{EVENT_FEE}}<!-- CMS:EVENT_FEE:END --></span>
       </div>
 
       <h2 id="ws-rsvp-heading" class="invite-rsvp-heading">{{EVENT_RSVP_HEADING}}</h2>
@@ -107,38 +99,40 @@
       <!-- CMS:EVENT_SEAT_BAR:START -->{{EVENT_SEAT_BAR_HTML}}<!-- CMS:EVENT_SEAT_BAR:END -->
 
       <div class="invite-rsvp-facts">
-        <time datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time>
+        <time data-event-time-label datetime="{{INVITE_START_ISO}}">{{INVITE_TIME_LABEL}}</time>
         <span class="invite-rsvp-sep" aria-hidden="true">·</span>
         <span>{{INVITE_VENUE_HTML}}</span>
       </div>
 
-      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Chỉ cần tên gọi và số Zalo để chúng mình giữ chỗ và gửi định vị trước giờ gặp. Đi một mình luôn có người đón, không ép phát biểu.</p>
+      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Bạn chỉ cần cho chúng mình biết tên và số điện thoại hoặc Zalo. Bạn có thể giữ chỗ mà không cần tài khoản.</p>
 
       <div class="invite-rsvp-actions">
-        <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="giu-cho" data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}" data-note-summary="{{EVENT_NOTE_SUMMARY}}" data-note-placeholder="{{EVENT_NOTE_PLACEHOLDER}}" data-anon-share="true">Xác nhận tham dự</button>
-        <button class="btn btn--outline" type="button" data-open-invite-share>Gửi thiệp cho bạn</button>
+        <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="giu-cho" data-register-event="{{EVENT_TITLE}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-event-date="{{EVENT_DATE_DISPLAY}}" data-event-time="{{INVITE_TIME_LABEL}}" data-event-location="{{EVENT_LOCATION}}" data-venue-url="{{EVENT_VENUE_URL}}" data-event-fee="{{EVENT_FEE}}" data-event-seats="{{EVENT_SEATS}}" data-event-type="{{EVENT_KICKER}}" data-event-href="/su-kien/{{EVENT_SLUG}}/" data-event-image="{{EVENT_IMAGE}}" data-zalo-group="{{EVENT_ZALO_GROUP}}" data-ics-start="{{INVITE_ICS_START}}" data-ics-end="{{INVITE_ICS_END}}">Xác nhận tham dự</button>
+        <button class="invite-text-btn" type="button" data-open-invite-share>Mời bạn bè</button>
       </div><!-- CMS:EVENT_RSVP_BLOCK:END -->
 
       <!-- CMS:EVENT_COMPANIONS:START -->{{EVENT_COMPANIONS_HTML}}<!-- CMS:EVENT_COMPANIONS:END -->
 
-      <p class="invite-rsvp-footnote">Không thu vé · Không cần tài khoản · <a href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Nhóm Zalo buổi gặp ↗</a> · <a href="/chinh-sach/">Minh bạch &amp; An toàn</a></p>
+      <p class="invite-rsvp-footnote"><span data-rsvp-calendar-note{{CALENDAR_HIDDEN}}><a data-rsvp-calendar-link href="{{GOOGLE_CAL_URL}}" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · </span><a href="/chinh-sach/">Minh bạch &amp; An toàn</a></p>
     </div>
   </div>
 </section>
+
+<!-- CMS:NEXT_GATHERING:START -->{{NEXT_GATHERING_HTML}}<!-- CMS:NEXT_GATHERING:END -->
 
 <dialog class="club-dialog club-dialog--chat" id="event-companion-chat-dialog" closedby="any" aria-labelledby="evchat-heading">
   <div class="dialog-inner evchat-dialog-inner">
     <div class="evchat-head">
       <div class="evchat-head-top">
-        <span class="evchat-live-kicker"><span class="evchat-live-dot" aria-hidden="true"></span>Hỏi nhanh người đón bạn</span>
+        <span class="evchat-live-kicker"><span class="evchat-live-dot" aria-hidden="true"></span>Hỏi về buổi gặp</span>
         <button class="evchat-close-btn" type="button" data-modal-close aria-label="Đóng hộp thoại">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <h2 id="evchat-heading" class="evchat-title">Hộp thoại buổi gặp</h2>
+      <h2 id="evchat-heading" class="evchat-title">Nhắn cho người đón bạn</h2>
       <div class="evchat-context-bar">
-        <span class="evchat-sub" id="evchat-sub">Nhắn trực tiếp với người đồng hành buổi này.</span>
-        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="{{EVENT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
+        <span class="evchat-sub" id="evchat-sub">Bạn có thể hỏi đường đi hoặc giờ đón tại đây.</span>
+        <a class="evchat-zalo-pill" id="evchat-zalo-escape" hidden target="_blank" rel="noopener noreferrer">Nhóm Zalo ↗</a>
       </div>
     </div>
     <div class="evchat-messages" id="evchat-messages" role="log" aria-live="polite"></div>
@@ -188,7 +182,7 @@
       <div class="share-preview-body">
         <span class="share-preview-eyebrow">{{EVENT_PILLAR_LABEL}}, Sự kiện · holarise.org</span>
         <strong class="share-preview-title" id="share-preview-title">{{EVENT_SHARE_TITLE}}</strong>
-        <p class="share-preview-meta">{{INVITE_TIME_LABEL}} · {{INVITE_VENUE_NAME}}</p>
+        <p class="share-preview-meta" data-event-time-label>{{INVITE_TIME_LABEL}} · {{INVITE_VENUE_NAME}}</p>
       </div>
     </div>
 
@@ -242,7 +236,7 @@
     </div>
 
     <details class="rsvp-optional-note share-personalize-details">
-      <summary>+ Ghi tên người nhận &amp; lời nhắn viết tay lên thiệp (tùy chọn)</summary>
+      <summary>Thêm tên và lời nhắn vào thiệp</summary>
       <div class="share-personalize-body">
         <div class="share-inviter-grid" id="share-inviter-grid">
           <div class="share-inviter-field">
@@ -254,14 +248,14 @@
             <input id="share-inviter-name" type="text" maxlength="60" placeholder="Ví dụ: Minh Khôi">
           </div>
         </div>
-        <p class="share-inviter-signed-hint" id="share-inviter-signed-bar" hidden>Đang mời với tư cách <strong id="share-inviter-signed-name"></strong></p>
+        <p class="share-inviter-signed-hint" id="share-inviter-signed-bar" hidden>Người mời là <strong id="share-inviter-signed-name"></strong></p>
 
         <div class="share-inviter-field">
           <label for="share-personal-note">Lời nhắn viết tay trên thiệp</label>
           <input id="share-personal-note" type="text" maxlength="140" placeholder="Ví dụ: Cuối tuần này đi cùng mình nhé...">
         </div>
 
-        <button type="button" class="share-preview-trigger" id="share-preview-env-btn">Xem thử hiệu ứng mở thiệp ↗</button>
+        <button type="button" class="share-preview-trigger" id="share-preview-env-btn">Xem trước thiệp mời</button>
       </div>
     </details>
   </div>

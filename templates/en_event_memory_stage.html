@@ -1,7 +1,4 @@
 <div class="memory-stage-root memory-stage-root--cinema memory-stage-root--apple" data-pillar="{{EVENT_PILLAR}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-album-id="{{MEMORY_ALBUM_ID}}" data-reel-audio-url="{{MEMORY_REEL_AUDIO_URL}}" data-reel-audio-title="{{MEMORY_REEL_AUDIO_TITLE}}">
-  <!-- =======================================================================
-       ACT 1: FULL-BLEED APPLE CINEMA HERO (ZERO BOXES, ZERO CHROME CLUTTER)
-       ======================================================================= -->
   <section class="apple-hero" data-memory-hero-poster aria-label="Gathering Memories">
     <div class="apple-hero-media" aria-hidden="true">
       <img {{MEMORY_COVER_IMAGE_ATTRS}} alt="" aria-hidden="true" width="1600" height="900" fetchpriority="high" decoding="async" class="apple-hero-img">
@@ -13,19 +10,18 @@
         <span>{{EVENT_PILLAR_LABEL}}</span>
         <span aria-hidden="true">·</span>
         <span>Concluded</span>
-        <span aria-hidden="true">·</span>
-        <time datetime="{{EVENT_DATE}}">{{EVENT_DATE_DISPLAY}}</time>
-        <span aria-hidden="true">·</span>
-        <span>{{EVENT_LOCATION}}</span>
       </p>
 
       <h1 class="apple-hero-title">{{EVENT_TITLE}}</h1>
-      <p class="apple-hero-lead">{{EVENT_SUMMARY}}</p>
+      <p class="apple-hero-lead">
+        <time datetime="{{EVENT_DATE}}">{{EVENT_DATE_DISPLAY}}</time>
+        <span>{{EVENT_LOCATION}}</span>
+      </p>
 
       <div class="apple-hero-actions">
         <button class="apple-btn apple-btn--white" type="button" data-memory-play-reel hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>Play Memory Reel</span>
+          <span>Play highlights</span>
         </button>
 
         <a class="apple-btn apple-btn--glass" href="#reflections" data-memory-jump-write>
@@ -43,10 +39,10 @@
           data-story-cover="{{MEMORY_COVER_IMAGE}}"
           data-story-slug="{{EVENT_SLUG}}"
           data-story-lang="en"
-          aria-label="Export 9:16 Instagram Story Card"
+          aria-label="Create a 9:16 Instagram story"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
-          <span>Story 9:16</span>
+          <span>Create story</span>
         </button>
 
         <button
@@ -54,8 +50,8 @@
           type="button"
           data-memory-share
           data-share-title="{{EVENT_TITLE}} · HolaRise Memories"
-          aria-label="Share memory stage"
-          title="Share memory stage"
+          aria-label="Share this gathering"
+          title="Share this gathering"
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           <span class="visually-hidden">Share</span>
@@ -65,11 +61,10 @@
     </div>
   </section>
 
+<!-- CMS:NEXT_GATHERING:START -->{{NEXT_GATHERING_HTML}}<!-- CMS:NEXT_GATHERING:END -->
+
   {{MEMORY_VIDEO_HTML}}
 
-  <!-- =======================================================================
-       ACT 2: APPLE PHOTOS GALLERY (PURE WHITE CANVAS, BORDERLESS PHOTOGRAPHY)
-       ======================================================================= -->
   <section class="apple-photos-section" id="gathering-moments" aria-labelledby="memory-gallery-heading">
     <div class="container apple-stage-container">
       <div class="apple-sec-head">
@@ -88,7 +83,7 @@
           data-event-title="{{EVENT_TITLE}}"
           data-album-id="{{MEMORY_ALBUM_ID}}"
         >
-          <span>Contribute photos &amp; video</span>
+          <span>Add photos and videos</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
@@ -164,9 +159,6 @@
     </div>
   </dialog>
 
-  <!-- =======================================================================
-       ACT 3: INTERACTIVE APPLE JOURNAL STORY RAIL (COMPACT, ZERO WASTE, ALIVE)
-       ======================================================================= -->
   <section class="apple-journal-section memory-guestbook-section" id="reflections">
     <div class="container apple-stage-container">
       <section class="guestbook-section memory-gb-shell" id="activity-guestbook" data-guestbook-slug="{{EVENT_SLUG}}" aria-labelledby="guestbook-heading">
@@ -202,7 +194,7 @@
         <div class="guestbook-composer-wrap gb-composer-card apple-composer-card" id="public-reflection-wrap" hidden>
           <div class="gb-member-gate apple-member-gate" id="pr-auth-gate">
             <div class="apple-gate-copy">
-              <strong>Sign in as a Hola Member to share a reflection</strong>
+              <strong>Sign in to share your reflection</strong>
               <p>Post your note with up to 7 photos or short videos.</p>
             </div>
             <div class="apple-gate-actions">

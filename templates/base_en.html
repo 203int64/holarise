@@ -7,7 +7,7 @@
   <meta name="description" content="{{PAGE_DESCRIPTION}}">
   <meta name="keywords" content="{{PAGE_KEYWORDS}}">
   <meta name="robots" content="{{ROBOTS_CONTENT}}">{{VERIFICATION_META}}
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#0A3936">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="HolaRise">
@@ -78,12 +78,7 @@
       </nav>
 
       <div class="header-actions">
-        <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}">
-          <span class="lang-switch-opt">{{LANG_SWITCH_LABEL}}</span>
-        </a>
-        <a class="btn btn--primary btn--sm header-cta" href="/en/join/" data-header-member-btn>
-          <span data-header-member-label>Member Pass</span>
-        </a>
+        <a class="member-chip" href="/en/join/?tab=member" data-header-member-btn hidden><span data-header-member-label></span></a>
         <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open navigation menu">
           <span class="nav-toggle-bars" aria-hidden="true">
             <span></span>
@@ -95,33 +90,14 @@
   </header>
 
   <!-- Full-Screen Mobile Editorial Glass Menu -->
-  <div class="mobile-drawer" id="mobile-drawer" data-mobile-drawer aria-hidden="true">
+  <div class="mobile-drawer" id="mobile-drawer" data-mobile-drawer aria-hidden="true" inert>
     <div class="mobile-drawer-inner">
       <nav class="mobile-drawer-nav" aria-label="Mobile navigation">
         {{MOBILE_NAV_LINKS}}
       </nav>
       <div class="mobile-drawer-footer">
-        <a class="btn btn--primary" href="/en/join/" data-drawer-member-btn style="width: 100%; justify-content: space-between; padding: 15px 22px;">
-          <span data-drawer-member-label>Member Pass</span>
-          <span aria-hidden="true">→</span>
-        </a>
-        <button class="btn btn--outline pwa-install-drawer-btn" type="button" data-pwa-install hidden>
-          <span>Install HolaRise App</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v12"></path>
-            <path d="m7 10 5 5 5-5"></path>
-            <path d="M5 21h14"></path>
-          </svg>
-        </button>
-        <div class="mobile-drawer-channels" aria-label="HolaRise official channels">
-          <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-          <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
-          <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
-        </div>
-        <div class="mobile-drawer-meta">
-          <span><a href="tel:{{CONTACT_PHONE_RAW}}" style="color: var(--ink); font-weight: 500; text-decoration: none;">Hotline / Zalo: {{CONTACT_PHONE}}</a></span>
-          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal style="margin-top: 6px;"><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
-        </div>
+        <a class="member-chip" href="/en/join/?tab=member" data-drawer-member-btn hidden><span data-drawer-member-label></span></a>
+        <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
       </div>
     </div>
   </div>
@@ -138,7 +114,7 @@
             <img src="{{LOGO_LIGHT}}" alt="{{BRAND_EN_NAME}}" width="104" height="24" loading="lazy" style="height: 22px; width: auto;">
           </a>
           <p class="footer-web-only footer-brand-name">{{BRAND_EN_NAME}}</p>
-          <p class="footer-web-only footer-brand-motto">Hola · {{BRAND_TAGLINE}}</p>{{FOOTER_SOCIAL_HTML}}
+          {{FOOTER_SOCIAL_HTML}}
         </div>
 
         <div>
@@ -163,12 +139,13 @@
         </div>
 
         <div>
-          <h2 class="footer-heading">3 Pillars</h2>
+          <h2 class="footer-heading">Programs</h2>
           <ul class="footer-links">
-            <li><a href="/en/schedule/?nhom=holaheart">HolaHeart</a></li>
-            <li><a href="/en/schedule/?nhom=holagreen">HolaGreen</a></li>
-            <li><a href="/en/schedule/?nhom=holaconnect">HolaConnect</a></li>
-            <li><a href="/en/join/">Join &amp; Partner</a></li>
+            <li><a href="/en/about/#holaconnect">HolaConnect</a></li>
+            <li><a href="/en/about/#holaheart">HolaHeart</a></li>
+            <li><a href="/en/about/#holagreen">HolaGreen</a></li>
+            <li><a href="/en/join/">Get involved</a></li>
+            <li><a href="/en/join/?tab=member">Member Portal</a></li>
           </ul>
         </div>
 
@@ -189,7 +166,7 @@
           <span class="footer-web-only">© 2026 {{BRAND_EN_NAME}}</span>
         </div>
         <div class="footer-bottom-meta">
-          <a class="footer-web-only" href="/en/privacy/">Transparency &amp; Privacy</a>
+          <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
           <span class="footer-web-only" aria-hidden="true">·</span>
           <button class="footer-feedback-trigger" type="button" data-open-feedback-modal><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
         </div>
@@ -218,15 +195,14 @@
         <a class="rsvp-event-detail-link" id="modal-event-detail-link" href="/en/schedule/" hidden>Read full invitation →</a>
       </header>
 
-      <div class="modal-member-bar" id="modal-member-rsvp-bar" hidden>
-        <div class="modal-member-bar-copy">
-          <strong id="modal-member-bar-title">Booking with your HolaRise account</strong>
-          <span id="modal-member-bar-sub">Just confirm below for instant 1-tap reservation.</span>
+      <form class="form-grid rsvp-modal-form" id="modal-rsvp-form" action="/api/registrations" method="POST" aria-labelledby="modal-heading" data-club-form data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" data-zalo-group="{{CONTACT_ZALO_GROUP}}" novalidate>
+        <div class="modal-member-bar" id="modal-member-rsvp-bar" hidden>
+          <div class="modal-member-bar-copy">
+            <strong id="modal-member-bar-title">Booking with your HolaRise account</strong>
+            <span id="modal-member-bar-sub">Just confirm below for instant 1-tap reservation.</span>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" id="modal-member-onetap-btn">1-Tap RSVP</button>
         </div>
-        <button class="btn btn--primary btn--sm" type="button" id="modal-member-onetap-btn">1-Tap RSVP</button>
-      </div>
-
-      <form class="form-grid rsvp-modal-form" id="modal-rsvp-form" action="/api/registrations" method="POST" aria-labelledby="modal-heading" data-club-form data-draft-key="quick-register-en" data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" data-zalo-group="{{CONTACT_ZALO_GROUP}}" novalidate>
         <input type="hidden" name="source" value="event_modal">
         <input type="hidden" name="activity" id="modal-event-input" value="">
         <input type="hidden" name="eventId" id="modal-event-id" value="">
@@ -247,18 +223,18 @@
               </div>
             </div>
             <div class="field" data-guest-phone-field>
-              <label for="modal-phone">Phone, Zalo, or Email <span aria-hidden="true">*</span></label>
-              <input id="modal-phone" name="phone" type="text" autocomplete="tel" placeholder="+84... or name@email.com" required minlength="6" enterkeyhint="done" data-error="modal-phone-error">
+              <label for="modal-phone">Phone or Zalo number <span aria-hidden="true">*</span></label>
+              <input id="modal-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+84…" required minlength="8" enterkeyhint="done" data-error="modal-phone-error">
               <div id="modal-phone-error" class="field-error">
                 <svg class="field-error-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                <span data-error-text>Please enter a valid phone number (8+ digits) or email address.</span>
+                <span data-error-text>Please enter a phone or Zalo number with at least 8 digits.</span>
               </div>
             </div>
           </div>
         </div>
 
         <details class="rsvp-optional-note" id="modal-note-details">
-          <summary id="modal-note-summary">+ Note for coordinators (optional)</summary>
+          <summary id="modal-note-summary">Travel or arrival notes (optional)</summary>
           <div class="field" style="margin-top: 10px;">
             <div class="note-preset-row" role="group" aria-label="Quick note presets">
               <button type="button" class="note-preset-chip" data-note-preset="First time coming solo, looking forward to joining.">First time solo</button>
@@ -267,11 +243,7 @@
               <button type="button" class="note-preset-chip" data-note-preset="Happy to come and simply listen.">Prefer to listen</button>
             </div>
             <label for="modal-note" id="modal-note-label" class="visually-hidden">Note for coordinators</label>
-            <textarea id="modal-note" name="note" rows="2" maxlength="750" placeholder="Pick a quick note above or write your own..."></textarea>
-            <div class="invite-check-inline" id="modal-anon-wrap" hidden>
-              <input type="checkbox" id="modal-anon-share" name="anonShare" value="yes" checked>
-              <label for="modal-anon-share">Keep my note completely anonymous if shared during the circle</label>
-            </div>
+            <textarea id="modal-note" name="note" rows="2" maxlength="750" placeholder="For example, I need a ride from the campus gate."></textarea>
           </div>
         </details>
 
@@ -279,7 +251,7 @@
 
         <div class="rsvp-submit-block">
           <button class="btn btn--primary rsvp-submit-btn" type="submit" id="modal-submit-btn">Confirm seat</button>
-          <p class="rsvp-trust-note">Solo guests always welcomed · <a href="/en/privacy/">Transparency &amp; Privacy</a><span data-rsvp-guest-prompt> · <button type="button" class="inline-text-link" data-open-member-auth>Have a Member Pass?</button></span></p>
+          <p class="rsvp-trust-note">Solo guests always welcomed · <a href="/en/privacy/">Transparency &amp; Privacy</a></p>
         </div>
       </form>
 
@@ -311,7 +283,7 @@
         <option value="Young Professional / Independent"></option>
       </datalist>
 
-      <div class="rsvp-confirmed" id="modal-pass-success" hidden>
+      <div class="rsvp-confirmed" id="modal-pass-success" tabindex="-1" hidden>
         <div class="rsvp-confirmed-card">
           <div class="rsvp-confirmed-top">
             <span class="rsvp-confirmed-badge">
@@ -342,26 +314,9 @@
           <p class="rsvp-confirmed-note" id="modal-pass-summary"></p>
         </div>
 
-        <span id="modal-pass-invite-text" class="visually-hidden"></span>
-
         <div class="rsvp-confirmed-actions">
-          <a class="btn btn--primary rsvp-submit-btn" href="{{CONTACT_ZALO_GROUP}}" target="_blank" rel="noopener noreferrer" id="modal-zalo-group-btn">Join Gathering Zalo Group ↗</a>
-          <div class="rsvp-secondary-actions">
-            <button type="button" class="btn btn--outline btn--sm" data-ics-download="modal" id="modal-ics-btn" hidden>Add to Calendar (.ics)</button>
-            <button type="button" class="btn btn--outline btn--sm" data-pass-share="modal">Invite a friend</button>
-          </div>
-          <div class="rsvp-more-links">
-            <button type="button" class="inline-text-link" data-pass-download="modal">Save Pass (PNG)</button>
-            <span aria-hidden="true">·</span>
-            <span class="copy-control">
-              <button type="button" class="inline-text-link" command="--copy" commandfor="modal-pass-invite-text" data-copy-invite>
-                <span>Copy invite</span>
-              </button>
-              <span class="copy-tip" role="status"></span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <button type="button" class="inline-text-link" data-pass-new="modal">Reserve for a friend</button>
-          </div>
+          <a class="btn btn--primary rsvp-submit-btn" target="_blank" rel="noopener noreferrer" id="modal-zalo-group-btn" hidden>Join the gathering’s Zalo group ↗</a>
+          <button type="button" class="inline-text-link" data-ics-download="modal" id="modal-ics-btn" hidden>Add to calendar (.ics)</button>
         </div>
       </div>
     </div>
@@ -595,19 +550,6 @@
   <!-- Standalone Mobile App Floating Glass Capsule Nav -->
   <div class="mobile-dock-fade" aria-hidden="true"></div>
   {{MOBILE_DOCK}}
-
-  <!-- Non-blocking Floating PWA Install Banner -->
-  <aside class="pwa-install-banner" id="pwa-install-banner" aria-label="Install HolaRise app" hidden>
-    <img class="pwa-banner-icon" src="/assets/images/pwa/icon-192.png" alt="HolaRise app icon" width="38" height="38" loading="lazy">
-    <div class="pwa-banner-copy">
-      <strong class="pwa-banner-title">Install HolaRise</strong>
-      <span class="pwa-banner-sub">Quick access to weekly schedules and your Member Pass</span>
-    </div>
-    <div class="pwa-banner-actions">
-      <button class="btn btn--primary btn--sm pwa-banner-install-btn" type="button" data-pwa-install>Install</button>
-      <button class="pwa-banner-close" type="button" data-pwa-banner-dismiss aria-label="Dismiss install prompt">×</button>
-    </div>
-  </aside>
 
   <!-- Native HTML5 <dialog> Post-Event Contribution (2 Tabs: Private Feedback & Original Photo/Video Upload) -->
   <dialog class="club-dialog contribute-dialog" id="member-contribute-dialog" closedby="any" aria-labelledby="contribute-dlg-title">

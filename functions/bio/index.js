@@ -20,14 +20,14 @@ export function renderBioNextEventHtml(upcoming, bookedMap, isEn = false) {
   if (!upcoming || upcoming.length === 0) {
     const href = isEn ? "/en/schedule/" : "/lich-hoat-dong/";
     return `<article class="bio-card bio-card--featured bio-card--quiet">
-        <span class="bio-card-kicker">${isEn ? "Weekly Gatherings" : "Lịch gặp định kỳ"}</span>
+        <span class="bio-card-kicker">${isEn ? "Gathering schedule" : "Lịch gặp định kỳ"}</span>
         <h2 class="bio-card-title">
           <a class="card-link" href="${href}">${isEn ? "See Upcoming Schedule & Past Memories" : "Xem Lịch hoạt động & Kỷ niệm đã qua"}</a>
         </h2>
         <p class="bio-card-desc">${
           isEn
-            ? "New sessions open each week in Hoa Lac. Check the schedule or join our Zalo group for instant updates."
-            : "Lịch buổi gặp mới được mở hằng tuần tại Hòa Lạc. Xem lịch hoặc vào Nhóm Zalo để nhận thông báo sớm."
+            ? "Dates and meeting points are posted once confirmed."
+            : "Lịch được cập nhật khi đã chốt ngày và điểm hẹn."
         }</p>
         <span class="bio-card-arrow" aria-hidden="true">${isEn ? "Browse schedule →" : "Xem lịch hoạt động →"}</span>
       </article>`;

@@ -32,7 +32,6 @@
   var mobileDock = document.querySelector("[data-mobile-dock]");
   var prefersReducedMotion =
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var lastScrollY = window.scrollY || 0;
 
   function syncDockActive(targetIdx) {
     if (!mobileDock) return;
@@ -100,22 +99,18 @@
 
   if (header) {
     var scrollRafPending = false;
+    var lastScrollY = 0;
     var onScroll = function () {
       var currentY = Math.max(0, window.scrollY || 0);
       var delta = currentY - lastScrollY;
-      var drawerIsOpen = mobileDrawer && mobileDrawer.classList.contains("is-open");
-
       header.classList.toggle("is-scrolled", currentY > 36);
-
-      if (window.innerWidth > 820 || drawerIsOpen || currentY <= 18) {
-        header.classList.remove("is-compact-mobile");
-      } else if (delta > 7 && currentY > 76) {
-        header.classList.add("is-compact-mobile");
-      } else if (delta < -7) {
-        header.classList.remove("is-compact-mobile");
+      // Accumulate small trackpad deltas so a slow scroll can also fold the wordmark.
+      if (currentY <= 18 || header.classList.contains("has-drawer") || delta < -7) {
+        header.classList.remove("is-compact");
+      } else if (currentY > 76 && delta > 7) {
+        header.classList.add("is-compact");
       }
-
-      lastScrollY = currentY;
+      if (Math.abs(delta) > 7 || currentY === 0) lastScrollY = currentY;
     };
     window.addEventListener(
       "scroll",
@@ -211,44 +206,122 @@
     }
   }
 
-  /* 2. Full-Screen Mobile Editorial Glass Drawer */
+  var siteFooter = document.querySelector(".site-footer");
+  if (siteFooter && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      document.body.classList.toggle("at-footer", entries[0].isIntersecting);
+    }, { rootMargin: "0px 0px 32px" }).observe(siteFooter);
+  }
+
+  // Keep tap and keyboard activation native, including after a soft navigation.
+  function bindCoverCredit() {
+    var credit = document.querySelector(".cover-credit");
+    if (!credit) return;
+    credit.onpointerenter = function (event) {
+      if (event.pointerType === "mouse") credit.open = true;
+    };
+    credit.onpointerleave = function (event) {
+      if (event.pointerType === "mouse") credit.open = false;
+    };
+  }
+  function dismissCoverCredit(event) {
+    var credit = document.querySelector(".cover-credit[open]");
+    if (credit && !credit.contains(event.target)) credit.open = false;
+  }
+
+  /* The same toggle opens and closes the mobile navigation. */
+  var programMenus = document.querySelectorAll(".program-nav");
+  var desktopPrograms = document.querySelector(".main-nav .program-nav");
+  var hoverNavigation = window.matchMedia("(min-width: 981px) and (hover: hover) and (pointer: fine)");
+  var openedOnHover = false;
+  function closePrograms() {
+    openedOnHover = false;
+    programMenus.forEach(function (menu) { menu.open = false; });
+  }
+  if (desktopPrograms) {
+    // Native details handles touch and keyboard. A first mouse click keeps a hovered panel open.
+    desktopPrograms.addEventListener("pointerenter", function (event) {
+      if (!hoverNavigation.matches || event.pointerType !== "mouse" || desktopPrograms.open) return;
+      desktopPrograms.open = true;
+      openedOnHover = true;
+    });
+    desktopPrograms.addEventListener("pointerleave", function () {
+      if (hoverNavigation.matches && !desktopPrograms.contains(document.activeElement)) closePrograms();
+    });
+    desktopPrograms.querySelector("summary").addEventListener("click", function (event) {
+      if (event.detail && openedOnHover) event.preventDefault();
+      openedOnHover = false;
+    });
+  }
+  document.addEventListener("click", function (e) {
+    dismissCoverCredit(e);
+    if (!e.target.closest(".program-nav summary")) closePrograms();
+  });
+  document.addEventListener("focusin", function (e) {
+    dismissCoverCredit(e);
+    if (!e.target.closest(".program-nav")) closePrograms();
+  });
   if (navToggle && mobileDrawer) {
     var setDrawerState = function (open) {
       navToggle.setAttribute("aria-expanded", String(open));
-      navToggle.setAttribute("aria-label", open ? t("Đóng menu điều hướng", "Close navigation menu") : t("Mở menu điều hướng", "Open navigation menu"));
+      navToggle.setAttribute("aria-label", open ? t("Đóng trình đơn", "Close menu") : t("Mở trình đơn", "Open menu"));
+      header.classList.toggle("has-drawer", open);
+      if (open) header.classList.remove("is-compact");
       mobileDrawer.classList.toggle("is-open", open);
       mobileDrawer.setAttribute("aria-hidden", String(!open));
+      mobileDrawer.inert = !open;
       document.body.style.overflow = open ? "hidden" : "";
-      if (window.HolaSmoothScroll) {
-        window.HolaSmoothScroll.setLocked(open);
-      }
-      if (open && header) {
-        header.classList.remove("is-compact-mobile");
-      }
-    };
-
-    navToggle.addEventListener("click", function () {
-      var expanded = navToggle.getAttribute("aria-expanded") === "true";
-      setDrawerState(!expanded);
-    });
-
-    mobileDrawer.querySelectorAll("a").forEach(function (link) {
-      link.addEventListener("click", function () {
-        setDrawerState(false);
+      if (window.HolaSmoothScroll) window.HolaSmoothScroll.setLocked(open);
+      document.querySelectorAll("#main-content, .site-footer, [data-mobile-dock], .skip-link").forEach(function (el) {
+        el.inert = open;
       });
-    });
-
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && mobileDrawer.classList.contains("is-open")) {
-        setDrawerState(false);
-      }
-    });
-
-    window.__holaRiseCloseDrawer = function () {
-      if (mobileDrawer.classList.contains("is-open")) {
-        setDrawerState(false);
-      }
+      if (!open) closePrograms();
     };
+    navToggle.addEventListener("click", function () {
+      if (!mobileViewport.matches) {
+        header.classList.remove("is-compact");
+        header.querySelector(".main-nav a")?.focus({ preventScroll: true });
+        return;
+      }
+      setDrawerState(!mobileDrawer.classList.contains("is-open"));
+    });
+    window.__holaRiseCloseDrawer = function () {
+      if (mobileDrawer.classList.contains("is-open")) setDrawerState(false);
+    };
+    header.addEventListener("click", function (e) {
+      if (e.target.closest("a")) window.__holaRiseCloseDrawer();
+    });
+    mobileDrawer.addEventListener("click", function (e) {
+      if (e.target.closest("a")) window.__holaRiseCloseDrawer();
+    });
+    var mobileViewport = window.matchMedia("(max-width: 980px)");
+    function resetMenus() {
+      window.__holaRiseCloseDrawer();
+      closePrograms();
+    }
+    mobileViewport.addEventListener("change", resetMenus);
+    document.addEventListener("holarise:navigate", resetMenus);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        var credit = document.querySelector(".cover-credit[open]");
+        if (credit) credit.open = false;
+        var menu = document.querySelector(".program-nav[open]");
+        if (menu) {
+          closePrograms();
+          menu.querySelector("summary").focus();
+        } else if (mobileDrawer.classList.contains("is-open")) {
+          setDrawerState(false);
+          navToggle.focus();
+        }
+      }
+      if (e.key !== "Tab" || !mobileDrawer.classList.contains("is-open")) return;
+      var first = header.querySelector(".brand-link");
+      var last = mobileDrawer.querySelector(".lang-switch");
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    });
   }
 
   /* 3. Pillar & Category Filters (?nhom= or legacy ?loc=) */
@@ -359,7 +432,7 @@
     initMobileCollapsibleCards(signal);
     initFilterGroups();
     initArchiveDrawers();
-    lastScrollY = window.scrollY || 0;
+    bindCoverCredit();
   }
 
   window.__holaMain = {
@@ -1067,17 +1140,11 @@
   var eventDetailLink = document.getElementById("modal-event-detail-link");
   var modalIcsBtn = document.getElementById("modal-ics-btn");
   var modalZaloBtn = document.getElementById("modal-zalo-group-btn");
-  var modalNoteSummary = document.getElementById("modal-note-summary");
-  var modalNoteInput = document.getElementById("modal-note");
   var modalNoteDetails = document.getElementById("modal-note-details");
-  var modalAnonWrap = document.getElementById("modal-anon-wrap");
   var eventInputHidden = document.getElementById("modal-event-input");
   var eventIdHidden = document.getElementById("modal-event-id");
 
   if (eventModal) {
-    var defaultNoteSummary = modalNoteSummary ? modalNoteSummary.textContent : t("+ Ghi chú cho người điều phối (tùy chọn)", "+ Note for coordinators (optional)");
-    var defaultNotePlaceholder = modalNoteInput ? modalNoteInput.getAttribute("placeholder") || "" : "";
-    var defaultModalZalo = modalZaloBtn ? modalZaloBtn.getAttribute("href") || "" : "";
 
     var extractCleanVenue = function (raw) {
       var text = String(raw || "").trim();
@@ -1099,6 +1166,7 @@
     };
 
     var openEventModalFromTrigger = function (btn) {
+      var previousEventId = eventModal.dataset.eventId;
       var title = btn.getAttribute("data-register-event") || t("Hoạt động cộng đồng HolaRise", "HolaRise Community Gathering");
       var eventId = btn.getAttribute("data-event-id") || "";
       var eventSlug = btn.getAttribute("data-event-slug") || "";
@@ -1111,12 +1179,9 @@
       var eventType = btn.getAttribute("data-event-type") || t("Cộng đồng HolaRise", "HolaRise Community");
       var eventHref = btn.getAttribute("data-event-href") || "";
       var eventImage = btn.getAttribute("data-event-image") || "";
-      var eventZalo = btn.getAttribute("data-zalo-group") || defaultModalZalo;
+      var eventZalo = btn.getAttribute("data-zalo-group") || "";
       var icsStart = btn.getAttribute("data-ics-start") || "";
       var icsEnd = btn.getAttribute("data-ics-end") || "";
-      var noteSummary = btn.getAttribute("data-note-summary") || defaultNoteSummary;
-      var notePlaceholder = btn.getAttribute("data-note-placeholder") || defaultNotePlaceholder;
-      var allowAnonShare = btn.getAttribute("data-anon-share") === "true";
 
       if (modalKickerDisplay) {
         modalKickerDisplay.textContent = eventSeats ? t("Xác nhận tham dự · ", "Event RSVP · ") + eventSeats : t("Xác nhận tham dự", "Event RSVP");
@@ -1158,7 +1223,7 @@
         }
       }
       if (modalIcsBtn) {
-        if (icsStart || (eventHref && (eventHref.indexOf("/su-kien/") === 0 || eventHref.indexOf("/en/events/") === 0))) {
+        if (icsStart && icsEnd) {
           modalIcsBtn.hidden = false;
           modalIcsBtn.setAttribute("data-ics-title", title);
           modalIcsBtn.setAttribute("data-ics-location", eventLocation);
@@ -1174,13 +1239,12 @@
           modalIcsBtn.hidden = true;
         }
       }
-      if (modalZaloBtn && eventZalo) {
-        modalZaloBtn.href = eventZalo;
+      if (modalZaloBtn) {
+        modalZaloBtn.hidden = !/^https:\/\//i.test(eventZalo);
+        if (modalZaloBtn.hidden) modalZaloBtn.removeAttribute("href");
+        else modalZaloBtn.href = eventZalo;
       }
-      if (modalNoteSummary) modalNoteSummary.textContent = noteSummary;
-      if (modalNoteInput) modalNoteInput.setAttribute("placeholder", notePlaceholder);
       if (modalNoteDetails) modalNoteDetails.open = false;
-      if (modalAnonWrap) modalAnonWrap.hidden = !allowAnonShare;
 
       if (eventInputHidden) eventInputHidden.value = title;
       if (eventIdHidden) eventIdHidden.value = eventId;
@@ -1200,8 +1264,17 @@
       var modalForm = eventModal.querySelector("form[data-club-form]");
       var modalSuccess = document.getElementById("modal-pass-success");
       if (modalForm) {
+        if (previousEventId !== eventId) {
+          modalForm.elements.note.value = "";
+          if (!(window.HolaMember && window.HolaMember.member)) {
+            modalForm.elements.fullName.value = "";
+            modalForm.elements.phone.value = "";
+          }
+        }
         modalForm.hidden = false;
-        if (eventZalo) modalForm.setAttribute("data-zalo-group", eventZalo);
+        var confirmButton = modalForm.querySelector('[type="submit"]');
+        if (confirmButton && !confirmButton.classList.contains("is-loading")) confirmButton.disabled = false;
+        modalForm.setAttribute("data-zalo-group", eventZalo);
       }
       if (modalSuccess) modalSuccess.hidden = true;
 
@@ -1214,6 +1287,8 @@
         setFieldErrorState(field, "", false);
       });
       openDialog(eventModal);
+      var nameField = document.getElementById("modal-name");
+      if (nameField && nameField.getClientRects().length) nameField.focus();
     };
 
     document.addEventListener("click", function (ev) {
@@ -1315,6 +1390,12 @@
 
     if (name === "phone" || name === "contact") {
       var digits = val.replace(/\D/g, "").length;
+      if (field.id === "modal-phone") {
+        return digits >= 8 && /^[+()\d .-]+$/.test(val) ? "" : t(
+          "Vui lòng nhập số điện thoại hoặc số Zalo có ít nhất 8 chữ số.",
+          "Enter a phone or Zalo number with at least 8 digits."
+        );
+      }
       if (digits < 8 && !EMAIL_REGEX.test(val)) {
         return t(
           "Vui lòng nhập số điện thoại / Zalo (ít nhất 8 chữ số) hoặc email hợp lệ.",
@@ -1378,6 +1459,7 @@
   }
 
   function saveDraft(key, form) {
+    if (!key) return;
     try {
       var data = {};
       var hasValue = false;
@@ -1422,6 +1504,7 @@
   }
 
   function clearDraft(key) {
+    if (!key) return;
     try {
       window.localStorage.removeItem(key);
     } catch (_e) {}
@@ -1433,7 +1516,9 @@
     statusEl.textContent = "";
 
     var msg = document.createElement("span");
-    msg.textContent = t(
+    msg.textContent = form.id === "modal-rsvp-form"
+      ? t("Bạn đang ngoại tuyến. Hãy giữ trang này mở và gửi lại khi có mạng.", "You’re offline. Keep this page open and try again when connected.")
+      : t(
       "Bạn đang ngoại tuyến. Thông tin đăng ký đã được lưu nháp trên máy — hãy bấm gửi lại khi có mạng, hoặc liên hệ trực tiếp:",
       "You are currently offline. Your draft has been saved locally — please submit again when back online, or contact us directly:"
     );
@@ -1472,7 +1557,13 @@
     var saveTimer = null;
 
     /* Restore saved draft cleanly on load */
-    var existingDraft = readDraft(draftKey);
+    var isQuickRsvp = form.id === "modal-rsvp-form";
+    if (isQuickRsvp) {
+      clearDraft("holarise_form_draft:quick-register");
+      clearDraft("holarise_form_draft:quick-register-en");
+      draftKey = "";
+    }
+    var existingDraft = draftKey ? readDraft(draftKey) : null;
     if (existingDraft) {
       var restoredAny = false;
       DRAFT_FIELDS.forEach(function (name) {
@@ -1594,9 +1685,9 @@
       var nameVal = ((nameEl || {}).value || "").trim();
 
       var checks = [
-        { el: nameEl, error: validateClubField(nameEl), summary: t("Vui lòng nhập họ và tên đầy đủ (tối thiểu 2 ký tự).", "Please enter your name (at least 2 characters).") },
-        { el: phoneEl, error: validateClubField(phoneEl), summary: t("Vui lòng nhập số điện thoại / Zalo hợp lệ (ít nhất 8 chữ số) để Ban Điều Phối liên hệ.", "Please enter a valid phone number (8+ digits) or email address so coordinators can reach you.") },
-        { el: emailEl, error: validateClubField(emailEl), summary: t("Email chưa đúng định dạng (ví dụ: tenban@gmail.com). Bạn có thể sửa lại hoặc để trống.", "Please enter a valid email address, or leave it blank.") }
+        { el: nameEl, error: validateClubField(nameEl) },
+        { el: phoneEl, error: validateClubField(phoneEl) },
+        { el: emailEl, error: validateClubField(emailEl) }
       ];
 
       var firstInvalid = null;
@@ -1615,7 +1706,7 @@
         firstInvalid.el.focus();
         if (statusEl) {
           statusEl.className = "form-status is-error";
-          statusEl.textContent = firstInvalid.summary;
+          statusEl.textContent = firstInvalid.error;
         }
         return;
       }
@@ -1697,14 +1788,6 @@
       } else if (modalContainer || form.id === "join-rsvp-form") {
         if (pillarValues.length) metaParts.push("Mảng quan tâm: " + pillarValues.join(", "));
         if (seatValue || vibeValue) metaParts.push("Số chỗ: " + (seatValue || vibeValue));
-        var anonWrap = modalContainer ? modalContainer.querySelector("#modal-anon-wrap") : null;
-        if (rawNote && anonCheckInput && anonWrap && !anonWrap.hidden) {
-          metaParts.push(
-            anonCheckInput.checked
-              ? "Chia sẻ: Giữ ẩn danh khi trích đọc"
-              : "Chia sẻ: Chỉ gửi riêng BTC"
-          );
-        }
       } else if (isPartnerMode) {
         if (partnerValues.length) metaParts.push("Hợp tác: " + partnerValues.join(", "));
       } else {
@@ -1767,7 +1850,7 @@
           form.getAttribute("data-event-time") ||
           (checkedEventRadio && checkedEventRadio.getAttribute("data-event-time")) ||
           (modalContainer && modalContainer.dataset.eventTime) ||
-          "1–2 buổi / tuần",
+          "Theo lịch từng buổi",
         eventLocation:
           form.getAttribute("data-event-location") ||
           (checkedEventRadio && checkedEventRadio.getAttribute("data-event-location")) ||
@@ -1808,11 +1891,13 @@
             });
         })
         .then(function (result) {
-          if (!result.ok || result.data.ok === false) {
+          if (!result.ok || result.data.ok === false || (modalContainer && !(result.data.ok && result.data.id))) {
             var errMsg =
               (result.data && result.data.error && result.data.error.message) ||
               t("Không thể gửi đăng ký lúc này. Vui lòng thử lại sau ít phút.", "Could not submit right now. Please try again in a moment.");
-            throw new Error(errMsg);
+            var failure = new Error(errMsg);
+            failure.closed = result.status === 409 && Boolean(payload.eventId);
+            throw failure;
           }
           clearDraft(draftKey);
           if (statusEl) {
@@ -1824,7 +1909,7 @@
                 "Thank you, " + nameVal + "! HolaRise has received your submission and will follow up soon."
               );
           }
-          passSnapshot.id = (result.data && result.data.id) || "REG-HOLARISE";
+          passSnapshot.id = (result.data && result.data.id) || "";
           var preservedActivity = (form.querySelector('[name="activity"]') || {}).value || "";
           var preservedEventId = (form.querySelector('[name="eventId"]') || {}).value || "";
           var hiddenRoleInput = form.querySelector('input[type="hidden"][name="role"]');
@@ -1864,6 +1949,18 @@
           resetBtn();
         })
         .catch(function (err) {
+          if (err.closed && statusEl && isQuickRsvp) {
+            resetBtn();
+            statusEl.className = "form-status is-error";
+            statusEl.textContent = err.message + " ";
+            var link = document.createElement("a");
+            link.href = isEn ? "/en/schedule/" : "/lich-hoat-dong/";
+            link.textContent = t("Xem lịch hoạt động", "View the schedule");
+            statusEl.appendChild(link);
+            submitBtn.disabled = true;
+            link.focus();
+            return;
+          }
           saveDraft(draftKey, form);
           if (typeof navigator.onLine === "boolean" && !navigator.onLine) {
             renderOfflineNotice(statusEl, form);
@@ -1872,7 +1969,9 @@
             statusEl.textContent =
               (err && err.message && err.message !== "Failed to fetch"
                 ? err.message
-                : t(
+                : isQuickRsvp
+                  ? t("Chưa gửi được. Hãy kiểm tra kết nối và thử lại.", "Could not send. Check your connection and try again.")
+                  : t(
                     "Không thể kết nối máy chủ gửi biểu mẫu lúc này. Thông tin đã được lưu nháp trên máy — bạn vui lòng thử lại hoặc liên hệ trực tiếp qua Hotline/Zalo HolaRise nhé.",
                     "Could not reach the server right now. Your draft has been saved locally — please try again or email phungsu@holarise.org."
                   ));
@@ -1897,6 +1996,13 @@
         pane.hidden = pane.getAttribute("data-join-pane") !== key;
         if (!pane.hidden) heading = pane.querySelector("h2");
       });
+      // Keep the active pane across language changes without copying invite or auth data.
+      document.querySelectorAll("a.lang-switch").forEach(function (link) {
+        var other = new URL(link.href);
+        if (key === "auth") other.searchParams.set("tab", "member");
+        else other.searchParams.delete("tab");
+        link.href = other.pathname + other.search;
+      });
       return heading;
     }
     joinTabs.forEach(function (tab) {
@@ -1906,8 +2012,15 @@
       });
     });
     var params = new URLSearchParams(window.location.search);
-    var partnerRequested = params.get("chuong-trinh") === "hoptac" || params.get("tab") === "partner";
-    activateJoinTab(partnerRequested ? "partner" : "auth");
+    var tabParam = (params.get("tab") || "").toLowerCase();
+    var authRequested =
+      tabParam === "member" ||
+      tabParam === "auth" ||
+      params.has("invite") ||
+      params.has("oauth") ||
+      params.has("error") ||
+      window.location.hash === "#hop-thoai";
+    activateJoinTab(authRequested ? "auth" : "partner");
   }
 
   document.addEventListener("holarise:registration-success", function (ev) {
@@ -3726,8 +3839,7 @@
               if (
                 node.id === "feedback-modal" ||
                 node.id === "feedback-pulse-fab" ||
-                node.id === "orbital-top-btn" ||
-                node.id === "pwa-install-banner"
+                node.id === "orbital-top-btn"
               ) {
                 return false;
               }

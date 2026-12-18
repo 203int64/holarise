@@ -102,6 +102,7 @@ test("Overview Charts API: live 30-day trend, event fill/show-up, pillar & task 
   assert.equal(boot.status, 201);
   const adminCookie = extractCookie(boot);
 
+  await DB.prepare("UPDATE events SET date = date('now', '+2 days'), kind = 'upcoming' WHERE id = ?").bind(eventId).run();
   // 2. Seed 2 public registrations & mark 1 as attended
   const r1 = await publicRegPost({
     request: makeReq("/api/registrations", {

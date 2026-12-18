@@ -7,3 +7,6 @@ venv/
 
 # Cloudflare / Wrangler local state & caches
 .wrangler/
+
+# Separate opt-in Step 9 interface build
+/dist-rise/

@@ -15,6 +15,7 @@ import {
   uploadImageToDrive,
 } from "../functions/_lib/drive.js";
 import driveWebAssets from "../data/drive-web.js";
+import { mergeSiteVisuals } from "../functions/api/admin/visuals.js";
 import { applySiteVisualsSsr, imageAttrs } from "../functions/_lib/render.js";
 import { onRequestGet as mediaProxyGet, onRequestHead as mediaProxyHead } from "../functions/api/media/drive/[id].js";
 import { onRequestPost as adminMediaPost } from "../functions/api/admin/media.js";
@@ -37,6 +38,18 @@ const DRIVE_ENV = {
   GOOGLE_DRIVE_REFRESH_TOKEN: "test-refresh-token-12345678",
   GOOGLE_DRIVE_ROOT_FOLDER_ID: "rootFolder123456",
 };
+
+test("pillar imagery follows the Connect, Heart, Green order with the Green illustration labelled", () => {
+  const visuals = mergeSiteVisuals(JSON.stringify({
+    pillars: { holaconnect: { image: "/assets/images/illustrations/holaconnect/C04.jpg", isIllustration: true } },
+  }));
+  const slots = [0, 1, 2].map((i) => `<!-- CMS:PILLAR_SLIDE_${i}:START --><!-- CMS:PILLAR_SLIDE_${i}:END -->`);
+  const html = applySiteVisualsSsr(slots.join("|"), JSON.stringify(visuals), "en").split("|");
+  assert.match(html[0], /holaconnect-nui-luot.webp/);
+  assert.match(html[1], /holaheart-2026-11-15/);
+  assert.match(html[2], /holagreen/);
+  assert.match(html[2], /visual-orientation-chip/);
+});
 
 test("Google Drive API v3: token exchange, folder organization, uncompressed upload, proxy & trash", async () => {
   resetDriveCachesForTest();
@@ -700,11 +713,9 @@ test("Admin/Media WebAuthn Passkey end-to-end register-verify & login-verify wit
   payloadToSign.set(loginAuthData, 0);
   payloadToSign.set(clientDataHash, loginAuthData.length);
 
-  const rawSig = await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    keyPair.privateKey,
-    payloadToSign
-  );
+  // ES256 authenticators return DER. Raw P1363 signatures may also start with 0x30.
+  const { sign } = await import("node:crypto");
+  const derSig = sign("sha256", payloadToSign, { key: keyPair.privateKey, dsaEncoding: "der" });
 
   const loginVerifyRes = await loginVerifyPost({
     request: new Request("https://holarise.org/api/auth/passkey/login-verify", {
@@ -714,7 +725,7 @@ test("Admin/Media WebAuthn Passkey end-to-end register-verify & login-verify wit
         credentialId,
         clientDataJSON: bytesToBase64Url(loginClientDataBytes),
         authenticatorData: bytesToBase64Url(loginAuthData),
-        signature: bytesToBase64Url(rawSig),
+        signature: bytesToBase64Url(derSig),
         challenge: loginOpts.challenge,
       }),
     }),

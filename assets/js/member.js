@@ -40,17 +40,17 @@
       badge: t("HolaGreen · Sinh thái", "HolaGreen · Ecology"),
       label: "HolaGreen",
       greeting: t(
-        "Cùng nhau giữ xanh cảnh quan Hòa Lạc bằng những hành động bền bỉ và thiết thực.",
-        "Keeping Hoa Lac green together through quiet, consistent ecological action."
+        "HolaGreen đang chuẩn bị buổi đầu chăm không gian xanh công cộng.",
+        "HolaGreen is preparing its first gathering to care for a shared green space."
       ),
     },
     holaconnect: {
       theme: "slate",
-      badge: t("HolaConnect · Phụng sự", "HolaConnect · Service"),
+      badge: t("HolaConnect · Kết bạn ngoài trời", "HolaConnect · Meet outdoors"),
       label: "HolaConnect",
       greeting: t(
-        "Đưa tri thức và lòng trắc ẩn hòa vào đời sống cộng đồng địa phương tại Hòa Lạc.",
-        "Sharing knowledge, outdoor treks, and children's bookshelves across our community."
+        "Đi bộ và làm quen với bạn khác trường.",
+        "Meet someone from another campus on a walk."
       ),
     },
   };
@@ -205,33 +205,20 @@
     const headerLabel = $("[data-header-member-label]");
     const drawerLabel = $("[data-drawer-member-label]");
 
-    if (headerBtn && headerLabel) {
-      if (m) {
-        headerBtn.classList.add("is-member-signed-in");
-        headerLabel.textContent = `${getShortName(m.name)} · ${m.memberCode.slice(-4)}`;
-        headerBtn.setAttribute("aria-label", t(`Thẻ Thành Viên ${m.name} (${m.memberCode})`, `Member Pass ${m.name} (${m.memberCode})`));
-      } else {
-        headerBtn.classList.remove("is-member-signed-in");
-        headerLabel.textContent = t("Thẻ Thành Viên", "Member Pass");
-        headerBtn.removeAttribute("aria-label");
-      }
-    }
+    const drawerBtn = $("[data-drawer-member-btn]");
 
-    if (drawerLabel) {
-      if (m) {
-        drawerLabel.textContent = t(`Thẻ Thành Viên · ${m.name}`, `Member Pass · ${m.name}`);
-      } else {
-        drawerLabel.textContent = t("Thẻ Thành Viên", "Member Pass");
-      }
+    if (headerBtn && headerLabel) {
+      headerBtn.hidden = !m;
+      headerLabel.textContent = m ? `${getShortName(m.name)} · ${m.memberCode.slice(-4)}` : "";
+    }
+    if (drawerBtn && drawerLabel) {
+      drawerBtn.hidden = !m;
+      drawerLabel.textContent = m ? t(`Thẻ thành viên · ${m.name}`, `Member pass · ${m.name}`) : "";
     }
 
     const mPhone = String(m?.phoneDisplay || m?.phone || "").trim();
     const hasValidPhone = mPhone.replace(/\D/g, "").length >= 8;
 
-    // Toggle guest login prompts vs hiding redundant identity fields when signed in
-    $$("[data-rsvp-guest-prompt]").forEach((el) => {
-      el.hidden = Boolean(m);
-    });
     $$("[data-guest-identity-fields]").forEach((group) => {
       const nameWrap = group.querySelector("[data-guest-name-field]");
       const phoneWrap = group.querySelector("[data-guest-phone-field]");
@@ -289,7 +276,7 @@
         shareInviterInput.value = m.name || "";
         if (shareInviterGrid) shareInviterGrid.classList.add("is-single-col");
         if (shareSignedBar) shareSignedBar.hidden = false;
-        if (shareSignedName) shareSignedName.textContent = m.name || "Thành viên HolaRise";
+        if (shareSignedName) shareSignedName.textContent = m.name || t("Thành viên HolaRise", "HolaRise member");
       } else {
         shareInviterWrap.hidden = false;
         if (shareInviterGrid) shareInviterGrid.classList.remove("is-single-col");
@@ -314,7 +301,7 @@
             ? `<img src="${esc(m.avatarUrl)}" alt="${esc(m.name)}">`
             : esc((m.name || "H").trim().charAt(0).toUpperCase());
         }
-        if (fbNm) fbNm.textContent = m.name || "Thành viên HolaRise";
+        if (fbNm) fbNm.textContent = m.name || t("Thành viên HolaRise", "HolaRise member");
         if (fbSub) fbSub.textContent = m.email || m.phoneDisplay || "Đang gửi bằng tài khoản của bạn";
         if (fbNameInput) fbNameInput.value = m.name || "";
         if (fbContactInput) fbContactInput.value = m.email || m.phoneDisplay || "";
@@ -342,11 +329,11 @@
             ? `<img src="${esc(m.avatarUrl)}" alt="${esc(m.name)}">`
             : esc((m.name || "H").trim().charAt(0).toUpperCase());
         }
-        if (nmEl) nmEl.textContent = m.name || "Thành viên HolaRise";
+        if (nmEl) nmEl.textContent = m.name || t("Thành viên HolaRise", "HolaRise member");
         if (subEl) {
           subEl.textContent = m.organization
-            ? `${m.organization} · Thành viên HolaRise`
-            : "Đang viết với tài khoản của bạn";
+            ? `${m.organization} · ${t("Thành viên HolaRise", "HolaRise member")}`
+            : t("Đang viết với tài khoản của bạn", "Posting from your account");
         }
         if (prOrgInput) prOrgInput.value = m.organization || "";
       } else {
@@ -364,6 +351,7 @@
     if (modalBar && modalForm) {
       if (m) {
         modalBar.hidden = false;
+        modalForm.dataset.memberPrefilled = "true";
         if (modalBarTitle) modalBarTitle.textContent = `${m.name} · ${m.memberCode}`;
         if (modalBarSub) {
           modalBarSub.textContent = hasValidPhone
@@ -373,7 +361,7 @@
               )
             : t(
                 "Bổ sung SĐT / Zalo 1 lần bên dưới để nhận nhắc lịch và mở khóa giữ chỗ 1 chạm.",
-                "Add your phone, Zalo, or email once below to receive updates and enable 1-tap RSVP."
+                "Add your phone or Zalo number below to receive updates and enable 1-tap RSVP."
               );
         }
         if (modalOneTapBtn) modalOneTapBtn.hidden = !hasValidPhone;
@@ -386,6 +374,14 @@
         if (fEmail) fEmail.value = m.email || "";
         if (fOrg) fOrg.value = m.organization || "";
       } else {
+        if (modalForm.dataset.memberPrefilled) {
+          modalForm.elements.fullName.value = "";
+          modalForm.elements.phone.value = "";
+          modalForm.elements.note.value = "";
+          if (modalBarTitle) modalBarTitle.textContent = "";
+          if (modalBarSub) modalBarSub.textContent = "";
+          delete modalForm.dataset.memberPrefilled;
+        }
         modalBar.hidden = true;
       }
     }
@@ -465,7 +461,11 @@
                 organization: state.member.organization || t("Hòa Lạc", "Hoa Lac"),
                 eventId,
                 eventTitle: activity || t("Hoạt động HolaRise", "HolaRise Gathering"),
-                vibe: seatsLabel,
+                vibe: t("01 chỗ · Đi một mình", "1 seat"),
+                eventDate: modal.dataset.eventDate,
+                eventTime: modal.dataset.eventTime,
+                eventLocation: modal.dataset.eventLocation,
+                eventSlug: modal.dataset.eventSlug,
               },
             },
           })
@@ -1026,23 +1026,6 @@
     const dashView = $("#member-dashboard-view");
     if (!guestView || !dashView) return;
 
-    function switchJoinTab(tab) {
-      $$("[data-join-tab]", guestView).forEach((btn) => {
-        if (btn.getAttribute("role") === "tab") {
-          const active = btn.getAttribute("data-join-tab") === tab;
-          btn.classList.toggle("is-active", active);
-          btn.setAttribute("aria-selected", String(active));
-        }
-      });
-      $$("[data-join-pane]", guestView).forEach((pane) => {
-        pane.hidden = pane.getAttribute("data-join-pane") !== tab;
-      });
-    }
-
-    $$("[data-join-tab]", guestView).forEach((btn) => {
-      btn.addEventListener("click", () => switchJoinTab(btn.getAttribute("data-join-tab")));
-    });
-
     // Luma-style 3-Tab Account Hub switcher + Quick Org Chips inside dashboard
     function switchDashTab(tab) {
       $$("[data-dash-tab]", dashView).forEach((btn) => {
@@ -1578,7 +1561,7 @@
       const PILLAR_META = {
         holaheart: { label: "HolaHeart", sub: t("Tĩnh tại & Lắng nghe", "Stillness & Listening") },
         holagreen: { label: "HolaGreen", sub: t("Sinh thái & Cảnh quan", "Ecology & Landscapes") },
-        holaconnect: { label: "HolaConnect", sub: t("Tri thức & Phụng sự", "Knowledge & Service") },
+        holaconnect: { label: "HolaConnect", sub: t("Kết bạn ngoài trời", "Meet outdoors") },
       };
 
       function getStatusLabel(st) {

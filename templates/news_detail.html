@@ -1,7 +1,9 @@
+<div class="folio folio--article">
 <section class="page-hero">
   <div class="container">
+    <a class="folio-back" href="/hanh-trinh/">← Hành trình</a>
     <h1>{{ARTICLE_TITLE}}</h1>
-    <p style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.88rem; margin-top: 16px; color: var(--ink-muted); font-variant-numeric: tabular-nums;">
+    <p class="folio-byline">
       <span style="color: var(--accent); font-weight: 500;">{{ARTICLE_CATEGORY}}</span>
       <span>·</span>
       <time datetime="{{ARTICLE_DATE}}">{{ARTICLE_DATE_DISPLAY}}</time>
@@ -16,19 +18,6 @@
 
 <section class="section">
   <div class="container article-wrap">
-    <style>
-      .article-body a {
-        color: var(--accent);
-        font-weight: 500;
-        text-decoration: underline;
-        text-underline-offset: 3px;
-        text-decoration-thickness: 1.5px;
-      }
-      .article-body a:hover,
-      .article-body a:focus-visible {
-        color: var(--ink);
-      }
-    </style>
     <figure class="article-cover">
       <img {{ARTICLE_IMAGE_ATTRS}} alt="{{ARTICLE_IMAGE_ALT}}" width="1200" height="675" fetchpriority="high" decoding="async">
     </figure>
@@ -39,9 +28,9 @@
       {{ARTICLE_PARAGRAPHS}}
     </article>
 
-    <div style="margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
+    <div class="folio-actions">
       <a class="arrow-link" href="/hanh-trinh/">← Quay lại Hành trình HolaRise</a>
-      <a class="btn btn--primary" href="/tham-gia/" data-magnetic>Tham gia chặng tiếp theo</a>
+      <a class="btn btn--primary" href="/tham-gia/" data-magnetic>Đồng hành cùng HolaRise</a>
     </div>
 
     <!-- Member-Only Editorial Reflections (Cảm nhận buổi gặp, up to 7 photos) -->
@@ -49,7 +38,7 @@
       <div class="guestbook-head">
         <div>
           <div class="kicker">Cảm nhận Thành viên</div>
-          <h2 id="guestbook-heading" class="guestbook-title">Cảm nhận đọng lại sau buổi gặp</h2>
+          <h2 id="guestbook-heading" class="guestbook-title">Sau buổi gặp</h2>
         </div>
         <span class="guestbook-count-pill" id="guestbook-count-pill">Đang tải...</span>
       </div>
@@ -58,12 +47,12 @@
         <!-- Member Auth Gate (shown to guests; auto-hidden by member.js once signed in) -->
         <div class="gb-member-gate" id="pr-auth-gate">
           <div class="gb-member-gate-copy">
-            <strong>Đăng nhập Thành viên Hola để nêu cảm nghĩ và đính kèm ảnh</strong>
-            <p>Mỗi bài cảm nhận đính kèm tối đa 7 ảnh kỷ niệm. Nếu bạn chụp nhiều ảnh trong buổi gặp, hãy góp thẳng vào Kho ảnh chung.</p>
+            <strong>Đăng nhập để chia sẻ cảm nhận</strong>
+            <p>Bạn có thể đính kèm tối đa 7 ảnh hoặc video. Nếu có nhiều ảnh, hãy góp vào kho ảnh chung.</p>
           </div>
           <div class="gb-member-gate-actions">
-            <button type="button" class="btn btn--primary btn--sm" data-open-member-auth>Đăng nhập Thành viên</button>
-            <button type="button" class="btn btn--outline btn--sm" data-open-album-contribute>Góp vào Kho ảnh chung</button>
+            <button type="button" class="btn btn--primary btn--sm" data-open-member-auth>Đăng nhập</button>
+            <button type="button" class="btn btn--outline btn--sm" data-open-album-contribute>Góp ảnh buổi gặp</button>
           </div>
         </div>
 
@@ -133,10 +122,11 @@
   <div class="container">
     <div class="section-header">
       <div class="kicker">Đọc tiếp</div>
-      <h2 class="section-title">Các dấu mốc khác của {{BRAND_SHORT_NAME}}</h2>
+      <h2 class="section-title">Những câu chuyện khác</h2>
     </div>
     <div class="grid-2">
       {{RELATED_NEWS_HTML}}
     </div>
   </div>
 </section>
+</div>

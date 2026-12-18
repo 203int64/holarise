@@ -1,11 +1,12 @@
 {
   "intro": {
-    "title": "Lịch hoạt động sắp mở",
-    "titleEn": "Upcoming Gatherings",
-    "description": "Xem các buổi gặp của HolaHeart, HolaGreen và HolaConnect khi lịch được công bố.",
-    "descriptionEn": "See upcoming HolaHeart, HolaGreen, and HolaConnect gatherings as dates are announced."
+    "title": "Lịch hoạt động",
+    "titleEn": "Schedule",
+    "description": "Chọn buổi bạn muốn tham dự và giữ chỗ bằng tên cùng số điện thoại.",
+    "descriptionEn": "Choose a gathering and reserve a place with your name and phone number."
   },
-  "upcoming": [
+  "upcoming": [],
+  "pastTopics": [
     {
       "id": "holaheart-cuoc-doi-cua-cha-2026-11-29",
       "type": "HolaHeart · Lắng nghe & Gia đình",
@@ -16,9 +17,7 @@
         "biet-on",
         "tu-te"
       ],
-      "date": "2026-11-29",
-      "dateDisplay": "Chủ Nhật, 29/11/2026",
-      "dateDisplayEn": "Sunday, 29 Nov 2026",
+      "date": "Chủ Nhật, 29/11/2026",
       "time": "19:15 – 21:30",
       "location": "Mây Lang Thang Cafe (ngõ 2 đường vào TTGDQP, Hòa Lạc)",
       "locationEn": "May Lang Thang Cafe (Alley 2, TTGDQP Road, Hoa Lac)",
@@ -93,7 +92,9 @@
         "letterClosingEn": "We invite you to spend a calm Sunday evening with us and write down what still deserves to be said.",
         "letterSignoff": "Trân trọng kính mời bạn,",
         "letterSignoffEn": "Warmly invited,"
-      }
+      },
+      "eventDate": "2026-11-29",
+      "dateEn": "Sunday, 29 Nov 2026"
     },
     {
       "id": "holaconnect-leo-nui-lam-nghiep-2026-11-26",
@@ -105,9 +106,7 @@
         "tu-te",
         "se-chia"
       ],
-      "date": "2026-11-26",
-      "dateDisplay": "Thứ Năm, 26/11/2026",
-      "dateDisplayEn": "Thursday, 26 Nov 2026",
+      "date": "Thứ Năm, 26/11/2026",
       "time": "14:30 – 17:30",
       "location": "Núi Luốt – ĐH Lâm Nghiệp (Xuân Mai)",
       "locationEn": "Nui Luot Pine Trail – Vietnam National University of Forestry (Xuan Mai)",
@@ -120,6 +119,12 @@
       "title": "HolaConnect · Chiều Leo Núi & Trò Chuyện Dưới Tán Thông",
       "titleEn": "HolaConnect · Afternoon Pine-Hill Trek & Open Circle",
       "shortTitle": "Leo Núi Luốt",
+      "homeStory": {
+        "title": "Một chiều trên Núi Luốt",
+        "titleEn": "An afternoon on Nui Luot",
+        "text": "Từ Hòa Lạc, chúng mình đến Núi Luốt. Dưới tán thông, cả nhóm ngồi thành vòng tròn, kể nhau nghe đôi điều về mình.",
+        "textEn": "We set out from Hoa Lac for the trails of Nui Luot. Under the pines, we sat in a circle and took turns sharing a little about ourselves."
+      },
       "shortTitleEn": "Nui Luot Trek",
       "summary": "Tạm rời màn hình máy tính để sải bước dưới tán thông chiều Núi Luốt, hít thở bầu không khí trong lành và ngồi lại trò chuyện cùng những người bạn mới.",
       "summaryEn": "Step away from screens for an easy afternoon walk along the pine trail at Nui Luot, breathe fresh hill air, and meet new friends across Hoa Lac.",
@@ -133,9 +138,9 @@
         "Afternoon circle on the hill to meet new friends",
         "Cross-campus meetup with carpool coordination from Hoa Lac"
       ],
-      "image": "/assets/images/events/activity-nature-trail.jpg",
-      "imageAlt": "Tuyến đường mòn dưới tán rừng xanh, chặng đi bộ chiều Núi Luốt ngày 26/11/2026.",
-      "imageAltEn": "Shaded forest trail for the Nui Luot afternoon walk on 26 Nov 2026.",
+      "image": "/assets/images/events/holaconnect-nui-luot.webp",
+      "imageAlt": "Nhóm HolaConnect trên đường mòn Núi Luốt ngày 26/11/2026.",
+      "imageAltEn": "The HolaConnect group on the Nui Luot trail on 26 November 2026.",
       "imageIsIllustration": false,
       "href": "/su-kien/leo-nui-luot/",
       "hrefEn": "/en/events/leo-nui-luot/",
@@ -180,10 +185,10 @@
         "letterClosingEn": "Reserve your spot below and join our Zalo group for meeting-point pins and carpool coordination from Hoa Lac.",
         "letterSignoff": "Hẹn gặp bạn dưới tán thông,",
         "letterSignoffEn": "See you under the pines,"
-      }
-    }
-  ],
-  "pastTopics": [
+      },
+      "eventDate": "2026-11-26",
+      "dateEn": "Thursday, 26 Nov 2026"
+    },
     {
       "id": "holaheart-first-event-2026",
       "date": "15/11/2026",

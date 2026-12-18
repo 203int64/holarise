@@ -5,12 +5,12 @@ import { onRequest as middleware } from "../functions/_middleware.js";
 
 const EVENT = { id: "new-event", slug: "new-event", titleEn: "A new gathering", summaryEn: "Details in English" };
 
-test("home primary action uses the schedule unless exactly one confirmed invitation is available", async () => {
+test("home primary action distinguishes no dates, one open invitation and the full schedule", async () => {
   const href = (html) => html.match(/href="([^"]+)"/)[1];
   const counts = (row) => ({ prepare: () => ({ bind: () => ({ first: async () => row }) }) });
 
-  assert.equal(href(await renderHomePrimaryCta(null, [])), "/lich-hoat-dong/");
-  assert.equal(href(await renderHomePrimaryCta(null, [], "en")), "/en/schedule/");
+  assert.equal(href(await renderHomePrimaryCta(null, [])), "/hanh-trinh/");
+  assert.equal(href(await renderHomePrimaryCta(null, [], "en")), "/en/journey/");
   assert.equal(href(await renderHomePrimaryCta(null, [EVENT, EVENT])), "/lich-hoat-dong/");
   assert.equal(href(await renderHomePrimaryCta(null, [EVENT])), "/su-kien/new-event/");
   assert.equal(href(await renderHomePrimaryCta(null, [EVENT], "en")), "/en/events/new-event/");

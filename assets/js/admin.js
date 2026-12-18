@@ -79,7 +79,7 @@
     { key: "about", label: "Ảnh Trang Về HolaRise", fallback: "/assets/images/hero-holarise-binh-minh.webp" },
     { key: "holaheart", label: "Ảnh Đại diện HolaHeart", fallback: "/assets/images/events/holaheart-2026-11-15/07-speaker-sharing.jpg" },
     { key: "holagreen", label: "Ảnh Đại diện HolaGreen", fallback: "/assets/images/illustrations/holagreen/G03.jpg" },
-    { key: "holaconnect", label: "Ảnh Đại diện HolaConnect", fallback: "/assets/images/illustrations/holaconnect/C04.jpg" },
+    { key: "holaconnect", label: "Ảnh Đại diện HolaConnect", fallback: "/assets/images/events/holaconnect-nui-luot.webp" },
   ];
 
   const PILLAR_LABEL = {
@@ -147,8 +147,8 @@
     },
     holagreen: {
       type: "HolaGreen · Sinh thái",
-      time: "07:00 – 09:30",
-      location: "Hồ Tân Xã, Hòa Lạc",
+      time: "07:00 – 09:00",
+      location: "",
       fee: "Miễn phí",
       seats: "Mở đăng ký · 25 chỗ",
       seatCapacity: 25,
@@ -156,13 +156,13 @@
       filters: ["sach"],
     },
     holaconnect: {
-      type: "HolaConnect · Phụng sự",
+      type: "HolaConnect · Kết bạn ngoài trời",
       time: "14:30 – 17:30",
       location: "Hòa Lạc – Xuân Mai",
       fee: "Miễn phí",
       seats: "Mở đăng ký · 25 chỗ",
       seatCapacity: 25,
-      image: "/assets/images/illustrations/holaconnect/C04.jpg",
+      image: "/assets/images/events/holaconnect-nui-luot.webp",
       filters: ["se-chia", "tu-te"],
     },
   };
@@ -1876,7 +1876,15 @@
     $("#ev-sort-order").value = ev ? Number(ev.sortOrder || 0) : 0;
     $("#ev-title").value = ev ? ev.title || "" : "";
     $("#ev-title-en").value = ev ? ev.titleEn || "" : "";
-    $("#ev-type").value = ev ? ev.type || "HolaHeart · Giá trị sống" : "HolaHeart · Giá trị sống";
+    const typeSelect = $("#ev-type");
+    typeSelect.querySelector("[data-saved-type]")?.remove();
+    const savedType = ev?.type || "HolaHeart · Giá trị sống";
+    if (!Array.from(typeSelect.options).some((option) => option.value === savedType)) {
+      const option = new Option(savedType, savedType);
+      option.dataset.savedType = "";
+      typeSelect.add(option);
+    }
+    typeSelect.value = savedType;
     $("#ev-date").value = ev && /^\d{4}-\d{2}-\d{2}$/.test(ev.date) ? ev.date : "";
     $("#ev-date-display").value = ev ? ev.dateDisplay || "" : "";
     $("#ev-time").value = ev?.time || "";
@@ -3526,10 +3534,13 @@
               </select>
             </div>
           </div>
-          <label class="check-chip" style="margin-top:12px;">
-            <input type="checkbox" id="evcmd-rsvp-closed" ${ev.rsvpClosed ? "checked" : ""}>
-            <span><strong>Khóa nhận đơn giữ chỗ mới:</strong> Chặn biểu mẫu đăng ký (trả mã 409) ngay cả khi sự kiện chưa hết chỗ hoặc chưa qua ngày.</span>
-          </label>
+          <label class="field" for="evcmd-availability">Tình trạng buổi gặp</label>
+          <select class="input" id="evcmd-availability">
+            <option value="" ${!ev.rsvpClosed ? "selected" : ""}>Mở giữ chỗ theo sức chứa</option>
+            <option value="closed" ${ev.rsvpClosed && !ev.closureReason ? "selected" : ""}>Đóng giữ chỗ</option>
+            <option value="postponed" ${ev.closureReason === "postponed" ? "selected" : ""}>Tạm hoãn</option>
+            <option value="cancelled" ${ev.closureReason === "cancelled" ? "selected" : ""}>Đã hủy</option>
+          </select>
           ${
             !isEventPostStage(ev) && !state.evCmd.showPostTabs
               ? `<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -4632,7 +4643,7 @@
         $$('input[name="filters"]', $("#event-form")).forEach((cb) => {
           cb.checked = set.has(cb.value);
         });
-        toast("Đã điền sẵn mẫu khung giờ & địa điểm.", "success");
+        toast("Đã điền mẫu. Hãy kiểm tra giờ và điểm hẹn.", "success");
       });
     });
 
@@ -5457,7 +5468,8 @@
             method: "PATCH",
             body: {
               stageOverride: $("#evcmd-stage-override")?.value || "auto",
-              rsvpClosed: Boolean($("#evcmd-rsvp-closed")?.checked),
+              rsvpClosed: Boolean($("#evcmd-availability").value),
+              closureReason: $("#evcmd-availability").value === "closed" ? "" : $("#evcmd-availability").value,
               status: $("#evcmd-status")?.value || "published",
               seatCapacity: Number($("#evcmd-seat-cap")?.value || 0),
               externalBooked: Number($("#evcmd-ext-booked")?.value || 0),

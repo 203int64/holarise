@@ -1,12 +1,4 @@
-<section class="page-hero page-hero--compact join-page-hero">
-  <div class="container">
-    <h1>Đồng hành cùng {{BRAND_NAME}}</h1>
-    <p>Mở Thẻ Thành Viên để giữ chỗ một chạm, xem lại các buổi đã tham gia và tải trọn bộ ảnh gốc.</p>
-    <button type="button" class="btn btn--outline btn--sm" data-join-tab="partner" aria-controls="join-pane-partner">Đề xuất đồng tổ chức</button>
-  </div>
-</section>
-
-<section class="section" style="padding-top: 24px;">
+<section class="section join-airy-band">
   <div class="container">
     <div class="join-invite-banner" id="join-invite-banner" hidden role="status" aria-live="polite">
       <span class="join-invite-dot" aria-hidden="true"></span>
@@ -14,17 +6,30 @@
     </div>
   </div>
 
-  <!-- STEP 1: UNIFIED SINGLE-FLOW AUTH (Continue with Google + Smart Email/Phone) -->
+  <!-- STEP 1: AIRY 2-COLUMN COLLABORATE STAGE + OPT-IN LONG-TERM MEMBER PORTAL -->
   <div class="container" id="member-guest-view">
-    <div class="auth-center-stage">
-      <div class="auth-card-surface">
-        <!-- MAIN UNIFIED AUTH PANE (Zero Đăng ký / Đăng nhập tabs!) -->
-        <div id="join-pane-auth" data-join-pane="auth">
+    <div class="join-airy-grid">
+      <div class="join-airy-intro">
+        <h1><span class="join-partner-title">Hợp tác cùng <span>{{BRAND_NAME}}</span></span><span class="join-member-title">Thẻ thành viên <span>{{BRAND_NAME}}</span></span></h1>
+        <p class="join-airy-lead">HolaRise mời nhà trường, câu lạc bộ và tình nguyện viên cùng tổ chức hoạt động tại Hòa Lạc.</p>
+        <div class="join-airy-photo">
+          <img src="/assets/images/events/holaheart-2026-11-15/04-wide-venue.jpg" alt="Không gian buổi gặp HolaHeart tại Mây Lang Thang Cafe, Hòa Lạc" width="960" height="640" loading="eager" decoding="async">
+        </div>
+        <div class="join-airy-meta">
+          <button type="button" class="join-member-subtle-link" data-join-tab="auth" aria-controls="join-pane-auth">Đăng nhập thành viên →</button>
+        </div>
+      </div>
+
+      <div class="auth-center-stage join-airy-form-col">
+        <div class="auth-card-surface">
+        <!-- LONG-TERM MEMBER PORTAL (opt-in for core crew & returning members) -->
+        <div id="join-pane-auth" data-join-pane="auth" hidden>
+          <button type="button" class="auth-back-link" data-join-tab="partner">← Quay lại đề xuất hợp tác</button>
           <div class="auth-dialog-brand" style="margin-bottom: 18px; padding-right: 0;">
             <img src="/assets/images/logo-mark.png" alt="Logo HolaRise" width="34" height="34">
             <div>
-              <h2 id="join-member-heading" class="auth-heading" tabindex="-1" style="font-size: 1.32rem; margin: 0;">Thẻ Thành Viên HolaRise</h2>
-              <p class="auth-dialog-sub">Mở hoặc tạo Thẻ Thành Viên bằng Google, Passkey hoặc Email / SĐT.</p>
+              <h2 id="join-member-heading" class="auth-heading" tabindex="-1">Đăng nhập thành viên</h2>
+              <p class="auth-dialog-sub">Xem lại những buổi bạn đã tham dự và tải ảnh gốc.</p>
             </div>
           </div>
 
@@ -51,7 +56,7 @@
               <span>Đăng nhập bằng Passkey</span>
             </button>
           </div>
-          <p class="auth-webview-note" data-webview-oauth-note hidden>Đang mở trong ứng dụng chat, bạn dùng Email / SĐT bên dưới, hoặc mở bằng Safari/Chrome để đăng nhập Google.</p>
+          <p class="auth-webview-note" data-webview-oauth-note hidden>Bạn có thể dùng email hoặc số điện thoại bên dưới. Để đăng nhập bằng Google, hãy mở trang bằng Safari hoặc Chrome.</p>
 
           <div class="auth-divider" style="margin: 18px 0;"><span>hoặc</span></div>
 
@@ -62,7 +67,7 @@
             </div>
 
             <div class="auth-field" data-auth-step="identify">
-              <label for="m-auth-id">Email hoặc Số điện thoại</label>
+              <label for="m-auth-id">Email hoặc số điện thoại</label>
               <input id="m-auth-id" name="identifier" type="text" inputmode="email" autocomplete="username webauthn" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="tenban@gmail.com hoặc 09xx..." required enterkeyhint="next">
             </div>
 
@@ -90,11 +95,10 @@
           </form>
         </div>
 
-        <!-- PARTNER / ORGANIZATION PROPOSAL -->
-        <div id="join-pane-partner" data-join-pane="partner" hidden>
-          <button type="button" class="auth-back-link" data-join-tab="auth">← Quay lại Đăng nhập</button>
-          <h2 id="join-form-heading" class="auth-heading" tabindex="-1">Hợp tác Nhà trường, CLB &amp; Không gian</h2>
-          <p class="auth-lead">Dành cho đơn vị, câu lạc bộ sinh viên hoặc không gian văn hóa muốn đồng hành minh bạch cùng HolaRise tại Hòa Lạc.</p>
+        <!-- PARTNER / ORGANIZATION PROPOSAL (DEFAULT) -->
+        <div id="join-pane-partner" data-join-pane="partner">
+          <h2 id="join-form-heading" class="auth-heading" tabindex="-1">Đề xuất hợp tác</h2>
+          <p class="auth-lead">Bạn muốn tổ chức một buổi gặp, góp địa điểm hay tham gia hỗ trợ?</p>
 
           <form class="auth-form" action="/api/registrations" method="POST" aria-labelledby="join-form-heading" data-club-form data-join-studio data-join-mode="partner" data-draft-key="join-partner" data-endpoint="{{FORM_ENDPOINT}}" data-phone="{{CONTACT_PHONE}}" data-phone-raw="{{CONTACT_PHONE_RAW}}" data-zalo="{{CONTACT_ZALO}}" novalidate>
             <input type="hidden" name="source" value="join_page">
@@ -108,14 +112,14 @@
 
             <div class="auth-row-2">
               <div class="auth-field">
-                <label for="join-name" id="join-name-label">Tên bạn &amp; Đơn vị / CLB <span aria-hidden="true">*</span></label>
-                <input id="join-name" name="fullName" type="text" autocomplete="name" placeholder="Lan Anh · CLB FPT" required minlength="2" data-error="join-name-error">
+                <label for="join-name" id="join-name-label">Tên bạn và đơn vị <span aria-hidden="true">*</span></label>
+                <input id="join-name" name="fullName" type="text" autocomplete="name" placeholder="Lan Anh · Đại học FPT" required minlength="2" data-error="join-name-error">
                 <div id="join-name-error" class="field-error">
                   <span data-error-text>Vui lòng nhập tên người đại diện và đơn vị (tối thiểu 2 ký tự).</span>
                 </div>
               </div>
               <div class="auth-field">
-                <label for="join-phone">Số Zalo hoặc Email <span aria-hidden="true">*</span></label>
+                <label for="join-phone">Số Zalo hoặc email <span aria-hidden="true">*</span></label>
                 <input id="join-phone" name="phone" type="text" inputmode="email" autocomplete="tel" placeholder="09xx xxx xxx / email" required minlength="6" data-error="join-phone-error">
                 <div id="join-phone-error" class="field-error">
                   <span data-error-text>Vui lòng nhập số Zalo (từ 8 chữ số) hoặc email hợp lệ.</span>
@@ -124,16 +128,24 @@
             </div>
 
             <div class="auth-field">
-              <label for="join-message" id="join-note-label">Đề xuất ngắn &amp; thời gian dự kiến</label>
-              <textarea id="join-message" name="note" rows="3" placeholder="Bạn muốn cùng HolaRise tổ chức điều gì và vào khoảng thời gian nào?"></textarea>
+              <label for="join-message" id="join-note-label">Ý tưởng và thời gian dự kiến</label>
+              <textarea id="join-message" name="note" rows="3" placeholder="Ví dụ, trường mình có phòng cho 30 người vào chiều thứ Bảy."></textarea>
             </div>
 
             <div class="form-status" role="status" aria-live="polite"></div>
 
-            <button class="auth-submit-btn" type="submit" id="join-submit-btn">Gửi đề xuất hợp tác</button>
+            <button class="auth-submit-btn hr-plane-btn" type="submit" id="join-submit-btn">
+              <span>Gửi đề xuất hợp tác</span>
+              <svg class="hr-plane-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </button>
           </form>
+          <div class="join-contacts">
+            <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>
+            <a href="{{CONTACT_ZALO}}" target="_blank" rel="noopener noreferrer">Zalo {{CONTACT_PHONE}}</a>
+          </div>
         </div>
       </div>
+    </div>
     </div>
   </div>
 
@@ -148,8 +160,8 @@
 
         <form class="auth-form" id="onboarding-form" novalidate>
           <div>
-            <h2 class="auth-heading">Đặt tên cho hành trình của bạn</h2>
-            <p class="auth-lead">Chỉ cần tên hiển thị và trụ cột bạn quan tâm để mở Thẻ Thành Viên.</p>
+            <h2 class="auth-heading">Tạo thẻ thành viên</h2>
+            <p class="auth-lead">Nhập tên hiển thị và chọn chương trình bạn quan tâm.</p>
           </div>
 
           <div class="auth-field">
@@ -158,7 +170,7 @@
           </div>
 
           <div class="auth-field">
-            <label>Trụ cột bạn muốn đồng hành</label>
+            <label>Chương trình bạn quan tâm</label>
             <div class="auth-pillar-strip" style="margin-top: 4px;">
               <div class="auth-pillar-item">
                 <input class="visually-hidden" type="radio" name="obPillar" id="ob-p-heart" value="holaheart" checked>
@@ -190,7 +202,7 @@
               </div>
               <div class="auth-field">
                 <label for="ob-bio">Một câu ngắn cho thẻ</label>
-                <input id="ob-bio" name="bio" type="text" maxlength="160" placeholder="Ví dụ: Sống sâu hơn, xanh hơn và bền bỉ sẻ chia.">
+                <input id="ob-bio" name="bio" type="text" maxlength="160" placeholder="Mình thích chơi đàn và đi bộ.">
               </div>
             </div>
           </details>
@@ -209,15 +221,15 @@
   <div class="container" id="member-dashboard-view" hidden>
     <div class="member-hub-shell member-hub-shell--editorial">
       <nav class="member-hub-tabs" role="tablist" aria-label="Quản lý tài khoản thành viên">
-        <button type="button" class="member-hub-tab is-active" role="tab" aria-selected="true" data-dash-tab="profile">Hành trình &amp; Thẻ</button>
-        <button type="button" class="member-hub-tab" role="tab" aria-selected="false" data-dash-tab="desk">Tin nhắn &amp; Nhiệm vụ <span class="member-tab-badge" id="dash-desk-badge" hidden>0</span></button>
-        <button type="button" class="member-hub-tab" role="tab" aria-selected="false" data-dash-tab="security">Bảo mật &amp; Đăng nhập</button>
+        <button type="button" class="member-hub-tab is-active" role="tab" aria-selected="true" data-dash-tab="profile">Hành trình</button>
+        <button type="button" class="member-hub-tab" role="tab" aria-selected="false" data-dash-tab="desk">Tin nhắn và việc cần làm <span class="member-tab-badge" id="dash-desk-badge" hidden>0</span></button>
+        <button type="button" class="member-hub-tab" role="tab" aria-selected="false" data-dash-tab="security">Bảo mật</button>
       </nav>
 
       <!-- TAB 1: EDITORIAL PASSPORT + LIVE JOURNEY WORKSPACE -->
       <div class="member-hub-pane" data-dash-pane="profile">
         <div class="member-editorial-grid">
-          <!-- LEFT STICKY COLUMN: PINE & GOLD EDITORIAL PASSPORT CARD -->
+          <!-- LEFT STICKY COLUMN: MEMBER PASS -->
           <aside class="member-passport-aside">
             <article class="sunrise-pass member-pass-live member-pass-editorial" id="member-live-pass" data-sunrise-pass data-pass-theme="pine" aria-label="Thẻ Thành Viên Hola của bạn">
               <div class="pass-header">
@@ -348,7 +360,7 @@
                   <span class="member-pillar-dot" style="background:#3B5B8A;"></span>
                   <div>
                     <strong>HolaConnect</strong>
-                    <span>Tri thức &amp; Phụng sự</span>
+                    <span>Kết bạn ngoài trời</span>
                   </div>
                 </div>
               </div>
@@ -470,7 +482,7 @@
                 <select id="prof-pillar" name="primaryPillar">
                   <option value="holaheart">HolaHeart · Tĩnh tại, Lắng nghe &amp; Gia đình</option>
                   <option value="holagreen">HolaGreen · Sinh thái &amp; Cảnh quan Bền vững</option>
-                  <option value="holaconnect">HolaConnect · Tri thức &amp; Phụng sự Cộng đồng</option>
+                  <option value="holaconnect">HolaConnect · Kết bạn ngoài trời</option>
                 </select>
               </div>
               <div class="auth-field">

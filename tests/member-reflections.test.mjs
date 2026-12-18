@@ -57,6 +57,8 @@ function createFullMockD1() {
     "migrations/0004_holaheart_first_event.sql",
     "migrations/0005_cuoc_doi_cua_cha_event.sql",
     "migrations/0006_member_auth_and_reflections.sql",
+    "migrations/0011_event_seats_and_slugs.sql",
+    "migrations/0020_deep_member_media_event_control.sql",
   ]) {
     db.exec(fs.readFileSync(path.join(ROOT, file), "utf8"));
   }
@@ -195,6 +197,7 @@ test("Unified Member Auth (Email & Phone), Strict Admin Isolation, Avatar Upload
   const adminCookie = extractCookie(bootRes, "holarise_session");
   assert.ok(adminCookie.startsWith("holarise_session="));
 
+  DB.rawDb.exec("UPDATE events SET date = date('now', '+2 days'), kind = 'upcoming', status = 'published' WHERE id IN ('holaheart-cuoc-doi-cua-cha-2026-11-29','holaconnect-leo-nui-lam-nghiep-2026-11-26')");
   // Register Member #1 using Email + autoRegisterEvent in a single 10s step!
   const regRes = await memberRegister({
     request: makeReq("/api/member/auth/register", {
@@ -1126,6 +1129,8 @@ test("Member phone flow: auto-save on first RSVP + profile phone update & duplic
   const DB = createFullMockD1();
   const env = { DB };
 
+  DB.rawDb.exec(`INSERT INTO events (id, date, date_display, title, created_at, updated_at)
+    VALUES ('ev-phone-autosave', date('now', '+2 days'), 'Test', 'Test', datetime('now'), datetime('now'))`);
   // 1. Register an email-only member (no phone yet, same as Google OAuth)
   const regA = await memberRegister({
     request: makeReq("/api/member/auth/register", {

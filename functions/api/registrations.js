@@ -1,3 +1,4 @@
+import { getEventBookingState, isEventFinished, serializeEventRow } from "../_lib/render.js";
 import { sendInquiryConfirmationEmail, sendRsvpConfirmationEmail } from "../_lib/email.js";
 import { syncRegistrationToGas } from "../_lib/gas.js";
 import { verifyTurnstileToken } from "../_lib/turnstile.js";
@@ -13,6 +14,96 @@ import {
 import { handleFeedbackSubmission } from "./event-feedback/index.js";
 import { cleanStr, normalizePhone, validateRegistrationInput } from "../_lib/validation.js";
 
+function unavailable(code, en) {
+  let message;
+  switch (code) {
+    case "EVENT_FULL":
+      message = en ? "This gathering is full." : "Buổi gặp đã đủ chỗ.";
+      break;
+    case "EVENT_CANCELLED":
+      message = en ? "This gathering has been cancelled." : "Buổi gặp đã hủy.";
+      break;
+    case "EVENT_POSTPONED":
+      message = en ? "This gathering has been postponed." : "Buổi gặp tạm hoãn.";
+      break;
+    case "EVENT_ENDED":
+      message = en ? "This gathering has ended." : "Buổi gặp đã kết thúc.";
+      break;
+    case "RSVP_CLOSED":
+      message = en ? "Reservations are closed." : "Buổi gặp đã đóng giữ chỗ.";
+      break;
+    case "BOOKING_UNVERIFIED":
+      message = en ? "We could not verify availability. Please try again." : "Chưa kiểm tra được chỗ trống. Bạn thử lại nhé.";
+      break;
+    default:
+      message = en ? "This invitation is no longer available." : "Thư mời này không còn hiệu lực.";
+  }
+  return { ok: false, status: code === "BOOKING_UNVERIFIED" ? 503 : 409, code, message };
+}
+
+async function checkBooking(db, record, en) {
+  const row = await db.prepare(`SELECT e.*,
+      (SELECT COUNT(*) FROM registrations WHERE event_id = e.id AND status != 'cancelled') AS web_booked
+    FROM events e WHERE id = ? AND status = 'published'`).bind(record.event_id).first();
+  if (!row) return unavailable("EVENT_UNAVAILABLE", en);
+  const event = serializeEventRow(row);
+  if (event.closureReason === "cancelled") return unavailable("EVENT_CANCELLED", en);
+  if (event.closureReason === "postponed") return unavailable("EVENT_POSTPONED", en);
+  if (isEventFinished(event)) return unavailable(event.rsvpClosed ? "RSVP_CLOSED" : "EVENT_ENDED", en);
+  if (record.member_id) {
+    const existing = await db.prepare(
+      `SELECT id, activity_title FROM registrations WHERE member_id = ? AND event_id = ? AND status != 'cancelled' LIMIT 1`
+    ).bind(record.member_id, record.event_id).first();
+    if (existing) return { ok: true, duplicate: true, id: existing.id, activityTitle: existing.activity_title };
+  }
+  const booking = getEventBookingState(event, row.web_booked);
+  if (booking.isClosed) return unavailable("RSVP_CLOSED", en);
+  if (booking.isFull) return unavailable("EVENT_FULL", en);
+  return { ok: true, row };
+}
+
+// Both public and automatic member RSVPs use the same conditional write.
+// Count again inside INSERT, so two requests cannot take the last place.
+async function saveRegistration(db, record, en) {
+  try {
+    const columns = ["id", "member_id", "source", "event_id", "activity_title", "full_name", "phone", "email",
+      "role", "organization", "note", "status", "admin_note", "sync_status", "sync_error", "ip_hash", "created_at", "updated_at"];
+    const values = columns.map(key => record[key]);
+    const insert = `INSERT INTO registrations (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}`;
+    if (!record.event_id) {
+      if (record.source === "event_modal") return unavailable("EVENT_UNAVAILABLE", en);
+      try {
+        await db.prepare(insert).bind(...values).run();
+      } catch (err) {
+        // Legacy contact forms can predate the member_id migration.
+        if (!String(err.message).includes("member_id")) throw err;
+        await db.prepare(insert.replace("member_id, ", "").replace("SELECT ?, ", "SELECT "))
+          .bind(values[0], ...values.slice(2)).run();
+      }
+      return { ok: true };
+    }
+
+    const check = await checkBooking(db, record, en);
+    if (!check.ok || check.duplicate) return check;
+    const e = check.row;
+    const result = await db.prepare(`${insert}
+      FROM events e WHERE e.id = ? AND e.status = 'published' AND e.rsvp_closed = 0
+        AND e.date = ? AND e.time = ? AND e.kind = ? AND e.stage_override = ? AND e.updated_at = ?
+        AND (e.seat_capacity <= 0 OR e.external_booked +
+          (SELECT COUNT(*) FROM registrations WHERE event_id = e.id AND status != 'cancelled') < e.seat_capacity)
+        AND (? = '' OR NOT EXISTS (
+          SELECT 1 FROM registrations WHERE event_id = e.id AND member_id = ? AND status != 'cancelled'
+        ))`).bind(...values, e.id, e.date, e.time, e.kind, e.stage_override, e.updated_at,
+          record.member_id, record.member_id).run();
+    if (result.meta?.changes === 1) return { ok: true };
+    const latest = await checkBooking(db, record, en);
+    if (!latest.ok || latest.duplicate) return latest;
+    return unavailable("BOOKING_UNVERIFIED", en);
+  } catch {
+    return unavailable("BOOKING_UNVERIFIED", en);
+  }
+}
+
 export async function createEventRegistrationForMember(context, member, eventPayload, ipHash = "member") {
   const { env } = context;
   const eventId = cleanStr(eventPayload.event_id || eventPayload.eventId, 120);
@@ -20,25 +111,7 @@ export async function createEventRegistrationForMember(context, member, eventPay
     cleanStr(eventPayload.activity_title || eventPayload.activityTitle || eventPayload.activity, 220) ||
     "Đăng ký tham dự sự kiện Hola";
 
-  if (eventId) {
-    const existing = await env.DB.prepare(
-      `SELECT id, activity_title, created_at
-       FROM registrations
-       WHERE member_id = ? AND event_id = ? AND status != 'cancelled'
-       LIMIT 1`
-    )
-      .bind(member.id, eventId)
-      .first()
-      .catch(() => null);
-
-    if (existing) {
-      return {
-        id: existing.id,
-        duplicate: true,
-        activityTitle: existing.activity_title || activityTitle,
-      };
-    }
-  }
+  if (!eventId) return unavailable("EVENT_UNAVAILABLE", eventPayload.lang === "en");
 
   const now = new Date().toISOString();
   const id = `REG-${now.slice(2, 10).replace(/-/g, "")}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
@@ -64,32 +137,8 @@ export async function createEventRegistrationForMember(context, member, eventPay
     updated_at: now,
   };
 
-  await env.DB.prepare(
-    `INSERT INTO registrations
-     (id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, sync_error, ip_hash, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      record.id,
-      record.member_id,
-      record.source,
-      record.event_id,
-      record.activity_title,
-      record.full_name,
-      record.phone,
-      record.email,
-      record.role,
-      record.organization,
-      record.note,
-      record.status,
-      record.admin_note,
-      record.sync_status,
-      record.sync_error,
-      record.ip_hash,
-      record.created_at,
-      record.updated_at
-    )
-    .run();
+  const saved = await saveRegistration(env.DB, record, eventPayload.lang === "en");
+  if (!saved.ok || saved.duplicate) return saved;
 
   const bgTasks = [syncRegistrationToGas(env.DB, record)];
   if (record.email && record.event_id) {
@@ -220,78 +269,6 @@ export async function onRequestPost(context) {
 
   const v = validated.value;
 
-  // Idempotent 1-tap duplicate protection for logged-in members on the same event
-  // (checked BEFORE capacity lock so an already-booked member always sees their confirmed seat)
-  if (sessionMember && v.event_id && !v.is_feedback) {
-    const existing = await env.DB.prepare(
-      `SELECT id FROM registrations WHERE member_id = ? AND event_id = ? AND status != 'cancelled' LIMIT 1`
-    )
-      .bind(sessionMember.id, v.event_id)
-      .first()
-      .catch(() => null);
-
-    if (existing) {
-      return jsonResponse(
-        {
-          ok: true,
-          id: existing.id,
-          duplicate: true,
-          memberCode: sessionMember.member_code,
-          emailSentHint: Boolean(v.email),
-          message: isEn
-            ? `Your seat for ${v.activity_title} is already confirmed (ref ${existing.id}). See you in Hoa Lac!`
-            : `Chỗ của bạn tại ${v.activity_title} đã được giữ trước đó (mã ${existing.id}). Hẹn gặp bạn tại Hòa Lạc!`,
-        },
-        200
-      );
-    }
-  }
-
-  // Enforce manual Admin RSVP close switch (rsvp_closed = 1) & seat capacity cap (seat_capacity > 0)
-  if (v.event_id && !v.is_feedback) {
-    let evLock = await env.DB.prepare(
-      "SELECT rsvp_closed, seat_capacity, external_booked, title FROM events WHERE id = ?"
-    )
-      .bind(v.event_id)
-      .first()
-      .catch(() => null);
-    if (!evLock) {
-      evLock = await env.DB.prepare("SELECT rsvp_closed, title FROM events WHERE id = ?")
-        .bind(v.event_id)
-        .first()
-        .catch(() => null);
-    }
-    if (evLock && Number(evLock.rsvp_closed || 0) === 1) {
-      return errorResponse(
-        409,
-        "RSVP_CLOSED",
-        isEn
-          ? "Seat reservation for this gathering is currently closed. Please join our Zalo community for upcoming sessions."
-          : "Ban Điều Phối đã tạm khóa nhận giữ chỗ cho buổi gặp này. Mời bạn theo dõi lịch hoạt động tiếp theo của HolaRise."
-      );
-    }
-    const seatCap = Math.max(0, Number(evLock?.seat_capacity || 0));
-    if (evLock && seatCap > 0) {
-      const extBooked = Math.max(0, Number(evLock.external_booked || 0));
-      const countRow = await env.DB.prepare(
-        "SELECT COUNT(*) AS cnt FROM registrations WHERE event_id = ? AND status != 'cancelled'"
-      )
-        .bind(v.event_id)
-        .first()
-        .catch(() => null);
-      const webBooked = Math.max(0, Number(countRow?.cnt || 0));
-      if (webBooked + extBooked >= seatCap) {
-        return errorResponse(
-          409,
-          "EVENT_FULL",
-          isEn
-            ? `All ${seatCap} seats for this gathering are filled. Join our Zalo community for early notice on upcoming sessions.`
-            : `Buổi gặp này đã nhận đủ ${seatCap} chỗ tham dự. Mời bạn vào Nhóm Zalo HolaRise để nhận tin sớm buổi tiếp theo.`
-        );
-      }
-    }
-  }
-
   const now = new Date().toISOString();
   const id = `REG-${now.slice(2, 10).replace(/-/g, "")}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
@@ -316,64 +293,14 @@ export async function onRequestPost(context) {
     updated_at: now,
   };
 
-  try {
-    await env.DB.prepare(
-      `INSERT INTO registrations
-       (id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, sync_error, ip_hash, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
-        record.id,
-        record.member_id,
-        record.source,
-        record.event_id,
-        record.activity_title,
-        record.full_name,
-        record.phone,
-        record.email,
-        record.role,
-        record.organization,
-        record.note,
-        record.status,
-        record.admin_note,
-        record.sync_status,
-        record.sync_error,
-        record.ip_hash,
-        record.created_at,
-        record.updated_at
-      )
-      .run();
-  } catch (err) {
-    // Graceful rolling-deploy fallback if D1 migration 0006 has not yet added member_id
-    if (String(err?.message || "").includes("member_id")) {
-      await env.DB.prepare(
-        `INSERT INTO registrations
-         (id, source, event_id, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status, sync_error, ip_hash, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-        .bind(
-          record.id,
-          record.source,
-          record.event_id,
-          record.activity_title,
-          record.full_name,
-          record.phone,
-          record.email,
-          record.role,
-          record.organization,
-          record.note,
-          record.status,
-          record.admin_note,
-          record.sync_status,
-          record.sync_error,
-          record.ip_hash,
-          record.created_at,
-          record.updated_at
-        )
-        .run();
-    } else {
-      throw err;
-    }
+  const saved = await saveRegistration(env.DB, record, isEn);
+  if (!saved.ok) return errorResponse(saved.status, saved.code, saved.message);
+  if (saved.duplicate) {
+    return jsonResponse({
+      ok: true, id: saved.id, duplicate: true, memberCode: sessionMember.member_code,
+      emailSentHint: false,
+      message: isEn ? "Your place is already reserved." : "Bạn đã giữ chỗ cho buổi gặp này.",
+    }, 200);
   }
 
   // Auto-save member's phone on first RSVP if they signed up via Google/Email without a phone yet

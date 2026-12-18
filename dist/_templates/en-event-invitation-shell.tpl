@@ -7,7 +7,7 @@
   <meta name="description" content="__SSR_PAGE_DESCRIPTION__">
   <meta name="keywords" content="HolaRise, Hoa Lac youth community, Hanoi non-profit youth initiative, HolaHeart, HolaGreen, HolaConnect, UN SDGs Vietnam, Hoa Lac workshops, volunteer Hanoi">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#FFFFFF">
+  <meta name="theme-color" content="#0A3936">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="HolaRise">
@@ -46,13 +46,13 @@
   <meta name="twitter:image:alt" content="__SSR_PAGE_TITLE__">
 
   <!-- 2-Font System: Be Vietnam Pro (UI/Editorial) + Comfortaa (Community Voices) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+  
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" crossorigin onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" rel="stylesheet" crossorigin></noscript>
+  
+  <noscript></noscript>
 
-  <script>(function(){var d=document.documentElement;if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){d.classList.add("is-standalone");try{if(sessionStorage.getItem("holarise_dock_k")==="0")d.classList.add("is-dock-compact");}catch(e){ } } })();</script>
-  <link rel="stylesheet" href="/assets/css/styles.css?v=79735bb2d2">
+  
+  
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,7 +73,7 @@
     "height": 512
   },
   "image": "https://holarise.org/assets/images/holarise-binh-minh-og.jpg",
-  "description": "Originating in Hoa Lac, Hanoi, HolaRise is an independent non-profit youth community uniting young people through HolaHeart, HolaGreen, and HolaConnect aligned with UN SDGs.",
+  "description": "HolaRise is a non-profit youth community in Hoa Lac running HolaConnect, HolaHeart, and HolaGreen. View upcoming gatherings and reserve a seat.",
   "email": "phungsu@holarise.org",
   "telephone": "077.777.1948",
   "areaServed": {
@@ -94,8 +94,94 @@
 }
 </script>
   __SSR_EXTRA_JSON_LD__
+<link rel="stylesheet" href="/assets/rise/styles.css?v=ddbc214042">
+<script defer src="/assets/rise/config.js?v=ddbc214042"></script>
+<script defer src="/assets/rise/programme.js?v=ddbc214042"></script>
+<script defer src="/assets/rise/actions.js?v=ddbc214042"></script>
+<script defer src="/assets/rise/bindings.js?v=ddbc214042"></script>
+<script defer src="/assets/rise/surface.js?v=ddbc214042"></script>
+<script defer src="/assets/rise/router.js?v=ddbc214042"></script>
 </head>
-<body class="is-father-invite">
+<body class="a inside" data-id="en-invite" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part brand-part--h" alt="" src="/assets/rise/img/h.png"><img aria-hidden="true" class="brand-part brand-part--ola" alt="" src="/assets/rise/img/ola.png"><img aria-hidden="true" class="brand-part brand-part--r" alt="" src="/assets/rise/img/r.png"><img aria-hidden="true" class="brand-part brand-part--ise" alt="" src="/assets/rise/img/ise.png"></span></span></a>
+<nav><button data-info="about">About us</button><details><summary>Programmes</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Events</button><a href="#story">Stories</a><a href="#partner">Partner with us</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">Vietnamese</a></nav><button id="hamb" aria-expanded="false" aria-label="Open menu">=</button></header>
+<main class="inner en"></main><footer class="site-footer" data-wf-block="9">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="footer-logo-row" href="#top" aria-label="HolaRise – Youth community in H&#242;a L&#7841;c">
+            <img src="/assets/rise/img/logo.png" alt="HolaRise – Youth community in H&#242;a L&#7841;c" width="104" height="24" loading="lazy" style="height: 22px; width: auto;">
+          </a>
+          <p class="footer-web-only footer-brand-name">HolaRise – Youth community in H&#242;a L&#7841;c</p>
+
+          <p class="tagline">Hola · <span lang="en">Together We Rise, Together We Serve.</span></p><div class="footer-social" role="group" aria-label="Official channels"><a class="footer-social-link" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer me" aria-label="YouTube by HolaRise" title="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"></rect><path d="M10 9.4 15.2 12 10 14.6z" fill="currentColor" stroke="none"></path></svg><span class="footer-social-label">YouTube</span></a><a class="footer-social-link" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer me" aria-label="Instagram by HolaRise" title="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle></svg><span class="footer-social-label">Instagram</span></a></div>
+        </div>
+
+        <div>
+          <h2 class="footer-heading">Explore</h2>
+          <ul class="footer-links">
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/gioi-thieu/">About us</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/lich-hoat-dong/">Events</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/hanh-trinh/">Stories</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/bio/">Quick links</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/chinh-sach/">Privacy and transparency</a></li>
+            <li>
+              <button class="pwa-install-footer-btn" type="button" data-info="install">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12"></path>
+                  <path d="m7 10 5 5 5-5"></path>
+                  <path d="M5 21h14"></path>
+                </svg>
+                <span>Install the app</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 class="footer-heading">Programmes</h2>
+          <ul class="footer-links">
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/gioi-thieu/#holaconnect">HolaConnect</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/gioi-thieu/#holaheart">HolaHeart</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/gioi-thieu/#holagreen">HolaGreen</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/tham-gia/">Partner with us</a></li>
+            <li><a target="_blank" rel="noopener" href="https://holarise.org/tham-gia/?tab=member">My account</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 class="footer-heading">Contact</h2>
+          <ul class="footer-links">
+            <li>T&#226;n X&#227; – H&#242;a L&#7841;c – Th&#7841;ch Th&#7845;t, H&#224; N&#7897;i</li>
+            <li><a href="tel:0777771948">077.777.1948</a></li>
+            <li><a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div class="footer-bottom-left">
+          <a class="footer-domain-link" href="#top">holarise.org</a>
+          <span class="footer-web-only" aria-hidden="true">·</span>
+          <span class="footer-web-only">© 2026 HolaRise – Youth community in H&#242;a L&#7841;c</span>
+        </div>
+        <div class="footer-bottom-meta"><a href="https://holarise.org/chinh-sach/" target="_blank" rel="noopener">Privacy and transparency</a> · 
+          <a class="lang-switch" target="_blank" rel="noopener" href="https://holarise.org/en/" aria-label="Switch to Vietnamese version" lang="en">Vietnamese</a>
+          <span class="footer-web-only" aria-hidden="true">·</span>
+          <button class="footer-feedback-trigger" type="button" data-info="feedback"><span>Feedback</span><span class="footer-feedback-arrow" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </div>
+  </footer>
+<a id="up" hidden href="#top" aria-label="Back to top">↑</a>
+<dialog><button aria-label="Close">×</button><h3></h3><p></p><img aria-hidden="true" loading="lazy" hidden alt=""></dialog><dialog class="proposal" id="proposal" aria-labelledby="proposal-title">
+          <div class="proposal-head"><h2 id="proposal-title">Partner with us</h2>
+          <button type="button" class="proposal-x" aria-label="Close" autofocus><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"/></svg></button></div>
+          <form autocomplete="off"><label>Your name <i>*</i><input required maxlength="100"></label>
+<label>Club, school or organisation <i>*</i><input required maxlength="150"></label>
+<label>Phone or email <i>*</i><input required maxlength="160"></label>
+<label class="check"><input type="checkbox" required><span>I agree to the <a href="#en-privacy" data-go="en-privacy" target="_blank" rel="noopener">privacy policy</a>. *</span></label>
+<button type="submit">Send enquiry</button><output aria-live="polite" hidden></output></form></dialog>
+<template id="cms-source">
   <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   <div class="float-preview" id="float-preview" aria-hidden="true">
     <img id="float-preview-img" alt="">
@@ -117,18 +203,15 @@
       </a>
 
       <nav class="main-nav" data-main-nav aria-label="Primary navigation">
-        <a class="nav-link" href="/en/about/">About</a>
-        <a class="nav-link is-active" href="/en/schedule/">Schedule</a>
-        <a class="nav-link" href="/en/journey/">Journey</a>
+        <a class="nav-link" href="/en/about/"><span class="hr-roll"><span class="hr-roll-in" data-text="About HolaRise">About HolaRise</span></span></a>
+        <details class="program-nav"><summary><span class="hr-roll"><span class="hr-roll-in" data-text="Programs">Programs</span></span></summary><div><a href="/en/about/#holaconnect">HolaConnect</a><a href="/en/about/#holaheart">HolaHeart</a><a href="/en/about/#holagreen">HolaGreen</a></div></details>
+        <a class="nav-link is-active" href="/en/schedule/"><span class="hr-roll"><span class="hr-roll-in" data-text="Schedule">Schedule</span></span></a>
+        <a class="nav-link" href="/en/journey/"><span class="hr-roll"><span class="hr-roll-in" data-text="Our journey">Our journey</span></span></a>
+        <a class="nav-link" href="/en/#partners-form"><span class="hr-roll"><span class="hr-roll-in" data-text="Partner with us">Partner with us</span></span></a>
       </nav>
 
       <div class="header-actions">
-        <a class="lang-switch" href="/su-kien/__SSR_EVENT_SLUG__/" aria-label="Switch to Vietnamese version">
-          <span class="lang-switch-opt">VN</span>
-        </a>
-        <a class="btn btn--primary btn--sm header-cta" href="/en/join/" data-header-member-btn>
-          <span data-header-member-label>Member Pass</span>
-        </a>
+        <a class="member-chip" href="/en/join/?tab=member" data-header-member-btn hidden><span data-header-member-label></span></a>
         <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="mobile-drawer" aria-label="Open navigation menu">
           <span class="nav-toggle-bars" aria-hidden="true">
             <span></span>
@@ -140,36 +223,18 @@
   </header>
 
   <!-- Full-Screen Mobile Editorial Glass Menu -->
-  <div class="mobile-drawer" id="mobile-drawer" data-mobile-drawer aria-hidden="true">
+  <div class="mobile-drawer" id="mobile-drawer" data-mobile-drawer aria-hidden="true" inert>
     <div class="mobile-drawer-inner">
       <nav class="mobile-drawer-nav" aria-label="Mobile navigation">
-        <a class="drawer-link" href="/en/" style="--i: 0;"><span class="drawer-link-num">01</span><span class="drawer-link-label">Home</span><span class="drawer-link-arrow" aria-hidden="true">→</span></a>
-        <a class="drawer-link" href="/en/about/" style="--i: 1;"><span class="drawer-link-num">02</span><span class="drawer-link-label">About</span><span class="drawer-link-arrow" aria-hidden="true">→</span></a>
-        <a class="drawer-link is-active" href="/en/schedule/" style="--i: 2;"><span class="drawer-link-num">03</span><span class="drawer-link-label">Schedule</span><span class="drawer-link-arrow" aria-hidden="true">→</span></a>
-        <a class="drawer-link" href="/en/journey/" style="--i: 3;"><span class="drawer-link-num">04</span><span class="drawer-link-label">Journey</span><span class="drawer-link-arrow" aria-hidden="true">→</span></a>
+        <a class="drawer-link" href="/en/about/">About HolaRise</a>
+        <details class="program-nav"><summary>Programs</summary><div><a href="/en/about/#holaconnect">HolaConnect</a><a href="/en/about/#holaheart">HolaHeart</a><a href="/en/about/#holagreen">HolaGreen</a></div></details>
+        <a class="drawer-link is-active" href="/en/schedule/">Schedule</a>
+        <a class="drawer-link" href="/en/journey/">Our journey</a>
+        <a class="drawer-link" href="/en/#partners-form">Partner with us</a>
       </nav>
       <div class="mobile-drawer-footer">
-        <a class="btn btn--primary" href="/en/join/" data-drawer-member-btn style="width: 100%; justify-content: space-between; padding: 15px 22px;">
-          <span data-drawer-member-label>Member Pass</span>
-          <span aria-hidden="true">→</span>
-        </a>
-        <button class="btn btn--outline pwa-install-drawer-btn" type="button" data-pwa-install hidden>
-          <span>Install HolaRise App</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v12"></path>
-            <path d="m7 10 5 5 5-5"></path>
-            <path d="M5 21h14"></path>
-          </svg>
-        </button>
-        <div class="mobile-drawer-channels" aria-label="HolaRise official channels">
-          <a class="home-channel-pill" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-          <a class="home-channel-pill" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
-          <a class="home-channel-pill" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
-        </div>
-        <div class="mobile-drawer-meta">
-          <span><a href="tel:0777771948" style="color: var(--ink); font-weight: 500; text-decoration: none;">Hotline / Zalo: 077.777.1948</a></span>
-          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal style="margin-top: 6px;"><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
-        </div>
+        <a class="member-chip" href="/en/join/?tab=member" data-drawer-member-btn hidden><span data-drawer-member-label></span></a>
+        <a class="lang-switch" href="/su-kien/__SSR_EVENT_SLUG__/" aria-label="Switch to Vietnamese version" lang="en">Vietnamese</a>
       </div>
     </div>
   </div>
@@ -189,7 +254,7 @@
         <div class="hl-env-letter" aria-hidden="true">
           <div class="hl-env-letter-kicker">INVITATION · __SSR_EVENT_PILLAR_LABEL__</div>
           <div class="hl-env-letter-title">__SSR_INVITE_HEADLINE__</div>
-          <div class="hl-env-letter-meta">__SSR_INVITE_TIME_LABEL__</div>
+          <div class="hl-env-letter-meta" data-event-time-label>__SSR_INVITE_TIME_LABEL__</div>
           <div class="hl-env-letter-line"></div>
           <div class="hl-env-letter-for">For <span id="hl-env-card-recipient">you</span></div>
         </div>
@@ -210,22 +275,32 @@
 
 <div class="hl-invite-main-flow" id="hl-invite-main-flow">
 <section class="page-hero invite-hero">
-  <div class="container invite-narrow">
+  <div class="container gathering-invite">
+    <div class="gathering-details">
+      <div class="kicker invite-pillar-kicker">__SSR_EVENT_KICKER__ · __SSR_EVENT_LANG_BADGE__</div>
+      <h1 class="invite-title">__SSR_INVITE_HEADLINE__</h1>
 
-    <div class="kicker invite-pillar-kicker" style="margin-top: 18px;">__SSR_EVENT_KICKER__ · __SSR_EVENT_LANG_BADGE__</div>
-    <h1 class="invite-title">__SSR_INVITE_HEADLINE__</h1>
-
-    <div class="invite-meta-bar invite-meta-bar--luma">
-      <div class="invite-meta-facts">
-        <time datetime="__SSR_INVITE_START_ISO__">__SSR_INVITE_TIME_LABEL__</time>
-        <span aria-hidden="true">·</span>
-        <span>__SSR_INVITE_VENUE_NAME__</span>
-      </div>
-      <div class="invite-meta-links invite-meta-cta-row">
-        <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/en/events/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__" data-note-summary="+ Add a note for coordinators (optional)" data-note-placeholder="Share a note ahead of time, or leave blank if you prefer simply to listen..." data-anon-share="true">Reserve a seat</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
-        <button class="btn btn--outline btn--sm" type="button" data-open-invite-share>Send invitation</button>
+      <div class="invite-meta-bar invite-meta-bar--luma">
+        <dl class="invite-meta-facts">
+          <dt>When</dt>
+          <dd><time data-event-time-label datetime="__SSR_INVITE_START_ISO__">__SSR_INVITE_TIME_LABEL__</time></dd>
+          <dt>Where</dt>
+          <dd>__SSR_INVITE_VENUE_NAME__</dd>
+          <dt>Cost</dt>
+          <dd class="invite-rsvp-fee"><!-- CMS:EVENT_FEE:START -->__SSR_EVENT_FEE__<!-- CMS:EVENT_FEE:END --></dd>
+        </dl>
+        <p class="invite-arrival-note">Coming alone? Someone will welcome you. You can just listen. Ask for a ride when you book. <span data-rsvp-calendar-note__SSR_CALENDAR_HIDDEN__>After booking, add the event to your calendar.</span> <span data-rsvp-group-note__SSR_GROUP_HIDDEN__>Join the gathering’s Zalo group for directions.</span></p>
+        <div class="invite-meta-links invite-meta-cta-row">
+          <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/en/events/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__">Reserve a seat</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
+          <button class="invite-text-btn" type="button" data-open-invite-share>Invite a friend</button>
+        </div>
       </div>
     </div>
+    <figure class="invite-poster-figure">
+      <button class="invite-poster-btn" type="button" aria-label="View full poster for __SSR_EVENT_TITLE__" data-lightbox-src="__SSR_EVENT_IMAGE__" data-lightbox-alt="__SSR_EVENT_IMAGE_ALT__" data-lightbox-caption="__SSR_EVENT_TITLE__ · __SSR_INVITE_TIME_LABEL__ at __SSR_INVITE_VENUE_NAME__">
+        <img src="__SSR_EVENT_IMAGE__" alt="__SSR_EVENT_IMAGE_ALT__" width="1024" height="576" fetchpriority="high" decoding="async">
+      </button>
+    </figure>
   </div>
 </section>
 
@@ -234,23 +309,6 @@
     <div class="hl-handnote-wrap" id="hl-handnote-wrap" hidden>
       <div class="hl-ltr" id="hl-ltr-card">
         <div class="hl-hw-body" id="hl-hw-body"></div>
-      </div>
-    </div>
-
-    <figure class="invite-poster-figure">
-      <button class="invite-poster-btn" type="button" aria-label="View full poster for __SSR_EVENT_TITLE__" data-lightbox-src="__SSR_EVENT_IMAGE__" data-lightbox-alt="__SSR_EVENT_IMAGE_ALT__" data-lightbox-caption="__SSR_EVENT_TITLE__ · __SSR_INVITE_TIME_LABEL__ at __SSR_INVITE_VENUE_NAME__">
-        <img src="__SSR_EVENT_IMAGE__" alt="__SSR_EVENT_IMAGE_ALT__" width="1024" height="576" fetchpriority="high" decoding="async">
-      </button>
-    </figure>
-
-    <div class="invite-poster-facts" aria-label="Gathering time and venue">
-      <div class="invite-poster-fact-row">
-        <span class="invite-poster-fact-label">Time:</span>
-        <strong class="invite-poster-fact-val"><time datetime="__SSR_INVITE_START_ISO__">__SSR_INVITE_TIME_LABEL__</time></strong>
-      </div>
-      <div class="invite-poster-fact-row">
-        <span class="invite-poster-fact-label">Venue:</span>
-        <strong class="invite-poster-fact-val">__SSR_INVITE_VENUE_NAME__</strong>
       </div>
     </div>
 
@@ -274,8 +332,7 @@
 
     <div class="invite-rsvp-card">
       <div class="invite-rsvp-card-top">
-        <span class="kicker">RSVP Confirmation</span>
-        <span class="invite-rsvp-fee"><!-- CMS:EVENT_FEE:START -->__SSR_EVENT_FEE__<!-- CMS:EVENT_FEE:END --></span>
+        <span class="kicker">Attendance</span>
       </div>
 
       <h2 id="ws-rsvp-heading" class="invite-rsvp-heading">__SSR_EVENT_RSVP_HEADING__</h2>
@@ -283,24 +340,26 @@
       <!-- CMS:EVENT_SEAT_BAR:START -->__SSR_EVENT_SEAT_BAR_HTML__<!-- CMS:EVENT_SEAT_BAR:END -->
 
       <div class="invite-rsvp-facts">
-        <time datetime="__SSR_INVITE_START_ISO__">__SSR_INVITE_TIME_LABEL__</time>
+        <time data-event-time-label datetime="__SSR_INVITE_START_ISO__">__SSR_INVITE_TIME_LABEL__</time>
         <span class="invite-rsvp-sep" aria-hidden="true">·</span>
         <span>__SSR_INVITE_VENUE_NAME__</span>
       </div>
 
-      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Just leave your name and phone, Zalo, or email so we can save your seat and share location pins. Solo guests are always welcomed, no pressure to speak.</p>
+      <!-- CMS:EVENT_RSVP_BLOCK:START --><p class="invite-rsvp-lead">Enter your name and phone or Zalo number to reserve a seat. You can book without an account.</p>
 
       <div class="invite-rsvp-actions">
-        <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="rsvp" data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/en/events/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__" data-note-summary="+ Add a note for coordinators (optional)" data-note-placeholder="Share a note ahead of time, or leave blank if you prefer simply to listen..." data-anon-share="true">Confirm attendance</button>
-        <button class="btn btn--outline" type="button" data-open-invite-share>Send invitation</button>
+        <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="rsvp" data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/en/events/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__">Confirm attendance</button>
+        <button class="invite-text-btn" type="button" data-open-invite-share>Invite a friend</button>
       </div><!-- CMS:EVENT_RSVP_BLOCK:END -->
 
       <!-- CMS:EVENT_COMPANIONS:START -->__SSR_EVENT_COMPANIONS_HTML__<!-- CMS:EVENT_COMPANIONS:END -->
 
-      <p class="invite-rsvp-footnote">Free admission · No account required · <a href="__SSR_GOOGLE_CAL_URL__" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · <a href="__SSR_EVENT_ZALO_GROUP__" target="_blank" rel="noopener noreferrer">Gathering Zalo Group ↗</a> · <a href="/en/privacy/">Transparency &amp; Privacy</a></p>
+      <p class="invite-rsvp-footnote"><span data-rsvp-calendar-note__SSR_CALENDAR_HIDDEN__><a data-rsvp-calendar-link href="__SSR_GOOGLE_CAL_URL__" target="_blank" rel="noopener noreferrer">Google Calendar ↗</a> · </span><a href="/en/privacy/">Transparency &amp; Privacy</a></p>
     </div>
   </div>
 </section>
+
+<!-- CMS:NEXT_GATHERING:START --><!-- CMS:NEXT_GATHERING:END -->
 
 <dialog class="club-dialog club-dialog--chat" id="event-companion-chat-dialog" closedby="any" aria-labelledby="evchat-heading">
   <div class="dialog-inner evchat-dialog-inner">
@@ -314,7 +373,7 @@
       <h2 id="evchat-heading" class="evchat-title">Gathering Help Desk</h2>
       <div class="evchat-context-bar">
         <span class="evchat-sub" id="evchat-sub">Message the coordinator welcoming guests at this session.</span>
-        <a class="evchat-zalo-pill" id="evchat-zalo-escape" href="__SSR_EVENT_ZALO_GROUP__" target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
+        <a class="evchat-zalo-pill" id="evchat-zalo-escape" hidden target="_blank" rel="noopener noreferrer">Zalo Group ↗</a>
       </div>
     </div>
     <div class="evchat-messages" id="evchat-messages" role="log" aria-live="polite"></div>
@@ -364,7 +423,7 @@
       <div class="share-preview-body">
         <span class="share-preview-eyebrow">__SSR_EVENT_PILLAR_LABEL__, Gathering · holarise.org</span>
         <strong class="share-preview-title" id="share-preview-title">__SSR_EVENT_SHARE_TITLE__</strong>
-        <p class="share-preview-meta">__SSR_INVITE_TIME_LABEL__ · __SSR_INVITE_VENUE_NAME__</p>
+        <p class="share-preview-meta" data-event-time-label>__SSR_INVITE_TIME_LABEL__ · __SSR_INVITE_VENUE_NAME__</p>
       </div>
     </div>
 
@@ -455,7 +514,7 @@
             <img src="/assets/images/logo-holarise.png" alt="HolaRise – Youth Community &amp; Social Impact Initiative" width="104" height="24" loading="lazy" style="height: 22px; width: auto;">
           </a>
           <p class="footer-web-only footer-brand-name">HolaRise – Youth Community &amp; Social Impact Initiative</p>
-          <p class="footer-web-only footer-brand-motto">Hola · Together We Rise, Together We Serve.</p>
+
           <div class="footer-social" role="group" aria-label="Official channels"><a class="footer-social-link" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer me" aria-label="HolaRise on YouTube" title="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"></rect><path d="M10 9.4 15.2 12 10 14.6z" fill="currentColor" stroke="none"></path></svg><span class="footer-social-label">YouTube</span></a><a class="footer-social-link" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer me" aria-label="HolaRise on Instagram" title="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle></svg><span class="footer-social-label">Instagram</span></a></div>
         </div>
 
@@ -481,12 +540,13 @@
         </div>
 
         <div>
-          <h2 class="footer-heading">3 Pillars</h2>
+          <h2 class="footer-heading">Programs</h2>
           <ul class="footer-links">
-            <li><a href="/en/schedule/?nhom=holaheart">HolaHeart</a></li>
-            <li><a href="/en/schedule/?nhom=holagreen">HolaGreen</a></li>
-            <li><a href="/en/schedule/?nhom=holaconnect">HolaConnect</a></li>
-            <li><a href="/en/join/">Join &amp; Partner</a></li>
+            <li><a href="/en/about/#holaconnect">HolaConnect</a></li>
+            <li><a href="/en/about/#holaheart">HolaHeart</a></li>
+            <li><a href="/en/about/#holagreen">HolaGreen</a></li>
+            <li><a href="/en/join/">Get involved</a></li>
+            <li><a href="/en/join/?tab=member">Member Portal</a></li>
           </ul>
         </div>
 
@@ -507,7 +567,7 @@
           <span class="footer-web-only">© 2026 HolaRise – Youth Community &amp; Social Impact Initiative</span>
         </div>
         <div class="footer-bottom-meta">
-          <a class="footer-web-only" href="/en/privacy/">Transparency &amp; Privacy</a>
+          <a class="lang-switch" href="/su-kien/__SSR_EVENT_SLUG__/" aria-label="Switch to Vietnamese version" lang="en">Vietnamese</a>
           <span class="footer-web-only" aria-hidden="true">·</span>
           <button class="footer-feedback-trigger" type="button" data-open-feedback-modal><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
         </div>
@@ -536,15 +596,14 @@
         <a class="rsvp-event-detail-link" id="modal-event-detail-link" href="/en/schedule/" hidden>Read full invitation →</a>
       </header>
 
-      <div class="modal-member-bar" id="modal-member-rsvp-bar" hidden>
-        <div class="modal-member-bar-copy">
-          <strong id="modal-member-bar-title">Booking with your HolaRise account</strong>
-          <span id="modal-member-bar-sub">Just confirm below for instant 1-tap reservation.</span>
+      <form class="form-grid rsvp-modal-form" id="modal-rsvp-form" action="/api/registrations" method="POST" aria-labelledby="modal-heading" data-club-form data-endpoint="/api/registrations" data-phone="077.777.1948" data-phone-raw="0777771948" data-zalo="https://zalo.me/0777771948" data-zalo-group="https://zalo.me/g/7fock88aizzrdkmr9ggf" novalidate>
+        <div class="modal-member-bar" id="modal-member-rsvp-bar" hidden>
+          <div class="modal-member-bar-copy">
+            <strong id="modal-member-bar-title">Booking with your HolaRise account</strong>
+            <span id="modal-member-bar-sub">Just confirm below for instant 1-tap reservation.</span>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" id="modal-member-onetap-btn">1-Tap RSVP</button>
         </div>
-        <button class="btn btn--primary btn--sm" type="button" id="modal-member-onetap-btn">1-Tap RSVP</button>
-      </div>
-
-      <form class="form-grid rsvp-modal-form" id="modal-rsvp-form" action="/api/registrations" method="POST" aria-labelledby="modal-heading" data-club-form data-draft-key="quick-register-en" data-endpoint="/api/registrations" data-phone="077.777.1948" data-phone-raw="0777771948" data-zalo="https://zalo.me/0777771948" data-zalo-group="https://zalo.me/g/7fock88aizzrdkmr9ggf" novalidate>
         <input type="hidden" name="source" value="event_modal">
         <input type="hidden" name="activity" id="modal-event-input" value="">
         <input type="hidden" name="eventId" id="modal-event-id" value="">
@@ -565,18 +624,18 @@
               </div>
             </div>
             <div class="field" data-guest-phone-field>
-              <label for="modal-phone">Phone, Zalo, or Email <span aria-hidden="true">*</span></label>
-              <input id="modal-phone" name="phone" type="text" autocomplete="tel" placeholder="+84... or name@email.com" required minlength="6" enterkeyhint="done" data-error="modal-phone-error">
+              <label for="modal-phone">Phone or Zalo number <span aria-hidden="true">*</span></label>
+              <input id="modal-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+84…" required minlength="8" enterkeyhint="done" data-error="modal-phone-error">
               <div id="modal-phone-error" class="field-error">
                 <svg class="field-error-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                <span data-error-text>Please enter a valid phone number (8+ digits) or email address.</span>
+                <span data-error-text>Please enter a phone or Zalo number with at least 8 digits.</span>
               </div>
             </div>
           </div>
         </div>
 
         <details class="rsvp-optional-note" id="modal-note-details">
-          <summary id="modal-note-summary">+ Note for coordinators (optional)</summary>
+          <summary id="modal-note-summary">Travel or arrival notes (optional)</summary>
           <div class="field" style="margin-top: 10px;">
             <div class="note-preset-row" role="group" aria-label="Quick note presets">
               <button type="button" class="note-preset-chip" data-note-preset="First time coming solo, looking forward to joining.">First time solo</button>
@@ -585,11 +644,7 @@
               <button type="button" class="note-preset-chip" data-note-preset="Happy to come and simply listen.">Prefer to listen</button>
             </div>
             <label for="modal-note" id="modal-note-label" class="visually-hidden">Note for coordinators</label>
-            <textarea id="modal-note" name="note" rows="2" maxlength="750" placeholder="Pick a quick note above or write your own..."></textarea>
-            <div class="invite-check-inline" id="modal-anon-wrap" hidden>
-              <input type="checkbox" id="modal-anon-share" name="anonShare" value="yes" checked>
-              <label for="modal-anon-share">Keep my note completely anonymous if shared during the circle</label>
-            </div>
+            <textarea id="modal-note" name="note" rows="2" maxlength="750" placeholder="For example, I need a ride from the campus gate."></textarea>
           </div>
         </details>
 
@@ -597,7 +652,7 @@
 
         <div class="rsvp-submit-block">
           <button class="btn btn--primary rsvp-submit-btn" type="submit" id="modal-submit-btn">Confirm seat</button>
-          <p class="rsvp-trust-note">Solo guests always welcomed · <a href="/en/privacy/">Transparency &amp; Privacy</a><span data-rsvp-guest-prompt> · <button type="button" class="inline-text-link" data-open-member-auth>Have a Member Pass?</button></span></p>
+          <p class="rsvp-trust-note">Solo guests always welcomed · <a href="/en/privacy/">Transparency &amp; Privacy</a></p>
         </div>
       </form>
 
@@ -629,7 +684,7 @@
         <option value="Young Professional / Independent"></option>
       </datalist>
 
-      <div class="rsvp-confirmed" id="modal-pass-success" hidden>
+      <div class="rsvp-confirmed" id="modal-pass-success" tabindex="-1" hidden>
         <div class="rsvp-confirmed-card">
           <div class="rsvp-confirmed-top">
             <span class="rsvp-confirmed-badge">
@@ -660,26 +715,9 @@
           <p class="rsvp-confirmed-note" id="modal-pass-summary"></p>
         </div>
 
-        <span id="modal-pass-invite-text" class="visually-hidden"></span>
-
         <div class="rsvp-confirmed-actions">
-          <a class="btn btn--primary rsvp-submit-btn" href="https://zalo.me/g/7fock88aizzrdkmr9ggf" target="_blank" rel="noopener noreferrer" id="modal-zalo-group-btn">Join Gathering Zalo Group ↗</a>
-          <div class="rsvp-secondary-actions">
-            <button type="button" class="btn btn--outline btn--sm" data-ics-download="modal" id="modal-ics-btn" hidden>Add to Calendar (.ics)</button>
-            <button type="button" class="btn btn--outline btn--sm" data-pass-share="modal">Invite a friend</button>
-          </div>
-          <div class="rsvp-more-links">
-            <button type="button" class="inline-text-link" data-pass-download="modal">Save Pass (PNG)</button>
-            <span aria-hidden="true">·</span>
-            <span class="copy-control">
-              <button type="button" class="inline-text-link" command="--copy" commandfor="modal-pass-invite-text" data-copy-invite>
-                <span>Copy invite</span>
-              </button>
-              <span class="copy-tip" role="status"></span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <button type="button" class="inline-text-link" data-pass-new="modal">Reserve for a friend</button>
-          </div>
+          <a class="btn btn--primary rsvp-submit-btn" target="_blank" rel="noopener noreferrer" id="modal-zalo-group-btn" hidden>Join the gathering’s Zalo group ↗</a>
+          <button type="button" class="inline-text-link" data-ics-download="modal" id="modal-ics-btn" hidden>Add to calendar (.ics)</button>
         </div>
       </div>
     </div>
@@ -920,19 +958,6 @@
     <a class="mobile-dock-link" href="/en/join/" aria-label="Join"><svg class="mobile-dock-icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg><span class="mobile-dock-label" aria-hidden="true">Join</span></a>
   </nav>
 
-  <!-- Non-blocking Floating PWA Install Banner -->
-  <aside class="pwa-install-banner" id="pwa-install-banner" aria-label="Install HolaRise app" hidden>
-    <img class="pwa-banner-icon" src="/assets/images/pwa/icon-192.png" alt="HolaRise app icon" width="38" height="38" loading="lazy">
-    <div class="pwa-banner-copy">
-      <strong class="pwa-banner-title">Install HolaRise</strong>
-      <span class="pwa-banner-sub">Quick access to weekly schedules and your Member Pass</span>
-    </div>
-    <div class="pwa-banner-actions">
-      <button class="btn btn--primary btn--sm pwa-banner-install-btn" type="button" data-pwa-install>Install</button>
-      <button class="pwa-banner-close" type="button" data-pwa-banner-dismiss aria-label="Dismiss install prompt">×</button>
-    </div>
-  </aside>
-
   <!-- Native HTML5 <dialog> Post-Event Contribution (2 Tabs: Private Feedback & Original Photo/Video Upload) -->
   <dialog class="club-dialog contribute-dialog" id="member-contribute-dialog" closedby="any" aria-labelledby="contribute-dlg-title">
     <div class="contribute-dlg-shell">
@@ -1161,16 +1186,16 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=79735bb2d2" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/motion.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/main.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/join-pass.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/member.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/pwa.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/story-card.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/soft-nav.js?v=79735bb2d2" defer></script>
-  <script src="/assets/js/telemetry.js?v=79735bb2d2" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=ddbc214042" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/motion.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/main.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/join-pass.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/member.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/pwa.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/story-card.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/soft-nav.js?v=ddbc214042" defer></script>
+  <script src="/assets/js/telemetry.js?v=ddbc214042" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [
@@ -1190,5 +1215,5 @@
     ]
   }
   </script>
-</body>
-</html>
+</template>
+</body></html>

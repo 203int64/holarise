@@ -1,6 +1,7 @@
 import {
   renderJoinEventsSectionHtml,
   replaceMarker,
+  publicCalendarSql,
   splitEventsByDate,
 } from "../../_lib/render.js";
 
@@ -14,7 +15,7 @@ export async function onRequestGet({ request, env }) {
   const [assetRes, eventsRes] = await Promise.all([
     env.ASSETS.fetch(staticAssetReq),
     env.DB.prepare(
-      "SELECT * FROM events WHERE status = 'published' ORDER BY sort_order ASC, date ASC, created_at DESC LIMIT 60"
+      publicCalendarSql
     )
       .all()
       .catch(() => null),

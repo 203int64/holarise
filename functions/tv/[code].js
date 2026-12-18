@@ -20,8 +20,8 @@ const PILLAR_META = {
   holaconnect: {
     key: "holaconnect",
     label: "HolaConnect",
-    subtitleVi: "Tri thức & Phụng sự Cộng đồng",
-    subtitleEn: "Knowledge & Community Service",
+    subtitleVi: "Kết bạn ngoài trời",
+    subtitleEn: "Meet friends outdoors",
     accent: "#3B5B8A",
   },
 };

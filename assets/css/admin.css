@@ -5,20 +5,20 @@
 
 :root {
   --bg: #ffffff;
-  --surface: #f7f7f5;
-  --surface-hover: #eeefe9;
-  --obsidian: #0b110f;
+  --surface: #f9f7f0;
+  --surface-hover: #edf3ed;
+  --obsidian: #0a3936;
   --obsidian-soft: #131d19;
-  --ink: #0e1512;
-  --ink-secondary: #47534e;
-  --ink-muted: #66736d;
+  --ink: #0a3936;
+  --ink-secondary: #37544f;
+  --ink-muted: #546961;
   --muted: var(--ink-muted);
   --line: #e4e7e4;
   --line-strong: #cdd3ce;
-  --accent: #145a40;
-  --accent-hover: #0e432f;
-  --accent-soft: #eef6f2;
-  --sunrise: #b85d3b;
+  --accent: #0a3936;
+  --accent-hover: #11564f;
+  --accent-soft: #e1f5eb;
+  --sunrise: #a34925;
   --sunrise-soft: #faf3ef;
   --warn-bg: #fef5e7;
   --warn-ink: #9a5b13;
@@ -1714,8 +1714,8 @@ dialog.cms-dialog::backdrop {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(160deg, rgba(11, 17, 15, 0.72) 0%, rgba(11, 17, 15, 0.88) 65%, rgba(11, 17, 15, 0.96) 100%),
-    url("/assets/images/holarise-binh-minh-og.jpg") center / cover no-repeat;
+    linear-gradient(165deg, #032927a8, #03292757 40%, #032927f7 95%),
+    url("/assets/images/events/holaheart-2026-11-15/04-wide-venue.jpg") center / cover no-repeat;
   transform: scale(1.03);
 }
 
@@ -1752,16 +1752,16 @@ dialog.cms-dialog::backdrop {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #e49b76;
+  color: #ffa477;
 }
 
 .vault-aside-copy h2 {
   margin: 0 0 16px;
   font-family: var(--font-serif);
-  font-size: clamp(1.85rem, 2.8vw, 2.45rem);
-  font-weight: 400;
-  line-height: 1.24;
-  letter-spacing: -0.015em;
+  font-size: clamp(2.5rem, 4.6vw, 5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
   color: #ffffff;
 }
 
@@ -1769,62 +1769,15 @@ dialog.cms-dialog::backdrop {
   margin: 0;
   font-size: 0.96rem;
   line-height: 1.65;
-  color: rgba(244, 247, 245, 0.74);
+  color: rgba(244, 247, 245, 0.94);
 }
 
-.vault-pillars {
-  list-style: none;
-  margin: 0;
-  padding: 20px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  display: grid;
-  gap: 10px;
-  font-size: 0.88rem;
-  color: rgba(244, 247, 245, 0.82);
-}
-
-.vault-pillars li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.vault-pillars li::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #e49b76;
-  flex: none;
-}
-
-.vault-role-list {
-  list-style: none;
-  margin: 0;
-  padding: 20px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  display: grid;
-  gap: 12px;
-}
-
-.vault-role-list li {
-  display: grid;
-  gap: 2px;
-  padding-left: 14px;
-  border-left: 2px solid rgba(228, 155, 118, 0.55);
-}
-
-.vault-role-list strong {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.vault-role-list span {
-  font-size: 0.8rem;
-  line-height: 1.48;
-  color: rgba(244, 247, 245, 0.72);
-}
+.vault-aside-copy h2 span { display: block; color: #b6e9d2; }
+.vault-panel :is(.btn--primary, .btn--outline) { min-height: 48px; border-radius: 999px; }
+.vault-panel .btn--primary { color: var(--ink); background: #ffa477; }
+.vault-panel .btn--primary:hover:not(:disabled) { background: #ffb790; }
+.vault-panel .field input { min-height: 48px; font-size: 1rem; background: white; }
+.vault-panel :is(button, a, input, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .vault-passkey-wrap {
   margin-top: 4px;
@@ -2002,7 +1955,7 @@ dialog.cms-dialog::backdrop {
 }
 
 .vault-panel {
-  background: var(--bg);
+  background: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2093,8 +2046,8 @@ dialog.cms-dialog::backdrop {
 }
 
 .vault-title {
-  margin: 12px 0 6px;
-  font-size: 1.55rem;
+  margin: 16px 0 10px;
+  font-size: clamp(1.9rem, 2.6vw, 2.6rem);
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.25;
@@ -2121,6 +2074,7 @@ dialog.cms-dialog::backdrop {
 }
 
 .pin-box {
+  min-width: 0;
   width: 100%;
   height: 64px;
   text-align: center;
@@ -2129,7 +2083,7 @@ dialog.cms-dialog::backdrop {
   letter-spacing: 0.05em;
   border-radius: var(--radius-md);
   border: 1.5px solid var(--line-strong);
-  background: var(--surface);
+  background: white;
   color: var(--ink);
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }

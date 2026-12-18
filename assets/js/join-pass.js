@@ -30,7 +30,7 @@
       return SITE_URL + ((window.location && window.location.pathname) || "/");
     }
   }
-  var DEFAULT_SCHEDULE = t("1–2 buổi / tuần", "1–2 sessions / week");
+  var DEFAULT_SCHEDULE = t("Theo lịch từng buổi", "See the gathering schedule");
 
   var joinForm = document.querySelector("[data-join-studio]");
   var passEl = document.querySelector("[data-sunrise-pass]");
@@ -61,7 +61,6 @@
   var modalPassLocationEl = document.getElementById("modal-pass-location");
   var modalPassSeatsEl = document.getElementById("modal-pass-seats");
   var modalPassSummaryEl = document.getElementById("modal-pass-summary");
-  var modalInviteTarget = document.getElementById("modal-pass-invite-text");
 
   var wsForm = document.querySelector("[data-event-studio], [data-father-studio]");
   var wsPassEl = document.querySelector("[data-ws-pass]");
@@ -493,8 +492,8 @@
       confirmedSnapshots.modal = snap;
       var modalForm = eventModal.querySelector("form[data-club-form]");
       if (modalForm) modalForm.hidden = true;
-      if (modalPassCodeEl) modalPassCodeEl.textContent = snap.id || "REG-HOLARISE";
-      if (modalPassGuestEl) modalPassGuestEl.textContent = snap.fullName || "Khách mời HolaRise";
+      if (modalPassCodeEl) modalPassCodeEl.textContent = snap.id || "";
+      if (modalPassGuestEl) modalPassGuestEl.textContent = snap.fullName || t("Khách mời HolaRise", "HolaRise guest");
       if (modalPassTimeEl) {
         var timeDisplay = snap.eventTime || "";
         var dateDisplay = snap.eventDate || "";
@@ -504,15 +503,16 @@
             : timeDisplay || dateDisplay || t("Theo lịch buổi gặp", "See gathering schedule");
       }
       if (modalPassLocationEl) modalPassLocationEl.textContent = snap.eventLocation || t("Hòa Lạc, Hà Nội", "Hoa Lac, Hanoi");
-      if (modalPassSeatsEl) modalPassSeatsEl.textContent = snap.vibe || t("01 chỗ · Đi một mình", "01 seat · Coming solo");
+      if (modalPassSeatsEl) modalPassSeatsEl.textContent = t("1 chỗ", "1 seat");
       if (modalPassSummaryEl) {
-        modalPassSummaryEl.textContent = t(
-          "Mời bạn vào Nhóm Zalo buổi gặp để nhận định vị, ghép xe và lưu lịch trước giờ bắt đầu.",
-          "Join the gathering Zalo group for location pins, carpool coordination, or add the event to your calendar below."
-        );
+        var groupLink = document.getElementById("modal-zalo-group-btn");
+        modalPassSummaryEl.textContent = groupLink && !groupLink.hidden
+          ? t("Nhóm Zalo có chỉ đường và thông tin ghép xe.", "Find directions and arrange a ride in the Zalo group.")
+          : "";
+        modalPassSummaryEl.hidden = !modalPassSummaryEl.textContent;
       }
-      if (modalInviteTarget) modalInviteTarget.textContent = inviteMsg;
       modalSuccessEl.hidden = false;
+      modalSuccessEl.focus();
       var modalInner = eventModal.querySelector(".dialog-inner");
       if (modalInner && modalInner.scrollTo) modalInner.scrollTo({ top: 0 });
       eventModal.scrollTop = 0;
@@ -859,7 +859,7 @@
     if (hay.indexOf("holaconnect") >= 0 || hay.indexOf("leo núi") >= 0 || hay.indexOf("tri thức") >= 0 || hay.indexOf("phụng sự") >= 0) {
       return {
         pillarName: "HolaConnect",
-        badge: "HolaConnect · Tri thức & Phụng sự",
+        badge: "HolaConnect · Kết bạn ngoài trời",
         bg: "#0D1519",
         glowTop: "rgba(56, 152, 182, 0.34)",
         glowBot: "rgba(31, 78, 95, 0.44)",
@@ -867,7 +867,7 @@
         pillBg: "#1F4E5F",
         pillBorder: "rgba(147, 213, 234, 0.45)",
         pillTint: "rgba(31, 78, 95, 0.28)",
-        fallbackQuote: "Đi cùng nhau trên những cung đường thật, mở rộng kết nối và sẻ chia tri thức.",
+        fallbackQuote: "Đi bộ cùng bạn khác trường.",
       };
     }
     return {
@@ -1255,7 +1255,7 @@
               chip: "#9AD2E4",
               barA: "#4FA4C2",
               barB: "#B3E3F2",
-              badge: "HOLACONNECT · PHỤNG SỰ",
+              badge: "HOLACONNECT · KẾT BẠN",
             }
           : {
               accent: "#B85D3B",
@@ -1593,20 +1593,10 @@
       var endUtc = btn.getAttribute("data-ics-end") || "";
       var location = btn.getAttribute("data-ics-location") || "Hòa Lạc, Hà Nội";
       var url = canonicalizeShareUrl(btn.getAttribute("data-ics-url") || ((window.location && window.location.pathname) || "/"));
-      if (!startUtc || !endUtc) {
-        var now = new Date();
-        var fallbackStart = new Date(now.getTime() + 86400000);
-        var fallbackEnd = new Date(fallbackStart.getTime() + 7200000);
-        startUtc = fallbackStart.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-        endUtc = fallbackEnd.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
-      }
+      if (!startUtc || !endUtc) return;
       var mode = btn.getAttribute("data-ics-download") || "workshop";
       var snap = confirmedSnapshots[mode];
-      var codeNote = snap && snap.id ? "Mã vé giữ chỗ: " + snap.id + "\n" : "";
-      var description =
-        codeNote +
-        "Hoạt động cộng đồng phi lợi nhuận HolaRise.\nThư mời chi tiết: " +
-        url;
+      var description = t("Thư mời HolaRise: ", "HolaRise invitation: ") + url;
 
       var stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
       var uidSlug = String((snap && snap.eventSlug) || title).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 48);
@@ -1628,7 +1618,7 @@
         "BEGIN:VALARM",
         "TRIGGER:-PT2H",
         "ACTION:DISPLAY",
-        "DESCRIPTION:" + escapeIcsText("Nhắc lịch trước 2 giờ: " + title),
+        "DESCRIPTION:" + escapeIcsText(t("Nhắc trước 2 giờ: ", "Two-hour reminder: ") + title),
         "END:VALARM",
         "END:VEVENT",
         "END:VCALENDAR",

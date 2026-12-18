@@ -198,7 +198,16 @@ export async function onRequestPatch(context) {
   if (!parsed.ok) return parsed.response;
   const d = parsed.data || {};
 
-  const nextRsvpClosed =
+  const closureReason = d.closureReason === undefined
+    ? (existing.closure_reason || "") : cleanStr(d.closureReason, 20);
+  if (!["", "postponed", "cancelled"].includes(closureReason)) {
+    return errorResponse(400, "INVALID_CLOSURE", "Tình trạng buổi gặp không hợp lệ.");
+  }
+  const supportsReason = "closure_reason" in existing;
+  if (closureReason && !supportsReason) {
+    return errorResponse(503, "SCHEMA_PENDING", "Chưa thể cập nhật tình trạng buổi gặp. Vui lòng thử lại sau.");
+  }
+  const nextRsvpClosed = closureReason ? 1 :
     d.rsvpClosed !== undefined ? (Boolean(d.rsvpClosed) ? 1 : 0) : Number(existing.rsvp_closed || 0);
   const nextStageOverride =
     d.stageOverride !== undefined
@@ -249,12 +258,13 @@ export async function onRequestPatch(context) {
     db
       .prepare(
         `UPDATE events
-         SET rsvp_closed = ?, stage_override = ?, seat_capacity = ?, external_booked = ?,
+         SET rsvp_closed = ?, ${supportsReason ? "closure_reason = ?," : ""} stage_override = ?, seat_capacity = ?, external_booked = ?,
              show_seat_bar = ?, status = ?, reel_audio_url = ?, reel_audio_title = ?, updated_at = ?
          WHERE id = ?`
       )
       .bind(
         nextRsvpClosed,
+        ...(supportsReason ? [closureReason] : []),
         nextStageOverride,
         nextSeatCap,
         nextExtBooked,

@@ -4,14 +4,14 @@ import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../_
 import { validateSiteVisualsInput } from "../../_lib/validation.js";
 
 export const DEFAULT_SITE_VISUALS = {
-  heroImage: "/assets/images/hero-holarise-binh-minh.webp",
-  heroImageAlt: "Những người trẻ HolaRise cùng ngồi bên nhau đón bình minh trên đồi nhìn xuống mặt hồ Hòa Lạc.",
-  heroImageAltEn: "A group watches the sunrise from a hillside above the lake in Hoa Lac.",
-  heroIsIllustration: true,
-  aboutImage: "/assets/images/hero-holarise-binh-minh.webp",
-  aboutImageAlt: "Bình minh trên đồi và mặt hồ Hòa Lạc — nơi khởi nguồn hành trình của cộng đồng người trẻ HolaRise.",
-  aboutImageAltEn: "Sunrise over a hillside and lake in Hoa Lac, where HolaRise began.",
-  aboutIsIllustration: true,
+  heroImage: "/assets/images/web/musicspace-archive/15-671661990_1333975782086922_4394124200415584759_n-1600.webp",
+  heroImageAlt: "Một nghệ sĩ biểu diễn giữa khán giả trong đêm nhạc mộc của HolaHeart và MusicSpace.",
+  heroImageAltEn: "A musician performing among the audience at a HolaHeart and MusicSpace acoustic evening.",
+  heroIsIllustration: false,
+  aboutImage: "/assets/images/web/events/holaheart-2026-11-15/02-conversation-1440.webp",
+  aboutImageAlt: "Các bạn trẻ trò chuyện trong buổi gặp HolaHeart tại Hòa Lạc.",
+  aboutImageAltEn: "Young people in conversation at a HolaHeart gathering in Hoa Lac.",
+  aboutIsIllustration: false,
   pillars: {
     holaheart: {
       image: "/assets/images/events/holaheart-2026-11-15/07-speaker-sharing.jpg",
@@ -21,15 +21,15 @@ export const DEFAULT_SITE_VISUALS = {
     },
     holagreen: {
       image: "/assets/images/illustrations/holagreen/G03.jpg",
-      imageAlt: "Nhóm tình nguyện viên HolaGreen gìn giữ cảnh quan ven hồ Hòa Lạc.",
-      imageAltEn: "An illustration of HolaGreen volunteers caring for the lakeside in Hoa Lac.",
+      imageAlt: "Minh họa cho buổi chăm mảng xanh đang được chuẩn bị.",
+      imageAltEn: "Illustration for a planned gathering to care for a shared green space.",
       isIllustration: true,
     },
     holaconnect: {
-      image: "/assets/images/illustrations/holaconnect/C04.jpg",
-      imageAlt: "Thành viên HolaConnect trao tặng tủ sách thiếu nhi cho các em nhỏ.",
-      imageAltEn: "An illustration of HolaConnect volunteers sharing books with children.",
-      isIllustration: true,
+      image: "/assets/images/events/holaconnect-nui-luot.webp",
+      imageAlt: "Nhóm HolaConnect trên đường mòn Núi Luốt ngày 26/11/2026.",
+      imageAltEn: "The HolaConnect group on the Nui Luot trail on 26 November 2026.",
+      isIllustration: false,
     },
   },
 };
@@ -61,6 +61,10 @@ export function mergeSiteVisuals(rawValue) {
   for (const key of ["holaheart", "holagreen", "holaconnect"]) {
     const defP = DEFAULT_SITE_VISUALS.pillars[key];
     const p = srcPillars[key] && typeof srcPillars[key] === "object" ? srcPillars[key] : {};
+    if (key === "holaconnect" && p.image === "/assets/images/illustrations/holaconnect/C04.jpg") {
+      out.pillars[key] = { ...defP };
+      continue;
+    }
     const image = p.image || defP.image;
     out.pillars[key] = {
       image,

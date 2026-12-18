@@ -417,21 +417,23 @@
         renderMessages();
       })
       .catch(function () {
-        msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Mạng đang chập chờn. Bạn có thể mở Nhóm Zalo ở trên để nhắn ngay.", "Connection unstable. You can use the Zalo group link above.")) + "</div>";
+        msgsEl.innerHTML = '<div class="evchat-empty">' + esc(t("Chưa tải được cuộc trò chuyện. Bạn hãy thử mở lại.", "Could not load the conversation. Please reopen it to try again.")) + "</div>";
       });
   }
 
   function openEventChat(triggerBtn) {
     state.eventId = (triggerBtn && triggerBtn.getAttribute("data-event-id")) || "";
     state.eventTitle = (triggerBtn && triggerBtn.getAttribute("data-event-title")) || "";
-    state.zaloGroup = (triggerBtn && triggerBtn.getAttribute("data-zalo-group")) || (zaloLink ? zaloLink.getAttribute("href") || "" : "");
+    state.zaloGroup = (triggerBtn && triggerBtn.getAttribute("data-zalo-group")) || "";
     state.companionNames = (triggerBtn && triggerBtn.getAttribute("data-companion-names")) || "";
 
     if (titleEl) {
       titleEl.textContent = state.eventTitle || t("Hỏi nhanh trước buổi gặp", "Ask before the gathering");
     }
-    if (zaloLink && state.zaloGroup) {
-      zaloLink.href = state.zaloGroup;
+    if (zaloLink) {
+      zaloLink.hidden = !state.zaloGroup;
+      if (zaloLink.hidden) zaloLink.removeAttribute("href");
+      else zaloLink.href = state.zaloGroup;
     }
     if (subEl) {
       var hostText = state.companionNames

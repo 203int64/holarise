@@ -1,0 +1,107 @@
+"""Compile the approved templates independently of the default Pages build."""
+import json
+import re
+import shutil
+
+ROUTES = {
+    "home": "/", "about": "/gioi-thieu/", "schedule": "/lich-hoat-dong/",
+    "journey": "/hanh-trinh/", "partner": "/tham-gia/", "policy": "/chinh-sach/",
+    "bio": "/bio/", "offline": "/offline/", "not-found": "/404.html",
+    "staff": "/admin/", "media": "/media/",
+    "en-home": "/en/", "en-about": "/en/about/", "en-schedule": "/en/schedule/",
+    "en-journey": "/en/journey/", "en-join": "/en/join/", "en-bio": "/en/bio/",
+    "en-privacy": "/en/privacy/",
+}
+SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "router"]
+
+
+def offline_assets(version):
+    return ["/offline/", "/site.webmanifest",
+            *[f"/assets/rise/{name}?v={version}" for name in ["styles.css", *[s+".js" for s in SCRIPTS]]],
+            *[f"/assets/rise/img/{name}.png" for name in ("h", "ola", "r", "ise", "logo")]]
+
+
+def render(root, dist, version):
+    folder = root / "templates/rise"
+    views = json.loads((folder / "views.json").read_text())
+    shell = json.loads((folder / "shell.json").read_text())
+    assets = dist / "assets/rise"
+    shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
+    images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
+    config = dict(routes=ROUTES, images=images, version=version,
+                  modes={key: view[3] for key, view in views.items()})
+    config["modes"].update({"article": "", "en-article": ""})
+    (assets / "config.js").write_text("window.rise=" + json.dumps(config, ensure_ascii=False) + ";\n")
+
+    def markup(text):
+        text = re.sub(r"@(\w+)@", lambda m: images[m[1]], text)
+        return re.sub(r'<img\b(?=[^>]*\balt="")(?![^>]*aria-hidden)', '<img aria-hidden="true"', text)
+
+    for lang in ("vi", "en"):
+        entries = {}
+        for key, (_, title, content, mode) in views.items():
+            if key.startswith("en-") != (lang == "en"):
+                continue
+            content = content.replace("@LAYOUT@", shell["sections"]["en-" if lang == "en" else ""])
+            entries[key] = [title, markup(content)]
+        (assets / f"{lang}.json").write_text(json.dumps(entries, ensure_ascii=False))
+
+    for path in [*dist.rglob("*.html"), *dist.glob("_templates/*.tpl")]:
+        rel = "/" + path.relative_to(dist).as_posix().removesuffix("index.html")
+        en = rel.startswith(("/en/", "/_templates/en-"))
+        lang = "en" if en else "vi"
+        key = next((k for k, url in ROUTES.items() if rel == url), None)
+        if not key:
+            if rel.endswith("news-detail-shell.tpl"):
+                key = ("en-" if en else "") + "article"
+            elif rel.startswith(("/su-kien/", "/en/events/", "/_templates/")):
+                key = ("en-" if en else "") + "invite"
+            elif rel.startswith(("/hanh-trinh/", "/en/journey/")):
+                key = ("en-" if en else "") + ("music" if "musicspace" in rel else "mother")
+            else:
+                continue
+        if key.endswith("article"):
+            mode = ""
+            content = (
+                '<div class="essay"><figure class="portrait">'
+                '<img __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__">'
+                '<figcaption>__SSR_ARTICLE_AUTHOR__</figcaption></figure>'
+                '<div><div class="intro"><small>__SSR_ARTICLE_DATE_DISPLAY__ / __SSR_ARTICLE_CATEGORY__</small>'
+                '<h1>__SSR_ARTICLE_TITLE__</h1></div></div></div>'
+                '<div class="reading">__SSR_ARTICLE_VIDEO_HTML__ __SSR_ARTICLE_BODY__</div>'
+            )
+        else:
+            _, _, content, mode = views[key]
+        content = content.replace("@LAYOUT@", shell["sections"]["en-" if en else ""])
+        # Event data is only rendered after resolving the slug against the current calendar.
+        if key.endswith("invite"):
+            content = ""
+        original = path.read_text()
+        head, old = re.split(r"<body\b[^>]*>", original, maxsplit=1, flags=re.I)
+        old = old.rsplit("</body>", 1)[0]
+        head = re.sub(r'<link\b[^>]*(?:stylesheet|preload|fonts\.google)[^>]*>|<style\b.*?</style>|<script(?! type="application/ld\+json").*?</script>', "", head, flags=re.S | re.I)
+        files = f'<link rel="stylesheet" href="/assets/rise/styles.css?v={version}">\n'
+        if key in ("home", "en-home"):
+            hero = re.search(r'<img id="heroimg"[^>]* src="([^"]+)"', content)
+            if hero:
+                files += markup(f'<link rel="preload" as="image" href="{hero[1]}" fetchpriority="high">') + "\n"
+                content = content.replace('<img id="heroimg"', '<img id="heroimg" fetchpriority="high"', 1)
+        files += "\n".join(f'<script defer src="/assets/rise/{name}.js?v={version}"></script>' for name in SCRIPTS)
+        head = head.replace("</head>", files + "\n</head>")
+        body_class = {"home": "home", "partner": "partnerview"}.get(mode, "inside")
+        main_class = "inner " + mode if body_class == "inside" else ""
+        body = f'<body class="a {body_class}" data-id="{key}" data-tt="empty">'
+        body += shell["engHeader" if en else "header"]
+        body += f'<main class="{main_class}">{content}</main>'
+        body += shell["engFooter" if en else "footer"]
+        body += shell["extras"].replace("Lên đầu trang", "Back to top").replace("Đóng", "Close") if en else shell["extras"]
+        body += shell["partnerForm"][lang]
+        # Below-fold photos keep the approved composition without delaying the hero.
+        body = re.sub(r'<img(?![^>]*(?:loading=|id="heroimg"|brand-part))', '<img loading="lazy"', body)
+        if en:
+            body = body.replace("Tiếng Việt", "Vietnamese")
+            # Keep official place names intact in the English typography.
+            for place in ("Hòa Lạc", "Tân Xã", "Núi Luốt", "Thạch Thất", "Hà Nội", "Xuân Mai", "Mây Lang Thang"):
+                body = body.replace(place, place.encode("ascii", "xmlcharrefreplace").decode())
+        # Keep the existing CMS slots inert so Pages SSR can still populate them.
+        path.write_text(head + markup(body) + '\n<template id="cms-source">' + old + '</template>\n</body></html>\n')

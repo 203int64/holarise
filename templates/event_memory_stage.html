@@ -1,7 +1,4 @@
 <div class="memory-stage-root memory-stage-root--cinema memory-stage-root--apple" data-pillar="{{EVENT_PILLAR}}" data-event-id="{{EVENT_ID}}" data-event-slug="{{EVENT_SLUG}}" data-album-id="{{MEMORY_ALBUM_ID}}" data-reel-audio-url="{{MEMORY_REEL_AUDIO_URL}}" data-reel-audio-title="{{MEMORY_REEL_AUDIO_TITLE}}">
-  <!-- =======================================================================
-       ACT 1: FULL-BLEED APPLE CINEMA HERO (ZERO BOXES, ZERO CHROME CLUTTER)
-       ======================================================================= -->
   <section class="apple-hero" data-memory-hero-poster aria-label="Kỷ niệm buổi gặp">
     <div class="apple-hero-media" aria-hidden="true">
       <img {{MEMORY_COVER_IMAGE_ATTRS}} alt="" aria-hidden="true" width="1600" height="900" fetchpriority="high" decoding="async" class="apple-hero-img">
@@ -13,19 +10,18 @@
         <span>{{EVENT_PILLAR_LABEL}}</span>
         <span aria-hidden="true">·</span>
         <span>Đã khép lại</span>
-        <span aria-hidden="true">·</span>
-        <time datetime="{{EVENT_DATE}}">{{EVENT_DATE_DISPLAY}}</time>
-        <span aria-hidden="true">·</span>
-        <span>{{EVENT_LOCATION}}</span>
       </p>
 
       <h1 class="apple-hero-title">{{EVENT_TITLE}}</h1>
-      <p class="apple-hero-lead">{{EVENT_SUMMARY}}</p>
+      <p class="apple-hero-lead">
+        <time datetime="{{EVENT_DATE}}">{{EVENT_DATE_DISPLAY}}</time>
+        <span>{{EVENT_LOCATION}}</span>
+      </p>
 
       <div class="apple-hero-actions">
         <button class="apple-btn apple-btn--white" type="button" data-memory-play-reel hidden>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>Phát thước phim kỷ niệm</span>
+          <span>Xem phim kỷ niệm</span>
         </button>
 
         <a class="apple-btn apple-btn--glass" href="#huong-khi" data-memory-jump-write>
@@ -43,10 +39,10 @@
           data-story-cover="{{MEMORY_COVER_IMAGE}}"
           data-story-slug="{{EVENT_SLUG}}"
           data-story-lang="vi"
-          aria-label="Xuất thẻ Instagram Story 9:16"
+          aria-label="Tạo tin Instagram khổ dọc 9:16"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
-          <span>Thẻ Story 9:16</span>
+          <span>Tạo tin</span>
         </button>
 
         <button
@@ -65,11 +61,10 @@
     </div>
   </section>
 
+<!-- CMS:NEXT_GATHERING:START -->{{NEXT_GATHERING_HTML}}<!-- CMS:NEXT_GATHERING:END -->
+
   {{MEMORY_VIDEO_HTML}}
 
-  <!-- =======================================================================
-       ACT 2: APPLE PHOTOS GALLERY (PURE WHITE CANVAS, BORDERLESS PHOTOGRAPHY)
-       ======================================================================= -->
   <section class="apple-photos-section" id="khoanh-khac-buoi-gap" aria-labelledby="memory-gallery-heading">
     <div class="container apple-stage-container">
       <div class="apple-sec-head">
@@ -88,7 +83,7 @@
           data-event-title="{{EVENT_TITLE}}"
           data-album-id="{{MEMORY_ALBUM_ID}}"
         >
-          <span>Đóng góp ảnh &amp; video</span>
+          <span>Góp ảnh và video</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
@@ -104,7 +99,7 @@
             <span id="apple-deck-total">01</span>
           </div>
           <p class="apple-deck-caption" id="apple-deck-caption"></p>
-          <p class="apple-deck-hint">Chạm hoặc kéo xấp ảnh để lật từng khoảnh khắc</p>
+          <p class="apple-deck-hint">Chạm hoặc vuốt để xem ảnh tiếp theo.</p>
 
           <div class="apple-deck-controls">
             <div class="apple-deck-nav-group">
@@ -164,9 +159,6 @@
     </div>
   </dialog>
 
-  <!-- =======================================================================
-       ACT 3: INTERACTIVE APPLE JOURNAL STORY RAIL (COMPACT, ZERO WASTE, ALIVE)
-       ======================================================================= -->
   <section class="apple-journal-section memory-guestbook-section" id="huong-khi">
     <div class="container apple-stage-container">
       <section class="guestbook-section memory-gb-shell" id="activity-guestbook" data-guestbook-slug="{{EVENT_SLUG}}" aria-labelledby="guestbook-heading">
@@ -191,7 +183,7 @@
               data-event-title="{{EVENT_TITLE}}"
               data-album-id="{{MEMORY_ALBUM_ID}}"
             >
-              <span>Góp ý kín</span>
+              <span>Góp ý riêng</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
@@ -202,7 +194,7 @@
         <div class="guestbook-composer-wrap gb-composer-card apple-composer-card" id="public-reflection-wrap" hidden>
           <div class="gb-member-gate apple-member-gate" id="pr-auth-gate">
             <div class="apple-gate-copy">
-              <strong>Đăng nhập Thành viên Hola để nêu cảm nghĩ</strong>
+              <strong>Đăng nhập để viết cảm nhận</strong>
               <p>Chia sẻ cảm nhận kèm tối đa 7 ảnh hoặc video ngắn.</p>
             </div>
             <div class="apple-gate-actions">
@@ -258,7 +250,7 @@
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><circle cx="9" cy="10" r="1.5"></circle><path d="m21 15-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18"></path></svg>
                   <span>Thêm ảnh / video (tối đa 7)</span>
                 </button>
-                <span class="gb-composer-hint">Dán ảnh Ctrl+V · Video &lt;= 25 MB · Hiển thị sau khi duyệt</span>
+                <span class="gb-composer-hint">Dán ảnh bằng Ctrl+V · Video tối đa 25 MB · Hiển thị sau khi duyệt</span>
               </div>
               <button class="apple-btn apple-btn--dark apple-btn--sm" type="submit" id="pr-submit-btn">Gửi cảm nhận</button>
             </div>

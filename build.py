@@ -11,6 +11,7 @@ import datetime
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
 import struct
@@ -26,14 +27,18 @@ ASSETS_DIR = ROOT / "assets"
 DIST_DIR = ROOT / "dist"
 MAX_PRECACHE_BYTES = 4 * 1024 * 1024  # 4 MB hard cap for initial PWA precache
 CURRENT_BUILD_HASH = "dev"
+RISE_UI = False
 
 
 def compute_build_hash() -> str:
     """Deterministic SHA-256 short hash of site inputs for cache-busting and SW versioning."""
     h = hashlib.sha256()
-    inputs = []
+    rise = RISE_UI
+    inputs = [ROOT / "scripts/rise_build.py"] if rise else []
     for directory in (DATA_DIR, TEMPLATES_DIR, ASSETS_DIR):
         for p in sorted(directory.rglob("*")):
+            if not rise and p.relative_to(directory).parts[0] == "rise":
+                continue
             if p.is_file() and p.name != ".DS_Store":
                 inputs.append(p)
     inputs.append(Path(__file__).resolve())
@@ -149,7 +154,7 @@ def minify_css(css_text: str) -> str:
         chunk = css_text[pos:m.start()]
         if chunk:
             chunk = re.sub(r"\s+", " ", chunk)
-            chunk = re.sub(r"\s*([{}:;,>~])\s*", r"\1", chunk)
+            chunk = re.sub(r"\s*([{};,>~])\s*", r"\1", chunk)
             chunk = chunk.replace(";}", "}")
             tokens.append(chunk)
         tok = m.group(0)
@@ -159,7 +164,7 @@ def minify_css(css_text: str) -> str:
     tail = css_text[pos:]
     if tail:
         tail = re.sub(r"\s+", " ", tail)
-        tail = re.sub(r"\s*([{}:;,>~])\s*", r"\1", tail)
+        tail = re.sub(r"\s*([{};,>~])\s*", r"\1", tail)
         tail = tail.replace(";}", "}")
         tokens.append(tail)
     # Restore required space after media-query/supports keywords like `and(` or `not(` without breaking `:not(`
@@ -234,59 +239,36 @@ def resolve_lang_pair(url_path: str) -> tuple[str | None, str | None]:
     return (None, None)
 
 
-def build_nav_links(active_path: str) -> str:
-    is_en = active_path == "/en/" or active_path.startswith("/en/")
-    items = (
-        [
-            ("/en/about/", "About"),
-            ("/en/schedule/", "Schedule"),
-            ("/en/journey/", "Journey"),
-        ]
-        if is_en
-        else [
-            ("/gioi-thieu/", "Về HolaRise"),
-            ("/lich-hoat-dong/", "Lịch hoạt động"),
-            ("/hanh-trinh/", "Hành trình"),
-        ]
-    )
+def build_nav_links(active_path: str, mobile: bool = False) -> str:
+    en = active_path.startswith("/en/")
+    schedule = "/en/schedule/" if en else "/lich-hoat-dong/"
+    items = [
+        ("/en/about/", "About HolaRise") if en else ("/gioi-thieu/", "Về HolaRise"),
+        (None, "Programs" if en else "Chương trình"),
+        (schedule, "Schedule" if en else "Lịch hoạt động"),
+        ("/en/journey/", "Our journey") if en else ("/hanh-trinh/", "Hành trình"),
+        ("/en/#partners-form", "Partner with us") if en else ("/#hop-tac", "Hợp tác"),
+    ]
     links = []
     for href, label in items:
-        is_active = _is_nav_item_active(active_path, href)
-        cls = "nav-link is-active" if is_active else "nav-link"
+        text = esc(label)
+        if not mobile:
+            text = f'<span class="hr-roll"><span class="hr-roll-in" data-text="{text}">{text}</span></span>'
+        if not href:
+            about = "/en/about/" if en else "/gioi-thieu/"
+            groups = "".join(
+                f'<a href="{about}#{name.lower()}">{name}</a>'
+                for name in ("HolaConnect", "HolaHeart", "HolaGreen")
+            )
+            links.append(
+                f'<details class="program-nav"><summary>{text}</summary>'
+                f'<div>{groups}</div></details>'
+            )
+            continue
+        active = " is-active" if _is_nav_item_active(active_path, href) else ""
         aria = ' aria-current="page"' if active_path == href else ""
-        links.append(f'<a class="{cls}" href="{href}"{aria}>{esc(label)}</a>')
-    return "\n        ".join(links)
-
-
-def build_mobile_nav_links(active_path: str) -> str:
-    is_en = active_path == "/en/" or active_path.startswith("/en/")
-    items = (
-        [
-            ("/en/", "01", "Home"),
-            ("/en/about/", "02", "About"),
-            ("/en/schedule/", "03", "Schedule"),
-            ("/en/journey/", "04", "Journey"),
-        ]
-        if is_en
-        else [
-            ("/", "01", "Trang chủ"),
-            ("/gioi-thieu/", "02", "Về HolaRise"),
-            ("/lich-hoat-dong/", "03", "Lịch hoạt động"),
-            ("/hanh-trinh/", "04", "Hành trình"),
-        ]
-    )
-    links = []
-    for idx, (href, num, label) in enumerate(items):
-        is_active = _is_nav_item_active(active_path, href)
-        cls = "drawer-link is-active" if is_active else "drawer-link"
-        aria = ' aria-current="page"' if active_path == href else ""
-        links.append(
-            f'<a class="{cls}" href="{href}" style="--i: {idx};"{aria}>'
-            f'<span class="drawer-link-num">{num}</span>'
-            f'<span class="drawer-link-label">{esc(label)}</span>'
-            f'<span class="drawer-link-arrow" aria-hidden="true">→</span>'
-            f"</a>"
-        )
+        cls = "drawer-link" if mobile else "nav-link"
+        links.append(f'<a class="{cls}{active}" href="{href}"{aria}>{text}</a>')
     return "\n        ".join(links)
 
 
@@ -356,36 +338,41 @@ def derive_pillar_filter(label: str = "", filters: list = None, fallback_slug: s
     return "holaheart"
 
 
-def render_hero_headline_lines(headline: str) -> str:
-    parts = [part.strip() for part in headline.split(",") if part.strip()]
-    if len(parts) >= 2:
-        lines = [parts[0] + ",", ", ".join(parts[1:])]
-    else:
-        lines = [headline]
-    rendered = []
-    for idx, line in enumerate(lines):
-        safe = esc(line)
-        if "Hòa Lạc" in line:
-            safe = safe.replace("Hòa Lạc", '<span class="accent-word">Hòa Lạc</span>', 1)
-        rendered.append(f'<span class="split-line-mask"><span class="split-line-inner">{safe}</span></span>')
-    return "\n          ".join(rendered)
-
-
-def render_hero_quick_pills(pills: list) -> str:
-    if not pills:
+def render_cover_credit(credit: str, lang: str = "vi") -> str:
+    if not credit:
         return ""
+    label = "Photo credit" if lang == "en" else "Chú thích ảnh"
+    return (
+        '<details class="cover-credit">'
+        f'<summary aria-label="{label}">'
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.55" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M3.75 7h3.5l1.8-3h5.9l1.8 3h3.5A1.75 1.75 0 0 1 22 8.75v9.5A1.75 1.75 0 0 1 20.25 20H3.75A1.75 1.75 0 0 1 2 18.25v-9.5A1.75 1.75 0 0 1 3.75 7Z"/>'
+        '<circle cx="12" cy="13" r="4"/></svg></summary>'
+        f'<span>{esc(credit)}</span></details>'
+    )
+
+
+def render_hero_headline_lines(headline: str) -> str:
+    """Stagger words without splitting the place name or its Vietnamese accents."""
     rendered = []
-    for p in pills:
-        if isinstance(p, dict):
-            label = esc(p.get("label", ""))
-            href = esc(p.get("href", ""))
-            if href:
-                rendered.append(f'<a class="quick-pill" href="{href}">{label}</a>')
-            else:
-                rendered.append(f'<span class="quick-pill">{label}</span>')
-        else:
-            rendered.append(f'<span class="quick-pill">{esc(p)}</span>')
-    return "\n          ".join(rendered)
+    index = 0
+    underline = (
+        '<svg viewBox="0 0 300 30" aria-hidden="true">'
+        '<path pathLength="1" d="M4 20C60 8 130 6 200 12s80 8 96 4"/></svg>'
+    )
+    lines = headline.splitlines()
+    for line_no, line in enumerate(lines):
+        words = line.split()
+        if line_no == len(lines) - 1 and len(words) >= 2:
+            words[-2:] = [" ".join(words[-2:])]
+        spans = []
+        for pos, word in enumerate(words):
+            last = line_no == len(lines) - 1 and pos == len(words) - 1
+            spans.append(f'<span style="--i:{index}">{esc(word)}{underline if last else ""}</span>')
+            index += 1
+        rendered.append(" ".join(spans))
+    return "<br>".join(rendered)
 
 
 def resolve_event_slug(ws: dict) -> str:
@@ -435,6 +422,20 @@ def static_event_times(ws: dict) -> tuple[str, str]:
     )
 
 
+def to_ics(time_value: str) -> str:
+    if "T" not in time_value:
+        return ""
+    return datetime.datetime.fromisoformat(time_value).astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def rsvp_followup_attributes(ws: dict) -> str:
+    landing = ws.get("landing") or {}
+    start, end = static_event_times(ws)
+    group = landing.get("zaloGroup") or ws.get("zaloGroup") or ""
+    return (f'data-zalo-group="{esc(group)}" data-ics-start="{esc(to_ics(start))}" '
+            f'data-ics-end="{esc(to_ics(end))}"')
+
+
 def static_event_finished(ws: dict, now: datetime.datetime) -> bool:
     stage = ws.get("stageOverride", "auto")
     if stage != "auto":
@@ -457,6 +458,39 @@ def static_event_archive_summary(ws: dict, lang: str) -> str:
     return ("Gathering archive. " if is_en else "Tư liệu buổi gặp. ") + facts
 
 
+def render_next_gathering(upcoming, now, current=None, lang="vi"):
+    is_en = lang == "en"
+    threshold = now.isoformat()
+    if current:
+        threshold = max(threshold, static_event_times(current)[0])
+    for event in sorted(upcoming, key=lambda item: static_event_times(item)[0]):
+        start, _ = static_event_times(event)
+        if not start or (len(start) == 10 and start < threshold[:10]) or (len(start) > 10 and start <= threshold):
+            continue
+        if event.get("status", "published") != "published" or event.get("rsvpClosed") or event is current:
+            continue
+        capacity = int(event.get("seatCapacity") or 0)
+        if capacity and int(event.get("externalBooked") or 0) >= capacity:
+            continue
+        href = resolve_event_href(event)
+        en_href = resolve_public_event_href_en(event)
+        if not href:
+            continue
+        if is_en:
+            title = event.get("titleEn") if en_href else "Gathering in Vietnamese"
+            href = en_href or href
+        else:
+            title = event["title"]
+        date = datetime.date.fromisoformat(event["date"])
+        label = f"{title} · {date.strftime('%d %b %Y' if is_en else '%d/%m/%Y')}"
+        break
+    else:
+        href = "/en/schedule/" if is_en else "/lich-hoat-dong/"
+        label = "See the gathering schedule" if is_en else "Xem lịch hoạt động"
+    heading = "Next gathering" if is_en else "Buổi gặp tiếp theo"
+    return f'<section class="next-gathering"><h2>{heading}</h2><a href="{esc(href)}">{esc(label)}</a></section>'
+
+
 def render_hero_upcoming_bar(upcoming: list) -> str:
     if not upcoming:
         return ""
@@ -470,10 +504,10 @@ def render_hero_upcoming_bar(upcoming: list) -> str:
     if event_href:
         actions_html = f"""<div class="upcoming-bar-actions">
       <a class="btn btn--primary btn--sm" href="{esc(event_href)}">Xem thư mời &amp; Giữ chỗ →</a>
-      <button class="btn btn--outline btn--sm" type="button" data-register-event="{esc(ws['title'])}" data-event-id="{esc(ws['id'])}" data-event-date="{esc(ws['dateDisplay'])}" data-event-time="{esc(ws['time'])}" data-event-location="{esc(ws['location'])}" data-venue-url="{esc(ws.get('venueUrl', ''))}" data-event-fee="{esc(ws['fee'])}" data-event-type="{esc(ws['type'])}" data-event-href="{esc(event_href)}">Giữ chỗ nhanh</button>
+      <button class="btn btn--outline btn--sm" type="button" {rsvp_followup_attributes(ws)} data-register-event="{esc(ws['title'])}" data-event-id="{esc(ws['id'])}" data-event-date="{esc(ws['dateDisplay'])}" data-event-time="{esc(ws['time'])}" data-event-location="{esc(ws['location'])}" data-venue-url="{esc(ws.get('venueUrl', ''))}" data-event-fee="{esc(ws['fee'])}" data-event-type="{esc(ws['type'])}" data-event-href="{esc(event_href)}">Giữ chỗ nhanh</button>
     </div>"""
     else:
-        actions_html = f"""<button class="btn btn--outline btn--sm" type="button" data-register-event="{esc(ws['title'])}" data-event-id="{esc(ws['id'])}" data-event-date="{esc(ws['dateDisplay'])}" data-event-time="{esc(ws['time'])}" data-event-location="{esc(ws['location'])}" data-event-fee="{esc(ws['fee'])}" data-event-type="{esc(ws['type'])}">Giữ chỗ tham gia</button>"""
+        actions_html = f"""<button class="btn btn--outline btn--sm" type="button" {rsvp_followup_attributes(ws)} data-register-event="{esc(ws['title'])}" data-event-id="{esc(ws['id'])}" data-event-date="{esc(ws['dateDisplay'])}" data-event-time="{esc(ws['time'])}" data-event-location="{esc(ws['location'])}" data-event-fee="{esc(ws['fee'])}" data-event-type="{esc(ws['type'])}">Giữ chỗ tham gia</button>"""
 
     return f"""<div class="upcoming-bar" aria-label="Sự kiện sắp diễn ra">
   <div class="container upcoming-bar-inner">
@@ -584,8 +618,7 @@ def render_story_stage(pillars: list, lang: str = "vi") -> str:
         tab_label = (p.get("shortTabEn") if is_en else None) or p.get("shortTab", f'{num} · {p["badge"]}')
         filter_key = p.get("filterKey") or derive_pillar_filter(p.get("badge", ""), [], p.get("id", ""))
         title = (p.get("titleEn") if is_en else None) or p["title"]
-        summary = ((p.get("summaryEn") or p.get("shortSummaryEn")) if is_en else (p.get("summary") or p.get("shortSummary")) or "").strip()
-        highlights = (p.get("highlightsEn") if is_en and p.get("highlightsEn") else p.get("highlights", []))
+        summary = ((p.get("shortSummaryEn") or p.get("summaryEn")) if is_en else (p.get("shortSummary") or p.get("summary")) or "").strip()
         metric_badge = ((p.get("metricBadgeEn") if is_en else p.get("metricBadge")) or "").strip()
         img_alt = (p.get("imageAltEn") if is_en else None) or p["imageAlt"]
 
@@ -593,18 +626,22 @@ def render_story_stage(pillars: list, lang: str = "vi") -> str:
             f'<button class="story-tab{active_cls}" type="button" role="tab" aria-selected="{selected}" data-story-tab="{idx}" data-pillar="{esc(filter_key)}">{esc(tab_label)}</button>'
         )
 
-        chips_html = "".join(f'<span class="visual-chip">{esc(h)}</span>' for h in highlights)
         metric_html = f'<span class="story-metric-pill">{esc(metric_badge)}</span>' if metric_badge else ""
         cta_href = f"{'/en/schedule/' if is_en else '/lich-hoat-dong/'}?nhom={esc(filter_key)}"
         cta_label = f"{p['badge']} schedule" if is_en else f"Xem lịch {p['badge']}"
-        chips_aria = "Key activities" if is_en else "Hoạt động tiêu biểu"
+
+        sketch_map = {
+            "holaconnect": '<svg viewBox="0 0 32 32" fill="none" stroke="#1F4E5F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" data-hr-draw aria-hidden="true"><path pathLength="1" d="M16 26V10"/><path pathLength="1" d="M16 6l-7 10h14L16 6z"/><path pathLength="1" d="M6 26c4-3 16-3 20 0"/></svg>',
+            "holaheart": '<svg viewBox="0 0 32 32" fill="none" stroke="#B85D3B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" data-hr-draw aria-hidden="true"><path pathLength="1" d="M16 25s-9-5.6-9-11.5A5.2 5.2 0 0 1 16 10a5.2 5.2 0 0 1 9 3.5C25 19.4 16 25 16 25z"/><path pathLength="1" d="M11 16c1.6-1.4 3.4-1.4 5 0s3.4 1.4 5 0"/></svg>',
+            "holagreen": '<svg viewBox="0 0 32 32" fill="none" stroke="#145A40" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" data-hr-draw aria-hidden="true"><path pathLength="1" d="M15 26c0-7 2-13 8-18"/><path pathLength="1" d="M16 18c-6-.6-9-4.2-6.5-8.5 3.5-1.2 6.8 2.2 6.5 8.5z"/><path pathLength="1" d="M18 14c5.5-.8 8-4 5.5-7.5-3.2-.6-5.6 2.2-5.5 7.5z"/></svg>',
+        }
+        sketch_html = f'<span class="story-panel-sketch">{sketch_map.get(filter_key, "")}</span>' if filter_key in sketch_map else ""
 
         panels.append(
             f"""<article class="story-panel{active_cls}" data-story-panel="{idx}" data-pillar="{esc(filter_key)}">
-          <div class="story-panel-index">{num} / 0{len(pillars)} — {esc(p['badge'])}</div>
+          {sketch_html}
           <h3>{esc(title)}</h3>
           <p class="story-panel-summary">{esc(summary)}</p>
-          <div class="visual-chip-row" aria-label="{chips_aria}">{chips_html}</div>
           <div class="story-panel-footer">
             {metric_html}
             <a class="arrow-link" href="{cta_href}"><span>{esc(cta_label)}</span><span class="arrow-swap" aria-hidden="true"><span>→</span><span>→</span></span></a>
@@ -613,7 +650,7 @@ def render_story_stage(pillars: list, lang: str = "vi") -> str:
         )
 
         priority_attr = ' fetchpriority="low" loading="lazy" decoding="async"' if idx > 0 else ' loading="lazy" decoding="async"'
-        image_label = "HolaHeart · 15/11/2026" if filter_key == "holaheart" else f"{p['badge']} · {'Hoa Lac' if is_en else 'Hòa Lạc'}"
+        image_label = p.get("imageCaptionEn" if is_en else "imageCaption") or p["badge"]
         orient_chip = (
             f'<span class="visual-orientation-chip">{"Concept Visual" if is_en else "Ảnh định hướng"}</span>'
             if p.get("imageIsIllustration")
@@ -632,7 +669,7 @@ def render_story_stage(pillars: list, lang: str = "vi") -> str:
     tablist_aria = "Select pillar" if is_en else "Chọn trụ cột hoạt động"
     swipe_aria = "Swipe to switch pillar" if is_en else "Vuốt ngang để đổi trụ cột"
 
-    return f"""<div class="story-stage story-stage--unified" data-story-stage data-pillar="holaheart">
+    return f"""<div class="story-stage story-stage--unified" data-story-stage data-pillar="{esc(pillars[0]['filterKey'])}">
       <div class="story-controls-col">
         <div class="story-nav" role="tablist" aria-label="{tablist_aria}" data-story-tablist>
           <span class="story-nav-glider" data-story-glider aria-hidden="true"></span>
@@ -847,6 +884,21 @@ def compact_pillar_label(type_str: str) -> str:
     return raw.split("·", 1)[0].strip() or raw
 
 
+def invitation_fee(event: dict, lang: str = "vi") -> str:
+    fee = (event.get("fee") or "").strip()
+    translated = (event.get("feeEn") or "").strip()
+    free = r"^(?:miễn phí(?: tham dự)?|free(?: admission)?)(?=$|\s*[·(])"
+    if lang == "en":
+        if translated:
+            return re.sub(free, "0 VND", translated, flags=re.I)
+        if re.match(free, fee, re.I):
+            return "0 VND"
+        if re.fullmatch(r"[0-9 .,]+\s*(?:đ|₫|vnđ|vnd)", fee, re.I):
+            return re.sub(r"\s*(?:đ|₫|vnđ|vnd)$", " VND", fee, flags=re.I)
+        return "See admission details in the Vietnamese invitation"
+    return re.sub(free, "0 đồng", fee, flags=re.I) or "Chi phí đang được xác nhận"
+
+
 def compact_fee_label(fee_str: str, lang: str = "vi") -> str:
     raw = (fee_str or "").strip()
     if not raw:
@@ -899,7 +951,7 @@ def render_home_upcoming_cards(upcoming: list, keep_full_location: bool = False,
             title_html = f'<h3 class="card-title"><a class="card-link" href="{esc(event_href)}">{esc(title_text)}</a></h3>'
             go_html = '<span class="circle-go" aria-hidden="true">→</span>'
         else:
-            title_html = f'<h3 class="card-title"><button class="card-link card-link--btn" type="button" data-register-event="{esc(title_text)}" data-event-id="{esc(ws["id"])}" data-event-date="{esc(date_display)}" data-event-time="{esc(ws["time"])}" data-event-location="{esc(loc_raw)}" data-event-fee="{esc(fee_text)}" data-event-type="{esc(type_text)}">{esc(title_text)}</button></h3>'
+            title_html = f'<h3 class="card-title"><button class="card-link card-link--btn" type="button" {rsvp_followup_attributes(ws)} data-register-event="{esc(title_text)}" data-event-id="{esc(ws["id"])}" data-event-date="{esc(date_display)}" data-event-time="{esc(ws["time"])}" data-event-location="{esc(loc_raw)}" data-event-fee="{esc(fee_text)}" data-event-type="{esc(type_text)}">{esc(title_text)}</button></h3>'
             go_html = '<span class="circle-go" aria-hidden="true">→</span>'
 
         cards.append(
@@ -975,8 +1027,8 @@ def render_hero_voice_card_static(past_topics: list, lang: str = "vi") -> str:
     loc = (p.get("locationEn") if is_en else None) or p.get("location", "")
     img = p.get("image", "")
     img_alt = (p.get("imageAltEn") if is_en else None) or p.get("imageAlt") or title
-    eyebrow = f"Just held · {date_label}" if is_en else f"Vừa khép lại · {date_label}"
-    cta = "Browse photos & share a reflection" if is_en else "Xem ảnh thực tế & nêu cảm nghĩ"
+    eyebrow = f"Gathering · {date_label}" if is_en else f"Hành trình · {date_label}"
+    cta = "View the gathering" if is_en else "Xem lại buổi gặp"
     aria = "Recent gathering" if is_en else "Buổi gặp vừa khép lại"
     avatar_html = (
         f'<span class="hero-voice-avatar hero-voice-avatar--photo">'
@@ -996,11 +1048,38 @@ def render_hero_voice_card_static(past_topics: list, lang: str = "vi") -> str:
         f'</div></div>'
         f'<span class="hero-voice-recap-arrow" aria-hidden="true">→</span>'
         f'</div>'
-        f'<p class="hero-voice-quote">“{esc(title)}”</p>'
+        f'<p class="hero-voice-quote">{esc(title)}</p>'
         f'<div class="hero-voice-foot hero-voice-foot--recap">'
         f'<span class="hero-voice-recap-cta">{esc(cta)}</span>'
         f'</div></a></aside>'
     )
+
+
+def render_home_story(topics: list, lang: str = "vi") -> str:
+    suffix = "En" if lang == "en" else ""
+    for topic in topics:
+        story = topic.get("homeStory") or {}
+        title, text = story.get("title" + suffix), story.get("text" + suffix)
+        href, image = topic.get("href" + suffix), topic.get("image")
+        if not all((title, text, href, image)):
+            continue
+        program = topic["type"].split("·")[0].strip()
+        date = topic["eventDate"]
+        date_label = ".".join(reversed(date.split("-")))
+        label = "Revisit the gathering" if suffix else "Xem lại buổi gặp"
+        alt = topic.get("imageAlt" + suffix) or title
+        return f"""<section class="front-story front-width">
+      <div>
+        <p class="front-meta">{esc(program)} <span>/</span> <time datetime="{esc(date)}">{esc(date_label)}</time></p>
+        <h2>{esc(title)}</h2>
+        <p class="front-text">{esc(text)}</p>
+        <a class="front-link" href="{esc(href)}">{label}<span aria-hidden="true">↗</span></a>
+      </div>
+      <a class="story-picture" href="{esc(href)}" tabindex="-1" aria-hidden="true">
+        <img {image_attrs(image, "(max-width: 760px) 88vw, 45vw")} alt="{esc(alt)}" loading="lazy" decoding="async">
+      </a>
+    </section>"""
+    return ""
 
 
 def render_home_primary_cta(cta: dict) -> str:
@@ -1045,24 +1124,22 @@ def render_schedule_upcoming_content(upcoming: list, lang: str = "vi") -> str:
         if is_en:
             return """<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Schedule updates</span>
-        <h3>Our coordinating team is preparing the next gatherings in Hoa Lac</h3>
+        <h3>No upcoming dates yet</h3>
         <p>Confirmed dates will be posted here.</p>
       </div>
       <div class="schedule-empty-actions">
-        <a class="btn btn--primary" href="/en/join/">Get your Member Pass for updates →</a>
-        <a class="btn btn--outline" href="/en/about/#pillars">Explore 3 Pillars</a>
+        <a class="btn btn--primary" href="/en/journey/">Explore past gatherings →</a>
+        <a class="btn btn--outline" href="/en/about/#pillars">Explore our programs</a>
       </div>
     </div>"""
         return """<div class="schedule-empty-flagship" role="status">
       <div class="schedule-empty-copy">
-        <span class="kicker">Cập nhật lịch</span>
-        <h3>Ban Điều Phối đang chuẩn bị cho những cuộc gặp tiếp theo tại Hòa Lạc</h3>
-        <p>Lịch sẽ được cập nhật khi có ngày và điểm hẹn chính thức.</p>
+        <h3>Chưa có lịch mới</h3>
+        <p>Chúng mình sẽ đăng thời gian và địa điểm ngay khi có lịch.</p>
       </div>
       <div class="schedule-empty-actions">
-        <a class="btn btn--primary" href="/tham-gia/">Tạo Thẻ Thành Viên nhận lịch mới →</a>
-        <a class="btn btn--outline" href="/gioi-thieu/#chuong-trinh">Tìm hiểu 3 trụ cột</a>
+        <a class="btn btn--primary" href="/hanh-trinh/">Xem các buổi đã qua →</a>
+        <a class="btn btn--outline" href="/gioi-thieu/#chuong-trinh">Khám phá chương trình</a>
       </div>
     </div>"""
     rail_mod = " events-rail--duo" if len(upcoming) == 2 else (" events-rail--solo" if len(upcoming) == 1 else "")
@@ -1172,6 +1249,14 @@ def render_news_cards(articles: list, filterable: bool = False, lang: str = "vi"
     return "\n      ".join(cards)
 
 
+def _gallery_date_en(match: re.Match) -> str:
+    try:
+        date = datetime.datetime.strptime(match.group(), "%d/%m/%Y")
+    except ValueError:
+        return match.group()
+    return f"{date.day} {date:%b %Y}"
+
+
 def render_horizontal_gallery(gallery: list, lang: str = "vi") -> str:
     is_en = lang == "en"
     total = len(gallery)
@@ -1181,7 +1266,9 @@ def render_horizontal_gallery(gallery: list, lang: str = "vi") -> str:
         caption = ((g.get("captionEn") or g.get("altEn")) if is_en else (g.get("caption") or g.get("alt"))) or ("HolaRise Moment in Hoa Lac" if is_en else "Khoảnh khắc Hola tại Hòa Lạc")
         alt = ((g.get("altEn") if is_en else g.get("alt")) or caption)
         label = g.get("label") or g.get("sourceLabel") or ""
-        full_caption = f"{label} · {caption}" if label and label not in caption else caption
+        if is_en:
+            label = g.get("labelEn") or re.sub(r"\b\d{1,2}/\d{1,2}/\d{4}\b", _gallery_date_en, label)
+        full_caption = _format_gallery_caption(label, caption)
         aria_prefix = "View photo" if is_en else "Xem ảnh"
         items.append(
             f"""<button class="horizontal-card" type="button" aria-label="{aria_prefix}: {esc(caption)}" data-lightbox-src="{esc(full_image_url(src))}" data-lightbox-alt="{esc(alt)}" data-lightbox-caption="{esc(full_caption)}" data-card-index="{idx:02d} / {total:02d}">
@@ -1647,7 +1734,7 @@ def organization_schema(site: dict, lang: str = "vi") -> dict:
         },
         "image": abs_url(b["siteUrl"], b["ogImage"]),
         "description": (
-            "Originating in Hoa Lac, Hanoi, HolaRise is an independent non-profit youth community uniting young people through HolaHeart, HolaGreen, and HolaConnect aligned with UN SDGs."
+            site["en"]["seo"]["defaultDescription"]
             if is_en
             else site["seo"]["defaultDescription"]
         ),
@@ -1875,11 +1962,11 @@ def write_page(
         )
     if is_en_page:
         lang_switch_href = vi_pair or "/"
-        lang_switch_label = "VN"
+        lang_switch_label = "Vietnamese"
         lang_switch_aria = "Switch to Vietnamese version"
     else:
         lang_switch_href = en_pair or "/en/"
-        lang_switch_label = "EN"
+        lang_switch_label = "English"
         lang_switch_aria = "Switch to English version"
     if lang_switch_href_override is not None:
         lang_switch_href = lang_switch_href_override
@@ -1951,7 +2038,7 @@ def write_page(
             "LOGO_LIGHT": esc(b["logoLight"]),
             "LOGO_MARK": esc(b.get("logoMark", "/assets/images/logo-mark.png")),
             "NAV_LINKS": build_nav_links(url_path),
-            "MOBILE_NAV_LINKS": build_mobile_nav_links(url_path),
+            "MOBILE_NAV_LINKS": build_nav_links(url_path, mobile=True),
             "LANG_SWITCH_HREF": esc(lang_switch_href),
             "LANG_SWITCH_LABEL": esc(lang_switch_label),
             "LANG_SWITCH_ARIA": esc(lang_switch_aria),
@@ -1985,6 +2072,7 @@ def collect_precache_urls(*hero_srcsets: str) -> list:
     urls = {url for srcset in hero_srcsets for url in srcset_urls(srcset)}
     excluded_prefixes = (
         "/assets/images/events/",
+        "/assets/images/web/",
         "/assets/images/illustrations/",
         "/assets/images/musicspace-archive/",
         "/assets/images/pwa/screenshot-",
@@ -2131,13 +2219,14 @@ self.addEventListener("fetch", (event) => {{
     return;
   }}
 
-  // 1. HTML Navigation: Network-First (4.5s timeout) -> Normalized Cache -> /offline/
+  // Network first. A slow first visit has no cached page to fall back to.
   if (request.mode === "navigate") {{
     const cleanPath = normalizeNavPath(url.pathname);
     event.respondWith(
       (async () => {{
         try {{
-          const networkRes = await fetchWithTimeout(request, NETWORK_TIMEOUT_MS);
+          const cached = await caches.match(cleanPath).catch(() => null);
+          const networkRes = await fetchWithTimeout(request, cached ? NETWORK_TIMEOUT_MS : 15000);
           if (networkRes && networkRes.ok && networkRes.type === "basic") {{
             const clone = networkRes.clone();
             event.waitUntil(caches.open(CORE_CACHE).then((cache) => cache.put(cleanPath, clone)));
@@ -2383,7 +2472,7 @@ def generate_llms_txt(site: dict, activities: dict, workshops: dict, news: list)
         )
     if not upcoming_lines:
         upcoming_lines = [
-            f"- Nhịp hoạt động định kỳ 1–2 buổi/tuần tại Hòa Lạc. Theo dõi lịch cập nhật tại {abs_url(b['siteUrl'], '/lich-hoat-dong/')}."
+            f"- Ngày và điểm hẹn được công bố theo từng buổi. Theo dõi lịch cập nhật tại {abs_url(b['siteUrl'], '/lich-hoat-dong/')}."
         ]
 
     past_lines = []
@@ -2429,17 +2518,17 @@ def generate_llms_txt(site: dict, activities: dict, workshops: dict, news: list)
 - Nguyên tắc: Cộng đồng phi lợi nhuận, công khai minh bạch chi phí (nếu phát sinh) trước mỗi hoạt động.
 
 ## Các trang chính (Flagship 3+1)
-- [Trang chủ]({abs_url(b['siteUrl'], '/')}): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và ba trụ cột HolaHeart, HolaGreen, HolaConnect.
-- [Về HolaRise]({abs_url(b['siteUrl'], '/gioi-thieu/')}): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và 6 UN SDGs.
-- [Lịch hoạt động]({abs_url(b['siteUrl'], '/lich-hoat-dong/')}): Lịch 1–2 buổi/tuần lọc theo HolaHeart, HolaGreen, HolaConnect.
+- [Trang chủ]({abs_url(b['siteUrl'], '/')}): Tuyên ngôn, khoảnh khắc gặp gỡ tại Hòa Lạc và ba trụ cột HolaConnect, HolaHeart, HolaGreen.
+- [Về HolaRise]({abs_url(b['siteUrl'], '/gioi-thieu/')}): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.
+- [Lịch hoạt động]({abs_url(b['siteUrl'], '/lich-hoat-dong/')}): Lịch các buổi đã chốt, lọc theo HolaConnect, HolaHeart, HolaGreen.
 - [Hành trình]({abs_url(b['siteUrl'], '/hanh-trinh/')}): Tường thuật sự kiện, lưu bút cảm nhận thành viên và triển lãm khoảnh khắc tại Hòa Lạc.
 - [Tham gia & Thẻ Thành Viên]({abs_url(b['siteUrl'], '/tham-gia/')}): Tạo Thẻ Thành Viên Hola (giữ chỗ 1 chạm, viết lưu bút) và cổng kết nối đối tác, nhà trường, CLB.
 - [Chuẩn mực Minh bạch & An toàn]({abs_url(b['siteUrl'], '/chinh-sach/')}): Quy tắc cộng đồng và quyền riêng tư dữ liệu, hình ảnh.
 
 ## English Experience (`/en/*`)
 - [Home (English)]({abs_url(b['siteUrl'], '/en/')}): Non-profit youth community in Hoa Lac, 3 impact pillars, upcoming gatherings, and photo moments.
-- [About HolaRise (English)]({abs_url(b['siteUrl'], '/en/about/')}): Origin story, mission & vision, 3 pillars, 4 values, 5 transparency principles, and 6 UN SDGs.
-- [Schedule (English)]({abs_url(b['siteUrl'], '/en/schedule/')}): Live weekly gatherings with 15-second RSVP and language policy.
+- [About HolaRise (English)]({abs_url(b['siteUrl'], '/en/about/')}): Origin story, mission & vision, 3 pillars, 4 values, 5 transparency principles, and the related UN Sustainable Development Goals.
+- [Schedule (English)]({abs_url(b['siteUrl'], '/en/schedule/')}): Confirmed dates, guest reservations and the language of each gathering.
 - [Journey (English)]({abs_url(b['siteUrl'], '/en/journey/')}): Past gathering stories, photo archives, and participant guestbook.
 - [Join & Partner (English)]({abs_url(b['siteUrl'], '/en/join/')}): Member Pass sign-in, institutional partnerships, and FAQs.
 - [Transparency & Privacy (English)]({abs_url(b['siteUrl'], '/en/privacy/')}): NGO safeguarding standards and Decree 13/2023/ND-CP data privacy.
@@ -2532,7 +2621,14 @@ def build_site() -> list:
     if DIST_DIR.exists():
         shutil.rmtree(DIST_DIR)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(ASSETS_DIR, DIST_DIR / "assets")
+    shutil.copytree(ASSETS_DIR, DIST_DIR / "assets", ignore=shutil.ignore_patterns("rise"))
+    # A single versioned stylesheet keeps soft navigation and offline pages in sync.
+    css_dir = DIST_DIR / "assets" / "css"
+    with (css_dir / "styles.css").open("a", encoding="utf-8") as bundle:
+        for part in ("front", "editorial", "gatherings", "portal"):
+            source = css_dir / f"{part}.css"
+            bundle.write(f"\n/* {part} */\n" + source.read_text(encoding="utf-8"))
+            source.unlink()
     shutil.copytree(DATA_DIR / "drive-web", DIST_DIR / "_templates" / "drive-web")
     for css_file in (DIST_DIR / "assets" / "css").glob("*.css"):
         raw_css = css_file.read_text(encoding="utf-8")
@@ -2559,31 +2655,24 @@ def build_site() -> list:
         if h.get("imageIsIllustration")
         else ""
     )
-    hero_srcset = f' srcset="{esc(h["imageSrcset"])}" sizes="(min-width: 1280px) 1240px, calc(100vw - 40px)"' if h.get("imageSrcset") else ""
+    hero_srcset = f' srcset="{esc(h["imageSrcset"])}" sizes="(max-aspect-ratio: 3/2) 150vh, 100vw"' if h.get("imageSrcset") else ""
     hero_mobile_src = (
         f'<source media="(max-width: 640px)" type="image/webp" srcset="{esc(h["mobileImageSrcset"])}" sizes="calc(100vw - 40px)" width="1024" height="1536">'
         if h.get("mobileImageSrcset")
         else ""
     )
-    hero_media_html = f'<picture class="hero-card-picture">{hero_mobile_src}<img class="hero-card-img" src="{esc(h["image"])}"{hero_srcset} alt="{esc(h["imageAlt"])}" width="1376" height="768" fetchpriority="high" decoding="async" data-cinema-img></picture>{hero_orient_chip}'
+    hero_media_html = f'<picture class="hero-card-picture">{hero_mobile_src}<img class="hero-card-img" src="{esc(h["image"])}"{hero_srcset} alt="{esc(h["imageAlt"])}" width="1600" height="1067" fetchpriority="high" decoding="async"></picture>{hero_orient_chip}{render_cover_credit(h.get("credit"))}'
 
     home_main = render_template(
         load_template("home.html"),
         {
             "HERO_MEDIA_HTML": hero_media_html,
+            "HOME_STORY": render_home_story(workshops.get("pastTopics", []), "vi"),
             "HERO_LIVE_PILL_HTML": render_hero_live_pill(workshops["upcoming"], workshops.get("pastTopics", []), lang="vi"),
             "HERO_VOICE_CARD_HTML": render_hero_voice_card_static(workshops.get("pastTopics", []), lang="vi"),
-            "HERO_BADGE": esc(h["badge"]),
             "HERO_HEADLINE_LINES": render_hero_headline_lines(h["headline"]),
-            "HERO_QUICK_PILLS": render_hero_quick_pills(h.get("quickPills", [])),
-            "HERO_DESCRIPTION": esc(h["description"]),
-            "HOME_PRIMARY_CTA": render_home_primary_cta(h["primaryCta"]),
-            "HERO_SECONDARY_HREF": esc(h["secondaryCta"]["href"]),
-            "HERO_SECONDARY_LABEL": esc(h["secondaryCta"]["label"]),
+            "HOME_PRIMARY_CTA": render_home_primary_cta(h["primaryCta"] if workshops["upcoming"] else {"href": "/hanh-trinh/", "label": "Khám phá hành trình"}),
             "HOME_UPCOMING_SECTION": f"<!-- CMS:HOME_UPCOMING_SECTION:START -->\n{render_home_upcoming_section(workshops['upcoming'])}\n<!-- CMS:HOME_UPCOMING_SECTION:END -->",
-            "PHILOSOPHY_QUOTE": esc(p["quote"]),
-            "PHILOSOPHY_MOTTO": esc(p["motto"]),
-            "PILLARS_EDITORIAL_HTML": render_story_stage(activities["pillars"], lang="vi"),
             "HORIZONTAL_GALLERY_HTML": f"<!-- CMS:HORIZONTAL_GALLERY:START -->\n{render_horizontal_gallery(home_gallery_mix)}\n<!-- CMS:HORIZONTAL_GALLERY:END -->",
             "PARTNERS_STRIP": f"<!-- CMS:PARTNERS_STRIP:START -->\n{render_partners_strip(site.get('partners', []))}\n<!-- CMS:PARTNERS_STRIP:END -->",
             "TESTIMONIALS_SECTION": render_testimonials_section(site.get("testimonials", [])),
@@ -2600,14 +2689,14 @@ def build_site() -> list:
                 "@type": "SiteNavigationElement",
                 "position": 1,
                 "name": "Về HolaRise",
-                "description": "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaHeart · HolaGreen · HolaConnect, 5 nguyên tắc minh bạch và 6 UN SDGs.",
+                "description": "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaConnect · HolaHeart · HolaGreen, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.",
                 "url": abs_url(b["siteUrl"], "/gioi-thieu/"),
             },
             {
                 "@type": "SiteNavigationElement",
                 "position": 2,
                 "name": "Lịch hoạt động",
-                "description": "Lịch cập nhật của HolaHeart, HolaGreen và HolaConnect tại Hòa Lạc. Xem thư mời và giữ chỗ khi đăng ký mở.",
+                "description": "Lịch cập nhật của HolaConnect, HolaHeart và HolaGreen tại Hòa Lạc. Xem thư mời và giữ chỗ khi đăng ký mở.",
                 "url": abs_url(b["siteUrl"], "/lich-hoat-dong/"),
             },
             {
@@ -2701,7 +2790,7 @@ def build_site() -> list:
         "gioi-thieu/index.html",
         "/gioi-thieu/",
         "Về HolaRise – Sứ mệnh & 3 Trụ cột",
-        "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaHeart · HolaGreen · HolaConnect, 5 nguyên tắc minh bạch và 6 UN SDGs.",
+        "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaConnect · HolaHeart · HolaGreen, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.",
         about_main,
         [org_ld, breadcrumb_schema(b["siteUrl"], [("Trang chủ", "/"), ("Về HolaRise", "/gioi-thieu/")])],
     )
@@ -2723,7 +2812,7 @@ def build_site() -> list:
         "lich-hoat-dong/index.html",
         "/lich-hoat-dong/",
         f"Lịch hoạt động | {b['brandName']}",
-        "Xem lịch các buổi gặp của HolaHeart, HolaGreen và HolaConnect tại Hòa Lạc. Mỗi thư mời có giờ, nơi gặp và cách giữ chỗ.",
+        "Xem lịch các buổi gặp của HolaConnect, HolaHeart và HolaGreen tại Hòa Lạc. Mỗi thư mời có giờ, nơi gặp và cách giữ chỗ.",
         ws_main,
         [
             org_ld,
@@ -2736,7 +2825,6 @@ def build_site() -> list:
     # 3b. Dynamic Editorial Event Invitation Pages (/su-kien/<slug>/) for EVERY upcoming event
     invite_tpl = load_template("event_invitation.html")
     invite_phone_raw = re.sub(r"[^0-9+]", "", site["contact"]["phoneDisplay"])
-    default_zalo_group = site["contact"].get("zaloGroup") or site["contact"].get("zalo", "")
 
     def derive_event_pillar(ws: dict) -> tuple[str, str]:
         raw_type = (ws.get("type") or "").lower()
@@ -2762,11 +2850,6 @@ def build_site() -> list:
     def build_default_landing(ws: dict) -> dict:
         slug = resolve_event_slug(ws)
         start_iso, end_iso = static_event_times(ws)
-        def to_ics(time_value: str) -> str:
-            return (
-                datetime.datetime.fromisoformat(time_value).astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                if "T" in time_value else ""
-            )
         highlights = ws.get("highlights") or []
         paragraphs = [ws.get("summary") or ""]
         if highlights:
@@ -2786,7 +2869,7 @@ def build_site() -> list:
             "venueName": ws.get("location") or "",
             "letterParagraphs": [p for p in paragraphs if p],
             "letterPullQuote": "",
-            "letterClosing": "Mời bạn giữ chỗ trước để chúng mình sắp xếp chu đáo và gửi định vị chi tiết trong Nhóm Zalo buổi gặp.",
+            "letterClosing": "Mời bạn giữ chỗ để chúng mình biết có bao nhiêu người đến.",
             "letterSignoff": "Trân trọng mời bạn đồng hành,",
         }
 
@@ -2800,13 +2883,14 @@ def build_site() -> list:
         url_path = landing.get("urlPath") or f"/su-kien/{slug}/"
         canonical_ev_url = abs_url(b["siteUrl"], url_path)
         gcal_url = build_google_calendar_url(ws, landing, canonical_ev_url)
-        ev_zalo = landing.get("zaloGroup") or ws.get("zaloGroup") or default_zalo_group
+        ev_zalo = landing.get("zaloGroup") or ws.get("zaloGroup") or ""
         ev_pillar_key, ev_pillar_label = derive_event_pillar(ws)
         ev_share_title = landing.get("seoTitle") or format_event_share_title(ws, b["brandName"])
         invite_main = render_template(
             invite_tpl,
             {
                 "BRAND_SHORT_NAME": esc(b["shortName"]),
+                "NEXT_GATHERING_HTML": render_next_gathering(upcoming_events, now_vn, ws, "vi"),
                 "EVENT_ID": esc(ws["id"]),
                 "EVENT_SLUG": esc(slug),
                 "EVENT_PILLAR": esc(ev_pillar_key),
@@ -2816,7 +2900,7 @@ def build_site() -> list:
                 "EVENT_TITLE": esc(ws["title"]),
                 "EVENT_DATE_DISPLAY": esc(ws["dateDisplay"]),
                 "EVENT_LOCATION": esc(ws["location"]),
-                "EVENT_FEE": esc(ws["fee"]),
+                "EVENT_FEE": esc(invitation_fee(ws)),
                 "EVENT_SEATS": esc(ws.get("seats", "")),
                 "EVENT_SEAT_BAR_HTML": "",
                 "EVENT_COMPANIONS_HTML": (
@@ -2829,10 +2913,10 @@ def build_site() -> list:
                 "EVENT_IMAGE": esc(ws["image"]),
                 "EVENT_IMAGE_ALT": esc(ws["imageAlt"]),
                 "EVENT_ZALO_GROUP": esc(ev_zalo),
+                "GROUP_HIDDEN": "" if ev_zalo else " hidden",
+                "CALENDAR_HIDDEN": "" if landing.get("icsStartUtc") and landing.get("icsEndUtc") else " hidden",
                 "EVENT_HOST_SIGNATURE": esc(landing.get("hostSignature") or f"{ws.get('type', 'HolaRise').split('·')[0].strip()} · {b['shortName']}"),
                 "EVENT_RSVP_HEADING": esc(landing.get("rsvpHeading") or f"Giữ chỗ cho {ws['dateDisplay']}"),
-                "EVENT_NOTE_SUMMARY": esc(landing.get("noteSummary") or "+ Gửi đôi dòng chia sẻ hoặc lời nhắn cho người điều phối (tùy chọn)"),
-                "EVENT_NOTE_PLACEHOLDER": esc(landing.get("notePlaceholder") or "Điều bạn muốn chia sẻ trước buổi gặp, hoặc để trống nếu chỉ muốn đến lắng nghe..."),
                 "INVITE_HEADLINE": esc(landing["headline"]),
                 "INVITE_START_ISO": esc(landing["startIso"]),
                 "INVITE_END_ISO": esc(landing["endIso"]),
@@ -2884,6 +2968,7 @@ def build_site() -> list:
         invite_tpl,
         {
             "BRAND_SHORT_NAME": esc(b["shortName"]),
+            "NEXT_GATHERING_HTML": "",
             "EVENT_ID": "__SSR_EVENT_ID__",
             "EVENT_SLUG": "__SSR_EVENT_SLUG__",
             "EVENT_PILLAR": "__SSR_EVENT_PILLAR__",
@@ -2900,10 +2985,10 @@ def build_site() -> list:
             "EVENT_IMAGE": "__SSR_EVENT_IMAGE__",
             "EVENT_IMAGE_ALT": "__SSR_EVENT_IMAGE_ALT__",
             "EVENT_ZALO_GROUP": "__SSR_EVENT_ZALO_GROUP__",
+            "GROUP_HIDDEN": "__SSR_GROUP_HIDDEN__",
+            "CALENDAR_HIDDEN": "__SSR_CALENDAR_HIDDEN__",
             "EVENT_HOST_SIGNATURE": "__SSR_EVENT_HOST_SIGNATURE__",
             "EVENT_RSVP_HEADING": "__SSR_EVENT_RSVP_HEADING__",
-            "EVENT_NOTE_SUMMARY": "+ Gửi đôi dòng chia sẻ hoặc lời nhắn cho người điều phối (tùy chọn)",
-            "EVENT_NOTE_PLACEHOLDER": "Điều bạn muốn chia sẻ trước buổi gặp, hoặc để trống nếu chỉ muốn đến lắng nghe...",
             "INVITE_HEADLINE": "__SSR_INVITE_HEADLINE__",
             "INVITE_START_ISO": "__SSR_INVITE_START_ISO__",
             "INVITE_END_ISO": "__SSR_INVITE_END_ISO__",
@@ -2953,6 +3038,7 @@ def build_site() -> list:
     ssr_memory_main = render_template(
         memory_tpl,
         {
+            "NEXT_GATHERING_HTML": "",
             "EVENT_ID": "__SSR_EVENT_ID__",
             "EVENT_SLUG": "__SSR_EVENT_SLUG__",
             "EVENT_PILLAR": "__SSR_EVENT_PILLAR__",
@@ -3212,24 +3298,18 @@ def build_site() -> list:
         else ""
     )
     en_hero_img_alt = en_h.get("imageAlt") or "HolaRise young people welcoming sunrise on the hills of Hoa Lac."
-    en_hero_media_html = f'<picture class="hero-card-picture">{hero_mobile_src}<img class="hero-card-img" src="{esc(h["image"])}"{hero_srcset} alt="{esc(en_hero_img_alt)}" width="1376" height="768" fetchpriority="high" decoding="async" data-cinema-img></picture>{en_hero_orient_chip}'
+    en_hero_media_html = f'<picture class="hero-card-picture">{hero_mobile_src}<img class="hero-card-img" src="{esc(h["image"])}"{hero_srcset} alt="{esc(en_hero_img_alt)}" width="1600" height="1067" fetchpriority="high" decoding="async"></picture>{en_hero_orient_chip}{render_cover_credit(en_h.get("credit"), "en")}'
     en_home_main = render_template(
         load_template("en_home.html"),
         {
             "HERO_MEDIA_HTML": en_hero_media_html,
+            "HOME_STORY": render_home_story(workshops.get("pastTopics", []), "en"),
             "HERO_LIVE_PILL_HTML": render_hero_live_pill(workshops["upcoming"], workshops.get("pastTopics", []), lang="en"),
             "HERO_VOICE_CARD_HTML": render_hero_voice_card_static(workshops.get("pastTopics", []), lang="en"),
-            "HERO_BADGE": esc(en_h.get("badge") or h["badge"]),
-            "HERO_HEADLINE_LINES": render_hero_headline_lines(en_h.get("headline", "Stillness within,\nAction from Hoa Lac.")),
-            "HERO_DESCRIPTION": esc(en_h.get("description", "")),
-            "HOME_PRIMARY_CTA": render_home_primary_cta(en_h["primaryCta"]),
-            "HERO_SECONDARY_LABEL": esc(en_h.get("secondaryCta", {}).get("label", "Explore our journey")),
-            "HERO_SECONDARY_HREF": esc(en_h.get("secondaryCta", {}).get("href", "#journey-gallery")),
-            "PILLARS_EDITORIAL_HTML": render_story_stage(activities["pillars"], lang="en"),
+            "HERO_HEADLINE_LINES": render_hero_headline_lines(en_h["headline"]),
+            "HOME_PRIMARY_CTA": render_home_primary_cta(en_h["primaryCta"] if workshops["upcoming"] else {"href": "/en/journey/", "label": "Explore our journey"}),
             "HOME_UPCOMING_SECTION": f"<!-- CMS:HOME_UPCOMING_SECTION:START -->\n{render_home_upcoming_section(workshops['upcoming'], lang='en')}\n<!-- CMS:HOME_UPCOMING_SECTION:END -->",
             "HORIZONTAL_GALLERY_HTML": f"<!-- CMS:HORIZONTAL_GALLERY:START -->\n        {render_horizontal_gallery(home_gallery_mix, lang='en')}\n        <!-- CMS:HORIZONTAL_GALLERY:END -->",
-            "PHILOSOPHY_QUOTE": esc(en_p.get("quote", "")),
-            "PHILOSOPHY_MOTTO": esc(en_p.get("motto", p["motto"])),
             "PARTNERS_STRIP": f"<!-- CMS:PARTNERS_STRIP:START -->\n{render_partners_strip(site.get('partners', []), lang='en')}\n<!-- CMS:PARTNERS_STRIP:END -->",
             "TESTIMONIALS_SECTION": "",
         },
@@ -3253,7 +3333,7 @@ def build_site() -> list:
         "en/index.html",
         "/en/",
         "HolaRise — Non-Profit Youth Community in Hoa Lac, Hanoi",
-        "Originating in Hoa Lac, Hanoi, HolaRise unites students, young professionals, and international friends through HolaHeart, HolaGreen, and HolaConnect (UN SDGs).",
+        en_site["seo"]["defaultDescription"],
         en_home_main,
         en_home_schemas,
         body_class="is-home",
@@ -3273,6 +3353,7 @@ def build_site() -> list:
         load_template("en_about.html"),
         {
             "BRAND_EN_NAME": esc(brand_en_name),
+            "BRAND_SUBTITLE": format_inline_pillar_tags(en_site["brand"]["subtitle"], lang="en"),
             "ABOUT_MEDIA_HTML": en_about_media_html,
             "PHILOSOPHY_QUOTE": esc(en_p.get("quote", "")),
             "PHILOSOPHY_MOTTO": esc(en_p.get("motto", p["motto"])),
@@ -3291,7 +3372,7 @@ def build_site() -> list:
         "en/about/index.html",
         "/en/about/",
         "About HolaRise — Mission, 3 Pillars & UN SDGs",
-        "HolaRise's origin in Hoa Lac, three impact pillars (HolaHeart, HolaGreen, HolaConnect), 5 transparency principles, and alignment with 6 UN SDGs.",
+        "HolaRise's origin in Hoa Lac, three impact pillars (HolaConnect, HolaHeart, HolaGreen), 5 transparency principles, and alignment with the UN Sustainable Development Goals.",
         en_about_main,
         [org_ld_en, breadcrumb_schema(b["siteUrl"], [("Home", "/en/"), ("About", "/en/about/")])],
     )
@@ -3313,7 +3394,7 @@ def build_site() -> list:
         "en/schedule/index.html",
         "/en/schedule/",
         f"Schedule & Gatherings | {b['brandName']}",
-        "Explore gatherings by HolaHeart, HolaGreen, and HolaConnect in Hoa Lac. Each invitation lists the time, venue, and how to reserve a seat.",
+        "Explore gatherings by HolaConnect, HolaHeart, and HolaGreen in Hoa Lac. Each invitation lists the time, venue, and how to reserve a seat.",
         en_ws_main,
         [org_ld_en, breadcrumb_schema(b["siteUrl"], [("Home", "/en/"), ("Schedule", "/en/schedule/")])],
         event_schemas=events_schema(site, workshops["upcoming"], lang="en"),
@@ -3334,7 +3415,7 @@ def build_site() -> list:
         url_path = landing.get("urlPathEn") or f"/en/events/{slug}/"
         canonical_ev_url = abs_url(b["siteUrl"], url_path)
         gcal_url = build_google_calendar_url(ws, landing, canonical_ev_url, lang="en")
-        ev_zalo = landing.get("zaloGroup") or ws.get("zaloGroup") or default_zalo_group
+        ev_zalo = landing.get("zaloGroup") or ws.get("zaloGroup") or ""
         ev_pillar_key, ev_pillar_label = derive_event_pillar(ws)
         ev_title_en = ws.get("titleEn") or ws["title"]
         ev_headline_en = landing.get("headlineEn") or ev_title_en
@@ -3345,6 +3426,7 @@ def build_site() -> list:
         en_invite_main = render_template(
             en_invite_tpl,
             {
+                "NEXT_GATHERING_HTML": render_next_gathering(upcoming_events, now_vn, ws, "en"),
                 "EVENT_ID": esc(ws["id"]),
                 "EVENT_SLUG": esc(slug),
                 "EVENT_PILLAR": esc(ev_pillar_key),
@@ -3355,7 +3437,7 @@ def build_site() -> list:
                 "EVENT_TITLE": esc(ev_title_en),
                 "EVENT_DATE_DISPLAY": esc(ws.get("dateDisplayEn") or ws["dateDisplay"]),
                 "EVENT_LOCATION": esc(ws.get("locationEn") or ws["location"]),
-                "EVENT_FEE": esc(ws.get("feeEn") or "Free admission"),
+                "EVENT_FEE": esc(invitation_fee(ws, "en")),
                 "EVENT_SEATS": esc(ws.get("seats", "")),
                 "EVENT_SEAT_BAR_HTML": "",
                 "EVENT_COMPANIONS_HTML": (
@@ -3368,10 +3450,10 @@ def build_site() -> list:
                 "EVENT_IMAGE": esc(ws["image"]),
                 "EVENT_IMAGE_ALT": esc(ws.get("imageAltEn") or ws["imageAlt"]),
                 "EVENT_ZALO_GROUP": esc(ev_zalo),
+                "GROUP_HIDDEN": "" if ev_zalo else " hidden",
+                "CALENDAR_HIDDEN": "" if landing.get("icsStartUtc") and landing.get("icsEndUtc") else " hidden",
                 "EVENT_HOST_SIGNATURE": esc(f"{ev_pillar_label} · HolaRise Community"),
                 "EVENT_RSVP_HEADING": esc(landing.get("rsvpHeadingEn") or f"Reserve your seat for {ws.get('dateDisplayEn') or ws['dateDisplay']}"),
-                "EVENT_NOTE_SUMMARY": esc(landing.get("noteSummaryEn") or "+ Add a note for coordinators (optional)"),
-                "EVENT_NOTE_PLACEHOLDER": esc(landing.get("notePlaceholderEn") or "Share a note ahead of time, or leave blank if you prefer simply to listen..."),
                 "INVITE_HEADLINE": esc(ev_headline_en),
                 "INVITE_START_ISO": esc(landing["startIso"]),
                 "INVITE_END_ISO": esc(landing["endIso"]),
@@ -3415,6 +3497,7 @@ def build_site() -> list:
     en_ssr_invite_main = render_template(
         en_invite_tpl,
         {
+            "NEXT_GATHERING_HTML": "",
             "EVENT_ID": "__SSR_EVENT_ID__",
             "EVENT_SLUG": "__SSR_EVENT_SLUG__",
             "EVENT_PILLAR": "__SSR_EVENT_PILLAR__",
@@ -3432,10 +3515,10 @@ def build_site() -> list:
             "EVENT_IMAGE": "__SSR_EVENT_IMAGE__",
             "EVENT_IMAGE_ALT": "__SSR_EVENT_IMAGE_ALT__",
             "EVENT_ZALO_GROUP": "__SSR_EVENT_ZALO_GROUP__",
+            "GROUP_HIDDEN": "__SSR_GROUP_HIDDEN__",
+            "CALENDAR_HIDDEN": "__SSR_CALENDAR_HIDDEN__",
             "EVENT_HOST_SIGNATURE": "__SSR_EVENT_HOST_SIGNATURE__",
             "EVENT_RSVP_HEADING": "__SSR_EVENT_RSVP_HEADING__",
-            "EVENT_NOTE_SUMMARY": "+ Add a note for coordinators (optional)",
-            "EVENT_NOTE_PLACEHOLDER": "Share a note ahead of time, or leave blank if you prefer simply to listen...",
             "INVITE_HEADLINE": "__SSR_INVITE_HEADLINE__",
             "INVITE_START_ISO": "__SSR_INVITE_START_ISO__",
             "INVITE_END_ISO": "__SSR_INVITE_END_ISO__",
@@ -3481,6 +3564,7 @@ def build_site() -> list:
     en_ssr_memory_main = render_template(
         en_memory_tpl,
         {
+            "NEXT_GATHERING_HTML": "",
             "EVENT_ID": "__SSR_EVENT_ID__",
             "EVENT_SLUG": "__SSR_EVENT_SLUG__",
             "EVENT_PILLAR": "__SSR_EVENT_PILLAR__",
@@ -3545,6 +3629,7 @@ def build_site() -> list:
             cover = event.get("image") or b["ogImage"]
             date_display = event.get("dateDisplayEn" if is_en else "dateDisplay") or event["date"]
             archive_main = render_template(archive_tpl, {
+                "NEXT_GATHERING_HTML": render_next_gathering(upcoming_events, now_vn, event, lang),
                 "EVENT_ID": esc(event["id"]),
                 "EVENT_SLUG": esc(resolve_event_slug(event)),
                 "EVENT_PILLAR": esc(pillar_key),
@@ -3832,15 +3917,15 @@ def build_site() -> list:
         '<article class="bio-card bio-card--featured bio-card--quiet">'
         '<span class="bio-card-kicker">Lịch gặp định kỳ</span>'
         '<h2 class="bio-card-title"><a class="card-link" href="/lich-hoat-dong/">Xem Lịch hoạt động &amp; Kỷ niệm đã qua</a></h2>'
-        '<p class="bio-card-desc">Lịch buổi gặp mới được mở hằng tuần tại Hòa Lạc. Xem lịch hoặc vào Nhóm Zalo để nhận thông báo sớm.</p>'
+        '<p class="bio-card-desc">Lịch được cập nhật khi đã chốt ngày và điểm hẹn.</p>'
         '<span class="bio-card-arrow" aria-hidden="true">Xem lịch hoạt động →</span>'
         "</article>"
     )
     bio_next_en = (
         '<article class="bio-card bio-card--featured bio-card--quiet">'
-        '<span class="bio-card-kicker">Weekly Gatherings</span>'
+        '<span class="bio-card-kicker">Gathering schedule</span>'
         '<h2 class="bio-card-title"><a class="card-link" href="/en/schedule/">See Upcoming Schedule &amp; Past Memories</a></h2>'
-        '<p class="bio-card-desc">New sessions open each week in Hoa Lac. Check the schedule or join our Zalo group for instant updates.</p>'
+        '<p class="bio-card-desc">Dates and meeting points are posted once confirmed.</p>'
         '<span class="bio-card-arrow" aria-hidden="true">Browse schedule →</span>'
         "</article>"
     )
@@ -3986,7 +4071,7 @@ def build_site() -> list:
     # 7d. Media Team Portal (/media/index.html — noindex, excluded from sitemap & SW precache)
     media_html = render_template(
         load_template("media.html"),
-        {"CACHE_BUST": CURRENT_BUILD_HASH},
+        {"CACHE_BUST": CURRENT_BUILD_HASH, "NEXT_GATHERING_HTML": render_next_gathering(upcoming_events, now_vn)},
     )
     media_out = DIST_DIR / "media" / "index.html"
     media_out.parent.mkdir(parents=True, exist_ok=True)
@@ -4081,7 +4166,7 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
             {
                 "name": "Lịch hoạt động",
                 "short_name": "Lịch",
-                "description": "Xem lịch hoạt động hằng tuần của HolaHeart, HolaGreen, HolaConnect",
+                "description": "Xem lịch hoạt động của HolaConnect, HolaHeart, HolaGreen",
                 "url": "/lich-hoat-dong/?source=pwa-shortcut",
                 "icons": [
                     {
@@ -4184,7 +4269,11 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
         json.dumps(media_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    precache_urls = collect_precache_urls(h["imageSrcset"], h["mobileImageSrcset"])
+    if RISE_UI:
+        from scripts.rise_build import offline_assets
+        precache_urls = offline_assets(CURRENT_BUILD_HASH)
+    else:
+        precache_urls = collect_precache_urls(h["imageSrcset"], h["mobileImageSrcset"])
     (DIST_DIR / "sw.js").write_text(
         generate_service_worker(CURRENT_BUILD_HASH, precache_urls), encoding="utf-8"
     )
@@ -4480,8 +4569,9 @@ def verify_dist() -> list:
             errors.append(
                 f"[EN-GATE] [{rel_en}] Found {len(leaked_lines)} line(s) with Vietnamese diacritics ({sample})"
             )
-        # Ensure EN pages never link inside <main>/<footer> to VI routes (only header .lang-switch may switch to VI)
+        # The footer language switch is the only allowed route back to Vietnamese.
         main_and_footer = raw_en.split("<main", 1)[1] if "<main" in raw_en else ""
+        main_and_footer = re.sub(r'<a class="lang-switch" href="[^"]+"[^>]*>', "", main_and_footer)
         vi_route_leak = re.findall(r'href="(/(?:gioi-thieu|lich-hoat-dong|hanh-trinh|tham-gia|chinh-sach|su-kien)/[^"]*)"', main_and_footer)
         if vi_route_leak:
             errors.append(
@@ -4527,9 +4617,21 @@ def main():
     parser = argparse.ArgumentParser(description="Build HolaRise static website")
     parser.add_argument("--check", action="store_true", help="Run automated SEO, link & copy verification after build")
     parser.add_argument("--strict-copy", action="store_true", help="Fail with exit code 1 if any AGENTS.md copy violation is found")
+    parser.add_argument("--rise", action="store_true", help="Build the approved UI separately into dist-rise/")
     args = parser.parse_args()
 
+    global DIST_DIR, RISE_UI
+    # Pages serves dist. Keep the independent --rise build and local classic checks.
+    mode = os.getenv("HOLARISE_UI", "rise" if os.getenv("CF_PAGES") == "1" else "classic")
+    if mode not in ("classic", "rise"):
+        parser.error("HOLARISE_UI must be classic or rise")
+    RISE_UI = args.rise or mode == "rise"
+    if args.rise:
+        DIST_DIR = ROOT / "dist-rise"
     urls = build_site()
+    if RISE_UI:
+        from scripts.rise_build import render
+        render(ROOT, DIST_DIR, CURRENT_BUILD_HASH)
     print(f"Built {len(urls)} pages successfully into {DIST_DIR}")
 
     if args.check or args.strict_copy:

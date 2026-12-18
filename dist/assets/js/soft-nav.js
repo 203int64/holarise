@@ -225,19 +225,18 @@
     if (nextCanon && curCanon) curCanon.setAttribute("href", nextCanon.getAttribute("href") || "");
 
     var nextLang = nextDoc.querySelector(".lang-switch");
-    var curLang = document.querySelector(".lang-switch");
-    if (nextLang && curLang) {
+    if (nextLang) document.querySelectorAll(".lang-switch").forEach(function (curLang) {
       curLang.setAttribute("href", nextLang.getAttribute("href") || "/");
       if (nextLang.getAttribute("aria-label")) {
         curLang.setAttribute("aria-label", nextLang.getAttribute("aria-label"));
       }
-    }
+    });
 
     var targetPath = normalizePath(targetUrl.pathname);
 
     document.querySelectorAll(".main-nav a, .mobile-drawer-nav a").forEach(function (a) {
       var href = a.getAttribute("href") || "";
-      if (!href || href.startsWith("#") || href.startsWith("http")) return;
+      if (!href || href.includes("#") || href.startsWith("http")) return;
       var linkPath = normalizePath(href);
       var isHome = linkPath === "/" || linkPath === "/en/";
       var active = isHome ? targetPath === linkPath : targetPath === linkPath || targetPath.startsWith(linkPath);

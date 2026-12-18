@@ -1,155 +1,78 @@
-<!-- PART 1: Borderless High-End Magazine Hero (Zero Box, Zero Clutter) -->
-<section class="hero-stage hero-stage--magazine" aria-label="Giới thiệu Cộng đồng HolaRise">
-  <div class="container">
-    <div class="hero-mag-top" data-hero-card>
-      <p class="hero-motto-eyebrow" data-hero-stagger>{{HERO_BADGE}}</p>
-      <div class="hero-mag-status">
-        <!-- CMS:HERO_LIVE_PILL:START -->
-        {{HERO_LIVE_PILL_HTML}}
-        <!-- CMS:HERO_LIVE_PILL:END -->
-      </div>
-    </div>
-
-    <div class="hero-mag-grid">
-      <h1 class="hero-display-title">
-        {{HERO_HEADLINE_LINES}}
-      </h1>
-
-      <div class="hero-mag-aside" data-hero-stagger>
-        <p class="hero-display-lead">{{HERO_DESCRIPTION}}</p>
-        <div class="hero-card-actions">
-          <!-- CMS:HOME_PRIMARY_CTA:START -->
-          {{HOME_PRIMARY_CTA}}
-          <!-- CMS:HOME_PRIMARY_CTA:END -->
-          <a class="hero-ghost-link" href="{{HERO_SECONDARY_HREF}}">
-            <span>{{HERO_SECONDARY_LABEL}}</span>
-            <span aria-hidden="true">→</span>
-          </a>
-        </div>
-      </div>
-    </div>
+<section class="front-cover" aria-labelledby="cover-title">
+  <div class="front-width cover-content">
+    <h1 id="cover-title">{{HERO_HEADLINE_LINES}}</h1>
+    <p class="cover-line">
+      Cùng nhau
+      <span aria-hidden="true"><b>kết nối.</b><b>đối thoại.</b><b>góp sức.</b><b>kết nối.</b></span>
+      <span class="sr-only">kết nối, đối thoại, góp sức.</span>
+    </p>
+    <!-- CMS:HOME_PRIMARY_CTA:START -->
+    {{HOME_PRIMARY_CTA}}
+    <!-- CMS:HOME_PRIMARY_CTA:END -->
   </div>
-
-  <div class="hero-mag-media-wrap">
-    <div class="hero-mag-media">
-      <!-- CMS:HERO_MEDIA:START -->
-      {{HERO_MEDIA_HTML}}
-      <!-- CMS:HERO_MEDIA:END -->
-    </div>
-  </div>
-
-  <div class="container">
-    <div class="hero-subbar hero-subbar--magazine">
-      <!-- CMS:HERO_VOICE_CARD:START -->
-      {{HERO_VOICE_CARD_HTML}}
-      <!-- CMS:HERO_VOICE_CARD:END -->
-    </div>
+  <div class="cover-media">
+    <!-- CMS:HERO_MEDIA:START -->
+    {{HERO_MEDIA_HTML}}
+    <!-- CMS:HERO_MEDIA:END -->
   </div>
 </section>
 
-<!-- PART 2: Lịch hoạt động sắp tới -->
 {{HOME_UPCOMING_SECTION}}
+{{HOME_STORY}}
 
-<!-- PART 3: Ba trụ cột HolaRise -->
-<section class="section section--editorial-pillars story-section" id="chuong-trinh-trong-tam" data-story-section data-pillar="holaheart" aria-label="Ba trụ cột HolaRise">
-  <div class="container">
-    <div class="section-header--split section-header--editorial" data-reveal>
-      <div>
-        <div class="kicker">Ba trụ cột</div>
-        <h2 class="section-title">Học từ nhau, làm cùng nhau</h2>
-      </div>
-      <a class="arrow-link" href="/gioi-thieu/#mo-hinh-tac-dong">
-        <span>Triết lý tổ chức</span>
-        <span class="arrow-swap" aria-hidden="true"><span>→</span><span>→</span></span>
+<section class="front-programs" id="chuong-trinh-trong-tam">
+  <div class="front-width">
+    <div class="front-head">
+      <h2>Chương trình</h2>
+      <a class="front-link" href="/gioi-thieu/">Về HolaRise<span aria-hidden="true">↗</span></a>
+    </div>
+      <a class="program-row" href="/gioi-thieu/#holaconnect">
+        <svg viewBox="0 0 108 84" aria-hidden="true" data-hr-draw><path pathLength="1" d="M5 65Q24 48 34 29L48 48 63 21 99 65M18 65Q40 57 55 60T97 68 M62 45l8-9m-39-2 2 9 6-5 M21 22a7 7 0 1 1 0 .1"/></svg>
+        <h3>HolaConnect</h3><p>Làm quen trên đường đi bộ, giữa rừng thông hay bên tiếng đàn.</p><span aria-hidden="true">↗</span>
       </a>
-    </div>
-
-    {{PILLARS_EDITORIAL_HTML}}
-  </div>
-</section>
-
-<!-- PART 4: Dòng chảy Khoảnh khắc tại Hòa Lạc -->
-<section class="horizontal-section" id="hanh-trinh-that" data-horizontal-section aria-label="Những cuộc gặp tại Hòa Lạc">
-  <div class="horizontal-sticky-stage">
-    <div class="container">
-      <div class="section-header--split" style="margin-bottom: 0;" data-reveal>
-        <div>
-          <div class="kicker">Hành trình · 2025 – 2026</div>
-          <h2 class="section-title" style="margin-bottom: 0;">Những cuộc gặp tại Hòa Lạc</h2>
-        </div>
-        <div class="exhibition-header-right">
-          <a class="arrow-link" href="/hanh-trinh/">
-            <span>Toàn bộ hành trình</span>
-            <span class="arrow-swap" aria-hidden="true"><span>→</span><span>→</span></span>
-          </a>
-        </div>
-      </div>
-
-      <div class="exhibition-progress-row">
-        <div class="exhibition-progress-track" aria-hidden="true">
-          <div class="exhibition-progress-fill" data-exhibition-fill></div>
-        </div>
-        <span class="exhibition-progress-count" data-exhibition-count aria-live="polite">01 / 10</span>
-        <div class="exhibition-arrows" aria-label="Điều hướng ảnh">
-          <button class="exhibition-arrow-btn" type="button" data-exhibition-prev aria-label="Xem ảnh trước">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <button class="exhibition-arrow-btn" type="button" data-exhibition-next aria-label="Xem ảnh tiếp theo">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div class="horizontal-track-wrap">
-      <div class="horizontal-track" data-horizontal-track>
-        {{HORIZONTAL_GALLERY_HTML}}
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- PART 5: Obsidian Editorial Manifesto -->
-<section class="manifesto-section section--obsidian" aria-label="Tuyên ngôn Cộng đồng HolaRise">
-  <div class="container">
-    <div class="manifesto-top" data-reveal>
-      <div class="kicker kicker--sunrise">Tuyên ngôn</div>
-      <span class="manifesto-coords">HOLA · HÒA LẠC</span>
-    </div>
-
-    <blockquote class="manifesto-quote" data-scrub-words>“{{PHILOSOPHY_QUOTE}}”</blockquote>
-
-    <div class="manifesto-meta" data-reveal>
-      <span class="manifesto-motto">{{PHILOSOPHY_MOTTO}}</span>
-      <a class="arrow-link arrow-link--dark" href="/gioi-thieu/">
-        <span>Về HolaRise &amp; Minh bạch</span>
-        <span class="arrow-swap" aria-hidden="true"><span>→</span><span>→</span></span>
+      <a class="program-row" href="/gioi-thieu/#holaheart">
+        <svg viewBox="0 0 108 84" aria-hidden="true" data-hr-draw><path pathLength="1" d="M10 30C10 5 70 7 70 31Q69 50 42 50L21 61 24 47Q10 42 10 30ZM77 29Q99 32 95 51 94 62 80 66L80 76 65 68Q47 69 41 57 M30 32h18 M64 50h12"/></svg>
+        <h3>HolaHeart</h3><p>Trò chuyện về gia đình, những lựa chọn và hành trình trưởng thành.</p><span aria-hidden="true">↗</span>
       </a>
-    </div>
+      <a class="program-row" href="/gioi-thieu/#holagreen">
+        <svg viewBox="0 0 108 84" aria-hidden="true" data-hr-draw><path pathLength="1" d="M51 75Q53 44 85 21 M56 51Q42 16 97 10Q101 53 56 51 M48 61Q9 70 9 25Q49 27 48 61L25 40 M35 75H72"/></svg>
+        <h3>HolaGreen</h3><p>Cùng chuẩn bị chiến dịch môi trường đầu tiên. HolaRise đang tìm đối tác đồng tổ chức.</p><span aria-hidden="true">↗</span>
+      </a>
   </div>
 </section>
 
-<!-- PART 5B: Dòng chữ ký đơn vị đồng hành -->
-{{PARTNERS_STRIP}}
+<section class="front-archive" id="hanh-trinh-that">
+  <div class="front-width front-head">
+    <h2>Qua ống kính</h2>
+    <a class="front-link" href="/hanh-trinh/">Xem hành trình<span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="front-gallery" data-lightbox-group tabindex="0" role="region" aria-label="Ảnh hoạt động">
+    {{HORIZONTAL_GALLERY_HTML}}
+  </div>
+  <div class="front-width front-notes">
+    <!-- CMS:HERO_LIVE_PILL:START -->
+    {{HERO_LIVE_PILL_HTML}}
+    <!-- CMS:HERO_LIVE_PILL:END -->
+    <!-- CMS:HERO_VOICE_CARD:START -->
+    {{HERO_VOICE_CARD_HTML}}
+    <!-- CMS:HERO_VOICE_CARD:END -->
+  </div>
+</section>
 
-<!-- PART 5C: Tiếng nói người trẻ -->
 <!-- CMS:TESTIMONIALS:START -->
 {{TESTIMONIALS_SECTION}}
 <!-- CMS:TESTIMONIALS:END -->
+{{PARTNERS_STRIP}}
 
-<!-- PART 6: Minimalist Closing CTA -->
-<section class="section section--compact">
-  <div class="container">
-    <div class="cta-band" data-reveal>
-      <div>
-        <h2>Hẹn bạn ở một buổi gặp HolaRise</h2>
-        <p>Xem lịch để chọn buổi phù hợp. Bạn có thể giữ chỗ bằng tên và số điện thoại hoặc Zalo.</p>
-        <p class="cta-reassurance">Bạn có thể đi một mình · Có người đón tại điểm hẹn</p>
-      </div>
-      <div class="cta-band-actions">
-        <a class="btn btn--light" href="/lich-hoat-dong/" data-magnetic>Xem lịch hoạt động</a>
-        <a class="btn btn--ghost-dark" href="/tham-gia/">Mở Thẻ Thành Viên</a>
-      </div>
+<section class="front-partner" id="hop-tac">
+  <div class="front-width">
+    <div id="nguyen-tac">
+      <h2>Hợp tác cùng HolaRise</h2>
+      <a class="front-link" href="/chinh-sach/">Nguyên tắc hoạt động<span aria-hidden="true">↗</span></a>
+    </div>
+    <div>
+      <p class="front-text">HolaRise mời các câu lạc bộ, nhà trường và tổ chức cùng mở những buổi gặp gỡ, đối thoại và hoạt động vì môi trường.</p>
+      <a class="front-action" href="/tham-gia/">Đề xuất hợp tác<span aria-hidden="true">→</span></a>
     </div>
   </div>
 </section>

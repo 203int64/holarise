@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HolaRise · Xem thử trên máy</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#e2e9e5;color:#073a36;font:14px/1.45 system-ui,sans-serif}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:15px 2vw}
+button,select,a {font:inherit;border-radius:24px;padding:8px 14px;color:inherit;background:#faf8f2;border:0;cursor:pointer;text-decoration:none}
+button[aria-pressed=true]{background:#093a36;color:white}
+main{display:flex;align-items:start;justify-content:center;gap:12px;padding:0 1vw}
+section{background:#faf8f2;border-radius:18px;overflow:hidden;box-shadow:0 1px 6px #1231}
+iframe{display:block;border:none;transform-origin:0 0;background:#faf8f2}
+p{margin:14px 2vw;text-align:center}
+</style></head>
+<body>
+<header><strong>HolaRise · Dữ liệu thử trên máy</strong>
+<nav><select aria-label="Điểm bắt đầu">
+<option value="/">Trang chủ</option>
+<option value="/gioi-thieu/">Về HolaRise</option>
+<option value="/lich-hoat-dong/">Lịch hoạt động</option>
+<option value="/su-kien/thu-da-cau/">Thư mời</option>
+<option value="/hanh-trinh/">Hành trình</option>
+<option value="/hanh-trinh/?view=upload">Góp ảnh</option>
+<option value="/tham-gia/">Hợp tác</option>
+<option value="/tham-gia/?view=login">Đăng nhập</option>
+<option value="/tham-gia/?view=account">Tài khoản</option>
+<option value="/media/">Kho ảnh</option>
+<option value="/admin/">Điều phối</option>
+<option value="/admin/?view=admin">Tổng quan nội bộ</option>
+<option value="/en/">English</option>
+</select><a href="/" target="_blank" rel="noopener">Mở toàn trang</a></nav>
+<nav><button data-mode="pair">Cả hai</button><button data-mode="desktop">Máy tính</button><button data-mode="phone">Điện thoại</button></nav>
+</header>
+<main><section><iframe width="1440" height="860" title="Máy tính"></iframe></section>
+<section><iframe width="390" height="844" title="Điện thoại"></iframe></section></main>
+<p>Hai khung dùng chung phiên đăng nhập. Bạn có thể cuộn và bấm riêng trong từng khung.</p>
+<script>
+const frames=[...document.querySelectorAll('iframe')], menu=document.querySelector('select')
+let mode=location.hash.slice(1)|| (innerWidth<800?'phone':'pair')
+function resize(){
+ const width=innerWidth*.98, height=Math.max(540,innerHeight-document.querySelector('header').offsetHeight-56)
+ const factor=Math.min(1,(width-12)/1830,height/860)
+ frames.forEach((frame,i)=>{
+   const box=frame.parentElement
+   box.hidden=(i===0&&mode==='phone')||(i===1&&mode==='desktop')
+   const zoom=mode==='pair'?factor:Math.min(1,width/frame.width,height/frame.height)
+   box.style.width=frame.width*zoom+'px'
+   box.style.height=frame.height*zoom+'px'
+   frame.style.transform='scale('+zoom+')'
+   if(!box.hidden&&!frame.getAttribute('src'))frame.src=menu.value
+ })
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
+}
+menu.onchange=()=>{for(const frame of frames)frame.src=menu.value;document.querySelector('a').href=menu.value}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;history.replaceState(null,'','#'+mode);resize()})
+window.addEventListener('resize',resize)
+resize()
+</script></body></html>
