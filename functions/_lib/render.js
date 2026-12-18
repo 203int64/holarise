@@ -7,6 +7,7 @@ import driveWebAssets from "../../data/drive-web.js";
 import imageWidths from "../../data/image-widths.js";
 import { DRIVE_WEB_VARIANT_VERSION } from "./drive.js";
 import { isSafeExternalHttpsUrl, isSafeMediaUrl } from "./validation.js";
+import { EVENT_PUBLIC_SLUGS } from "./event-route-config.js";
 
 export const SITE_URL = "https://holarise.org";
 export const BRAND_SHORT_NAME = "Cộng đồng HolaRise";
@@ -19,11 +20,6 @@ const ICON_PIN =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const LEGACY_EVENT_SLUGS = {
-  "holaheart-cuoc-doi-cua-cha-2026-11-29": "cuoc-doi-cua-cha",
-  "holaconnect-leo-nui-lam-nghiep-2026-11-26": "leo-nui-luot",
-};
-
 export function resolveEventSlug(ws) {
   if (!ws) return "";
   const rawHref = String(ws.href || "").trim();
@@ -33,7 +29,7 @@ export function resolveEventSlug(ws) {
   const explicitSlug = String(ws.slug || "").trim().replace(/^\/+|\/+$/g, "");
   if (explicitSlug) return explicitSlug;
   const id = String(ws.id || "").trim().toLowerCase();
-  if (Object.hasOwn(LEGACY_EVENT_SLUGS, id)) return LEGACY_EVENT_SLUGS[id];
+  if (Object.hasOwn(EVENT_PUBLIC_SLUGS, id)) return EVENT_PUBLIC_SLUGS[id];
   return id.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
@@ -331,7 +327,7 @@ export function resolvePublicEventHrefEn(ev) {
 }
 
 export async function findPublishedEvent(db, slug) {
-  const legacyId = Object.keys(LEGACY_EVENT_SLUGS).find((id) => LEGACY_EVENT_SLUGS[id] === slug) || slug;
+  const legacyId = Object.keys(EVENT_PUBLIC_SLUGS).find((id) => EVENT_PUBLIC_SLUGS[id] === slug) || slug;
   const row = await db.prepare("SELECT * FROM events WHERE id = ? AND status = 'published'").bind(legacyId).first();
   return serializeEventRow(row);
 }
