@@ -19,7 +19,8 @@ import {
   recordNotFoundHit,
 } from "./_lib/analytics.js";
 import { matchEdgeHtmlCache, storeEdgeHtmlCache } from "./_lib/edge-cache.js";
-import { findPublishedEvent } from "./_lib/render.js";
+import { findPublishedEvent, resolvePublicEventHrefEn } from "./_lib/render.js";
+import { EVENT_PUBLIC_SLUGS, EVENT_PREVIOUS_SLUGS } from "./_lib/event-route-config.js";
 import { findPublishedStory } from "./_lib/stories.js";
 
 const CANONICAL_ORIGIN = "https://holarise.org";
@@ -27,10 +28,6 @@ const CANONICAL_ORIGIN = "https://holarise.org";
 const LEGACY_POST_SLUG_MAP = {
   "tinh-yeu-thuong-cua-me-trong-thoi-dai-ai-holaheart": "tinh-yeu-thuong-cua-me",
   "chuoi-am-nhac-ket-noi-holaheart-musicspace": "holaheart-musicspace",
-};
-
-const LEGACY_EVENT_SLUG_MAP = {
-  "chieu-leo-nui-rung-thong-nui-luot": "leo-nui-luot",
 };
 
 function escAttr(str) {
@@ -75,11 +72,15 @@ function buildLegacyRedirectPath(pathname, search) {
       return `/hanh-trinh/${LEGACY_POST_SLUG_MAP[rest]}/${search}`;
     }
   }
-  if (cleanPath.startsWith("/su-kien/")) {
-    const rest = cleanPath.slice("/su-kien/".length);
-    if (rest && !rest.includes("/") && LEGACY_EVENT_SLUG_MAP[rest]) {
-      return `/su-kien/${LEGACY_EVENT_SLUG_MAP[rest]}/${search}`;
-    }
+  const eventMatch = /^\/(su-kien|en\/events)\/([a-z0-9-]+)$/.exec(cleanPath);
+  if (eventMatch) {
+    const [, localePath, oldSlug] = eventMatch;
+    const canonical = Object.hasOwn(EVENT_PUBLIC_SLUGS, oldSlug)
+      ? EVENT_PUBLIC_SLUGS[oldSlug]
+      : Object.hasOwn(EVENT_PREVIOUS_SLUGS, oldSlug)
+        ? EVENT_PREVIOUS_SLUGS[oldSlug]
+        : "";
+    if (canonical && canonical !== oldSlug) return `/${localePath}/${canonical}/${search}`;
   }
   return null;
 }
@@ -94,12 +95,13 @@ export async function onRequest(context) {
 
   if (legacyTarget && context.env?.DB) {
     const targetPath = new URL(legacyTarget, CANONICAL_ORIGIN).pathname;
-    const match = /^\/(hanh-trinh|su-kien)\/([a-z0-9-]+)\/$/.exec(targetPath);
+    const match = /^\/(hanh-trinh|su-kien|en\/events)\/([a-z0-9-]+)\/$/.exec(targetPath);
     if (match) {
       verifyTarget = true;
       try {
         const findPublished = match[1] === "hanh-trinh" ? findPublishedStory : findPublishedEvent;
-        if (!(await findPublished(context.env.DB, match[2]))) {
+        const published = await findPublished(context.env.DB, match[2]);
+        if (!published || (match[1] === "en/events" && !resolvePublicEventHrefEn(published))) {
           const fallback = await context.env.ASSETS?.fetch(new Request(new URL("/404.html", url)));
           const body = fallback?.ok ? fallback.body : "Không tìm thấy trang";
           return new Response(context.request.method === "HEAD" ? null : body, {
