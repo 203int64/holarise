@@ -1,4 +1,14 @@
-# Đợt 1 · Khôi phục công cụ quản trị
+# Đợt 2 · Nội dung cộng đồng bằng tiếng Việt và tiếng Anh
+
+Khôi phục theo 5df56ab trên nền 28273d0. Bốn giá trị, năm nguyên tắc, sáu định hướng. Các chương trình chưa triển khai vẫn ghi đúng trạng thái. Hai giao diện chính sách dùng lại nội dung từng ngôn ngữ từ mẫu chính. Trang Hợp tác và Đăng nhập có đường dẫn tương ứng.
+
+Đã kiểm tra hai chế độ build, mỗi chế độ qua 148 kiểm thử Node. Chạy scripts/test_rise_bilingual.cjs với scripts/preview_rise.py trên cùng REVIEW_PORT để kiểm tra sáu cặp trang trên Chromium và WebKit. Đã thử lại test_rise và test_rise_edges với dữ liệu riêng.
+
+Chờ duyệt bản thử. Chưa phát hành đợt 2. Cần kiểm tra lại email trên tên miền thật sau khi Cloudflare xử lý HTML.
+
+---
+
+## Đợt 1 · Khôi phục công cụ quản trị
 
 Bắt đầu từ c976dcb. Giữ giao diện Rise, mở trình quản lý đầy đủ theo quyền tại /admin/manage/ và /media/manage/. Hai chế độ dùng chung mẫu, API và phân quyền gốc. Không thay đổi D1, Drive hoặc cấu hình thật.
 
@@ -9,7 +19,7 @@ Bắt đầu từ c976dcb. Giữ giao diện Rise, mở trình quản lý đầy
 - test_ops_people_media.cjs kiểm tra sửa hồ sơ, bảo mật, Photobooth và vòng đời album nháp.
 - test_rise.cjs, test_rise_edges.cjs, test_rise_gallery.cjs và test_rise_media.mjs kiểm tra hồi quy với KV cục bộ.
 
-Chờ chủ dự án trải nghiệm. Chưa phát hành. Chưa thử thiết bị vật lý, camera, Drive hoặc ghi dữ liệu thật.
+Đã phát hành đợt 1 tại 28273d0. Chưa thử thiết bị vật lý, camera, Drive hoặc ghi dữ liệu thật.
 
 ---
 

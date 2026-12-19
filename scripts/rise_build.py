@@ -10,7 +10,7 @@ ROUTES = {
     "bio": "/bio/", "offline": "/offline/", "not-found": "/404.html",
     "staff": "/admin/", "media": "/media/",
     "en-home": "/en/", "en-about": "/en/about/", "en-schedule": "/en/schedule/",
-    "en-journey": "/en/journey/", "en-join": "/en/join/", "en-bio": "/en/bio/",
+    "en-journey": "/en/journey/", "en-partner": "/en/join/", "en-bio": "/en/bio/",
     "en-privacy": "/en/privacy/",
 }
 SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "router"]
@@ -22,9 +22,42 @@ def offline_assets(version):
             *[f"/assets/rise/img/{name}.png" for name in ("h", "ola", "r", "ise", "logo")]]
 
 
+def policy_blocks(source, en):
+    """Project the same reviewed copy into the two existing Rise layouts."""
+    blocks = re.findall(r'<div class="privacy-prose-block">\s*<h2>(.*?)</h2>(.*?)</div>', source, re.S)
+    callout = re.search(r'<div class="privacy-callout">\s*<h3>(.*?)</h3>(.*?)</div>', source, re.S)
+    if len(blocks) != 4 or not callout:
+        raise ValueError("Incomplete community policy")
+    parts = []
+    for i, (title, content) in enumerate(blocks):
+        lines = re.findall(r'<(?:li|p)>(.*?)</(?:li|p)>', content, re.S)
+        if not lines:
+            raise ValueError("Empty policy section " + title)
+        if en or i == 3:
+            body = "".join(f"<p>{line}</p>" for line in lines)
+            parts.append(f"<details><summary>{title}</summary>{body}</details>")
+        else:
+            body = "".join(f"<li>{line}</li>" for line in lines)
+            parts.append(f"<h3>{title}</h3><ul>{body}</ul>")
+    fixed = "" if en else '<div class="legal">' + "".join(parts[:3]) + '</div>'
+    questions = "".join(parts if en else parts[3:])
+    return (fixed + '<div class="qa">' + questions + '</div>'
+            + f'<div class="legal"><h3>{callout[1]}</h3>{callout[2]}</div>')
+
+
 def render(root, dist, version):
     folder = root / "templates/rise"
     views = json.loads((folder / "views.json").read_text())
+    for key in ("policy", "en-privacy"):
+        source = (dist / ROUTES[key].strip("/") / "index.html").read_text()
+        views[key][2] = views[key][2].replace("{{POLICY_BLOCKS}}", policy_blocks(source, key == "en-privacy"))
+    site = json.loads((root / "data/site.json").read_text())
+    for key, copy in (("faq", site), ("en-faq", site["en"])):
+        questions = "".join(
+            f'<details><summary>{html.escape(row["question"])}</summary><p>{html.escape(row["answer"])}</p></details>'
+            for row in copy["faqs"]
+        )
+        views[key][2] = views[key][2].replace("{{FAQ_BLOCKS}}", questions)
     shell = json.loads((folder / "shell.json").read_text())
     assets = dist / "assets/rise"
     shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
@@ -129,7 +162,7 @@ def render(root, dist, version):
         body += shell["extras"].replace("Lên đầu trang", "Back to top").replace("Đóng", "Close") if en else shell["extras"]
         body += shell["partnerForm"][lang].replace('maxlength="150"', 'maxlength="150" list="local-organisations"')
         body += directories[lang]
-        address = 'phungsu@holarise.org'
+        address = site["contact"]["email"]
         contact = f'<a href="mailto:{address}">{address}</a>'
         body = body.replace(contact, '<!--email_off-->' + contact + '<!--/email_off-->')
         # Below-fold photos keep the approved composition without delaying the hero.

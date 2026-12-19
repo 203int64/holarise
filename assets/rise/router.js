@@ -53,7 +53,7 @@
       : eventViews.includes(page)||page==='upcoming'?'schedule'
       : ['connect','heart','green','faq'].includes(page)?'about'
       : ['father','hill','mother','music','album','fatherset','hillset','concert','upload','remove','reflection','keepsake'].includes(page)?'journey'
-      : english?'join':'partner'
+      : 'partner'
     const url = new URL(routes[target] || routes[local(group)],location.origin)
     const params=url.searchParams
     if(!routes[target] && page!=='upcoming') params.set('view',target)
@@ -110,6 +110,15 @@
       if(hasPage(link.dataset.go) && !link.dataset.programme && link.getAttribute('href')!=='#cancel')
         link.href=riseLink(link.dataset.go)
     }
+    const pair={login:'join',join:'login',policy:'privacy',privacy:'policy'}
+    const target=(en?'':'en-')+(pair[base(selected)]||base(selected))
+    if (hasPage(target) && base(selected)!=='article') {
+      for (const link of document.querySelectorAll('.lang-switch,.drawer-en')){
+        link.href=riseLink(target)
+        link.lang=en?'vi':'en'
+        link.dataset.locale=target
+      }
+    }
     if (selected==='article'||selected==='en-article') {
       const lang=document.querySelector('#cms-source').content.querySelector('.lang-switch')
       if (lang) document.querySelectorAll('.lang-switch,.drawer-en').forEach(a=>a.href=lang.href)
@@ -148,14 +157,17 @@ function restorePublicSections(page,main,en){
    ['.about-mv-item',t('Sứ mệnh và tầm nhìn','Mission and vision')],
    ['.editorial-strip-item',t('Hệ giá trị','Our values')],
    ['.editorial-index-row',t('Nguyên tắc hoạt động','Our principles')],
-   ['.sdg-editorial-item',t('Định hướng','Our priorities')]
+   ['.sdg-editorial-item',t('Định hướng phát triển bền vững','Sustainable Development Goals')]
   ]){
    const rows=source.querySelectorAll(selector)
    if(!rows.length)continue
    const grid=add(section(title),'div','','public-grid')
    for(const row of rows){
     const item=add(grid,'article')
-    add(item,'h3',row.querySelector('h3,.value-num')?.textContent)
+    const heading=row.querySelector('h3')
+    const label=row.querySelector('.value-num,.sdg-code,.editorial-index-tag')
+    if(heading && label)add(item,'small',label.textContent)
+    add(item,'h3',(heading||label)?.textContent)
     add(item,'p',row.querySelector('p')?.textContent)
    }
   }

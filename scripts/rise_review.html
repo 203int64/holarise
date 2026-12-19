@@ -19,6 +19,12 @@ p{margin:14px 2vw;text-align:center}
 <nav><select aria-label="Điểm bắt đầu">
 <option value="/">Trang chủ</option>
 <option value="/gioi-thieu/">Về HolaRise</option>
+<option value="/gioi-thieu/?view=faq">Lần đầu tham gia</option>
+<option value="/en/about/?view=en-faq">First visit</option>
+<option value="/en/about/">About HolaRise</option>
+<option value="/chinh-sach/">Minh bạch và quy tắc</option>
+<option value="/en/privacy/">Privacy and transparency</option>
+<option value="/en/join/">Partner with us</option>
 <option value="/lich-hoat-dong/">Lịch hoạt động</option>
 <option value="/su-kien/thu-da-cau/">Thư mời</option>
 <option value="/hanh-trinh/">Hành trình</option>
@@ -43,6 +49,11 @@ p{margin:14px 2vw;text-align:center}
 <script>
 const frames=[...document.querySelectorAll('iframe')], menu=document.querySelector('select')
 let mode=location.hash.slice(1)|| (innerWidth<800?'phone':'pair')
+const start=new URLSearchParams(location.search).get('page')
+if(start && Array.from(menu.options).some(option=>option.value===start)){
+ menu.value=start
+ document.querySelector('a').href=start
+}
 function resize(){
  const width=innerWidth*.98, height=Math.max(540,innerHeight-document.querySelector('header').offsetHeight-56)
  const factor=Math.min(1,(width-12)/1830,height/860)
