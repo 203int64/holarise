@@ -13,7 +13,7 @@ export async function onRequestGet(context) {
       notify_email: map.notify_email || "phungsu@holarise.org",
       gas_webhook_url: map.gas_webhook_url || "",
       has_webhook_secret: Boolean(map.gas_webhook_secret),
-      club_name: map.club_name || "Cộng đồng Thanh niên Hòa Lạc - Cùng Vươn Lên",
+      club_name: map.club_name || "Cộng đồng Thanh niên Hoà Lạc",
     },
   });
 }
@@ -27,7 +27,7 @@ export async function onRequestPut(context) {
 
   const notifyEmail = cleanStr(parsed.data.notify_email, 160);
   const webhookUrl = cleanStr(parsed.data.gas_webhook_url, 500);
-  const clubName = cleanStr(parsed.data.club_name, 160) || "Cộng đồng Thanh niên Hòa Lạc - Cùng Vươn Lên";
+  const clubName = cleanStr(parsed.data.club_name, 160) || "Cộng đồng Thanh niên Hoà Lạc";
 
   const fields = {};
   if (notifyEmail && !isValidEmail(notifyEmail)) {

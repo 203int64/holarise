@@ -11,6 +11,11 @@ export async function getSettingsMap(db) {
   for (const row of results || []) {
     map[row.key] = row.value;
   }
+  // Display the current name for the original seed without changing custom settings.
+  if (map.club_name === "Cộng đồng Thanh niên Hòa Lạc - Cùng Vươn Lên" ||
+      map.club_name === "HolaRise – Cộng đồng Thanh niên Hòa Lạc") {
+    map.club_name = "HolaRise – Cộng đồng Thanh niên Hoà Lạc";
+  }
   return map;
 }
 
@@ -72,7 +77,7 @@ export async function syncRegistrationToGas(db, registration, fetchImpl = fetch)
       payload: {
         action: "registration",
         notifyEmail: settings.notify_email || "phungsu@holarise.org",
-        clubName: settings.club_name || "Cộng đồng HolaRise – Hòa Lạc",
+        clubName: settings.club_name || "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
         registration: {
           id: registration.id,
           source: registration.source,

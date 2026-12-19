@@ -299,7 +299,7 @@
     if (passNameEl) passNameEl.textContent = nameVal || (isPartnerMode ? "Đại diện đơn vị" : "Tên của bạn");
     if (passOrgEl) {
       passOrgEl.textContent =
-        orgVal || (isPartnerMode ? "Đối tác · Tổ chức đồng hành" : "Cộng đồng Hòa Lạc");
+        orgVal || (isPartnerMode ? "Đối tác · Tổ chức đồng hành" : "Cộng đồng Thanh niên Hoà Lạc");
     }
     if (passGreetingEl) passGreetingEl.textContent = greeting;
     if (passEventLabelEl) passEventLabelEl.textContent = isPartnerMode ? "Định hướng" : "Hành trình chọn";
@@ -528,7 +528,7 @@
       if (passNameEl) passNameEl.textContent = snap.fullName || "Thành viên mới";
       if (passOrgEl) {
         passOrgEl.textContent =
-          snap.organization || (snap.isPartner ? "Đối tác · Tổ chức đồng hành" : "Cộng đồng Hòa Lạc");
+          snap.organization || (snap.isPartner ? "Đối tác · Tổ chức đồng hành" : "Cộng đồng Thanh niên Hoà Lạc");
       }
       if (passGreetingEl && snap.greeting) passGreetingEl.textContent = snap.greeting;
       if (passEventEl) passEventEl.textContent = snap.eventTitle || "Nhịp tuần Hòa Lạc";
@@ -791,7 +791,7 @@
 
       ctx.fillStyle = "#5F6B64";
       ctx.font = '400 20px "Be Vietnam Pro", -apple-system, sans-serif';
-      ctx.fillText("Cộng đồng HolaRise", padX, footY);
+      ctx.fillText("Cộng đồng Thanh niên Hoà Lạc", padX, footY);
       ctx.textAlign = "right";
       var cleanUrlLabel = String((snapshot && snapshot.eventUrl) || "holarise.org/lich-hoat-dong/")
         .replace(/^https?:\/\//, "")
@@ -1018,7 +1018,7 @@
       ctx.fillStyle = "rgba(244, 247, 245, 0.76)";
       ctx.font = '400 27px "Be Vietnam Pro", -apple-system, sans-serif';
       ctx.fillText(
-        snapshot.organization || "Cộng đồng HolaRise",
+        snapshot.organization || "Cộng đồng Thanh niên Hoà Lạc",
         padX,
         afterNameY + 18
       );
@@ -1126,7 +1126,7 @@
       ctx.textAlign = "right";
       ctx.fillStyle = "rgba(244, 247, 245, 0.62)";
       ctx.font = '500 20px "Be Vietnam Pro", -apple-system, sans-serif';
-      ctx.fillText("HÒA LẠC · CỘNG ĐỒNG THANH NIÊN", cardX + cardW - 64, footY + 56);
+      ctx.fillText("CỘNG ĐỒNG THANH NIÊN HOÀ LẠC", cardX + cardW - 64, footY + 56);
       ctx.restore();
 
       var filePrefix = isEventTicket ? "the-su-kien-holarise-" : "holarise-pass-";
@@ -1440,7 +1440,7 @@
       var nameEndY = drawWrappedLines(ctx, member.name || "Thành viên Hola", infoX, avY + 98, infoW, 56, 2);
       ctx.fillStyle = "rgba(244, 247, 245, 0.72)";
       ctx.font = '400 24px "Be Vietnam Pro", -apple-system, sans-serif';
-      ctx.fillText(member.organization || "Cộng đồng Hòa Lạc", infoX, nameEndY + 8);
+      ctx.fillText(member.organization || "Cộng đồng Thanh niên Hoà Lạc", infoX, nameEndY + 8);
 
       /* Bio Quote */
       ctx.fillStyle = "rgba(253, 245, 234, 0.9)";
@@ -1548,7 +1548,7 @@
       ctx.textAlign = "right";
       ctx.fillStyle = "rgba(244, 247, 245, 0.62)";
       ctx.font = '500 20px "Be Vietnam Pro", -apple-system, sans-serif';
-      ctx.fillText("HÒA LẠC · CỘNG ĐỒNG THANH NIÊN", cardX + cardW - 64, footY + 54);
+      ctx.fillText("CỘNG ĐỒNG THANH NIÊN HOÀ LẠC", cardX + cardW - 64, footY + 54);
       ctx.restore();
 
       var fileName =

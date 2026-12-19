@@ -34,7 +34,7 @@ function doPost(e) {
       return jsonOut({ ok: false, error: "Sai mã bí mật webhook (secret)." });
     }
 
-    var clubName = payload.clubName || "Cộng đồng Thanh niên Hòa Lạc - HolaRise";
+    var clubName = payload.clubName || "Cộng đồng Thanh niên Hoà Lạc - HolaRise";
     var notifyEmail = String(payload.notifyEmail || "").trim();
 
     if (payload.action === "ping") {

@@ -251,7 +251,7 @@ export function buildVideoObjectSchema({
     publisher: {
       "@type": "NGO",
       "@id": "https://holarise.org/#organization",
-      name: "HolaRise – Cộng đồng Thanh niên Hòa Lạc",
+      name: "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
       url: "https://holarise.org",
     },
     mainEntityOfPage: pageUrl,

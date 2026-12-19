@@ -19,7 +19,7 @@ SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "router"]
 def offline_assets(version):
     return ["/offline/", "/site.webmanifest",
             *[f"/assets/rise/{name}?v={version}" for name in ["styles.css", *[s+".js" for s in SCRIPTS]]],
-            *[f"/assets/rise/img/{name}.png" for name in ("h", "ola", "r", "ise", "logo")]]
+            "/assets/images/logo-dark.svg", "/assets/images/logo-light.svg"]
 
 
 def policy_blocks(source, en):
@@ -64,6 +64,7 @@ def render(root, dist, version):
     with (assets / "styles.css").open("a") as bundle:
         bundle.write("\n" + (root / "assets/css/footer.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
+    images["logo"] = "/assets/images/logo-dark.svg"
     config = dict(routes=ROUTES, images=images, version=version,
                   modes={key: view[3] for key, view in views.items()})
     config["modes"].update({"article": "", "en-article": ""})
@@ -165,7 +166,7 @@ def render(root, dist, version):
         # Reuse the localized public footer, keeping the Rise dialog and view handlers.
         match = re.search(r'<footer class="site-footer">.*?</footer>', public_home if key in ('staff', 'media') else old, re.S)
         if match:
-            footer = match[0].replace("/assets/images/logo-holarise.png", "@logo@")
+            footer = match[0]
             footer = footer.replace("data-open-feedback-modal", 'data-info="feedback"')
             footer = footer.replace("data-pwa-install hidden", 'data-info="install"')
             footer = footer.replace("data-footer-partner", 'data-go="en-partner"' if en else 'data-go="partner"')

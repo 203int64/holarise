@@ -155,7 +155,7 @@
       layoutId: "strip4",
       themeId: "cream",
       presetId: "portra_400",
-      caption: "HolaRise · Hòa Lạc",
+      caption: "HolaRise · Cộng đồng Thanh niên Hoà Lạc",
       showDate: true,
       showLogo: true,
       rounded: true,
@@ -730,7 +730,7 @@
       async open({ photos = [], albumTitle = "" } = {}) {
         albumPhotos = photos.filter((p) => p.mediaType !== "video");
         logoImg = await studioApi()?.loadLogoImage?.();
-        st.caption = albumTitle ? albumTitle.slice(0, 60) : "HolaRise · Hòa Lạc";
+        st.caption = albumTitle ? albumTitle.slice(0, 60) : "HolaRise · Cộng đồng Thanh niên Hoà Lạc";
         if (captionInp) captionInp.value = st.caption;
         setAlert("");
         renderAlbumPicker();

@@ -2,7 +2,7 @@
 :root { --front-gutter: max(6.4vw, (100vw - 1500px) / 2); --front-space: clamp(70px, 8vw, 132px); }
 .site-header {
   --header-height: 88px;
-  --fold-scale: .57;
+  --fold-scale: .74;
   color: var(--ink);
   background: var(--bg);
   border: 0;
@@ -44,40 +44,15 @@ body:not(.is-home, .is-memory-stage) .site-header.is-scrolled { margin-bottom:24
   transition-delay: 0.08s;
 }
 
-/* Center the joined H+R mark neatly inside the 38x38 squircle */
 .site-header.is-compact .brand-glyph-canvas {
-  transform: translate3d(5px, 0, 0) scale(var(--fold-scale));
+  transform: translateX(5px) scale(var(--fold-scale));
 }
-
-/* "ola" folds smoothly into the gap between H and R */
-.site-header.is-compact .brand-part--ola {
-  opacity: 0;
-  transform: translate3d(calc(-42 * var(--logo-u)), 0, 0) scaleX(0.18);
-  transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s var(--ease-expo);
-}
-
-/* "R" + orange swoosh glides left to dock right against "H" */
-.site-header.is-compact .brand-part--r {
-  transform: translate3d(calc(-169 * var(--logo-u)), 0, 0);
-}
-
-/* "ise" follows R leftward and tucks cleanly behind R */
-.site-header.is-compact .brand-part--ise {
-  opacity: 0;
-  transform: translate3d(calc(-208 * var(--logo-u)), 0, 0) scaleX(0.24);
-  transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s var(--ease-expo);
-}
-
-/* When expanding back up ("HR" -> "HolaRise"), delay "ola" and "ise" fade-in slightly as R glides right */
-.site-header:not(.is-compact) .brand-part--ola,
-.site-header:not(.is-compact) .brand-part--ise {
-  transition: transform 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.04s, opacity 0.34s var(--ease-expo) 0.1s;
-}
+.site-header.is-compact .brand-part {clip-path:inset(0 78% 0 0)}
 
 :is(.is-home, .is-memory-stage) .site-header:not(.is-scrolled) {
   color: var(--bg); background: transparent; box-shadow:none;
 }
-:is(.is-home, .is-memory-stage) .site-header:not(.is-scrolled) .brand-part { filter:brightness(0) invert(1); }
+:is(.is-home, .is-memory-stage) .site-header:not(.is-scrolled) .brand-part { content:url("/assets/images/logo-light.svg"); }
 .member-chip {
   display:block; padding:10px 14px; margin-left:20px; font-size:13px; background:var(--mint);
   color:var(--ink); border-radius:30px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -153,7 +128,7 @@ body:not(.is-home, .is-memory-stage) .site-header.is-scrolled { margin-bottom:24
   .nav-toggle-bars span {display:block;width:20px;height:2px;background:currentColor}
 }
 @media (min-width:981px) and (max-width:1250px) {
-  .site-header {--fold-scale:.69}
+  .site-header {--fold-scale:.91}
   .site-header .brand-morph-stage {--logo-h:26px}
   .main-nav {gap:2vw}
   .main-nav > a, .main-nav summary {font-size:14px}
@@ -161,7 +136,7 @@ body:not(.is-home, .is-memory-stage) .site-header.is-scrolled { margin-bottom:24
 }
 @media (max-width:980px) {
   :root {--front-gutter:6vw}
-  .site-header {--fold-scale:.83}
+  .site-header {--fold-scale:1.12}
   .site-header:not(.is-scrolled), :is(.is-home, .is-memory-stage) .site-header:not(.is-scrolled) {--header-height:72px}
   body:not(.is-home, .is-memory-stage) .site-header.is-scrolled {margin-bottom:8px}
   .site-header .header-inner {margin-inline:20px}
@@ -221,7 +196,7 @@ body:not(.is-home, .is-memory-stage) .site-header.is-scrolled { margin-bottom:24
   body .site-header.has-drawer {
     color:var(--bg); background:var(--ink); box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
   }
-  .site-header.has-drawer .brand-part {filter:brightness(0) invert(1)}
+  .site-header.has-drawer .brand-part {content:url("/assets/images/logo-light.svg")}
   .site-header.has-drawer .nav-toggle {background:#ffffff26; border:1px solid #ffffff80}
 }
 @media(prefers-reduced-motion:reduce) {

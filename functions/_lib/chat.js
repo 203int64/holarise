@@ -562,7 +562,7 @@ export async function maybeSendOfflineChatEmail(
     <p style="margin:0 0 14px;font-size:15px;line-height:1.6;"><strong>${safeSender}</strong> vừa gửi một cập nhật mới cho bạn:</p>
     <blockquote style="margin:0 0 18px;padding:12px 14px;background:#f4f7f2;border-left:3px solid #2d5a3f;border-radius:6px;font-size:14px;line-height:1.55;">${safePreview}</blockquote>
     <a href="${safeUrl}" style="display:inline-block;background:#1f4a33;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;">Mở hộp thoại ngay →</a>
-    <p style="margin:18px 0 0;font-size:12px;color:#6c7770;">HolaRise — Cộng đồng Thanh niên Hòa Lạc · holarise.org</p>
+    <p style="margin:18px 0 0;font-size:12px;color:#6c7770;">HolaRise — Cộng đồng Thanh niên Hoà Lạc · holarise.org</p>
   </div></body></html>`;
 
   const text = `Chào ${recipientName || "bạn"},\n\n${senderName} vừa gửi một tin nhắn mới trên HolaRise:\n"${cleanStr(preview, 240)}"\n\nMở hộp thoại: ${actionUrl}`;

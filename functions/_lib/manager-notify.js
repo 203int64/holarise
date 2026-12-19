@@ -26,7 +26,7 @@ function wrapCard({ kicker, heading, bodyHtml, ctaUrl, ctaLabel, footerNote = ""
         : ""
     }
     <hr style="border:0;border-top:1px solid #eceee9;margin:22px 0 14px;">
-    <p style="margin:0;font-size:12px;color:#64746e;">${escapeHtml(footerNote || "HolaRise · Cộng đồng Thanh niên Hòa Lạc · holarise.org")}</p>
+    <p style="margin:0;font-size:12px;color:#64746e;">${escapeHtml(footerNote || "HolaRise · Cộng đồng Thanh niên Hoà Lạc · holarise.org")}</p>
   </div>
 </body>
 </html>`;
@@ -341,7 +341,7 @@ export function renderNgvUpgradeEmailHtml({
               <img src="${escapeHtml(logoUrl)}" width="34" height="34" alt="HolaRise" style="display:block;border-radius:8px;">
             </td>
             <td style="vertical-align:middle;padding-left:10px;">
-              <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#86c5a9;font-weight:700;">HOLARISE · CỘNG ĐỒNG THANH NIÊN HÒA LẠC</div>
+              <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#86c5a9;font-weight:700;">HOLARISE · CỘNG ĐỒNG THANH NIÊN HOÀ LẠC</div>
               <div style="font-size:15px;color:#ffffff;font-weight:600;margin-top:2px;">Thẻ Người Giúp Việc (NGV)</div>
             </td>
           </tr>

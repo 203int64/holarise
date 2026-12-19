@@ -2,7 +2,7 @@
   "brand": {
     "brandName": "HolaRise",
     "shortName": "Cộng đồng HolaRise",
-    "fullName": "HolaRise – Cộng đồng Thanh niên Hòa Lạc",
+    "fullName": "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
     "englishName": "HolaRise – Youth Community & Social Impact Initiative",
     "tagline": "Together We Rise, Together We Serve.",
     "motto": "Hola · Together We Rise, Together We Serve.",
@@ -14,8 +14,8 @@
     "ogImage": "/assets/images/holarise-binh-minh-og.jpg",
     "ogImageAlt": "Những người trẻ HolaRise đón ánh bình minh trên sườn đồi, dưới dòng chữ Together We Rise, Together We Serve.",
     "ogImageAltEn": "HolaRise youth welcoming sunrise on the hills of Hoa Lac beneath Together We Rise, Together We Serve.",
-    "logoLight": "/assets/images/logo-holarise.png",
-    "logoDark": "/assets/images/logo-holarise.png",
+    "logoLight": "/assets/images/logo-light.svg",
+    "logoDark": "/assets/images/logo-dark.svg",
     "logoMark": "/assets/images/logo-mark.png"
   },
   "contact": {
@@ -34,7 +34,7 @@
   },
   "hero": {
     "badge": "Hòa Lạc · Phi lợi nhuận",
-    "headline": "Cộng đồng của\nngười trẻ Hòa Lạc",
+    "headline": "Cộng đồng\nThanh niên Hoà Lạc",
     "description": "Kết nối người trẻ qua hoạt động ngoài trời, đối thoại trưởng thành và chiến dịch môi trường.",
     "quickPills": [
       "HolaConnect · Kết nối và ngoài trời",
@@ -187,9 +187,9 @@
     }
   ],
   "seo": {
-    "defaultTitle": "HolaRise – Cộng đồng Thanh niên Hòa Lạc",
+    "defaultTitle": "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
     "defaultDescription": "HolaRise – Cộng đồng thanh niên phi lợi nhuận tại Hòa Lạc với ba chương trình HolaConnect, HolaHeart và HolaGreen. Xem lịch hoạt động và giữ chỗ.",
-    "keywords": "HolaRise, Cộng đồng Thanh niên Hòa Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện sinh viên Hòa Lạc, workshop Hòa Lạc, cộng đồng người trẻ phi lợi nhuận",
+    "keywords": "HolaRise, Cộng đồng Thanh niên Hoà Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện sinh viên Hòa Lạc, workshop Hòa Lạc, cộng đồng người trẻ phi lợi nhuận",
     "keywordsEn": "HolaRise, Hoa Lac youth community, Hanoi non-profit youth initiative, HolaHeart, HolaGreen, HolaConnect, UN SDGs Vietnam, Hoa Lac workshops, volunteer Hanoi",
     "googleSiteVerification": "",
     "bingSiteVerification": "",

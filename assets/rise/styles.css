@@ -46,11 +46,10 @@ dialog{border:0;padding:32px;max-width:min(520px,91vw);border-radius:18px;backgr
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .brand-morph-stage {
   --logo-h: 21px;
-  --logo-u: calc(var(--logo-h) / 117);
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: calc(520 * var(--logo-u));
+  width: calc(2246 / 412 * var(--logo-h));
   height: 38px;
   transition: width 0.52s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -73,7 +72,7 @@ dialog{border:0;padding:32px;max-width:min(520px,91vw);border-radius:18px;backgr
 
 .brand-glyph-canvas {
   position: relative;
-  width: calc(520 * var(--logo-u));
+  width: calc(2246 / 412 * var(--logo-h));
   height: var(--logo-h);
   transform-origin: left center;
   transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
@@ -81,39 +80,13 @@ dialog{border:0;padding:32px;max-width:min(520px,91vw);border-radius:18px;backgr
 }
 
 .brand-part {
-  position: absolute;
-  top: 0;
-  height: var(--logo-h);
-  width: auto;
-  max-width: none;
   display: block;
-  will-change: transform, opacity;
-  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s var(--ease-expo);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  clip-path: inset(0);
+  transition: clip-path .45s var(--ease-expo);
 }
-
-.brand-part--h {
-  left: 0;
-  z-index: 2;
-}
-
-.brand-part--ola {
-  left: calc(95 * var(--logo-u));
-  transform-origin: left center;
-  z-index: 1;
-}
-
-.brand-part--r {
-  left: calc(232 * var(--logo-u));
-  z-index: 3;
-}
-
-.brand-part--ise {
-  left: calc(354 * var(--logo-u));
-  transform-origin: left center;
-  z-index: 1;
-}
-
 
 header{--ease-expo:cubic-bezier(.22,1,.36,1);transition:height .45s var(--ease-expo),color .3s}
 header.over:not(.open){color:white;text-shadow:0 1px 6px #001d1b99}
@@ -121,16 +94,12 @@ header button{text-shadow:inherit}
 .brand{display:flex;align-items:center;justify-content:center;height:46px;border-radius:30px;padding:0 15px;background:transparent;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);box-shadow:inset 0 1px 1px #ffffff45,inset 0 -1px 1px #ffffff20,0 1px 5px #001b1914;transition:padding .52s var(--ease-expo)}
 .brand-morph-stage{--logo-h:26px;overflow:hidden}
 .brand-glyph-canvas{flex:none}
-header.over:not(.open) .brand-glyph-canvas{filter:brightness(0) invert(1) drop-shadow(0 1px 2px #001d1b77)}
+header.over:not(.open) .brand-glyph-canvas{filter:drop-shadow(0 1px 2px #001d1b77)}
 .sc .brand{padding:0 6px}
 .sc .brand-morph-stage{width:34px}
-.sc .brand-glyph-canvas{transform:translate3d(2px,0,0) scale(.74)}
-.sc .brand-part--ola,.sc .brand-part--ise{opacity:0;transition:transform .38s cubic-bezier(.4,0,.2,1),opacity .21s var(--ease-expo)}
-.sc .brand-part--ola{transform:translateX(calc(-42 * var(--logo-u))) scaleX(.18)}
-.sc .brand-part--r{transform:translateX(calc(-169 * var(--logo-u)))}
-.sc .brand-part--ise{transform:translateX(calc(-208 * var(--logo-u))) scaleX(.24)}
-header:not(.sc) :is(.brand-part--ola,.brand-part--ise){transition:transform .54s var(--ease-expo) .04s,opacity .34s var(--ease-expo) .1s}
-@media(max-width:980px){.brand{height:42px;padding:0 12px}.brand-morph-stage{--logo-h:22px}.sc .brand{padding:0 4px}.sc .brand-glyph-canvas{transform:translateX(2px) scale(.86)}#hamb{border:0;font-size:30px}.open.sc nav{height:calc(100svh - 70px)}}
+.sc .brand-glyph-canvas{transform:translateX(2px)}
+.sc .brand-part{clip-path:inset(0 78% 0 0)}
+@media(max-width:980px){.brand{height:42px;padding:0 12px}.brand-morph-stage{--logo-h:22px}.sc .brand{padding:0 4px}.sc .brand-glyph-canvas{transform:translateX(4px)}#hamb{border:0;font-size:30px}.open.sc nav{height:calc(100svh - 70px)}}
 nav>button,nav>a,nav summary{position:relative}
 nav a:hover,nav summary:hover{text-decoration:none}
 nav>:is(button,a)::after,nav summary::after{content:'';position:absolute;bottom:-3px;left:0;right:0;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .4s var(--ease-expo)}
@@ -210,7 +179,7 @@ header:not(.open) nav details div{left:50%;translate:-50% 0;padding:10px;backgro
 header:not(.open) nav details a{display:block;padding:12px 14px;font-size:16px;font-weight:400;line-height:1.5;border-radius:9px}
 header:not(.open) nav details a:is(:hover,:focus-visible){background:var(--mint)}
 header.open,header.sc.expanded.open{color:var(--bg);background:var(--ink);text-shadow:none}
-header.open .brand-glyph-canvas{filter:brightness(0) invert(1)}
+header:is(.open,.over) .brand-part{content:url("/assets/images/logo-light.svg")}
 header.open #hamb{border-radius:50%;border:1px solid #ffffff80;background:#ffffff26;font:28px Arial;transition-delay:0s}
 header.open nav,header.open.sc.expanded nav{display:flex;position:absolute;inset:100% 0 auto;height:calc(100dvh - 75px);transform:none;visibility:visible;opacity:1;transition:none;flex-direction:column;align-items:stretch;gap:0;padding:27px var(--g) max(24px,env(safe-area-inset-bottom));background:var(--ink);overflow:auto;overscroll-behavior:contain}
 header.open.sc nav,header.open.sc.expanded nav{height:calc(100dvh - 70px)}

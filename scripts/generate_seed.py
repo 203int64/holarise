@@ -66,7 +66,7 @@ def generate_seed_sql() -> str:
         "notify_email": site.get("contact", {}).get("email", "phungsu@holarise.org"),
         "gas_webhook_url": "",
         "gas_webhook_secret": "",
-        "club_name": site.get("brand", {}).get("fullName", "Cộng đồng Thanh niên Hòa Lạc - Cùng Vươn Lên"),
+        "club_name": site.get("brand", {}).get("fullName", "Cộng đồng Thanh niên Hoà Lạc"),
     }
     for key, val in default_settings.items():
         stmts.append(

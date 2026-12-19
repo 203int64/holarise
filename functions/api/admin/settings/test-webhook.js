@@ -17,7 +17,7 @@ export async function onRequestPost(context) {
     payload: {
       action: "ping",
       notifyEmail: settings.notify_email || auth.user.email,
-      clubName: settings.club_name || "Cộng đồng HolaRise – Hòa Lạc",
+      clubName: settings.club_name || "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
       tester: auth.user.email,
       sentAt: new Date().toISOString(),
     },

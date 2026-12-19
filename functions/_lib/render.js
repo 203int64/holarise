@@ -11,7 +11,7 @@ import { EVENT_PUBLIC_SLUGS } from "./event-route-config.js";
 
 export const SITE_URL = "https://holarise.org";
 export const BRAND_SHORT_NAME = "Cộng đồng HolaRise";
-export const BRAND_FULL_NAME = "HolaRise – Cộng đồng Thanh niên Hòa Lạc";
+export const BRAND_FULL_NAME = "HolaRise – Cộng đồng Thanh niên Hoà Lạc";
 export const LOGO_MARK_URL = `${SITE_URL}/assets/images/pwa/icon-512.png`;
 
 const ICON_CALENDAR =

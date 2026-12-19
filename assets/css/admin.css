@@ -1742,6 +1742,8 @@ dialog.cms-dialog::backdrop {
 }
 
 .vault-aside-brand img {
+  background: #f9f7f0;
+  flex-shrink: 0;
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }

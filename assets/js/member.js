@@ -1106,7 +1106,7 @@
         if ($("#dash-pass-badge")) $("#dash-pass-badge").textContent = pillar.badge;
         if ($("#dash-pass-pillar")) $("#dash-pass-pillar").textContent = pillar.label;
         if ($("#dash-pass-name")) $("#dash-pass-name").textContent = ($("#prof-name")?.value || "").trim() || state.member.name;
-        if ($("#dash-pass-org")) $("#dash-pass-org").textContent = ($("#prof-org")?.value || "").trim() || "Cộng đồng Hòa Lạc";
+        if ($("#dash-pass-org")) $("#dash-pass-org").textContent = ($("#prof-org")?.value || "").trim() || "Cộng đồng Thanh niên Hoà Lạc";
         if ($("#dash-pass-contact")) {
           const typedPhone = ($("#prof-phone")?.value || "").trim();
           $("#dash-pass-contact").textContent = typedPhone || state.member.email || "—";
@@ -1383,7 +1383,7 @@
 
     if ($("#dash-pass-badge")) $("#dash-pass-badge").textContent = pillar.badge;
     if ($("#dash-pass-name")) $("#dash-pass-name").textContent = m.name;
-    if ($("#dash-pass-org")) $("#dash-pass-org").textContent = m.organization || t("Cộng đồng Hòa Lạc", "HolaRise Community");
+    if ($("#dash-pass-org")) $("#dash-pass-org").textContent = m.organization || t("Cộng đồng Thanh niên Hoà Lạc", "HolaRise Community");
     if ($("#dash-pass-bio")) {
       $("#dash-pass-bio").textContent =
         m.bio || t("Sống sâu hơn, xanh hơn và bền bỉ sẻ chia cùng HolaRise.", "Living grounded, greener, and serving with consistency at HolaRise.");
@@ -1592,7 +1592,7 @@
           eventLocation: r.eventLocation || t("Hòa Lạc, Hà Nội", "Hoa Lac, Hanoi"),
           eventSummary: r.eventSummary || "",
           fullName: r.fullName || m.name || t("Thành viên Hola", "Hola Member"),
-          organization: r.organization || m.organization || t("Cộng đồng HolaRise", "HolaRise Community"),
+          organization: r.organization || m.organization || t("Cộng đồng Thanh niên Hoà Lạc", "HolaRise Community"),
           status: r.status || "new",
         };
       }
@@ -1614,7 +1614,7 @@
         const location = reg.eventLocation || t("Hòa Lạc, Hà Nội", "Hoa Lac, Hanoi");
         const statusText = getStatusLabel(reg.status);
         const holderName = reg.fullName || state.member?.name || t("Thành viên Hola", "Hola Member");
-        const holderOrg = reg.organization || state.member?.organization || t("Cộng đồng HolaRise", "HolaRise Community");
+        const holderOrg = reg.organization || state.member?.organization || t("Cộng đồng Thanh niên Hoà Lạc", "HolaRise Community");
 
         if (walletDlgKicker) {
           walletDlgKicker.textContent = `${pm.label} · ${t("Thẻ sự kiện", "Event Pass")}`;

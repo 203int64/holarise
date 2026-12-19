@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>__SSR_PAGE_TITLE__</title>
   <meta name="description" content="__SSR_PAGE_DESCRIPTION__">
-  <meta name="keywords" content="HolaRise, Cộng đồng Thanh niên Hòa Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện sinh viên Hòa Lạc, workshop Hòa Lạc, cộng đồng người trẻ phi lợi nhuận">
+  <meta name="keywords" content="HolaRise, Cộng đồng Thanh niên Hoà Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện sinh viên Hòa Lạc, workshop Hòa Lạc, cộng đồng người trẻ phi lợi nhuận">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0A3936">
   <meta name="mobile-web-app-capable" content="yes">
@@ -55,11 +55,11 @@
   "@context": "https://schema.org",
   "@type": "NGO",
   "@id": "https://holarise.org/#organization",
-  "name": "HolaRise – Cộng đồng Thanh niên Hòa Lạc",
+  "name": "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
   "alternateName": [
     "HolaRise",
     "Cộng đồng HolaRise",
-    "Cộng đồng Thanh niên Hòa Lạc",
+    "Cộng đồng Thanh niên Hoà Lạc",
     "HolaRise – Youth Community & Social Impact Initiative"
   ],
   "slogan": "Together We Rise, Together We Serve.",
@@ -93,23 +93,23 @@
 </script>
   __SSR_STORY_HREFLANG__
   __SSR_EXTRA_JSON_LD__
-<link rel="stylesheet" href="/assets/rise/styles.css?v=1aa045b762">
-<script defer src="/assets/rise/config.js?v=1aa045b762"></script>
-<script defer src="/assets/rise/programme.js?v=1aa045b762"></script>
-<script defer src="/assets/rise/actions.js?v=1aa045b762"></script>
-<script defer src="/assets/rise/bindings.js?v=1aa045b762"></script>
-<script defer src="/assets/rise/surface.js?v=1aa045b762"></script>
-<script defer src="/assets/rise/router.js?v=1aa045b762"></script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=79a4756fc8">
+<script defer src="/assets/rise/config.js?v=79a4756fc8"></script>
+<script defer src="/assets/rise/programme.js?v=79a4756fc8"></script>
+<script defer src="/assets/rise/actions.js?v=79a4756fc8"></script>
+<script defer src="/assets/rise/bindings.js?v=79a4756fc8"></script>
+<script defer src="/assets/rise/surface.js?v=79a4756fc8"></script>
+<script defer src="/assets/rise/router.js?v=79a4756fc8"></script>
 </head>
-<body class="a inside" data-id="article" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part brand-part--h" alt="" src="/assets/rise/img/h.png"><img aria-hidden="true" class="brand-part brand-part--ola" alt="" src="/assets/rise/img/ola.png"><img aria-hidden="true" class="brand-part brand-part--r" alt="" src="/assets/rise/img/r.png"><img aria-hidden="true" class="brand-part brand-part--ise" alt="" src="/assets/rise/img/ise.png"></span></span></a>
+<body class="a inside" data-id="article" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part" alt="" src="/assets/images/logo-dark.svg" width="2246" height="412"></span></span></a>
 <nav><button data-info="about">Về HolaRise</button><details><summary>Chương trình</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Lịch hoạt động</button><a href="#story">Hành trình</a><a href="#partner">Hợp tác</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">English</a></nav><button id="hamb" aria-expanded="false" aria-label="Mở menu">=</button></header>
 <main class="inner "><div class="essay"><figure class="portrait"><img loading="lazy" __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__"><figcaption>__SSR_ARTICLE_AUTHOR__</figcaption></figure><div><div class="intro"><small>__SSR_ARTICLE_DATE_DISPLAY__ / __SSR_ARTICLE_CATEGORY__</small><h1>__SSR_ARTICLE_TITLE__</h1></div></div></div><div class="reading">__SSR_ARTICLE_VIDEO_HTML__ __SSR_ARTICLE_BODY__</div></main><footer class="site-footer">
     <div class="footer-layout">
       <div class="footer-identity">
         <a class="footer-logo" href="/">
-          <img src="/assets/rise/img/logo.png" alt="HolaRise" width="142" height="32" loading="lazy">
+          <img src="/assets/images/logo-dark.svg" alt="HolaRise" width="142" height="26" loading="lazy">
         </a>
-        <p>Cộng đồng của người trẻ Hòa Lạc</p>
+        <p>Cộng đồng Thanh niên Hoà Lạc</p>
       </div>
 
           <div class="footer-social" role="group" aria-label="Kênh chính thức"><a class="footer-social-link" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer me" aria-label="YouTube chính thức của HolaRise" title="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"></rect><path d="M10 9.4 15.2 12 10 14.6z" fill="currentColor" stroke="none"></path></svg><span class="footer-social-label">YouTube</span></a><a class="footer-social-link" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer me" aria-label="Instagram chính thức của HolaRise" title="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle></svg><span class="footer-social-label">Instagram</span></a></div>
@@ -166,14 +166,11 @@
 
   <header class="site-header" data-site-header>
     <div class="container header-inner">
-      <a class="brand-link" href="/" data-brand-morph aria-label="HolaRise – Cộng đồng Thanh niên Hòa Lạc – Trang chủ">
+      <a class="brand-link" href="/" data-brand-morph aria-label="HolaRise – Cộng đồng Thanh niên Hoà Lạc – Trang chủ">
         <span class="brand-morph-stage" aria-hidden="true">
           <span class="brand-morph-bg"></span>
           <span class="brand-glyph-canvas">
-            <img class="brand-part brand-part--h" src="/assets/images/logo-part-h.png" alt="" width="95" height="117">
-            <img class="brand-part brand-part--ola" src="/assets/images/logo-part-ola.png" alt="" width="178" height="117">
-            <img class="brand-part brand-part--r" src="/assets/images/logo-part-r.png" alt="" width="122" height="117">
-            <img class="brand-part brand-part--ise" src="/assets/images/logo-part-ise.png" alt="" width="166" height="117">
+            <img class="brand-part" src="/assets/images/logo-dark.svg" alt="" width="2246" height="412">
           </span>
         </span>
       </a>
@@ -355,9 +352,9 @@
     <div class="footer-layout">
       <div class="footer-identity">
         <a class="footer-logo" href="/">
-          <img src="/assets/images/logo-holarise.png" alt="HolaRise" width="142" height="32" loading="lazy">
+          <img src="/assets/images/logo-dark.svg" alt="HolaRise" width="142" height="26" loading="lazy">
         </a>
-        <p>Cộng đồng của người trẻ Hòa Lạc</p>
+        <p>Cộng đồng Thanh niên Hoà Lạc</p>
       </div>
 
           <div class="footer-social" role="group" aria-label="Kênh chính thức"><a class="footer-social-link" href="https://www.youtube.com/@holarise_org" target="_blank" rel="noopener noreferrer me" aria-label="YouTube chính thức của HolaRise" title="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"></rect><path d="M10 9.4 15.2 12 10 14.6z" fill="currentColor" stroke="none"></path></svg><span class="footer-social-label">YouTube</span></a><a class="footer-social-link" href="https://www.instagram.com/holarise_org/" target="_blank" rel="noopener noreferrer me" aria-label="Instagram chính thức của HolaRise" title="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"></circle></svg><span class="footer-social-label">Instagram</span></a></div>
@@ -1037,16 +1034,16 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=1aa045b762" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/motion.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/main.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/join-pass.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/member.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/pwa.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/story-card.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/soft-nav.js?v=1aa045b762" defer></script>
-  <script src="/assets/js/telemetry.js?v=1aa045b762" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=79a4756fc8" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/motion.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/main.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/join-pass.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/member.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/pwa.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/story-card.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/soft-nav.js?v=79a4756fc8" defer></script>
+  <script src="/assets/js/telemetry.js?v=79a4756fc8" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

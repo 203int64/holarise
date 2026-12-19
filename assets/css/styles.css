@@ -1081,14 +1081,13 @@ html.has-motion .scrub-word {
   height: 38px;
 }
 
-/* Shared-Letter Mechanical Logo Morph: "HolaRise" <-> "HR" squircle */
+/* Collapse the wordmark to its globe emblem on scroll. */
 .brand-morph-stage {
   --logo-h: 21px;
-  --logo-u: calc(var(--logo-h) / 117);
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: calc(520 * var(--logo-u));
+  width: calc(2246 / 412 * var(--logo-h));
   height: 38px;
   transition: width 0.52s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1111,7 +1110,7 @@ html.has-motion .scrub-word {
 
 .brand-glyph-canvas {
   position: relative;
-  width: calc(520 * var(--logo-u));
+  width: calc(2246 / 412 * var(--logo-h));
   height: var(--logo-h);
   transform-origin: left center;
   transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1119,37 +1118,12 @@ html.has-motion .scrub-word {
 }
 
 .brand-part {
-  position: absolute;
-  top: 0;
-  height: var(--logo-h);
-  width: auto;
-  max-width: none;
   display: block;
-  will-change: transform, opacity;
-  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.28s var(--ease-expo);
-}
-
-.brand-part--h {
-  left: 0;
-  z-index: 2;
-}
-
-.brand-part--ola {
-  left: calc(95 * var(--logo-u));
-  transform-origin: left center;
-  z-index: 1;
-}
-
-.brand-part--r {
-  left: calc(232 * var(--logo-u));
-  z-index: 3;
-}
-
-.brand-part--ise {
-  left: calc(354 * var(--logo-u));
-  transform-origin: left center;
-  z-index: 1;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  clip-path: inset(0);
+  transition: clip-path .45s var(--ease-expo);
 }
 
 .footer-logo-row {

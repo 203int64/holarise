@@ -2794,7 +2794,7 @@
       if (!booth) return;
       booth.open({
         photos: state.activeAlbum ? state.photos : [],
-        albumTitle: state.activeAlbum?.title || "HolaRise · Hòa Lạc",
+        albumTitle: state.activeAlbum?.title || "HolaRise · Cộng đồng Thanh niên Hoà Lạc",
       });
     });
 

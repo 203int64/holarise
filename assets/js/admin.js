@@ -5089,7 +5089,7 @@
           <div class="ngv-ep-head">
             <img src="/assets/images/favicon-96.png" width="28" height="28" alt="HolaRise">
             <div>
-              <div class="ngv-ep-kicker">HOLARISE · CỘNG ĐỒNG THANH NIÊN HÒA LẠC</div>
+              <div class="ngv-ep-kicker">HOLARISE · CỘNG ĐỒNG THANH NIÊN HOÀ LẠC</div>
               <div class="ngv-ep-sub">Tiêu đề: [HolaRise] Trao Thẻ Người Giúp Việc (NGV) · ${esc((depts.length ? depts : ["NGV"]).join(" · "))}</div>
             </div>
           </div>

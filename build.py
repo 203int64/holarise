@@ -1720,7 +1720,7 @@ def organization_schema(site: dict, lang: str = "vi") -> dict:
             else [
                 b.get("brandName", "HolaRise"),
                 b["shortName"],
-                "Cộng đồng Thanh niên Hòa Lạc",
+                "Cộng đồng Thanh niên Hoà Lạc",
                 b.get("englishName", "HolaRise – Youth Community & Social Impact Initiative"),
             ]
         ),
@@ -2103,6 +2103,7 @@ def collect_precache_urls(*hero_srcsets: str) -> list:
     for extra in (
         "/site.webmanifest",
         "/assets/images/favicon.svg",
+        "/assets/images/logo-light.svg",
         "/assets/images/apple-touch-icon.png",
         "/assets/images/pwa/icon-192.png",
         "/assets/images/pwa/icon-maskable-192.png",
@@ -2745,7 +2746,7 @@ def build_site() -> list:
             "alternateName": [
                 b["fullName"],
                 b["shortName"],
-                "Cộng đồng Thanh niên Hòa Lạc",
+                "Cộng đồng Thanh niên Hoà Lạc",
                 b.get("englishName", "HolaRise – Youth Community & Social Impact Initiative"),
             ],
             "url": abs_url(b["siteUrl"], "/"),

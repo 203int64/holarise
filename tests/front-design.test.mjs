@@ -14,7 +14,7 @@ function assertLocaleTargets(html, target) {
 }
 
 for (const [lang, root, other, about, place] of [
-  ["vi", "", "/en/", "gioi-thieu/", "Hòa Lạc"],
+  ["vi", "", "/en/", "gioi-thieu/", "Hoà Lạc"],
   ["en", "en/", "/", "about/", "Hoa Lac"]
 ]) {
   test(lang + " navigation keeps locale and membership out of guest header, preserves program links", () => {
