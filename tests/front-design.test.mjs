@@ -6,6 +6,13 @@ import { applySiteVisualsSsr, renderEventLocaleLinks } from "../functions/_lib/r
 const htmlAt = path => readFileSync(new URL("../dist/" + path, import.meta.url), "utf8");
 const localeTargets = html => [...html.matchAll(/class="lang-switch" href="([^"]+)"/g)].map(m => m[1]);
 
+function assertLocaleTargets(html, target) {
+  const [page, cms] = html.split('<template id="cms-source"');
+  // Rise renders one footer link. The inactive classic template retains two links.
+  if (cms !== undefined) assert.deepEqual(localeTargets(page), [target]);
+  assert.deepEqual(localeTargets(cms ?? page), [target, target]);
+}
+
 for (const [lang, root, other, about, place] of [
   ["vi", "", "/en/", "gioi-thieu/", "Hòa Lạc"],
   ["en", "en/", "/", "about/", "Hoa Lac"]
@@ -23,7 +30,7 @@ for (const [lang, root, other, about, place] of [
     assert.equal((header.match(/data-nav-toggle/g) || []).length, 1);
     assert.doesNotMatch(header, /class="lang-switch"|data-compact-menu-toggle/);
     assert.match(header, /data-header-member-btn hidden/);
-    assert.deepEqual(localeTargets(home), [other, other]);
+    assertLocaleTargets(home, other);
     assert.match(home, /<footer class="site-footer">[\s\S]*?class="lang-switch"/);
     const programs = htmlAt(root + about + "index.html");
     for (const slug of ["holaconnect", "holaheart", "holagreen"]) {
@@ -49,7 +56,7 @@ for (const [lang, root, other, about, place] of [
   });
 }
 
-test("both language links lead to the English schedule when a gathering has no translation", () => {
+test("all language links lead to the English schedule when a gathering has no translation", () => {
   const page = htmlAt("_templates/event-invitation-shell.tpl");
-  assert.deepEqual(localeTargets(renderEventLocaleLinks(page, {}, "vi")), ["/en/schedule/", "/en/schedule/"]);
+  assertLocaleTargets(renderEventLocaleLinks(page, {}, "vi"), "/en/schedule/");
 });
