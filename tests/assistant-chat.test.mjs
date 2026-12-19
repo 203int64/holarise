@@ -663,3 +663,20 @@ test("Keep unrelated events out of Gemini context, suggestions and answers in bo
     }
   }
 });
+
+test("Mild fatigue gets conversational guidance while explicit danger still triggers the safety check", async () => {
+  const db = createSqliteD1Mock();
+  for (const [lang, message, instruction] of [
+    ["vi", "Hôm nay mình hơi mệt", /mệt thông thường/],
+    ["en", "I am a bit tired today", /ordinary tiredness/],
+  ]) {
+    let prompt;
+    await runGeminiAssistant({db, lang, message, env:{GEMINI_API_KEY:"test-key-12345678"},
+      fetchImpl: async (_, init) => {
+        prompt = JSON.parse(init.body).system_instruction;
+        return Response.json({output_text:"OK"});
+      }});
+    assert.match(prompt, instruction);
+  }
+  assert.ok(detectCrisisIntent("Mình mệt quá, mình không muốn sống nữa"));
+});
