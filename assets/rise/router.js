@@ -289,13 +289,36 @@ function restorePublicSections(page,main,en){
  const send=add(form,'button',t('Gửi','Send'),'go')
  const result=add(form,'output')
  result.setAttribute('aria-live','polite')
- const drafts=['',''],responses=['','']
+ const resources=add(form,'div','','ask-resources')
+ const drafts=['',''],responses=['',''],history=[]
+ function showResources(data){
+  resources.replaceChildren()
+  const seen=new Set()
+  for(const item of [...(data.citations||[]),...(data.suggestedLinks||[])]){
+   if(!item?.label||!item.href)continue
+   let url
+   try{url=new URL(item.href,location.origin)}catch{continue}
+   if(url.origin!==location.origin&&url.origin!=='https://zalo.me')continue
+   if(!['http:','https:'].includes(url.protocol)||seen.has(url.href))continue
+   seen.add(url.href)
+   add(resources,'a',item.label).href=url.href
+  }
+  for(const question of data.followUps||[]){
+   const next=add(resources,'button',question)
+   next.type='button'
+   next.onclick=()=>{
+    if(mode||send.disabled)return
+    input.value=question
+    form.requestSubmit()
+   }
+  }
+ }
  let mode=0
  function switchTo(i){
   drafts[mode]=input.value;mode=i
   ask.setAttribute('aria-pressed',String(!i))
   feedback.setAttribute('aria-pressed',String(!!i))
-  input.value=drafts[i];result.textContent=responses[i]
+  input.value=drafts[i];result.textContent=responses[i];resources.hidden=!!i;form.scrollTop=0
   input.placeholder=i?t('Bạn muốn HolaRise cải thiện điều gì?','What could we improve?'):t('Bạn muốn hỏi gì về HolaRise?','What would you like to know about HolaRise?')
   input.setAttribute('aria-label',input.placeholder)
   input.minLength=i?8:2;input.maxLength=500
@@ -305,13 +328,24 @@ function restorePublicSections(page,main,en){
   e.preventDefault()
   const message=input.value.trim(), i=mode,lang=en?'en':'vi',website=trap.value
   if(send.disabled||message.length<input.minLength)return
-  send.disabled=input.disabled=true
+  send.disabled=input.disabled=feedback.disabled=ask.disabled=true
+  if(!i)resources.replaceChildren()
+  result.textContent=t('Đang gửi…','Sending…')
   try{
-   const data=i?await live.request('registrations',{source:'feedback',note:message,role:t('Góp ý','Feedback'),lang,website}):await live.request('chat/assistant',{message,lang,website,pageUrl:location.pathname,stream:false})
+   const data=i?await live.request('registrations',{source:'feedback',note:message,role:t('Góp ý','Feedback'),lang,website}):await live.request('chat/assistant',{message,lang,website,pageUrl:location.pathname,history,stream:false})
+   if(!i&&data.reply){
+    history.push({role:'user',text:message},{role:'model',text:data.reply})
+    if(history.length>8)history.splice(0,2)
+    showResources(data)
+   }
    responses[i]=i?t('Cảm ơn bạn đã góp ý.','Thank you for your feedback.'):data.reply
    drafts[i]=''
    if(mode===i)input.value=''
   }catch(err){responses[i]=err.message}
-  finally{send.disabled=input.disabled=false;result.textContent=responses[mode]}
+  finally{
+   send.disabled=input.disabled=feedback.disabled=ask.disabled=false
+   result.textContent=responses[mode]
+   if(panel.open)form.scrollTop=Math.max(0,result.offsetTop-6)
+  }
  }
 }

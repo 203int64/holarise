@@ -1575,3 +1575,8 @@ body .inner .archive .story-list p{margin:10px 0}
 .inner .manage-actions .textlink {
  display:inline-flex; align-items:center; min-height:44px; font-size:15px;
 }
+body dialog.ask-panel[open]{display:flex;flex-direction:column}
+.ask-panel form{grid-template-columns:minmax(0,1fr);overflow:auto;position:relative;padding:5px}
+.ask-resources:not([hidden]):not(:empty){display:grid;gap:10px;overflow-wrap:anywhere}
+.ask-resources a{text-decoration:underline;text-underline-offset:4px}
+body dialog.ask-panel .ask-resources button{border:1px solid #bdcdc6;text-align:left;white-space:normal;line-height:1.4}

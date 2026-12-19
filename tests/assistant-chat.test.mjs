@@ -4,6 +4,7 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 
 import {
+  buildSystemInstruction,
   createAssistantSseStream,
   DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
   DEFAULT_GEMINI_CHAT_MODEL,
@@ -589,4 +590,32 @@ test("Max Intelligence: Smart Model Routing, BM25 Vietnamese synonyms, and appro
     pageUrl: "/",
   });
   assert.match(reviewRes.reply, /Lan Anh/);
+});
+
+test("Hola uses the same six goals, values and principles as both public About pages", async () => {
+  const site = JSON.parse(fs.readFileSync("data/site.json", "utf8"));
+  const db = createSqliteD1Mock();
+  for (const lang of ["vi", "en"]) {
+    const en = lang === "en";
+    const local = en ? site.en : site;
+    const href = en ? "/en/about/" : "/gioi-thieu/";
+    const instruction = buildSystemInstruction(await loadAssistantGrounding(db, lang, href, ""), lang);
+    const ask = message => runGeminiAssistant({ env: {}, db, lang, message, pageUrl: href });
+    for (const [message, items] of [
+      [en ? "Which SDGs?" : "6 định hướng của HolaRise?", local.sdgs],
+      [en ? "Core values?" : "Hệ giá trị là gì?", local.philosophy.coreValues],
+      [en ? "Principles?" : "Nguyên tắc hoạt động?", local.principles],
+    ]) {
+      const result = await ask(message);
+      assert.ok(result.citations.some(link => link.href === href));
+      for (const item of items) {
+        assert.ok(instruction.includes(item.title));
+        assert.ok(result.reply.includes(item.title), message);
+      }
+    }
+    const single = await ask("SDG 17?");
+    assert.match(single.reply, /SDG 17/);
+    assert.doesNotMatch(single.reply, /SDG 15/);
+    for (const faq of local.faqs) assert.equal((await ask(faq.question)).reply, faq.answer);
+  }
 });

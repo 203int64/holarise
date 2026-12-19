@@ -16,6 +16,7 @@
  * - Privacy by design: `store: false` (Decree 13/2023/ND-CP), zero member PII sent to LLM.
  */
 
+import site from "../../data/site.json" with { type: "json" };
 import { GEMINI_API_REVISION, resolveFullAiRuntime } from "./ai-retouch.js";
 import { safeJsonParse, serializeEventRow, splitEventsByDate } from "./render.js";
 import { cleanStr } from "./validation.js";
@@ -684,6 +685,37 @@ function generateContextNonce() {
   }
 }
 
+function communityInfo(lang) {
+  const en = lang === "en";
+  const { philosophy, principles, sdgs, faqs } = en ? site.en : site;
+  const list = items => items.map(item => '• ' + item.title + ' — ' + item.description).join("\n");
+  return {
+    mission: philosophy.mission,
+    vision: philosophy.vision,
+    values: list(philosophy.coreValues),
+    principles: list(principles),
+    goals: sdgs.map(item => item.code + ' — ' + item.title + '. ' + item.description),
+    books: en ? "The children's library project is on hold." : "Dự án tủ sách thiếu nhi đang tạm dừng.",
+    faqs,
+  };
+}
+
+function communityAnswer(q, lang) {
+  const info = communityInfo(lang);
+  const answers = [];
+  if (/\b(su menh|mission)\b/.test(q)) answers.push(info.mission);
+  if (/\b(tam nhin|vision)\b/.test(q)) answers.push(info.vision);
+  if (/\b(gia tri|values)\b/.test(q)) answers.push(info.values);
+  if (/\b(nguyen tac|principles)\b/.test(q)) answers.push(info.principles);
+  if (/\b(tu sach|children's library)\b/.test(q)) answers.push(info.books);
+  if (/\b(sdgs?|sdg\d+|dinh huong|phat trien ben vung|sustainable development|strategic priorities)\b/.test(q)) {
+    const number = q.match(/\bsdg\s*(\d+)\b/)?.[1];
+    answers.push(...info.goals.filter(line => !number || line.startsWith("SDG " + number + " ")));
+  }
+  const faq = info.faqs.find(item => normalizeForMatch(item.question).replace(/\?$/, "") === q.replace(/\?$/, ""));
+  return answers.join("\n\n") || faq?.answer;
+}
+
 export function buildSystemInstruction(grounding, lang = "vi", pageUrl = "/", memberName = "") {
   const safeMemberName = cleanStr(memberName, 40);
   const nonce = generateContextNonce();
@@ -702,15 +734,16 @@ export function buildSystemInstruction(grounding, lang = "vi", pageUrl = "/", me
       "",
       dataOpen,
       "ORGANIZATION IDENTITY:",
-      "HolaRise is a non-profit youth community initiative rooted in Hoa Lac (Hanoi) with an open mission across 3 pillars aligned with UN SDGs (3, 11, 15):",
+      JSON.stringify(communityInfo(lang)),
+      "HolaRise is a non-profit youth community rooted in Hoa Lac (Hanoi) with three programmes.",
       "1) HolaConnect — outdoor walks and friendships across campuses.",
       "2) HolaHeart — peer listening circles and acoustic evenings about family and growing up (peer support only, never clinical therapy).",
-      "3) HolaGreen — preparing a first weekend session to care for a shared outdoor space.",
+      "3) HolaGreen — seeking partners to co-host its first environmental campaign.",
       `Verified partners: ${grounding.partnerLines || "MusicSpace"}`,
       "",
       "VERIFIED PRACTICAL FACTS & HOA LAC LOGISTICS:",
-      "- First-time & solo guests: More than half of first-timers join solo. A coordinator greets you at the venue, and you are never pressured to speak.",
-      "- Fees: Admission is free. At partner cafes, each guest covers their own drink (typically 35,000–50,000 VND). Any shared material fee is always stated upfront on the invitation.",
+      "- First-time & solo guests: A coordinator greets you at the venue, and you are never pressured to speak.",
+      "- Fees: Refer to the specific invitation for any costs.",
       "- Fast RSVP: Reserve a seat in 15 seconds with just Name + Phone/Zalo (or Email for international guests) — no password or account required.",
       "- Member Pass (/en/join/): Optional free account for 1-tap RSVP, attendance history, unlocking high-res photo albums, and long-term reflection notes.",
       "- Getting to Hoa Lac & carpooling: Public bus routes from central Hanoi to Hoa Lac (e.g., 74, 88, 107 — verify live times on BusMap/TimBuyt) serve FPT University, VNU Hoa Lac, and Hoa Lac High-Tech Park. After RSVP, join the session's Zalo group to coordinate carpools and receive exact location pins.",
@@ -751,15 +784,16 @@ export function buildSystemInstruction(grounding, lang = "vi", pageUrl = "/", me
     "",
     dataOpen,
     "BẢN SẮC TỔ CHỨC:",
-    "HolaRise là tổ chức cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc (Hà Nội), sứ mệnh mở rộng qua 3 trụ cột gắn với UN SDGs (3, 11, 15):",
+    JSON.stringify(communityInfo(lang)),
+    "HolaRise là cộng đồng người trẻ hoạt động phi lợi nhuận tại Hòa Lạc với ba chương trình.",
     "1) HolaConnect — đi bộ ngoài trời và kết bạn khác trường.",
     "2) HolaHeart — vòng lắng nghe và đêm nhạc mộc về gia đình, trưởng thành (chia sẻ đồng đẳng, không trị liệu lâm sàng).",
-    "3) HolaGreen — đang chuẩn bị buổi đầu chăm không gian xanh công cộng.",
+    "3) HolaGreen — đang tìm đối tác cùng tổ chức chiến dịch môi trường đầu tiên.",
     `Đơn vị đồng hành đã xác thực: ${grounding.partnerLines || "MusicSpace (Đồng hành không gian)"}`,
     "",
     "DỮ KIỆN THỰC TẾ & ĐỜI SỐNG HÒA LẠC ĐÃ KIỂM CHỨNG:",
-    "- Đi lần đầu / đi một mình: Hơn một nửa người tham dự lần đầu đều đi một mình. Luôn có điều phối viên đón tại điểm hẹn và không ép phát biểu.",
-    "- Chi phí: Miễn phí tham dự. Tại quán cà phê, mỗi bạn tự túc đồ uống của mình (khoảng 35.000đ – 50.000đ); mọi khoản phát sinh nếu có đều ghi rõ trên thư mời.",
+    "- Đi lần đầu / đi một mình: Luôn có điều phối viên đón tại điểm hẹn và không ép phát biểu.",
+    "- Chi phí: Xem từng khoản trên thư mời của buổi gặp.",
     "- Giữ chỗ nhanh: Chỉ cần Tên + SĐT/Zalo trong 15 giây, không cần tạo tài khoản trước.",
     "- Thẻ Thành Viên (/tham-gia/): Tài khoản miễn phí (không bắt buộc) giúp giữ chỗ 1 chạm, xem lịch sử tham dự, mở khóa album ảnh gốc và lưu nhật ký cảm nhận.",
     "- Di chuyển & ghép xe Hòa Lạc: Khu vực tập trung quanh ĐH FPT, ĐHQGHN Hòa Lạc, KCNC Hòa Lạc, Tân Xã. Từ nội thành có thể đi các tuyến buýt phổ biến như 74, 88, 107 (nên kiểm tra giờ thực tế trên BusMap/TimBuyt). Sau khi giữ chỗ, bạn vào Nhóm Zalo buổi gặp để nhận định vị chuẩn và ghép xe cùng các bạn.",
@@ -936,7 +970,7 @@ export function pickSourceCitations(message, grounding, lang = "vi") {
       kind: "page",
     });
   }
-  if (/tru cot|holaheart|holagreen|holaconnect|gioi thieu|sdg|about|pillar/i.test(q)) {
+  if (/tru cot|holaheart|holagreen|holaconnect|gioi thieu|sdg|about|pillar/i.test(q) || communityAnswer(q, lang)) {
     citations.push({
       label: isEn ? "About HolaRise" : "Về HolaRise",
       href: isEn ? "/en/about/" : "/gioi-thieu/",
@@ -985,7 +1019,7 @@ export function pickFollowUps(message, grounding, lang = "vi") {
   if (/tru cot|holaheart|holagreen|holaconnect|pillar|about/i.test(q)) {
     return isEn
       ? ["What gatherings are coming up?", "How can I volunteer or collaborate?"]
-      : ["Lịch tuần này có buổi nào sắp tới?", "Muốn làm CTV hoặc đồng tổ chức thì sao?"];
+      : ["Lịch tuần này có buổi nào sắp tới?", "Làm sao để cùng tổ chức một buổi gặp?"];
   }
 
   if (/ghep xe|xe buyt|di chuyen|bus|carpool|ride/i.test(q)) {
@@ -1005,6 +1039,15 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   const links = pickSuggestedLinks(message, grounding, lang);
   const citations = pickSourceCitations(message, grounding, lang);
   const followUps = pickFollowUps(message, grounding, lang);
+
+  const answer = communityAnswer(q, lang);
+  if (answer) {
+    return {
+      reply: answer, mode: "grounded_fallback", handoffSuggested: false,
+      suggestedLinks: [], followUps,
+      citations: [{ label: isEn ? "About HolaRise" : "Về HolaRise", href: isEn ? "/en/about/" : "/gioi-thieu/", kind: "page" }],
+    };
+  }
 
   // Natural everyday small-talk & greetings (strict word boundaries so "ban giup" never matches "an gi")
   if (/\b(an com|an gi|an sang|an trua|an toi|doi bung|uong nuoc|uong tra|cafe chua|ca phe chua|have you eaten|had lunch|had dinner|hungry)\b/i.test(q)) {
@@ -1176,8 +1219,8 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   if (/mot minh|1 minh|ngai|lan dau|phat bieu|solo|first time|shy/i.test(q)) {
     return {
       reply: isEn
-        ? "More than half of first-time guests join solo. A coordinator greets you at the door, you are never pressured to speak, and gatherings are free to attend (at partner cafes, guests simply cover their own drink)."
-        : "Hơn một nửa các bạn đến với HolaRise lần đầu đều đi một mình. Tới điểm hẹn luôn có điều phối viên đón bạn, không ép phát biểu và buổi gặp miễn phí tham dự (tại quán cà phê mỗi bạn tự túc đồ uống của mình).",
+        ? "A coordinator will meet you and introduce you to the group. You can simply listen if you prefer."
+        : "Sẽ có người đón và rủ bạn vào chơi cùng. Bạn có thể chỉ ngồi nghe nếu muốn.",
       mode: "grounded_fallback",
       handoffSuggested: false,
       suggestedLinks: links.length
@@ -1191,8 +1234,8 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   if (/tru cot|la gi|holaheart|holagreen|holaconnect|pillar|about|sdg/i.test(q)) {
     return {
       reply: isEn
-        ? "HolaRise is a non-profit youth community rooted in Hoa Lac with 3 pillars aligned with UN SDGs:\n• HolaConnect — outdoor walks and friendships across campuses\n• HolaHeart — peer listening circles and acoustic evenings about family and growing up\n• HolaGreen — preparing a first weekend session to care for a shared outdoor space"
-        : "HolaRise là cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc với 3 trụ cột gắn với UN SDGs:\n• HolaConnect — đi bộ ngoài trời và kết bạn khác trường\n• HolaHeart — vòng lắng nghe và đêm nhạc mộc về gia đình, trưởng thành\n• HolaGreen — đang chuẩn bị buổi đầu chăm không gian xanh công cộng",
+        ? "HolaRise is a non-profit youth community rooted in Hoa Lac with 3 pillars aligned with UN SDGs:\n• HolaConnect — outdoor walks and friendships across campuses\n• HolaHeart — peer listening circles and acoustic evenings about family and growing up\n• HolaGreen — seeking partners to co-host its first environmental campaign"
+        : "HolaRise là cộng đồng thanh niên phi lợi nhuận khởi nguồn tại Hòa Lạc với 3 trụ cột gắn với UN SDGs:\n• HolaConnect — đi bộ ngoài trời và kết bạn khác trường\n• HolaHeart — vòng lắng nghe và đêm nhạc mộc về gia đình, trưởng thành\n• HolaGreen — đang tìm đối tác cùng tổ chức chiến dịch môi trường đầu tiên",
       mode: "grounded_fallback",
       handoffSuggested: false,
       suggestedLinks: links.length
@@ -1219,8 +1262,8 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   if (/phi|tien|mien phi|fee|cost|free/i.test(q)) {
     return {
       reply: isEn
-        ? "HolaRise gatherings are free to attend. At partner cafes, each guest covers their own drink (typically 35,000–50,000 VND). Any shared material cost is always stated upfront on the invitation."
-        : "Các buổi gặp của HolaRise miễn phí tham dự. Nếu tổ chức tại quán cà phê, mỗi bạn tự túc phần đồ uống của mình (khoảng 35.000đ – 50.000đ); mọi khoản phát sinh nếu có đều ghi rõ trước trên thư mời.",
+        ? "Check the invitation for any costs, including drinks you pay for yourself."
+        : "Thư mời ghi rõ chi phí, kể cả những khoản bạn tự trả như đồ uống tại quán.",
       mode: "grounded_fallback",
       handoffSuggested: false,
       suggestedLinks: links,
