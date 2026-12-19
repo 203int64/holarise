@@ -1536,14 +1536,16 @@ body .inv.paper .invitebody figure{border-radius:6px}
  @keyframes unfold{from{opacity:0;transform:translateY(10px)}}
 }
 body .ask-launch{display:grid;place-items:center;position:fixed;left:16px;bottom:max(18px,env(safe-area-inset-bottom));width:44px;height:44px;z-index:30;background:#103d36;color:white;border-radius:50%;border:1px solid #ffffff88;box-shadow:0 4px 24px #122d2522}
-body dialog.ask-panel{padding:24px;width:min(420px,92vw);max-height:82dvh;margin:auto;background:#fffcf5;color:#103d36;border:0;border-radius:24px;overflow:auto}
+body dialog.ask-panel{padding:24px;box-sizing:border-box;width:min(420px,92vw);max-height:82dvh;margin:auto;background:#fffcf5;color:#103d36;border:0;border-radius:24px;overflow:auto}
 .ask-panel::backdrop{background:#05292370}
 body dialog.ask-panel button{position:static;width:auto;height:auto;display:inline-flex;align-items:center;padding:10px 14px;background:transparent;color:inherit;border-radius:22px;font-size:15px;font-weight:600}
 body dialog.ask-panel button.dismiss{position:absolute;right:8px;top:14px;font-size:22px}
 body dialog.ask-panel button[aria-pressed=true],body dialog.ask-panel button.go{background:#103d36;color:#fff}
 .ask-tabs{display:flex;gap:2px;padding-right:22px}
 .ask-panel form{margin-top:20px;display:grid;gap:14px}
-.ask-panel textarea{font:inherit;background:white;border:1px solid #bdcdc6;border-radius:14px;padding:14px;width:100%;resize:vertical}
+html:has(dialog.ask-panel[open]),body dialog.ask-panel,body dialog.ask-panel form{touch-action:pan-x pan-y}
+.ask-panel textarea:focus{border-color:#145c4a;outline:2px solid #145c4a;outline-offset:2px}
+.ask-panel textarea{box-sizing:border-box;touch-action:pan-x pan-y;font:inherit;font-size:max(16px,1em);background:white;border:1px solid #bdcdc6;border-radius:14px;padding:14px;width:100%;resize:vertical}
 .ask-panel output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 body .inner .paper .intro small:before,body .inner .paper .intro small:after{content:"";width:32px;height:1px;background:#bb805a;border-radius:0}
 body .inner .paper .intro h1 .letter-subtitle{display:block;font:italic .72em/1.25 Georgia,serif;letter-spacing:-.028em;color:#a14b31;margin-top:5px}
@@ -1554,7 +1556,7 @@ body .paper .invitebody figure:after{content:"";position:absolute;inset:7px;bord
 @media(max-width:760px){
  body.inside[data-id] .inner .paper .intro h1{font-size:clamp(29px,9.8vw,46px)}
  body .paper .facts span,body .paper .facts b{font-size:14px}
- body .ask-launch{left:2px;width:36px;height:36px;opacity:.86}
+ body .ask-launch{left:max(12px,env(safe-area-inset-left));width:36px;height:36px;opacity:.86}
  body .inner .paper .facts b{white-space:normal}
 }
 
