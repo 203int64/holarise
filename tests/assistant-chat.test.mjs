@@ -619,3 +619,23 @@ test("Hola uses the same six goals, values and principles as both public About p
     for (const faq of local.faqs) assert.equal((await ask(faq.question)).reply, faq.answer);
   }
 });
+
+test("Follow-up turns remain untrusted text, and fallback answers stay on topic", async () => {
+  const db = createSqliteD1Mock();
+  const history = [{role:"user", text:"Ba chương trình?"}, {role:"model", text:"HolaConnect, HolaHeart, HolaGreen"}];
+  const message = "HolaGreen đã tổ chức chiến dịch đầu tiên chưa?";
+  let request;
+  await runGeminiAssistant({ db, message, history, env: { GEMINI_API_KEY:"AIza-primary-key-9999" },
+    fetchImpl: async (_, init) => {
+      request = JSON.parse(init.body);
+      return Response.json({output_text:"HolaGreen"});
+    },
+  });
+  assert.equal(request.store, false);
+  assert.deepEqual(JSON.parse(request.input), {history, question:message});
+  const answer = await runGeminiAssistant({db, message, history, env:{}});
+  assert.match(answer.reply, /tìm đối tác/);
+  const solo = await runGeminiAssistant({db, env:{}, message:"Đi một mình có cần tạo tài khoản hay phải phát biểu không?"});
+  assert.match(solo.reply, /không cần tạo tài khoản/);
+  assert.match(solo.reply, /không cần phát biểu/);
+});
