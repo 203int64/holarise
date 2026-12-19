@@ -2264,7 +2264,7 @@
     $("#ref-quote").value = item?.pullQuote || "";
     $("#ref-content").value = item?.content || "";
     $("#ref-photo").value = item?.photoUrl || "";
-    $("#ref-photo-preview").src = item?.photoUrl || "/assets/images/logo-mark.png";
+    $("#ref-photo-preview").src = item?.photoUrl || "/assets/images/logo-mark.png?v=79a4756fc8";
     $("#ref-status").value = item?.status || "approved";
     $("#ref-featured").checked = item ? Boolean(item.isFeaturedHome) : true;
     $("#ref-admin-note").value = item?.adminNote || "";
@@ -2450,7 +2450,7 @@
     $("#mem-bio").value = item?.bio || "";
     $("#mem-notes").value = item?.notes || "";
     $("#mem-avatar").value = item?.avatarUrl || "";
-    $("#mem-avatar-preview").src = item?.avatarUrl || "/assets/images/logo-mark.png";
+    $("#mem-avatar-preview").src = item?.avatarUrl || "/assets/images/logo-mark.png?v=79a4756fc8";
     $("#mem-public-team").checked = Boolean(item?.isPublicTeam);
     $("#member-dialog").showModal();
   }
@@ -3952,7 +3952,7 @@
     $("#pn-role").value = partner ? partner.role || "Không gian Đồng hành" : "Không gian Đồng hành";
     $("#pn-website").value = partner ? partner.websiteUrl || "" : "";
     $("#pn-logo").value = partner ? partner.logoUrl || "" : "";
-    $("#pn-logo-preview").src = partner && partner.logoUrl ? partner.logoUrl : "/assets/images/logo-mark.png";
+    $("#pn-logo-preview").src = partner && partner.logoUrl ? partner.logoUrl : "/assets/images/logo-mark.png?v=79a4756fc8";
     $("#pn-logo-meta").textContent = "Chọn ảnh logo PNG/JPG gọn nhẹ (tùy chọn).";
     $("#pn-active").checked = partner ? Boolean(partner.isActive) : true;
     $("#partner-dialog").showModal();
@@ -5087,7 +5087,7 @@
         ];
         box.innerHTML = `
           <div class="ngv-ep-head">
-            <img src="/assets/images/favicon-96.png" width="28" height="28" alt="HolaRise">
+            <img src="/assets/images/favicon-96.png?v=79a4756fc8" width="28" height="28" alt="HolaRise">
             <div>
               <div class="ngv-ep-kicker">HOLARISE · CỘNG ĐỒNG THANH NIÊN HOÀ LẠC</div>
               <div class="ngv-ep-sub">Tiêu đề: [HolaRise] Trao Thẻ Người Giúp Việc (NGV) · ${esc((depts.length ? depts : ["NGV"]).join(" · "))}</div>

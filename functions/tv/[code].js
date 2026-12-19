@@ -71,7 +71,7 @@ function renderNotFoundHtml(code, isEn = false) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>${isEn ? "Member Passport Not Found" : "Không tìm thấy Thẻ Thành Viên"} | HolaRise</title>
-  <link rel="icon" type="image/png" href="/assets/images/favicon-96.png">
+  <link rel="icon" type="image/png" href="/assets/images/favicon-96.png?v=79a4756fc8">
   <style>
     body { margin: 0; background: #FAF8F4; color: #1B2420; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: grid; place-items: center; min-height: 100vh; padding: 20px; }
     .nf-card { max-width: 480px; width: 100%; background: #FFFFFF; border: 1px solid #E8E3D9; border-radius: 20px; padding: 36px 28px; text-align: center; box-shadow: 0 16px 40px rgba(27,59,43,0.06); }
@@ -365,8 +365,8 @@ export async function onRequestGet({ params, request, env }) {
   <meta property="og:title" content="${escHtml(member.name)} · ${escHtml(member.member_code)} | HolaRise">
   <meta property="og:description" content="${escHtml(ogDescription)}">
   <meta property="og:url" content="${escHtml(canonicalUrl)}">
-  <meta property="og:image" content="${escHtml(absUrl(safeAvatar || "/assets/images/logo-holarise.png"))}">
-  <link rel="icon" type="image/png" href="/assets/images/favicon-96.png">
+  <meta property="og:image" content="${escHtml(absUrl(safeAvatar || "/assets/images/logo-holarise.png?v=79a4756fc8"))}">
+  <link rel="icon" type="image/png" href="/assets/images/favicon-96.png?v=79a4756fc8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" rel="stylesheet">
@@ -769,7 +769,7 @@ export async function onRequestGet({ params, request, env }) {
   <main class="hp-shell">
     <header class="hp-topbar">
       <a class="hp-brand" href="${isEn ? "/en/" : "/"}">
-        <img src="/assets/images/favicon-96.png" alt="HolaRise">
+        <img src="/assets/images/favicon-96.png?v=79a4756fc8" alt="HolaRise">
         <span>HolaRise</span>
       </a>
       <div class="hp-top-links">
@@ -781,7 +781,7 @@ export async function onRequestGet({ params, request, env }) {
     <section class="hp-passport" aria-label="${isEn ? "HolaRise Member Passport" : "Thẻ Thành Viên HolaRise"}">
       <div class="hp-pass-head">
         <div class="hp-pass-emblem">
-          <img src="/assets/images/favicon-96.png" alt="" aria-hidden="true">
+          <img src="/assets/images/favicon-96.png?v=79a4756fc8" alt="" aria-hidden="true">
           <span>${isEn ? "HolaRise · Member Passport" : "HolaRise · Hộ Chiếu Thành Viên"}</span>
         </div>
         <span class="hp-code-chip">${escHtml(member.member_code)}</span>

@@ -1200,7 +1200,7 @@
         img.crossOrigin = "anonymous";
         img.onload = () => resolve(img);
         img.onerror = () => resolve(null);
-        img.src = "/assets/images/logo-holarise.png";
+        img.src = "/assets/images/logo-holarise.png?v=79a4756fc8";
       });
     }
     return cachedBrandLogoPromise;

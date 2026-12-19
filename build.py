@@ -1728,7 +1728,7 @@ def organization_schema(site: dict, lang: str = "vi") -> dict:
         "url": b["siteUrl"],
         "logo": {
             "@type": "ImageObject",
-            "url": abs_url(b["siteUrl"], "/assets/images/pwa/icon-512.png"),
+            "url": abs_url(b["siteUrl"], "/assets/images/pwa/icon-512.png?v=79a4756fc8"),
             "width": 512,
             "height": 512,
         },
@@ -2036,7 +2036,7 @@ def write_page(
             "BRAND_TAGLINE": esc(b["tagline"]),
             "LOGO_DARK": esc(b["logoDark"]),
             "LOGO_LIGHT": esc(b["logoLight"]),
-            "LOGO_MARK": esc(b.get("logoMark", "/assets/images/logo-mark.png")),
+            "LOGO_MARK": esc(b.get("logoMark", "/assets/images/logo-mark.png?v=79a4756fc8")),
             "NAV_LINKS": build_nav_links(url_path),
             "MOBILE_NAV_LINKS": build_nav_links(url_path, mobile=True),
             "LANG_SWITCH_HREF": esc(lang_switch_href),
@@ -2102,13 +2102,13 @@ def collect_precache_urls(*hero_srcsets: str) -> list:
 
     for extra in (
         "/site.webmanifest",
-        "/assets/images/favicon.svg",
+        "/assets/images/favicon.svg?v=79a4756fc8",
         "/assets/images/logo-light.svg",
-        "/assets/images/apple-touch-icon.png",
-        "/assets/images/pwa/icon-192.png",
-        "/assets/images/pwa/icon-maskable-192.png",
+        "/assets/images/apple-touch-icon.png?v=79a4756fc8",
+        "/assets/images/pwa/icon-192.png?v=79a4756fc8",
+        "/assets/images/pwa/icon-maskable-192.png?v=79a4756fc8",
     ):
-        if (DIST_DIR / extra.lstrip("/")).is_file():
+        if (DIST_DIR / extra.split("?", 1)[0].lstrip("/")).is_file():
             urls.add(extra)
 
     return sorted(urls)
@@ -3180,7 +3180,7 @@ def build_site() -> list:
                 "name": b["fullName"],
                 "logo": {
                     "@type": "ImageObject",
-                    "url": abs_url(b["siteUrl"], "/assets/images/pwa/icon-512.png"),
+                    "url": abs_url(b["siteUrl"], "/assets/images/pwa/icon-512.png?v=79a4756fc8"),
                     "width": 512,
                     "height": 512,
                 },
@@ -3766,7 +3766,7 @@ def build_site() -> list:
                 "name": brand_en_name,
                 "logo": {
                     "@type": "ImageObject",
-                    "url": abs_url(b["siteUrl"], "/assets/images/pwa/icon-512.png"),
+                    "url": abs_url(b["siteUrl"], "/assets/images/pwa/icon-512.png?v=79a4756fc8"),
                     "width": 512,
                     "height": 512,
                 },
@@ -4152,25 +4152,25 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
         "prefer_related_applications": False,
         "icons": [
             {
-                "src": "/assets/images/pwa/icon-192.png",
+                "src": "/assets/images/pwa/icon-192.png?v=79a4756fc8",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": "/assets/images/pwa/icon-512.png",
+                "src": "/assets/images/pwa/icon-512.png?v=79a4756fc8",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": "/assets/images/pwa/icon-maskable-192.png",
+                "src": "/assets/images/pwa/icon-maskable-192.png?v=79a4756fc8",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "maskable",
             },
             {
-                "src": "/assets/images/pwa/icon-maskable-512.png",
+                "src": "/assets/images/pwa/icon-maskable-512.png?v=79a4756fc8",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "maskable",
@@ -4184,7 +4184,7 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
                 "url": "/lich-hoat-dong/?source=pwa-shortcut",
                 "icons": [
                     {
-                        "src": "/assets/images/pwa/icon-192.png",
+                        "src": "/assets/images/pwa/icon-192.png?v=79a4756fc8",
                         "sizes": "192x192",
                         "type": "image/png",
                     }
@@ -4197,7 +4197,7 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
                 "url": "/hanh-trinh/?source=pwa-shortcut",
                 "icons": [
                     {
-                        "src": "/assets/images/pwa/icon-192.png",
+                        "src": "/assets/images/pwa/icon-192.png?v=79a4756fc8",
                         "sizes": "192x192",
                         "type": "image/png",
                     }
@@ -4210,7 +4210,7 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
                 "url": "/tham-gia/?source=pwa-shortcut",
                 "icons": [
                     {
-                        "src": "/assets/images/pwa/icon-192.png",
+                        "src": "/assets/images/pwa/icon-192.png?v=79a4756fc8",
                         "sizes": "192x192",
                         "type": "image/png",
                     }
@@ -4219,14 +4219,14 @@ Sitemap: {abs_url(b['siteUrl'], '/sitemap.xml')}
         ],
         "screenshots": [
             {
-                "src": "/assets/images/pwa/screenshot-mobile.jpg",
+                "src": "/assets/images/pwa/screenshot-mobile.jpg?v=79a4756fc8",
                 "sizes": "540x960",
                 "type": "image/jpeg",
                 "form_factor": "narrow",
                 "label": "Trang chủ HolaRise trên điện thoại",
             },
             {
-                "src": "/assets/images/pwa/screenshot-desktop.jpg",
+                "src": "/assets/images/pwa/screenshot-desktop.jpg?v=79a4756fc8",
                 "sizes": "1280x720",
                 "type": "image/jpeg",
                 "form_factor": "wide",
@@ -4457,7 +4457,7 @@ def verify_dist() -> list:
                 src = ic.get("src", "")
                 sizes = ic.get("sizes", "")
                 purpose = ic.get("purpose", "any")
-                ic_path = DIST_DIR / src.lstrip("/")
+                ic_path = DIST_DIR / src.split("?", 1)[0].lstrip("/")
                 if not ic_path.is_file():
                     errors.append(f"[{manifest_name}] Missing icon file: {src}")
                     continue
@@ -4473,7 +4473,7 @@ def verify_dist() -> list:
                     errors.append(f"[{manifest_name}] Missing required icon {req_pair[0]} purpose='{req_pair[1]}'")
 
             for sc in manifest.get("screenshots", []):
-                sc_path = DIST_DIR / sc.get("src", "").lstrip("/")
+                sc_path = DIST_DIR / sc.get("src", "").split("?", 1)[0].lstrip("/")
                 if not sc_path.is_file():
                     errors.append(f"[{manifest_name}] Missing screenshot: {sc.get('src')}")
                     continue

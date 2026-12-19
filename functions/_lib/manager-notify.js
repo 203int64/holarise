@@ -301,7 +301,7 @@ export function renderNgvUpgradeEmailHtml({
   isUpdate = false,
 } = {}) {
   const portalUrl = `${ORIGIN}/admin/`;
-  const logoUrl = `${ORIGIN}/assets/images/favicon-96.png`;
+  const logoUrl = `${ORIGIN}/assets/images/favicon-96.png?v=79a4756fc8`;
   const banList = String(department || "")
     .split(/[,;]+/)
     .map((s) => s.trim())

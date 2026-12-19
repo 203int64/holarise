@@ -890,7 +890,7 @@
       downloadFatherInvitePng(snapshot);
       return;
     }
-    Promise.all([waitForFonts(), loadSameOriginLogo("/assets/images/logo-mark.png")]).then(function (assets) {
+    Promise.all([waitForFonts(), loadSameOriginLogo("/assets/images/logo-mark.png?v=79a4756fc8")]).then(function (assets) {
       var logoImg = assets[1];
       var canvas = document.createElement("canvas");
       canvas.width = 1080;
@@ -1278,7 +1278,7 @@
     var canLoadAvatar =
       member.avatarUrl &&
       (String(member.avatarUrl).startsWith("/") || String(member.avatarUrl).startsWith("data:image/"));
-    var tasks = [waitForFonts(), loadSameOriginLogo("/assets/images/logo-mark.png")];
+    var tasks = [waitForFonts(), loadSameOriginLogo("/assets/images/logo-mark.png?v=79a4756fc8")];
     if (canLoadAvatar) tasks.push(loadSameOriginLogo(member.avatarUrl));
 
     return Promise.all(tasks).then(function (assets) {

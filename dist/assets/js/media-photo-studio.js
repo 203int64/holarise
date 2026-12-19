@@ -851,7 +851,7 @@
         el.crossOrigin = "anonymous";
         el.onload = () => resolve(el);
         el.onerror = () => resolve(null);
-        el.src = "/assets/images/logo-holarise.png";
+        el.src = "/assets/images/logo-holarise.png?v=79a4756fc8";
       });
     }
     return cachedLogoPromise;

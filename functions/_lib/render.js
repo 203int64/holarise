@@ -12,7 +12,7 @@ import { EVENT_PUBLIC_SLUGS } from "./event-route-config.js";
 export const SITE_URL = "https://holarise.org";
 export const BRAND_SHORT_NAME = "Cộng đồng HolaRise";
 export const BRAND_FULL_NAME = "HolaRise – Cộng đồng Thanh niên Hoà Lạc";
-export const LOGO_MARK_URL = `${SITE_URL}/assets/images/pwa/icon-512.png`;
+export const LOGO_MARK_URL = `${SITE_URL}/assets/images/pwa/icon-512.png?v=79a4756fc8`;
 
 const ICON_CALENDAR =
   '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
