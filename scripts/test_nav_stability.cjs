@@ -32,6 +32,10 @@ async function check(engine) {
           for (const top of [0, 47, 49, 47, 49, 150, 600, 48, 0]) {
             scrollTo({top, behavior:'instant'})
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            const style = getComputedStyle(header)
+            if (style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none') {
+              throw new Error('Opaque navigation at scroll position ' + top + ': ' + style.background)
+            }
             result.push(items.map(el => {
               const {x,y,width,height} = el.getBoundingClientRect()
               return [x,y,width,height].map(n => Math.round(n))

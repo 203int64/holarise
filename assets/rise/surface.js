@@ -41,12 +41,19 @@ function syncReadingProgress(){
  const progress=scrollY>=distance-1?100:100*scrollY/distance
  up.style.setProperty('--reading-progress',progress.toFixed(2)+'%')
 }
-addEventListener('resize',syncReadingProgress)
-if('ResizeObserver' in window)new ResizeObserver(syncReadingProgress).observe(document.body)
+addEventListener('resize',onScroll)
+if('ResizeObserver' in window)new ResizeObserver(onScroll).observe(document.body)
 
-// Only the background changes. A small dead band avoids flicker on trackpads.
+// Keep the bar clear. Only the foreground changes at dark section boundaries.
+const darkPanels=[...document.querySelectorAll('main .hero,main .dark,main .band.forest')]
 function onScroll(){
  const y=window.scrollY
+ const mid=h.offsetHeight/2
+ const dark=darkPanels.some(panel=>{
+  const box=panel.getBoundingClientRect()
+  return box.top<=mid && box.bottom>mid
+ })
+ h.classList.toggle('on-dark',dark)
  if(y>48)h.classList.add('sc')
  else if(y<16)h.classList.remove('sc')
  syncReadingProgress()

@@ -100,6 +100,12 @@
   if (header) {
     var scrollRafPending = false;
     var onScroll = function () {
+      var mid = header.offsetHeight / 2;
+      var panels = document.querySelectorAll(".front-cover, .front-programs, .apple-hero");
+      header.classList.toggle("on-dark", Array.prototype.some.call(panels, function (panel) {
+        var box = panel.getBoundingClientRect();
+        return box.top <= mid && box.bottom > mid;
+      }));
       if (window.scrollY > 48) header.classList.add("is-scrolled");
       else if (window.scrollY < 16) header.classList.remove("is-scrolled");
     };
