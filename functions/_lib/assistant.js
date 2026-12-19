@@ -16,7 +16,7 @@
  * - Privacy by design: `store: false` (Decree 13/2023/ND-CP), zero member PII sent to LLM.
  */
 
-import site from "../../data/site.json" with { type: "json" };
+import site from "./assistant-facts.js";
 import { GEMINI_API_REVISION, resolveFullAiRuntime } from "./ai-retouch.js";
 import { safeJsonParse, serializeEventRow, splitEventsByDate } from "./render.js";
 import { cleanStr } from "./validation.js";

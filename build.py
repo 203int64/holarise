@@ -2573,11 +2573,24 @@ def story_publication_catalog(stories: list) -> dict:
     return catalog
 
 
+def generate_assistant_facts(site: dict) -> None:
+    # Pages uses Wrangler 3, which cannot parse Node's JSON import attributes.
+    def public_facts(locale):
+        return {key: locale[key] for key in ("philosophy", "principles", "sdgs", "faqs")}
+
+    facts = public_facts(site)
+    facts["en"] = public_facts(site["en"])
+    output = ROOT / "functions" / "_lib" / "assistant-facts.js"
+    output.write_text("// Generated from data/site.json by build.py.\nexport default " +
+                      json.dumps(facts, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8")
+
+
 def build_site() -> list:
     global CURRENT_BUILD_HASH
     CURRENT_BUILD_HASH = compute_build_hash()
 
     site = load_json("site.json")
+    generate_assistant_facts(site)
     activities = load_json("activities.json")
     workshops = load_json("workshops.json")
     now_vn = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7)))
