@@ -1534,6 +1534,7 @@ body dialog.ask-panel[open]{display:flex;flex-direction:column}
 .ask-resources:not([hidden]):not(:empty){display:grid;gap:10px;overflow-wrap:anywhere}
 .ask-resources a{text-decoration:underline;text-underline-offset:4px}
 body dialog.ask-panel .ask-resources button{border:1px solid #bdcdc6;text-align:left;white-space:normal;line-height:1.4}
+@media(max-width:760px){body.at-footer .ask-launch{display:none}}
 
 /* Shared public footer. Keep a single member link across all layouts. */
 .site-footer {

@@ -39,6 +39,15 @@ drop.addEventListener('keydown',e=>{
  if(e.key==='ArrowDown'&&e.target===summary){e.preventDefault();drop.open=true;drop.querySelector('a').focus()}
 })
 
+// Keep the floating assistant clear of account and language controls on phones.
+const footer=q('.site-footer')
+if(footer && 'IntersectionObserver' in window){
+ const observer=new IntersectionObserver(([entry])=>{
+   document.body.classList.toggle('at-footer',entry.isIntersecting)
+ })
+ observer.observe(footer)
+}
+
 function onScroll(){
 q('#up').hidden=scrollY<innerHeight||innerWidth<761;const compact=scrollY>48
 if(compact!==h.classList.contains('sc')){
@@ -472,7 +481,7 @@ function sketch(svg,delay=0){
 }
 const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
 onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead',words)
-onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag,footer .footer-layout>div',(e,i)=>rise(e,stagger(i%4),ops?9:16,ops?240:460))
+onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),ops?9:16,ops?240:460))
 onView('.inner form',e=>rise(e,0,12,310))
 onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
 onView('.today',e=>{rise(e);run(e,[{clipPath:'inset(0 80% 0 0)'},{clipPath:'inset(0)'}],620)})
