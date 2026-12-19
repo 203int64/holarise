@@ -89,7 +89,27 @@ def render(root, dist, version):
         if key.endswith("invite"):
             content = ""
         original = path.read_text()
-        head, old = re.split(r"<body\b[^>]*>", original, maxsplit=1, flags=re.I)
+        # Keep one source of truth for the complete, role-aware editing tools.
+        # They load only when requested, separate from the fast Rise workspace.
+        if key in ("staff", "media"):
+            target = path.parent / "manage" / "index.html"
+            target.parent.mkdir(exist_ok=True)
+            tools = original.replace("</head>", f'<link rel="stylesheet" href="/assets/rise/manage.css?v={version}"></head>')
+            back = '<a class="ops-return" href="/admin/?view=admin">Điều phối</a>'
+            if key == "staff":
+                for group in ("mobile-topbar-right", "admin-topbar-actions"):
+                    tag = f'<div class="{group}">'
+                    tools = tools.replace(tag, tag + back)
+                tools = tools.replace('href="/media/"', 'href="/media/manage/"')
+            else:
+                tools = tools.replace('href="/admin/"', 'href="/admin/manage/"')
+                tag = '<div class="media-topbar-actions">'
+                tools = tools.replace(tag, tag + '<a class="ops-return" href="/media/">Kho ảnh</a>')
+            target.write_text(tools)
+        head, attrs, old = re.split(r"<body\b([^>]*)>", original, maxsplit=1, flags=re.I)
+        # Keep the CMS page type with its source, independent of the visible Rise layout.
+        page_type = re.search(r'\bclass="([^"]+)"', attrs)
+        source_class = f' class="{page_type[1]}"' if page_type else ""
         old = old.rsplit("</body>", 1)[0]
         head = re.sub(r'<link\b[^>]*(?:stylesheet|preload|fonts\.google)[^>]*>|<style\b.*?</style>|<script(?! type="application/ld\+json").*?</script>', "", head, flags=re.S | re.I)
         files = f'<link rel="stylesheet" href="/assets/rise/styles.css?v={version}">\n'
@@ -120,4 +140,4 @@ def render(root, dist, version):
             for place in ("Hòa Lạc", "Tân Xã", "Núi Luốt", "Thạch Thất", "Hà Nội", "Xuân Mai", "Mây Lang Thang"):
                 body = body.replace(place, place.encode("ascii", "xmlcharrefreplace").decode())
         # Keep the existing CMS slots inert so Pages SSR can still populate them.
-        path.write_text(head + markup(body) + '\n<template id="cms-source">' + old + '</template>\n</body></html>\n')
+        path.write_text(head + markup(body) + '\n<template id="cms-source"' + source_class + '>' + old + '</template>\n</body></html>\n')

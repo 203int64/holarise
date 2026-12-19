@@ -1,4 +1,19 @@
-# Kế hoạch Kiểm soát Toàn bộ Admin & Đồ thị Trực quan (Chart.js v4)
+# Đợt 1 · Khôi phục công cụ quản trị
+
+Bắt đầu từ c976dcb. Giữ giao diện Rise, mở trình quản lý đầy đủ theo quyền tại /admin/manage/ và /media/manage/. Hai chế độ dùng chung mẫu, API và phân quyền gốc. Không thay đổi D1, Drive hoặc cấu hình thật.
+
+Đã kiểm tra cả hai chế độ build, mỗi chế độ qua 148 kiểm thử Node. Với từng bộ kiểm thử trình duyệt, chạy scripts/preview_rise.py bằng cơ sở dữ liệu mẫu mới sau khi build --rise --check. Dùng cùng REVIEW_PORT cho máy chủ và kịch bản.
+
+- test_ops_entry.cjs kiểm tra lối vào, quay lại, liên kết cũ và trang xem thử /thu/.
+- test_ops_content.cjs kiểm tra sự kiện nháp, chỉnh sửa đã đăng, đổi trạng thái, chỉnh sửa và xuất bản bài.
+- test_ops_people_media.cjs kiểm tra sửa hồ sơ, bảo mật, Photobooth và vòng đời album nháp.
+- test_rise.cjs, test_rise_edges.cjs, test_rise_gallery.cjs và test_rise_media.mjs kiểm tra hồi quy với KV cục bộ.
+
+Chờ chủ dự án trải nghiệm. Chưa phát hành. Chưa thử thiết bị vật lý, camera, Drive hoặc ghi dữ liệu thật.
+
+---
+
+## Tài liệu nền · Kế hoạch Kiểm soát Toàn bộ Admin & Đồ thị Trực quan (Chart.js v4)
 
 Ngày cập nhật: 02/12/2026. Phương án đã duyệt: **Lựa chọn 2 (Cân bằng — Ghost × Directus Insights)**.
 

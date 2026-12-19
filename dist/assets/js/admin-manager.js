@@ -272,7 +272,7 @@
     const isNgvMode = effRole === "ngv";
 
     // 1. Toggle NGV-specific sidebar links & Editorial media link before computing empty nav groups
-    const editorialMediaLink = $('[data-nav-group="editorial"] a.nav-item[href="/media/"]');
+    const editorialMediaLink = $('[data-nav-group="editorial"] a.nav-item[href^="/media/"]');
     if (editorialMediaLink) editorialMediaLink.hidden = isNgvMode;
     $$('[data-nav-group="ngv"] [data-ngv-nav]').forEach((btn) => {
       const navKey = btn.getAttribute("data-ngv-nav");
@@ -479,7 +479,7 @@
         }
         ${
           hasPerm("media.read")
-            ? `<a class="mgr-queue-card ${q.pendingPhotosCount ? "is-alert" : ""}" href="/media/">
+            ? `<a class="mgr-queue-card ${q.pendingPhotosCount ? "is-alert" : ""}" href="${$("#auth-handoff-link").pathname}">
                 <span>Ảnh chờ duyệt Safeguarding</span>
                 <strong>${Number(q.pendingPhotosCount || 0)}</strong>
               </a>`
@@ -1093,7 +1093,7 @@
               consentAccepted: Boolean($("#inv-acc-consent").checked),
             },
           });
-          history.replaceState(null, "", "/admin/");
+          history.replaceState(null, "", window.location.pathname);
           toast("Đã kích hoạt tài khoản thành công!", "success");
           onSuccess?.(res);
         } catch (err) {

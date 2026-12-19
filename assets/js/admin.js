@@ -7,6 +7,7 @@
 (function () {
   "use strict";
 
+  const mediaPath = document.getElementById("auth-handoff-link").pathname;
   const SITE_ORIGIN = "https://holarise.org";
 
   const state = {
@@ -980,7 +981,7 @@
         $("#auth-handoff-msg").textContent = `Tài khoản ${handoffUser.email} thuộc vai trò ${roleName}. Không gian làm việc của bạn nằm tại Cổng Ban Hình Ảnh (/media/) — đang tự chuyển trong giây lát...`;
       }
       handoffRedirectTimer = setTimeout(() => {
-        window.location.replace("/media/");
+        window.location.replace(mediaPath);
       }, 1500);
     } else if (forbiddenMsg) {
       if (forbiddenBox) forbiddenBox.hidden = false;
@@ -1415,7 +1416,7 @@
               ${can("timeline.read") ? '<button class="btn btn--primary btn--sm" type="button" data-go-tab="timeline">Mở Timeline</button>' : ""}
               ${can("tasks.read") ? '<button class="btn btn--outline btn--sm" type="button" data-go-tab="tasks">Nhiệm vụ của tôi</button>' : ""}
               ${can("posts.draft") ? '<button class="btn btn--outline btn--sm" type="button" data-go-tab="posts">Bài viết</button>' : ""}
-              ${can("media.read") ? '<a class="btn btn--outline btn--sm" href="/media/">Kho Ảnh ↗</a>' : ""}
+              ${can("media.read") ? `<a class="btn btn--outline btn--sm" href="${mediaPath}">Kho ảnh</a>` : ""}
             </div>
           </section>`;
 
@@ -1849,6 +1850,8 @@
       .join("")}</div>`;
   }
 
+  // Capture before switchTab normalizes the URL. Never reopen on list refresh.
+  let requestedEdit = new URLSearchParams(location.search).get("edit");
   async function loadEvents({ silent = false } = {}) {
     const box = $("#events-container");
     const isSilent = Boolean(silent && state.events.length > 0 && box && box.children.length);
@@ -1858,6 +1861,17 @@
       state.events = data.items || [];
       if (isSilent) renderPreservingUi(box, renderEventsList);
       else renderEventsList();
+      if (requestedEdit && state.activeTab === "events" && window.__holariseManager?.hasPerm("events.write")) {
+        const id = requestedEdit;
+        requestedEdit = null;
+        try {
+          const event = state.events.find(item => item.id === id) ||
+            (await api("/api/admin/events/" + encodeURIComponent(id))).item;
+          if (event && state.activeTab === "events") openEventDialog(event);
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      }
     } catch (err) {
       if (!isSilent) renderErrorState(box, err.message, "events");
       else toast(err.message, "error");
@@ -3620,7 +3634,7 @@
         box.innerHTML = `<div class="state-box">
           <h3>Sự kiện này chưa gắn Album ảnh</h3>
           <p>Bạn có thể tạo Album mới và tải ảnh gốc từ Ban Hình Ảnh tại cổng <code>/media/</code>.</p>
-          <a class="btn btn--primary" href="/media/">Mở kho ảnh /media/ ↗</a>
+          <a class="btn btn--primary" href="${mediaPath}">Mở kho ảnh</a>
         </div>`;
         return;
       }
@@ -3640,7 +3654,7 @@
         <form id="evcmd-album-form" class="deep-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
             <h3 style="margin:0;">Album gắn kết: ${esc(alb.title)}</h3>
-            <a class="btn btn--outline btn--sm" href="/media/?album=${encodeURIComponent(alb.id)}">Quản lý ảnh tại /media/ ↗</a>
+            <a class="btn btn--outline btn--sm" href="${mediaPath}?album=${encodeURIComponent(alb.id)}">Quản lý ảnh</a>
           </div>
           <input type="hidden" id="evcmd-album-id" value="${esc(alb.id)}">
           <div class="form-row-2">
@@ -4030,7 +4044,7 @@
           hint: "Ban Hình Ảnh · Safeguarding",
           search: normText("kho anh media portal safeguarding album"),
           run: () => {
-            window.location.href = "/media/";
+            window.location.href = mediaPath;
           },
         });
       }
@@ -4385,7 +4399,7 @@
     $("#btn-forbidden-logout")?.addEventListener("click", handleLogout);
     $("#btn-handoff-logout")?.addEventListener("click", handleLogout);
     $("#btn-invite-back-login")?.addEventListener("click", () => {
-      history.replaceState(null, "", "/admin/");
+      history.replaceState(null, "", window.location.pathname);
       showAuthScreen({ initialized: true });
     });
     $("#btn-open-account-security")?.addEventListener("click", () => {
@@ -7144,7 +7158,7 @@
       if (authError) {
         params.delete("auth_error");
         const cleanQs = params.toString();
-        history.replaceState(null, "", `/admin/${cleanQs ? `?${cleanQs}` : ""}`);
+        history.replaceState(null, "", `${window.location.pathname}${cleanQs ? `?${cleanQs}` : ""}`);
       }
       if (inviteParam && window.__holariseManager?.openInviteOnboarding) {
         await window.__holariseManager.openInviteOnboarding(inviteParam, (res) => {

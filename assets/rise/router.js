@@ -7,6 +7,15 @@
   const base = key => key.replace(/^en-/, '')
   window.hasPage = key => Object.hasOwn(modes, key)
   const requested = query.get('view')
+  // Existing invitations, bookmarks and album links belong to the full editors.
+  if (!requested && body.dataset.id==='staff' && ['invite','tab','auth_error'].some(k=>query.has(k))) {
+    location.replace('/admin/manage/'+location.search)
+    return
+  }
+  if (!requested && body.dataset.id==='media' && query.has('album')) {
+    location.replace('/media/manage/'+location.search)
+    return
+  }
   let key = body.dataset.id
   if (hasPage(requested) && base(requested)!=='article' && requested.startsWith('en-') === en) key = requested
   else if (query.get('tab') === 'member') key = en ? 'en-join' : 'login'
@@ -57,6 +66,8 @@
       } else params.set('eventId',window.eventId)
     }
     if (window.context && (group==='journey'||group==='media')) params.set('album', window.context)
+    // Distinguish the Rise album chooser from older direct workspace links.
+    if (page==='media' && window.context) params.set('view','media')
     if (page==='schedule' && window.filterKey!=='all') params.set('filter', window.filterKey)
     return url.pathname+url.search
   }

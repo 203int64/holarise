@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>HolaRise Media – Kho Hình Ảnh Gốc &amp; Tư Liệu Sự Kiện</title>
+  <meta name="description" content="Cổng lưu trữ ảnh gốc không nén trên Google Drive dành cho Ban Hình Ảnh và Ban Điều Phối Cộng đồng Thanh niên Hòa Lạc – HolaRise.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F9F7F0">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hola Media">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/media-manifest.webmanifest">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/assets/images/favicon-48.png" type="image/png" sizes="48x48">
+  <link rel="icon" href="/assets/images/pwa/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/images/apple-touch-icon.png" sizes="180x180">
+
+  <!-- Open Graph / Zalo / Messenger -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:site_name" content="HolaRise – Cộng đồng Thanh niên Hòa Lạc">
+  <meta property="og:title" content="HolaRise Media – Kho Hình Ảnh Gốc &amp; Tư Liệu Sự Kiện">
+  <meta property="og:description" content="Cổng đăng tải ảnh gốc không nén lên Google Drive và quản lý album sự kiện dành cho đội ngũ HolaRise.">
+  <meta property="og:url" content="https://holarise.org/media/">
+  <meta property="og:image" content="https://holarise.org/assets/images/holarise-binh-minh-og.jpg">
+  <meta property="og:image:secure_url" content="https://holarise.org/assets/images/holarise-binh-minh-og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HolaRise Media – Kho Hình Ảnh Gốc Cộng đồng Thanh niên Hòa Lạc">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="HolaRise Media – Kho Hình Ảnh Gốc &amp; Tư Liệu Sự Kiện">
+  <meta name="twitter:description" content="Cổng đăng tải ảnh gốc không nén lên Google Drive dành cho đội ngũ HolaRise.">
+  <meta name="twitter:image" content="https://holarise.org/assets/images/holarise-binh-minh-og.jpg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=cddb82c328">
+  <link rel="stylesheet" href="/assets/css/media.css?v=cddb82c328">
+  <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
+<link rel="stylesheet" href="/assets/rise/manage.css?v=cddb82c328"></head>
+<body data-pwa-app-name="HolaRise Media">
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 2-STEP EDITORIAL VAULT AUTH SCREEN -->
+  <section class="vault-screen" id="auth-screen" hidden>
+    <div class="vault-shell">
+      <aside class="vault-aside" aria-hidden="true">
+        <div class="vault-aside-bg"></div>
+        <div class="vault-aside-content">
+          <div class="vault-aside-brand">
+            <img src="/assets/images/logo-mark.png" alt="Logo HolaRise" width="40" height="40">
+            <span>HolaRise · Hòa Lạc</span>
+          </div>
+          <div class="vault-aside-copy">
+            <p class="vault-kicker">HolaRise Media</p>
+            <h2>Kho ảnh <span>và video</span></h2>
+            <p class="vault-quote">Tải bản gốc lên Google Drive theo từng buổi gặp. Quản trị viên chọn ảnh để đăng công khai.</p>
+          </div>
+        </div>
+      </aside>
+
+      <div class="vault-panel">
+        <div class="vault-panel-inner">
+          <div class="vault-mobile-brand">
+            <img src="/assets/images/logo-mark.png" alt="Logo HolaRise" width="36" height="36">
+            <div>
+              <strong>HolaRise Media</strong>
+              <span>Kho ảnh và video</span>
+            </div>
+          </div>
+
+          <!-- STEP 1: TEAM ACCESS CODE GATE -->
+          <div class="vault-step" id="vault-step-pin" data-vault-step="pin">
+            <span class="vault-step-badge">Bước 1 / 2 · Mã bảo mật</span>
+            <h1 class="vault-title">Mở kho tư liệu</h1>
+            <p class="vault-subtitle">Nhập mã nội bộ gồm 4 chữ số để tiếp tục đăng nhập.</p>
+
+            <form id="pin-gate-form" class="pin-gate-form" novalidate>
+              <div class="pin-group" role="group" aria-label="Mã bảo mật 4 chữ số">
+                <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Chữ số thứ 1" data-pin-index="0">
+                <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chữ số thứ 2" data-pin-index="1">
+                <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chữ số thứ 3" data-pin-index="2">
+                <input class="pin-box" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chữ số thứ 4" data-pin-index="3">
+              </div>
+              <div class="form-alert" id="pin-gate-alert" role="alert" hidden></div>
+              <button class="btn btn--primary btn--full btn--lg" type="submit" id="pin-gate-submit">Tiếp tục</button>
+            </form>
+          </div>
+
+          <!-- STEP 2: NGV & ADMIN LOGIN (NO OPEN SELF-REGISTRATION) -->
+          <div class="vault-step" id="vault-step-auth" data-vault-step="auth" hidden>
+            <div class="vault-step-head">
+              <span class="vault-step-badge vault-step-badge--ok">Bước 2 / 2 · Đã mở cổng</span>
+              <button class="vault-back-btn" type="button" id="btn-vault-back">← Nhập lại mã</button>
+            </div>
+
+            <div class="vault-view" data-auth-view="login">
+              <h1 class="vault-title">Đăng nhập</h1>
+              <p class="vault-subtitle">Dùng tài khoản quản trị hoặc tài khoản thành viên đã được cấp quyền.</p>
+
+              <form id="login-form" class="admin-form" novalidate>
+                <div class="field">
+                  <label for="login-email">Email hoặc số điện thoại</label>
+                  <input id="login-email" name="identifier" type="text" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" required placeholder="tenban@holarise.org hoặc 09xxxxxxxx">
+                </div>
+                <div class="field">
+                  <label for="login-password">Mật khẩu</label>
+                  <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+                </div>
+                <div class="form-alert" id="login-alert" role="alert" hidden></div>
+                <button class="btn btn--primary btn--full btn--lg" type="submit" id="login-submit">Đăng nhập vào kho tư liệu</button>
+              </form>
+
+              <div class="vault-fallback" id="vault-passkey-box" style="margin-top: 14px;">
+                <button class="btn btn--outline btn--full" type="button" id="btn-vault-login">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3H5a2 2 0 0 0-2 2v2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M9 10v.01"/><path d="M15 10v.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
+                  <span>Đăng nhập Quản trị bằng Face ID / Passkey</span>
+                </button>
+                <div class="form-alert" id="vault-login-alert" role="alert" hidden style="margin-top: 10px;"></div>
+                <p class="vault-fallback-text" style="margin-top: 12px;">Chưa có tài khoản hoặc chưa được nâng quyền NGV? <a href="/tham-gia/?tab=member">Mở tài khoản thành viên</a> và liên hệ Quản trị để cấp quyền.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="vault-footer">
+            <a href="/hanh-trinh/#thu-vien-anh">← Quay lại Thư viện ảnh công khai</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INITIAL LOADING SKELETON -->
+  <div class="boot-loader" id="boot-loader" aria-label="Đang tải cổng Ban Hình Ảnh">
+    <div class="skeleton-card">
+      <div class="sk sk-title"></div>
+      <div class="sk sk-line"></div>
+      <div class="sk sk-line sk-short"></div>
+    </div>
+  </div>
+
+  <!-- MAIN MEDIA APP SHELL (Compact Single-Row Topbar + Photo-First Canvas) -->
+  <div class="media-shell" id="media-shell" hidden>
+    <header class="media-topbar">
+      <div class="media-topbar-inner">
+        <!-- Albums Mode Brand -->
+        <a class="media-brand" href="/media/" id="brand-home-link">
+          <img src="/assets/images/logo-mark.png" alt="HR" width="30" height="30">
+          <strong>HolaRise Media</strong>
+        </a>
+
+        <!-- Workspace Mode Compact Title -->
+        <div class="ws-nav-head" id="ws-nav-head" hidden>
+          <button class="icon-btn ws-back-btn" type="button" id="btn-back-albums" aria-label="Quay lại danh sách Album">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="ws-nav-title-wrap">
+            <h1 class="ws-nav-title" id="ws-title">—</h1>
+            <span class="ws-nav-sub" id="ws-meta">—</span>
+          </div>
+        </div>
+
+        <!-- Single-Row Right Controls -->
+        <div class="media-topbar-actions"><a class="ops-return" href="/media/">Kho ảnh</a>
+          <button class="btn btn--outline btn--sm" type="button" id="btn-open-photobooth" title="Ghép dải ảnh 4-Cut Hàn Quốc hoặc chụp Camera trực tiếp">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Photobooth</span>
+          </button>
+
+          <button class="btn btn--primary btn--sm" type="button" id="btn-new-album">+ Album</button>
+
+          <button class="btn btn--primary btn--sm" type="button" id="btn-upload-trigger" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Tải ảnh / video</span>
+          </button>
+
+          <!-- Workspace Overflow Menu -->
+          <details class="mp-menu" id="ws-more-menu" hidden>
+            <summary class="icon-btn" aria-label="Tùy chọn Album">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </summary>
+            <div class="mp-menu-panel" role="menu">
+              <div class="mp-menu-field">
+                <label for="default-photographer">Nhiếp ảnh gia mặc định</label>
+                <input id="default-photographer" type="text" placeholder="Ban Hình Ảnh HolaRise" maxlength="100">
+              </div>
+              <a class="mp-menu-item" id="ws-drive-link" href="https://drive.google.com" target="_blank" rel="noopener noreferrer" hidden>Mở thư mục Google Drive ↗</a>
+              <button class="mp-menu-item" type="button" id="btn-edit-album">Sửa thông tin Album</button>
+              <hr class="mp-menu-sep" id="ws-menu-danger-sep">
+              <button class="mp-menu-item mp-menu-item--danger" type="button" id="btn-delete-album">Xóa Album này</button>
+            </div>
+          </details>
+
+          <!-- Account & App Menu -->
+          <details class="mp-menu" id="account-menu">
+            <summary class="account-pill" aria-label="Tài khoản &amp; cài đặt">
+              <span class="account-avatar" id="topbar-user-initials">HR</span>
+              <span class="account-name" id="topbar-user-name">—</span>
+            </summary>
+            <div class="mp-menu-panel" role="menu">
+              <div class="mp-menu-user">
+                <strong id="menu-user-name">—</strong>
+                <span id="menu-user-role">—</span>
+              </div>
+              <button class="mp-menu-item mp-menu-item--accent" type="button" data-pwa-install hidden>Cài ứng dụng Hola Media</button>
+              <button class="mp-menu-item" type="button" id="btn-setup-passkey" hidden>Gắn Face ID / Vân tay</button>
+              <a class="mp-menu-item" id="link-admin-cms" href="/admin/manage/" hidden>Mở Quản trị CMS</a>
+              <a class="mp-menu-item" href="/hanh-trinh/#thu-vien-anh" target="_blank" rel="noopener">Xem thư viện công khai ↗</a>
+              <button class="mp-menu-item" type="button" id="btn-open-pw">Đổi mật khẩu</button>
+              <hr class="mp-menu-sep">
+              <button class="mp-menu-item mp-menu-item--danger" type="button" id="btn-logout">Đăng xuất</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <main class="media-main">
+      <!-- VIEW 1: ALBUMS GALLERY -->
+      <section id="view-albums">
+        <div class="media-toolbar">
+          <div class="seg-pills" role="group" aria-label="Lọc Album">
+            <button class="seg-pill is-active" type="button" data-album-filter="all">Tất cả <span class="seg-count" id="cnt-alb-all">0</span></button>
+            <button class="seg-pill" type="button" data-album-filter="pending" id="chip-alb-pending" hidden>Có tư liệu nội bộ <span class="seg-count" id="cnt-alb-pending">0</span></button>
+            <button class="seg-pill" type="button" data-album-filter="published">Công khai</button>
+            <button class="seg-pill" type="button" data-album-filter="draft">Nháp</button>
+          </div>
+          <div class="media-search-wrap">
+            <input type="search" id="album-search" placeholder="Tìm album..." aria-label="Tìm kiếm album">
+          </div>
+        </div>
+
+        <div class="form-alert" id="albums-error" role="alert" hidden></div>
+
+        <div class="albums-grid" id="albums-grid" aria-live="polite"></div>
+      </section>
+
+      <!-- VIEW 2: PHOTO-FIRST ALBUM WORKSPACE -->
+      <section id="view-workspace" hidden>
+        <input type="file" id="multi-file-input" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*,video/mp4,video/quicktime,video/webm,video/x-m4v,video/*" multiple hidden>
+
+        <!-- Media Vault Status Strip -->
+        <div class="ws-moderation-strip" id="ws-moderation-strip">
+          <span class="ws-mod-dot" aria-hidden="true"></span>
+          <span id="ws-moderation-copy"><strong>Kho tư liệu nội bộ</strong> · Ảnh &amp; video gốc được giữ theo từng thư mục để dùng làm video, bài viết, phóng sự. Quản trị chọn ảnh phù hợp để bật Hiển thị công khai.</span>
+        </div>
+
+        <!-- Compact Status Filter & Multi-Select Bar -->
+        <div class="ws-toolbar">
+          <div class="seg-pills" role="group" aria-label="Lọc tư liệu trong album" id="photo-filter-group">
+            <button class="seg-pill is-active" type="button" data-photo-filter="all">Tất cả <span class="seg-count" id="cnt-photo-all">0</span></button>
+            <button class="seg-pill" type="button" data-photo-filter="approved">Công khai <span class="seg-count" id="cnt-photo-approved">0</span></button>
+            <button class="seg-pill" type="button" data-photo-filter="pending" id="tab-photo-pending" hidden>Nội bộ <span class="seg-count" id="cnt-photo-pending">0</span></button>
+            <button class="seg-pill" type="button" data-photo-filter="contributions" id="tab-photo-contrib" hidden>Đóng góp <span class="seg-count" id="cnt-photo-contrib">0</span></button>
+            <button class="seg-pill" type="button" data-photo-filter="featured"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Trang chủ <span class="seg-count" id="cnt-photo-featured">0</span></button>
+          </div>
+
+          <div class="ws-toolbar-right">
+            <button class="btn btn--outline btn--sm" type="button" id="btn-paste-image"
+              aria-keyshortcuts="Control+V Meta+V" title="Dán ảnh đã sao chép bằng Ctrl+V hoặc ⌘V">Dán ảnh</button>
+            <button class="btn btn--outline btn--sm" type="button" id="btn-toggle-select">Chọn nhiều</button>
+          </div>
+        </div>
+
+        <!-- Compact Upload / Batch Progress Bar (hidden when idle) -->
+        <div class="progress-strip" id="upload-queue" hidden>
+          <div class="progress-strip-head">
+            <strong id="upload-queue-summary">Đang xử lý...</strong>
+            <div class="progress-strip-actions">
+              <button class="btn btn--outline btn--sm" type="button" id="btn-retry-failed" hidden>Thử lại ảnh lỗi</button>
+              <button class="btn btn--ghost btn--sm" type="button" id="btn-clear-queue" hidden>Đóng</button>
+            </div>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="upload-progress-fill"></div>
+          </div>
+          <details class="progress-details" id="upload-queue-details">
+            <summary>Xem chi tiết từng tệp</summary>
+            <div class="upload-queue-list" id="upload-queue-list"></div>
+          </details>
+        </div>
+
+        <!-- Clean Apple/Google Photos Grid -->
+        <div class="photos-grid" id="ws-photos-grid" aria-live="polite"></div>
+
+        <!-- Full-Window Drag-and-Drop Overlay -->
+        <div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true">
+          <div class="drop-overlay-box">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <strong>Thả ảnh hoặc video vào đây để tải lên Album</strong>
+            <span>Không giới hạn số lượng tệp · Giữ nguyên ảnh &amp; video gốc trên Google Drive</span>
+          </div>
+        </div>
+      </section>
+      <!-- CMS:NEXT_GATHERING:START --><section class="next-gathering"><h2>Buổi gặp tiếp theo</h2><a href="/lich-hoat-dong/">Xem lịch hoạt động</a></section><!-- CMS:NEXT_GATHERING:END -->
+    </main>
+
+    <!-- STICKY BATCH ACTION BAR (Visible when selecting multiple photos) -->
+    <div class="batch-bar" id="batch-bar" hidden role="region" aria-label="Thao tác hàng loạt">
+      <div class="batch-bar-inner">
+        <div class="batch-bar-left">
+          <strong id="batch-count">Đã chọn 0 ảnh</strong>
+          <button class="batch-link" type="button" id="btn-select-visible">Chọn tất cả</button>
+          <button class="batch-link" type="button" id="btn-clear-select">Bỏ chọn</button>
+        </div>
+        <div class="batch-bar-actions">
+          <button class="btn btn--primary btn--sm" type="button" id="btn-batch-approve" hidden>Hiển thị công khai</button>
+          <button class="btn btn--outline btn--sm" type="button" id="btn-batch-unapprove" hidden>Chỉ giữ trong kho</button>
+          <button class="btn btn--danger-ghost btn--sm" type="button" id="btn-batch-delete">Xóa đã chọn</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOG 1: QUICK-REVIEW PHOTO LIGHTBOX -->
+  <dialog class="lightbox-dialog" id="lightbox-dialog" closedby="any" aria-label="Xem tư liệu gốc">
+    <div class="lb-shell">
+      <header class="lb-top">
+        <div class="lb-top-left">
+          <span class="lb-counter" id="lb-counter">1 / 1</span>
+          <span class="lb-status-pill" id="lb-status-pill">Nội bộ</span>
+        </div>
+        <button class="lb-icon-btn" type="button" data-close-dialog aria-label="Đóng xem ảnh">×</button>
+      </header>
+
+      <div class="lb-stage" id="lb-stage">
+        <button class="lb-nav lb-nav--prev" type="button" id="lb-prev" aria-label="Ảnh trước">‹</button>
+        <img id="lb-img" src="/assets/images/logo-mark.png" alt="Xem ảnh phóng lớn">
+        <video id="lb-video" class="lb-video" controls playsinline preload="metadata" hidden></video>
+        <button class="lb-nav lb-nav--next" type="button" id="lb-next" aria-label="Ảnh tiếp theo">›</button>
+      </div>
+
+      <footer class="lb-dock">
+        <div class="lb-meta" id="lb-meta" hidden></div>
+        <div class="lb-actions">
+          <button class="btn btn--primary btn--sm" type="button" id="lb-btn-approve" hidden>Hiển thị công khai</button>
+          <a class="lb-action-btn" id="lb-btn-download" href="/assets/images/logo-mark.png" download hidden>↓ Tải bản gốc</a>
+          <button class="lb-action-btn" type="button" id="lb-btn-adjust" hidden>Chỉnh ảnh</button>
+          <button class="lb-action-btn lb-action-btn--ai" type="button" id="lb-btn-ai-retouch" hidden title="Phím tắt: R"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px;"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>Chỉnh màu AI</button>
+          <button class="lb-action-btn" type="button" id="lb-btn-unapprove" hidden>Chỉ giữ trong kho</button>
+          <button class="lb-action-btn" type="button" id="lb-btn-featured" hidden>Ghim Trang chủ</button>
+          <button class="lb-action-btn" type="button" id="lb-btn-cover" hidden>Làm ảnh bìa</button>
+          <button class="lb-action-btn" type="button" id="lb-btn-edit">Chi tiết</button>
+          <button class="lb-action-btn lb-action-btn--danger" type="button" id="lb-btn-delete">Xóa</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 1B: 1-CLICK 3-VARIANT AI PHOTO RETOUCH STUDIO -->
+  <dialog class="cms-dialog ai-retouch-dialog" id="ai-retouch-dialog" closedby="any" aria-labelledby="ai-retouch-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <div>
+          <h2 id="ai-retouch-title">Chỉnh màu bằng AI</h2>
+          <p class="ai-retouch-sub">So với ảnh gốc trước khi dùng. Chỉ chọn mẫu giữ đúng người, chi tiết và bối cảnh của ảnh thật.</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <div class="dialog-body ai-retouch-body">
+        <div class="ai-retouch-origin">
+          <img id="ai-retouch-orig-img" src="/assets/images/logo-mark.png" alt="Ảnh gốc hiện tại">
+          <div class="ai-retouch-origin-meta">
+            <strong>Ảnh gốc hiện tại</strong>
+            <span id="ai-retouch-status" role="status"></span>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" id="ai-retouch-regen">Tạo ảnh AI</button>
+        </div>
+        <div class="ai-retouch-controls" id="ai-retouch-controls">
+          <label class="ai-ctrl-group">
+            <span>Phong cách màu AI</span>
+            <select id="ai-opt-preset">
+              <option value="warm_film" selected>Phim ấm Hòa Lạc (Portra 400)</option>
+              <option value="natural_clean">Sáng trong tự nhiên (Leica)</option>
+              <option value="cinematic_deep">Điện ảnh trầm sâu (Classic Chrome)</option>
+            </select>
+          </label>
+          <label class="ai-ctrl-group">
+            <span>Chất lượng</span>
+            <select id="ai-opt-size">
+              <option value="1K" selected>1K · Nhanh &amp; Ổn định</option>
+              <option value="2K">2K · Chuẩn Web sắc nét</option>
+              <option value="4K">4K · In ấn / Lưu Drive</option>
+            </select>
+          </label>
+          <label class="ai-ctrl-group">
+            <span>Tỉ lệ khung</span>
+            <select id="ai-opt-ratio">
+              <option value="auto" selected>Giữ nguyên gốc</option>
+              <option value="16:9">16:9 · Bìa Web / Ngang</option>
+              <option value="4:5">4:5 · Facebook / IG</option>
+              <option value="3:2">3:2 · Ảnh sự kiện</option>
+              <option value="1:1">1:1 · Vuông</option>
+              <option value="9:16">9:16 · Story / Reels</option>
+            </select>
+          </label>
+          <label class="ai-ctrl-group">
+            <span>API Key / Nguồn</span>
+            <select id="ai-opt-key">
+              <option value="auto" selected>Tự động xoay vòng</option>
+            </select>
+          </label>
+          <label class="ai-ctrl-check">
+            <input type="checkbox" id="ai-opt-logo" checked>
+            <span>Gắn Logo HolaRise</span>
+          </label>
+          <label class="ai-ctrl-group">
+            <span>Slogan (đóng dấu trực tiếp)</span>
+            <input type="text" id="ai-opt-slogan" maxlength="90" value="Together We Rise, Together We Serve." placeholder="Để trống nếu không gắn slogan...">
+          </label>
+        </div>
+        <div class="form-alert" id="ai-retouch-alert" role="alert" hidden></div>
+        <div class="ai-retouch-grid ai-retouch-grid--single" id="ai-retouch-grid" aria-live="polite"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="cms-dialog photo-adjust-dialog" id="photo-adjust-dialog" aria-labelledby="photo-adjust-title">
+    <form class="dialog-shell studio-shell" id="photo-adjust-form">
+      <header class="studio-topbar">
+        <div class="studio-topbar-left">
+          <h2 id="photo-adjust-title">Phòng tối</h2>
+          <span class="studio-dim-badge" id="studio-dim-badge" hidden>—</span>
+        </div>
+
+        <div class="studio-topbar-center">
+          <button class="studio-magic-btn" type="button" id="studio-auto-grade" aria-pressed="false" title="Tự động cân sáng, cứu vùng cháy và áp màu phim chuẩn điện ảnh (Phím tắt: A)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>
+            <span id="studio-auto-label">Tự động đẹp</span>
+          </button>
+          <span class="studio-auto-note" id="studio-auto-note" hidden></span>
+        </div>
+
+        <div class="studio-topbar-right">
+          <button class="studio-ghost-btn" type="button" id="studio-open-ai" title="Chỉnh sửa nâng cao bằng AI đám mây">Chỉnh AI</button>
+          <button class="studio-close-btn" type="button" data-close-dialog aria-label="Đóng phòng tối">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="photo-adjust-body">
+        <div class="photo-adjust-stage" id="studio-stage">
+          <canvas id="photo-adjust-preview" aria-label="Ảnh xem trước" hidden></canvas>
+          <div class="studio-crop-box" id="studio-crop-box" hidden>
+            <div class="studio-crop-grid" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <span class="studio-crop-handle studio-crop-handle--nw" data-crop-handle="nw"></span>
+            <span class="studio-crop-handle studio-crop-handle--n" data-crop-handle="n"></span>
+            <span class="studio-crop-handle studio-crop-handle--ne" data-crop-handle="ne"></span>
+            <span class="studio-crop-handle studio-crop-handle--e" data-crop-handle="e"></span>
+            <span class="studio-crop-handle studio-crop-handle--se" data-crop-handle="se"></span>
+            <span class="studio-crop-handle studio-crop-handle--s" data-crop-handle="s"></span>
+            <span class="studio-crop-handle studio-crop-handle--sw" data-crop-handle="sw"></span>
+            <span class="studio-crop-handle studio-crop-handle--w" data-crop-handle="w"></span>
+          </div>
+          <div class="studio-compare-line" id="studio-compare-line" hidden>
+            <span class="studio-compare-knob" aria-hidden="true">⇄</span>
+          </div>
+          <span class="studio-orig-pill" id="studio-orig-pill" hidden>Ảnh gốc</span>
+          <div class="studio-stage-hud" id="studio-stage-hud" hidden>
+            <button class="studio-hud-btn" type="button" id="studio-hold-orig" title="Nhấn giữ hoặc giữ phím Space để xem ảnh gốc">Giữ xem gốc</button>
+            <span class="studio-hud-sep" aria-hidden="true"></span>
+            <button class="studio-hud-btn" type="button" id="photo-adjust-compare" aria-pressed="false">Chia đôi</button>
+            <span class="studio-hud-sep" aria-hidden="true"></span>
+            <button class="studio-hud-btn" type="button" id="photo-adjust-reset">Đặt lại</button>
+          </div>
+          <span class="studio-loading" id="photo-adjust-loading" role="status">Đang mở ảnh…</span>
+        </div>
+
+        <fieldset class="photo-adjust-controls" id="photo-adjust-controls" disabled>
+          <legend class="visually-hidden">Công cụ chỉnh ảnh</legend>
+
+          <div class="studio-tabs" role="tablist" aria-label="Nhóm công cụ chỉnh ảnh">
+            <button class="studio-tab is-active" type="button" role="tab" aria-selected="true" data-studio-tab="color">Màu phim</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="crop">Cắt &amp; Xoay</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-studio-tab="brand">Khung &amp; Logo</button>
+          </div>
+
+          <div class="studio-inspector-scroll">
+            <div class="studio-panel" data-studio-panel="color">
+              <div class="studio-section-head">
+                <span class="studio-section-label">12 Công thức màu phim</span>
+                <span class="studio-section-hint">Nhấn đúp thanh kéo để về 0</span>
+              </div>
+              <div class="studio-presets" id="studio-presets"></div>
+
+              <label class="field studio-slider-field studio-strength-box" id="studio-strength-wrap" hidden>
+                <span class="studio-slider-head"><span>Cường độ màu</span><output id="studio-val-strength">100%</output></span>
+                <input type="range" name="presetStrength" min="0" max="100" value="100" data-default="100">
+              </label>
+
+              <div class="studio-fx-card">
+                <div class="studio-section-label">Quang học phim (GPU)</div>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Tỏa sáng Pro-Mist (Bloom)</span><output id="studio-val-bloom">0%</output></span>
+                  <input type="range" name="bloom" min="0" max="100" value="0" data-default="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Quầng phim đỏ (Halation)</span><output id="studio-val-halation">0%</output></span>
+                  <input type="range" name="halation" min="0" max="100" value="0" data-default="0">
+                </label>
+                <label class="field studio-slider-field">
+                  <span class="studio-slider-head"><span>Hạt phim 35mm (Grain)</span><output id="studio-val-grain">0%</output></span>
+                  <input type="range" name="grain" min="0" max="60" value="0" data-default="0">
+                </label>
+              </div>
+
+              <details class="studio-fine-tune">
+                <summary>Tinh chỉnh ánh sáng &amp; sắc độ</summary>
+                <div class="studio-fine-grid">
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Phơi sáng</span><output id="studio-val-exposure">0</output></span>
+                    <input type="range" name="exposure" min="-80" max="80" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Tương phản</span><output id="studio-val-contrast">0</output></span>
+                    <input type="range" name="contrast" min="-50" max="50" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Cứu vùng sáng</span><output id="studio-val-highlights">0</output></span>
+                    <input type="range" name="highlights" min="-80" max="60" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Mở vùng tối</span><output id="studio-val-shadows">0</output></span>
+                    <input type="range" name="shadows" min="-60" max="80" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Độ ấm (Temp)</span><output id="studio-val-temp">0</output></span>
+                    <input type="range" name="temp" min="-50" max="50" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Sắc độ (Tint)</span><output id="studio-val-tint">0</output></span>
+                    <input type="range" name="tint" min="-40" max="40" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Độ tươi giữ da (Vibrance)</span><output id="studio-val-vibrance">0</output></span>
+                    <input type="range" name="vibrance" min="-60" max="60" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Bão hòa</span><output id="studio-val-saturation">0</output></span>
+                    <input type="range" name="saturation" min="-100" max="60" value="0" data-default="0">
+                  </label>
+                  <label class="field studio-slider-field">
+                    <span class="studio-slider-head"><span>Tối góc ống kính</span><output id="studio-val-vignette">0%</output></span>
+                    <input type="range" name="vignette" min="0" max="60" value="0" data-default="0">
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            <div class="studio-panel" data-studio-panel="crop" hidden>
+              <div class="studio-section-label">Tỉ lệ khung cắt</div>
+              <div class="studio-chips" id="studio-aspects"></div>
+
+              <div class="studio-section-label">Xoay &amp; Lật</div>
+              <div class="photo-adjust-actions">
+                <button class="studio-action-chip" type="button" id="photo-adjust-rotate">Xoay 90°</button>
+                <button class="studio-action-chip" type="button" id="studio-flip-h" aria-pressed="false">Lật ngang</button>
+                <button class="studio-action-chip" type="button" id="studio-flip-v" aria-pressed="false">Lật dọc</button>
+              </div>
+
+              <label class="field studio-slider-field">
+                <span class="studio-slider-head"><span>Cân thẳng góc</span><output id="studio-val-straighten">0°</output></span>
+                <input type="range" name="straighten" min="-45" max="45" step="1" value="0" data-default="0">
+              </label>
+            </div>
+
+            <div class="studio-panel" data-studio-panel="brand" hidden>
+              <div class="studio-section-label">Định khung viền ảnh</div>
+              <div class="studio-chips" id="studio-frames"></div>
+
+              <label class="studio-check-row">
+                <input type="checkbox" id="studio-opt-logo">
+                <span>Gắn Logo HolaRise (góc trái dưới)</span>
+              </label>
+              <label class="field studio-text-field">
+                <span>Dòng chữ / Slogan góc phải dưới</span>
+                <input type="text" id="studio-opt-slogan" maxlength="90" placeholder="Ví dụ: Together We Rise, Together We Serve.">
+              </label>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+
+      <footer class="photo-adjust-footer">
+        <div class="studio-footer-left">
+          <button class="studio-ghost-btn" type="button" id="photo-adjust-restore" hidden>Đưa ảnh gốc về album</button>
+          <div class="form-alert studio-footer-alert" id="photo-adjust-alert" role="alert" hidden></div>
+        </div>
+        <div class="studio-footer-right">
+          <button class="studio-secondary-btn" type="button" id="photo-adjust-download" disabled>Tải bản gốc đã sửa</button>
+          <button class="studio-primary-btn" type="submit" id="photo-adjust-save" disabled>Lưu bản chỉnh</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="cms-dialog photo-adjust-dialog photobooth-dialog" id="photobooth-dialog" aria-labelledby="photobooth-title">
+    <div class="dialog-shell studio-shell">
+      <header class="studio-topbar">
+        <div class="studio-topbar-left">
+          <h2 id="photobooth-title">Photobooth 4-Cut</h2>
+          <span class="studio-dim-badge" id="pb-slot-badge">0 / 4 ảnh</span>
+        </div>
+
+        <div class="studio-topbar-center">
+          <button class="studio-magic-btn" type="button" id="pb-camera-toggle" aria-pressed="false">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span id="pb-camera-label">Chụp Camera</span>
+          </button>
+          <button class="studio-ghost-btn" type="button" id="pb-random-fill" hidden>Chọn ngẫu nhiên</button>
+        </div>
+
+        <div class="studio-topbar-right">
+          <button class="studio-ghost-btn" type="button" id="pb-clear-slots">Xóa khung</button>
+          <button class="studio-close-btn" type="button" data-close-dialog aria-label="Đóng Photobooth">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="photo-adjust-body pb-body">
+        <div class="photo-adjust-stage pb-stage" id="pb-stage">
+          <!-- Live Strip Canvas -->
+          <canvas id="pb-preview" aria-label="Bản xem trước Photobooth"></canvas>
+
+          <!-- Live Camera Overlay (when Camera Mode active) -->
+          <div class="pb-camera-box" id="pb-camera-box" hidden>
+            <video id="pb-video" autoplay playsinline muted></video>
+            <div class="pb-countdown" id="pb-countdown" hidden>3</div>
+            <div class="pb-flash" id="pb-flash" aria-hidden="true"></div>
+            <div class="pb-camera-bar">
+              <button class="studio-hud-btn" type="button" id="pb-mirror-btn" aria-pressed="true">Lật gương</button>
+              <button class="pb-shutter-btn" type="button" id="pb-snap-auto">Chụp tự động (3s)</button>
+              <button class="studio-hud-btn" type="button" id="pb-snap-one">Chụp 1 tấm</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="photo-adjust-controls pb-controls">
+          <div class="studio-inspector-scroll">
+            <div class="studio-panel">
+              <div class="studio-section-label">1. Kiểu dải ảnh</div>
+              <div class="studio-chips" id="pb-layouts"></div>
+
+              <div class="studio-section-head">
+                <span class="studio-section-label">2. Chọn ảnh vào khung</span>
+                <label class="pb-upload-mini">
+                  <span>+ Từ máy</span>
+                  <input type="file" id="pb-file-input" accept="image/*" multiple hidden>
+                </label>
+              </div>
+              <div class="pb-slots-bar" id="pb-slots-bar"></div>
+              <div class="pb-album-picker" id="pb-album-picker"></div>
+
+              <div class="studio-section-label">3. Màu khung Photobooth</div>
+              <div class="pb-theme-grid" id="pb-themes"></div>
+
+              <div class="studio-section-label">4. Màu phim (GPU WebGL2)</div>
+              <div class="studio-chips pb-filter-chips" id="pb-filters"></div>
+
+              <div class="studio-fx-card">
+                <div class="studio-section-label">5. Nhãn kỷ niệm</div>
+                <label class="field studio-text-field">
+                  <span>Tiêu đề dưới dải ảnh</span>
+                  <input type="text" id="pb-caption" maxlength="60" placeholder="HolaRise · Hòa Lạc">
+                </label>
+                <div class="pb-toggle-row">
+                  <label class="studio-check-row pb-mini-check">
+                    <input type="checkbox" id="pb-opt-date" checked>
+                    <span>Tem ngày</span>
+                  </label>
+                  <label class="studio-check-row pb-mini-check">
+                    <input type="checkbox" id="pb-opt-logo" checked>
+                    <span>Logo HolaRise</span>
+                  </label>
+                </div>
+                <div class="pb-toggle-row">
+                  <label class="studio-check-row pb-mini-check">
+                    <input type="checkbox" id="pb-opt-rounded" checked>
+                    <span>Bo góc ảnh</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="photo-adjust-footer">
+        <div class="studio-footer-left">
+          <div class="form-alert studio-footer-alert" id="pb-alert" role="alert" hidden></div>
+          <span class="studio-auto-note" id="pb-status-note">Chọn ảnh từ album hoặc bật Camera để chụp 4-Cut</span>
+        </div>
+        <div class="studio-footer-right">
+          <button class="studio-secondary-btn" type="button" id="pb-share-btn" hidden>Chia sẻ</button>
+          <button class="studio-primary-btn" type="button" id="pb-download-btn" disabled>Tải dải ảnh PNG</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 2: CREATE / EDIT ALBUM (Fast 2-Field Default + Collapsible Extras) -->
+  <dialog class="cms-dialog" id="album-dialog" closedby="any" aria-labelledby="album-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="album-dialog-title">Tạo Album mới</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <form class="admin-form dialog-body" id="album-form" novalidate>
+        <input type="hidden" name="id" id="af-id">
+        <div class="field">
+          <label for="af-title">Tên Album sự kiện <span aria-hidden="true">*</span></label>
+          <input id="af-title" name="title" type="text" required minlength="3" maxlength="180" placeholder="Ví dụ: HolaHeart · Cuộc đời của Cha">
+        </div>
+        <div class="field-row-2">
+          <div class="field">
+            <label for="af-date">Ngày sự kiện</label>
+            <input id="af-date" name="eventDate" type="date">
+          </div>
+          <div class="field">
+            <label for="af-status">Hiển thị</label>
+            <select id="af-status" name="status">
+              <option value="published">Công khai</option>
+              <option value="draft">Bản nháp (nội bộ)</option>
+            </select>
+          </div>
+        </div>
+
+        <details class="mp-details" id="af-extras">
+          <summary>Tùy chọn thêm (Địa điểm, bộ lọc, Drive, mô tả)</summary>
+          <div class="mp-details-body">
+            <div class="field">
+              <label for="af-location">Địa điểm</label>
+              <input id="af-location" name="location" type="text" maxlength="140" placeholder="Hòa Lạc, Hà Nội">
+            </div>
+            <div class="field">
+              <span class="field-label">Bộ lọc 4 giá trị HolaRise</span>
+              <div class="check-grid">
+                <label class="check-pill"><input type="checkbox" name="filters" value="sach"><span>Sạch</span></label>
+                <label class="check-pill"><input type="checkbox" name="filters" value="biet-on"><span>Biết ơn</span></label>
+                <label class="check-pill"><input type="checkbox" name="filters" value="tu-te"><span>Tử tế</span></label>
+                <label class="check-pill"><input type="checkbox" name="filters" value="se-chia"><span>Sẻ chia</span></label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="af-drive">Link Google Drive / Photos (tùy chọn)</label>
+              <input id="af-drive" name="driveUrl" type="url" maxlength="600" placeholder="Để trống hệ thống tự tạo thư mục Drive">
+            </div>
+            <div class="field">
+              <label for="af-desc">Mô tả ngắn</label>
+              <textarea id="af-desc" name="description" rows="2" maxlength="500" placeholder="1–2 câu tóm tắt buổi hoạt động..."></textarea>
+            </div>
+          </div>
+        </details>
+
+        <div class="form-alert" id="album-form-alert" role="alert" hidden></div>
+        <div class="dialog-foot">
+          <button class="btn btn--ghost" type="button" data-close-dialog>Hủy</button>
+          <button class="btn btn--primary" type="submit" id="album-form-submit">Lưu Album</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 3: EDIT PHOTO DETAILS -->
+  <dialog class="cms-dialog" id="photo-dialog" closedby="any" aria-labelledby="photo-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="photo-dialog-title">Chi tiết ảnh</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <form class="admin-form dialog-body" id="photo-form" novalidate>
+        <input type="hidden" name="id" id="pf-id">
+        <div class="photo-dialog-preview">
+          <img id="pf-preview" src="/assets/images/logo-mark.png" alt="Xem trước ảnh">
+        </div>
+        <div class="field">
+          <label for="pf-caption">Chú thích hiển thị dưới ảnh</label>
+          <textarea id="pf-caption" name="caption" rows="2" maxlength="300" placeholder="Mô tả ngắn gọn khoảnh khắc trong ảnh..."></textarea>
+        </div>
+        <div class="field">
+          <label for="pf-photographer">Nhiếp ảnh gia / Nguồn ảnh</label>
+          <input id="pf-photographer" name="photographer" type="text" maxlength="100" placeholder="Ban Hình Ảnh HolaRise">
+        </div>
+        <div class="field" id="pf-featured-wrap">
+          <label class="check-pill">
+            <input type="checkbox" id="pf-featured" name="isFeaturedHome">
+            <span>Ghim lên dải ảnh nổi bật ở Trang chủ</span>
+          </label>
+        </div>
+        <div class="form-alert" id="photo-form-alert" role="alert" hidden></div>
+        <div class="dialog-foot">
+          <button class="btn btn--ghost" type="button" data-close-dialog>Hủy</button>
+          <button class="btn btn--primary" type="submit" id="photo-form-submit">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 4: CHANGE PASSWORD -->
+  <dialog class="cms-dialog" id="pw-dialog" closedby="any" aria-labelledby="pw-dialog-title">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="pw-dialog-title">Đổi mật khẩu tài khoản</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <form class="admin-form dialog-body" id="pw-form" novalidate>
+        <div class="field">
+          <label for="pw-current">Mật khẩu hiện tại</label>
+          <input id="pw-current" name="currentPassword" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="pw-new">Mật khẩu mới (tối thiểu 8 ký tự)</label>
+          <input id="pw-new" name="newPassword" type="password" autocomplete="new-password" required minlength="8">
+        </div>
+        <div class="form-alert" id="pw-form-alert" role="alert" hidden></div>
+        <div class="dialog-foot">
+          <button class="btn btn--ghost" type="button" data-close-dialog>Hủy</button>
+          <button class="btn btn--primary" type="submit">Cập nhật mật khẩu</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 5: PWA INSTALL GUIDE (iOS Safari / Zalo WebView) -->
+  <dialog class="cms-dialog pwa-install-dialog" id="pwa-install-dialog" closedby="any" aria-labelledby="pwa-dialog-title-ios">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="pwa-dialog-title-ios">Cài HolaRise Media về màn hình chính</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="Đóng cửa sổ">×</button>
+      </div>
+      <div class="dialog-body">
+        <div data-pwa-guide="ios">
+          <p class="pwa-guide-lead">Mở nhanh kho ảnh chỉ bằng một chạm để tải ảnh trực tiếp từ thư viện điện thoại.</p>
+          <ol class="pwa-guide-steps">
+            <li>Chạm biểu tượng <strong>Chia sẻ</strong> ở thanh dưới cùng Safari.</li>
+            <li>Cuộn xuống chọn <strong>Thêm vào Màn hình chính</strong>, sau đó bấm <strong>Thêm</strong>.</li>
+          </ol>
+        </div>
+        <div data-pwa-guide="webview" hidden>
+          <h3 id="pwa-dialog-title-webview" class="pwa-guide-heading">Mở bằng Safari hoặc Chrome để cài đặt</h3>
+          <p class="pwa-guide-lead">Trình duyệt mở từ Zalo hoặc Messenger chưa hỗ trợ cài ứng dụng trực tiếp.</p>
+          <ol class="pwa-guide-steps">
+            <li>Bấm biểu tượng menu <strong>⋯</strong> ở góc màn hình.</li>
+            <li>Chọn <strong>Mở bằng Safari</strong> (iPhone) hoặc <strong>Mở bằng Chrome</strong> (Android), sau đó bấm <strong>Cài ứng dụng</strong>.</li>
+          </ol>
+          <div class="pwa-copy-row">
+            <button class="btn btn--primary btn--sm" type="button" data-pwa-copy-url>Sao chép đường dẫn</button>
+            <span class="pwa-copy-feedback" data-pwa-copy-feedback role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
+
+  <script src="/assets/js/passkey-client.js?v=cddb82c328" defer></script>
+  <script src="/assets/js/gate-ui.js?v=cddb82c328" defer></script>
+  <script src="/assets/js/media-photo-studio.js?v=cddb82c328" defer></script>
+  <script src="/assets/js/media-photobooth.js?v=cddb82c328" defer></script>
+  <script src="/assets/js/media-portal.js?v=cddb82c328" defer></script>
+  <script src="/assets/js/pwa.js?v=cddb82c328" defer></script>
+</body>
+</html>

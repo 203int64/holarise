@@ -189,6 +189,44 @@ async function gallery10(doc,k,album,section,clear=false){
 function display10(value){
  try{return JSON.parse(value).join(' · ')}catch{return value}
 }
+// Use native links so the full editors are loaded only on demand.
+function manage10(doc,k,s){
+ const intro=doc.querySelector('main .intro')
+ if(!intro)return
+ const can=key=>s.permissions.includes('*')||s.permissions.includes(key)
+ const nav=doc.createElement('div')
+ nav.setAttribute('role','group')
+ nav.className='manage-actions'
+ nav.setAttribute('aria-label','Công cụ quản lý')
+ function link(title,path){
+  const a=doc.createElement('a')
+  a.className='textlink'
+  a.href=path
+  a.textContent=title
+  nav.append(a)
+ }
+ if(k==='staff')link('Đăng nhập bằng Passkey','/admin/manage/')
+ if(k==='media')link('Quản lý album và Photobooth','/media/manage/')
+ if(s.staff){
+  if(k==='admin')link('Quản trị đầy đủ','/admin/manage/')
+  if(k==='admin'&&s.event&&can('events.write'))
+   link('Sửa hoạt động','/admin/manage/?tab=events&edit='+encodeURIComponent(s.event.id))
+  for(const [page,perm,tab,title] of [
+   ['events','events.read','events','Quản lý hoạt động'],
+   ['posts','posts.read','posts','Quản lý bài viết'],
+   ['posts','reflections.read','reflections','Duyệt lưu bút'],
+   ['members','members.read','members','Danh sách thành viên'],
+   ['rsvps','registrations.read','registrations','Quản lý và xuất danh sách']
+  ])if(k===page&&(can(perm)||(page==='members'&&can('members.album_grant'))))link(title,'/admin/manage/?tab='+tab)
+  if(k==='admin'&&can('media.read'))link('Quản lý album và Photobooth','/media/manage/')
+  if(k==='vault'&&can('media.read')){
+   const album=window.context&&selectAlbum10(s.albums,window.context)
+   link('Quản lý album và Photobooth','/media/manage/'+(album?'?album='+encodeURIComponent(album.id):''))
+  }
+ }
+ if(nav.childElementCount)intro.append(nav)
+}
+
 async function hydrate10(doc,k){
  const q=sel=>doc.querySelector(sel),en=doc.documentElement.lang==='en',t=(a,b)=>en?b:a
  if(k==='keepsake'){
@@ -216,6 +254,13 @@ async function hydrate10(doc,k){
  if(account10.includes(k)&&!me)return signIn()
  if(['member','card'].includes(k)&&s.application!=='accepted')return redirect(local('account'))
  if((ops10.includes(k)||k==='invite')&&!s.staff)return redirect('staff')
+ manage10(doc,k,s)
+ // Contributors can open their allowed tools without requesting owner-only queues.
+ if((k==='members'&&!s.permissions.includes('*'))||
+    (k==='posts'&&!s.permissions.some(p=>p==='*'||p==='reflections.read'))){
+  q('main .personal')?.remove()
+  return
+ }
  if(k==='invite')return publish10(doc)
  if(k==='editor')return editor10(doc)
  if(k==='pending'&&s.application!=='apply')return redirect(local('account'))
@@ -481,14 +526,10 @@ async function hydrate10(doc,k){
     a.querySelector('small').textContent=(draft?'Bản nháp · ':'')+row.date
     a.querySelector('strong').textContent=row.title
     a.tabIndex=0;a.setAttribute('role','button')
-    a.onkeydown=e=>{if(e.key==='Enter')a.click()}
+    if(!draft)a.onkeydown=e=>{if(e.key==='Enter')a.click()}
     if(draft){
-     const [host,language]=JSON.parse(row.highlights_json||'[]')
-     const [start,end]=(row.time||'').split(/\s*[-–—]\s*/)
-     a.onclick=()=>{
-      session9.draft=[row.title,row.date+'T'+start,row.location,row.fee.replace(/\D/g,''),host||'',row.seat_capacity,language||'Tiếng Việt',row.summary,row.type||'HolaConnect',end||'',row.zalo_group_url||'']
-      session9.editId=row.id;go('editor')
-     }
+     a.removeAttribute('role')
+     a.href='/admin/manage/?tab=events&edit='+encodeURIComponent(row.id)
     }else a.onclick=()=>{window.programme.select(row.id);window.eventId=row.id;go('admin')}
     list.append(a)
    }

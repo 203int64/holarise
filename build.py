@@ -4304,11 +4304,11 @@ def verify_dist() -> list:
         if re.search(r'\bhref="#"', text):
             errors.append(f"[{rel}] Dead placeholder link href=\"#\" found")
 
-        is_internal_portal = rel in (Path("admin/index.html"), Path("media/index.html"))
+        is_internal_portal = rel.as_posix() in {"admin/index.html", "media/index.html", "admin/manage/index.html", "media/manage/index.html"}
         if is_internal_portal:
             if 'content="noindex, nofollow"' not in text:
                 errors.append(f"[{rel}] Internal portal page must declare robots noindex, nofollow")
-            expected_manifest = "/admin-manifest.webmanifest" if rel == Path("admin/index.html") else "/media-manifest.webmanifest"
+            expected_manifest = "/admin-manifest.webmanifest" if rel.parts[0] == "admin" else "/media-manifest.webmanifest"
             if f'href="{expected_manifest}"' not in text:
                 errors.append(f"[{rel}] Internal portal page must link manifest {expected_manifest}")
             for attr, target in re.findall(r'\b(href|src)="(/[^"]*)"', text):
@@ -4601,7 +4601,7 @@ def audit_public_copy() -> list:
     warnings = []
     for f in sorted(DIST_DIR.rglob("*.html")):
         rel = f.relative_to(DIST_DIR)
-        if rel in (Path("admin/index.html"), Path("media/index.html")):
+        if rel.as_posix() in {"admin/index.html", "media/index.html", "admin/manage/index.html", "media/manage/index.html"}:
             continue
         raw = f.read_text(encoding="utf-8")
         cleaned = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw, flags=re.I | re.S)

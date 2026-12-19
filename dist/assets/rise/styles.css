@@ -1568,3 +1568,10 @@ body .inner .archive .story-list img{height:auto;aspect-ratio:1.6}
 body .inner .archive .story-list h2{margin:10px 0;display:block}
 body .inner .archive .story-list h2:after{display:none}
 body .inner .archive .story-list p{margin:10px 0}
+
+.inner .manage-actions {
+ display:flex; flex-wrap:wrap; gap:0 24px; margin-top:12px; align-items:center;
+}
+.inner .manage-actions .textlink {
+ display:inline-flex; align-items:center; min-height:44px; font-size:15px;
+}

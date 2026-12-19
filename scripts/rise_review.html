@@ -15,7 +15,7 @@ iframe{display:block;border:none;transform-origin:0 0;background:#faf8f2}
 p{margin:14px 2vw;text-align:center}
 </style></head>
 <body>
-<header><strong>HolaRise · Dữ liệu thử trên máy</strong>
+<header><strong>HolaRise · Dữ liệu thử trên máy</strong><button id="demo" hidden>Vào quản trị thử</button>
 <nav><select aria-label="Điểm bắt đầu">
 <option value="/">Trang chủ</option>
 <option value="/gioi-thieu/">Về HolaRise</option>
@@ -29,6 +29,10 @@ p{margin:14px 2vw;text-align:center}
 <option value="/media/">Kho ảnh</option>
 <option value="/admin/">Điều phối</option>
 <option value="/admin/?view=admin">Tổng quan nội bộ</option>
+<option value="/admin/manage/?tab=events">Quản lý hoạt động</option>
+<option value="/admin/manage/?tab=posts">Quản lý bài viết</option>
+<option value="/admin/manage/?tab=members">Danh sách thành viên</option>
+<option value="/media/manage/">Album và Photobooth</option>
 <option value="/en/">English</option>
 </select><a href="/" target="_blank" rel="noopener">Mở toàn trang</a></nav>
 <nav><button data-mode="pair">Cả hai</button><button data-mode="desktop">Máy tính</button><button data-mode="phone">Điện thoại</button></nav>
@@ -51,10 +55,25 @@ function resize(){
    frame.style.transform='scale('+zoom+')'
    if(!box.hidden&&!frame.getAttribute('src'))frame.src=menu.value
  })
- document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
 }
 menu.onchange=()=>{for(const frame of frames)frame.src=menu.value;document.querySelector('a').href=menu.value}
-document.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;history.replaceState(null,'','#'+mode);resize()})
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;history.replaceState(null,'','#'+mode);resize()})
+// Only served from the disposable local fixture. Never inject a session into a public build.
+const demo=document.getElementById('demo')
+if(location.hostname==='127.0.0.1'){
+ demo.hidden=false
+ demo.onclick=async()=>{
+  demo.disabled=true
+  try{
+   const response=await fetch('/api/auth/login',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'demo@example.org',password:'Demo-Hola-09'})})
+   if(!response.ok)throw new Error()
+   demo.textContent='Đã đăng nhập'
+   menu.value='/admin/?view=admin'
+   menu.onchange()
+  }catch{demo.textContent='Thử đăng nhập lại';demo.disabled=false}
+ }
+}
 window.addEventListener('resize',resize)
 resize()
 </script></body></html>
