@@ -3948,19 +3948,7 @@ html.has-motion .scrub-word {
   padding: 72px 0 36px;
 }
 
-.footer-grid {
-  display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1.3fr;
-  gap: 40px;
-}
 
-.footer-brand p {
-  margin: 16px 0 10px;
-  font-size: 0.9rem;
-  line-height: 1.78;
-  color: var(--ink-secondary);
-  max-width: 340px;
-}
 
 .pillar-inline-tag {
   display: inline;
@@ -4010,58 +3998,13 @@ html.has-motion .scrub-word {
   text-decoration-color: var(--accent);
 }
 
-.footer-heading {
-  margin: 0 0 16px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--ink);
-}
 
-.footer-links {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 10px;
-  font-size: 0.88rem;
-}
 
-.footer-links a {
-  color: var(--ink-secondary);
-  transition: color var(--transition);
-}
 
-.footer-links a:hover {
-  color: var(--ink);
-}
 
-.footer-bottom {
-  padding-top: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  font-size: 0.82rem;
-  color: var(--ink-muted);
-}
 
-.footer-bottom-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
 
-.footer-bottom-meta a {
-  color: var(--ink-secondary);
-  transition: color var(--transition);
-}
 
-.footer-bottom-meta a:hover {
-  color: var(--ink);
-}
 
 /* ==========================================================================
    Native HTML5 <dialog> Modals & Lightbox (modern-web-guidance compliant)
@@ -4307,9 +4250,6 @@ dialog.club-dialog[open]:where(:not([data-closing]))::backdrop {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .footer-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 820px) {
@@ -4440,9 +4380,6 @@ dialog.club-dialog[open]:where(:not([data-closing]))::backdrop {
   }
 
   .sdg-grid,
-  .footer-grid {
-    grid-template-columns: 1fr;
-  }
 
   .cinema-caption-bar {
     padding: 20px 14px 12px;
@@ -8810,296 +8747,6 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-/* 2. Minimal Footer Colophon (holarise.org left · Đóng góp right) & Standalone PWA Mode */
-.footer-bottom-left {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.footer-domain-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 500;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-}
-
-.footer-domain-link:hover {
-  color: var(--accent);
-}
-
-.footer-feedback-trigger {
-  appearance: none;
-  background: transparent;
-  border: 0;
-  padding: 6px 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: inherit;
-  font-weight: 500;
-  color: var(--ink-secondary);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.2s var(--ease-expo);
-}
-
-.footer-feedback-trigger > span:first-child {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--ink) 20%, transparent);
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-  transition: text-decoration-color 0.2s var(--ease-expo);
-}
-
-.footer-feedback-trigger:hover,
-.footer-feedback-trigger:active {
-  color: var(--ink);
-}
-
-.footer-feedback-trigger:hover > span:first-child,
-.footer-feedback-trigger:active > span:first-child {
-  text-decoration-color: var(--accent);
-}
-
-.footer-feedback-arrow {
-  font-size: 0.78em;
-  line-height: 1;
-  opacity: 0.65;
-  text-decoration: none;
-  transition: transform 0.22s var(--ease-expo), opacity 0.2s ease;
-}
-
-.footer-feedback-trigger:hover .footer-feedback-arrow,
-.footer-feedback-trigger:active .footer-feedback-arrow {
-  opacity: 1;
-  transform: translate(1.5px, -1.5px);
-}
-
-.footer-social {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.footer-social-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 6px 12px 6px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink-secondary);
-  font-size: 0.78rem;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.005em;
-  transition: color 0.2s var(--ease-expo), border-color 0.2s var(--ease-expo),
-    background-color 0.2s var(--ease-expo), transform 0.2s var(--ease-expo);
-}
-
-.footer-social-link svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-  display: block;
-}
-
-.footer-social-link:hover {
-  color: var(--ink);
-  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
-  transform: translateY(-1px);
-}
-
-.footer-social-link:focus-visible {
-  outline: 1.5px solid var(--ink);
-  outline-offset: 2px;
-}
-
-@media (max-width: 760px) {
-  .site-footer .footer-brand {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    column-gap: 16px;
-  }
-  .site-footer .footer-brand .footer-logo-row {
-    grid-column: 1;
-    grid-row: 1;
-    justify-self: start;
-  }
-  .site-footer .footer-brand .footer-social {
-    grid-column: 2;
-    grid-row: 1;
-    margin-top: 0;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-  .site-footer .footer-brand .footer-brand-name,
-  .site-footer .footer-brand .footer-brand-motto {
-    grid-column: 1 / -1;
-  }
-  .site-footer .footer-social-link {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border-radius: 50%;
-    border-color: color-mix(in srgb, var(--ink) 12%, transparent);
-    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
-  }
-  .site-footer .footer-social-link svg {
-    width: 16px;
-    height: 16px;
-  }
-  .site-footer .footer-social-link:active {
-    color: var(--ink);
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
-    transform: scale(0.95);
-  }
-  .site-footer .footer-social-label {
-    display: none;
-  }
-  .footer-bottom {
-    gap: 10px 14px;
-  }
-  .footer-feedback-trigger {
-    min-height: 40px;
-    padding: 0;
-  }
-}
-
-@media (display-mode: standalone) {
-  .site-footer {
-    padding: 20px 0 calc(18px + env(safe-area-inset-bottom));
-  }
-  .site-footer .footer-grid {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-bottom: 10px;
-  }
-  .site-footer .footer-brand {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    column-gap: 16px;
-  }
-  .site-footer .footer-brand .footer-social {
-    grid-column: 2;
-    grid-row: 1;
-    margin-top: 0;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-  .site-footer .footer-social-link {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border-radius: 50%;
-    border-color: color-mix(in srgb, var(--ink) 12%, transparent);
-    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
-  }
-  .site-footer .footer-social-label {
-    display: none;
-  }
-  .site-footer .footer-grid > :not(.footer-brand) {
-    display: none !important;
-  }
-  .site-footer .footer-web-only {
-    display: none !important;
-  }
-  .site-footer .footer-bottom {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding-top: 0;
-  }
-  .site-footer .footer-domain-link {
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--ink-muted);
-    line-height: 1.4;
-  }
-  .site-footer .footer-feedback-trigger {
-    flex-shrink: 0;
-    min-height: 40px;
-    padding: 0;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--ink-secondary);
-  }
-}
-
-html.is-standalone .site-footer {
-  padding: 20px 0 calc(18px + env(safe-area-inset-bottom));
-}
-html.is-standalone .site-footer .footer-grid {
-  grid-template-columns: 1fr;
-  gap: 0;
-  padding-bottom: 10px;
-}
-html.is-standalone .site-footer .footer-brand {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  column-gap: 16px;
-}
-html.is-standalone .site-footer .footer-brand .footer-social {
-  grid-column: 2;
-  grid-row: 1;
-  margin-top: 0;
-  justify-content: flex-end;
-  gap: 8px;
-}
-html.is-standalone .site-footer .footer-social-link {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 50%;
-  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
-  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
-}
-html.is-standalone .site-footer .footer-social-label {
-  display: none;
-}
-html.is-standalone .site-footer .footer-grid > :not(.footer-brand),
-html.is-standalone .site-footer .footer-web-only {
-  display: none !important;
-}
-html.is-standalone .site-footer .footer-bottom {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 0;
-}
-html.is-standalone .site-footer .footer-domain-link {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--ink-muted);
-  line-height: 1.4;
-}
-html.is-standalone .site-footer .footer-feedback-trigger {
-  flex-shrink: 0;
-  min-height: 40px;
-  padding: 0;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--ink-secondary);
-}
-
 /* 3. International Quiet-Luxury Auth Card & Dialog (Linear / Apple / Notion Craft) */
 .club-dialog--auth {
   width: min(460px, calc(100vw - 28px));
@@ -13169,20 +12816,7 @@ html.is-standalone .site-footer .footer-feedback-trigger {
   padding: 56px 0 32px;
 }
 
-.footer-brand-name {
-  margin: 12px 0 4px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-}
 
-.footer-brand-motto {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--accent);
-}
 
 @media (max-width: 960px) {
   .pillar-editorial-grid {

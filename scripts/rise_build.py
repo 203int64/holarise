@@ -61,6 +61,8 @@ def render(root, dist, version):
     shell = json.loads((folder / "shell.json").read_text())
     assets = dist / "assets/rise"
     shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
+    with (assets / "styles.css").open("a") as bundle:
+        bundle.write("\n" + (root / "assets/css/footer.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     config = dict(routes=ROUTES, images=images, version=version,
                   modes={key: view[3] for key, view in views.items()})
@@ -91,6 +93,8 @@ def render(root, dist, version):
         options = "".join(f'<option value="{html.escape(name, quote=True)}"></option>' for name in dict.fromkeys(names))
         directories[locale] = '<datalist id="local-organisations">' + options + '</datalist>'
 
+    # The standalone admin and media shells have no public footer of their own.
+    public_home = (dist / "index.html").read_text()
     for path in [*dist.rglob("*.html"), *dist.glob("_templates/*.tpl")]:
         rel = "/" + path.relative_to(dist).as_posix().removesuffix("index.html")
         en = rel.startswith(("/en/", "/_templates/en-"))
@@ -158,7 +162,14 @@ def render(root, dist, version):
         body = f'<body class="a {body_class}" data-id="{key}" data-tt="empty">'
         body += shell["engHeader" if en else "header"]
         body += f'<main class="{main_class}">{content}</main>'
-        body += shell["engFooter" if en else "footer"]
+        # Reuse the localized public footer, keeping the Rise dialog and view handlers.
+        match = re.search(r'<footer class="site-footer">.*?</footer>', public_home if key in ('staff', 'media') else old, re.S)
+        if match:
+            footer = match[0].replace("/assets/images/logo-holarise.png", "@logo@")
+            footer = footer.replace("data-open-feedback-modal", 'data-info="feedback"')
+            footer = footer.replace("data-pwa-install hidden", 'data-info="install"')
+            footer = footer.replace("data-footer-partner", 'data-go="en-partner"' if en else 'data-go="partner"')
+            body += footer
         body += shell["extras"].replace("Lên đầu trang", "Back to top").replace("Đóng", "Close") if en else shell["extras"]
         body += shell["partnerForm"][lang].replace('maxlength="150"', 'maxlength="150" list="local-organisations"')
         body += directories[lang]

@@ -2638,7 +2638,7 @@ def build_site() -> list:
     # A single versioned stylesheet keeps soft navigation and offline pages in sync.
     css_dir = DIST_DIR / "assets" / "css"
     with (css_dir / "styles.css").open("a", encoding="utf-8") as bundle:
-        for part in ("front", "editorial", "gatherings", "portal"):
+        for part in ("front", "editorial", "gatherings", "portal", "footer"):
             source = css_dir / f"{part}.css"
             bundle.write(f"\n/* {part} */\n" + source.read_text(encoding="utf-8"))
             source.unlink()

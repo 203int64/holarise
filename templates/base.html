@@ -107,69 +107,47 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="footer-logo-row" href="/" aria-label="{{BRAND_FULL_NAME}}">
-            <img src="{{LOGO_LIGHT}}" alt="{{BRAND_FULL_NAME}}" width="104" height="24" loading="lazy" style="height: 22px; width: auto;">
-          </a>
-          <p class="footer-web-only footer-brand-name">{{BRAND_FULL_NAME}}</p>
-          {{FOOTER_SOCIAL_HTML}}
-        </div>
-
-        <div>
-          <h2 class="footer-heading">Khám phá</h2>
-          <ul class="footer-links">
-            <li><a href="/gioi-thieu/">Về HolaRise</a></li>
-            <li><a href="/lich-hoat-dong/">Lịch hoạt động</a></li>
-            <li><a href="/hanh-trinh/">Hành trình</a></li>
-            <li><a href="/bio/">Kết nối nhanh</a></li>
-            <li><a href="/chinh-sach/">Minh bạch và quy tắc</a></li>
-            <li>
-              <button class="pwa-install-footer-btn" type="button" data-pwa-install hidden>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3v12"></path>
-                  <path d="m7 10 5 5 5-5"></path>
-                  <path d="M5 21h14"></path>
-                </svg>
-                <span>Cài ứng dụng</span>
-              </button>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 class="footer-heading">Chương trình</h2>
-          <ul class="footer-links">
-            <li><a href="/gioi-thieu/#holaconnect">HolaConnect</a></li>
-            <li><a href="/gioi-thieu/#holaheart">HolaHeart</a></li>
-            <li><a href="/gioi-thieu/#holagreen">HolaGreen</a></li>
-            <li><a href="/tham-gia/">Đồng hành</a></li>
-            <li><a href="/tham-gia/?tab=member">Cổng thành viên</a></li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 class="footer-heading">Liên hệ</h2>
-          <ul class="footer-links">
-            <li>{{CONTACT_ADDRESS}}</li>
-            <li><a href="tel:{{CONTACT_PHONE_RAW}}">{{CONTACT_PHONE}}</a></li>
-            <li><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></li>
-          </ul>
-        </div>
+    <div class="footer-layout">
+      <div class="footer-identity">
+        <a class="footer-logo" href="/">
+          <img src="{{LOGO_LIGHT}}" alt="HolaRise" width="142" height="32" loading="lazy">
+        </a>
+        <p>Cộng đồng của người trẻ Hòa Lạc</p>
       </div>
-
-      <div class="footer-bottom">
-        <div class="footer-bottom-left">
-          <a class="footer-domain-link" href="/">holarise.org</a>
-          <span class="footer-web-only" aria-hidden="true">·</span>
-          <span class="footer-web-only">© 2026 {{BRAND_FULL_NAME}}</span>
-        </div>
-        <div class="footer-bottom-meta">
-          <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
-          <span class="footer-web-only" aria-hidden="true">·</span>
-          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal><span>Góp ý</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
-        </div>
+      {{FOOTER_SOCIAL_HTML}}
+      <div class="footer-explore">
+        <h2>Khám phá</h2>
+        <a href="/gioi-thieu/">Về HolaRise</a>
+        <a href="/lich-hoat-dong/">Lịch hoạt động</a>
+        <a href="/hanh-trinh/">Hành trình</a>
+        <a href="/tham-gia/" data-footer-partner>Hợp tác</a>
+      </div>
+      <div class="footer-programs">
+        <h2>Tham gia</h2>
+        <a href="/gioi-thieu/#holaconnect">HolaConnect</a>
+        <a href="/gioi-thieu/#holaheart">HolaHeart</a>
+        <a href="/gioi-thieu/#holagreen">HolaGreen</a>
+        <a class="footer-account" href="/tham-gia/?tab=member"><span>Cổng thành viên</span><span>Tài khoản</span></a>
+      </div>
+      <div class="footer-contact">
+        <h2>Liên hệ</h2>
+        <span>Hòa Lạc, Hà Nội</span>
+        <a href="tel:{{CONTACT_PHONE_RAW}}">{{CONTACT_PHONE}}</a>
+        <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>
+      </div>
+      <div class="footer-tools">
+        <span>© 2026 HolaRise</span>
+        <a href="/chinh-sach/">Minh bạch và quy tắc</a>
+        <button class="footer-feedback-trigger" type="button" data-open-feedback-modal>Góp ý</button>
+        <button class="pwa-install-footer-btn" type="button" data-pwa-install hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M5 21h14"></path>
+          </svg>
+          <span>Cài ứng dụng</span>
+        </button>
+        <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
       </div>
     </div>
   </footer>

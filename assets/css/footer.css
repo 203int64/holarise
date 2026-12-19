@@ -1,0 +1,85 @@
+/* Shared public footer. Keep a single member link across all layouts. */
+.site-footer {
+  background:var(--bg); color:#30483f; border-top:1px solid #17352d20;
+  padding:clamp(32px,3.3vw,56px) 0 calc(18px + env(safe-area-inset-bottom));
+  font-size:14px; line-height:1.5;
+}
+.footer-layout {
+  display:grid; width:min(85%,1240px); margin:auto; column-gap:20px;
+  grid-template-columns:1.7fr 1fr 1fr minmax(176px,1.06fr);
+  grid-template-areas:"identity explore programs contact" "social explore programs contact" "tools tools tools tools";
+  grid-template-rows:auto 1fr auto; align-items:start;
+}
+.footer-identity {grid-area:identity}
+.footer-explore {grid-area:explore}
+.footer-programs {grid-area:programs}
+.footer-contact {grid-area:contact}
+.footer-layout h2 {color:#123d33; font:600 12px/1.5 'Be Vietnam Pro',sans-serif; text-transform:uppercase; letter-spacing:.12em; margin:0 0 14px}
+.footer-layout a, .site-footer .footer-layout button, .footer-contact span {
+  display:flex; align-items:center; min-height:32px; width:fit-content;
+  padding:0; border:0; background:none; font:inherit; color:inherit; text-decoration:none;
+}
+.site-footer .footer-layout [hidden], .footer-account span:last-child {display:none}
+.footer-layout :is(a,button):hover {text-decoration:underline; text-underline-offset:4px}
+.footer-logo img {width:142px; height:auto; display:block}
+.footer-identity p {margin:14px 0 0; font:inherit; color:inherit}
+.site-footer .footer-social {grid-area:social; display:flex; gap:20px; margin:16px 0 0; font-size:13px; flex-wrap:wrap}
+.site-footer .footer-social-link {gap:7px; height:auto; justify-content:center}
+.site-footer .footer-social-label {display:inline}
+.site-footer .footer-social-link svg {width:16px; height:16px}
+.footer-tools {
+  grid-area:tools; display:flex; align-items:center; gap:4px 22px; flex-wrap:wrap;
+  margin-top:32px; padding-top:14px; border-top:1px solid #17352d32; color:#425d54; font-size:13px;
+}
+.footer-tools > span {margin-right:auto}
+.footer-layout .lang-switch {font-weight:600; letter-spacing:normal; text-decoration:underline; text-underline-offset:4px}
+.footer-tools button {gap:5px}
+@media (min-width:761px) and (max-width:1000px) {
+  .footer-layout {width:92%; grid-template-columns:1.45fr 1fr 1fr 164px; column-gap:12px; font-size:13px}
+  .site-footer .footer-social {gap:12px}
+  .footer-tools {gap:4px 14px; padding-right:42px}
+}
+@media (max-width:760px) {
+  .site-footer {padding-top:20px}
+  .footer-layout {width:88%; column-gap:12px}
+  .footer-layout :is(a,button), .site-footer .footer-layout button {min-height:44px}
+  .footer-logo img {width:104px}
+  .footer-programs {display:contents}
+  .footer-layout .footer-programs > :not(.footer-account) {display:none}
+  .footer-account {grid-area:account}
+  .site-footer .footer-social {margin:0; align-items:center}
+  body:is(.home,.is-home) .footer-layout {
+    grid-template-columns:1fr 1fr; grid-template-rows:auto;
+    grid-template-areas:"identity identity" "contact contact" "about schedule" "journey partner" "account account" "social social" "tools tools";
+  }
+  .footer-layout h2 {display:none}
+  .footer-explore {display:contents}
+  .footer-explore a:nth-of-type(1) {grid-area:about}
+  .footer-explore a:nth-of-type(2) {grid-area:schedule}
+  .footer-explore a:nth-of-type(3) {grid-area:journey}
+  .footer-explore a:nth-of-type(4) {grid-area:partner}
+  .footer-contact {margin:16px 0 18px}
+  .footer-contact a {min-height:36px}
+  body:is(.home,.is-home) .footer-logo img {width:132px}
+  body:is(.home,.is-home) .footer-social {border-top:1px solid #17352d32; padding-top:12px; margin-top:18px}
+  .footer-tools {border:0; padding:0; margin:0; gap:0 16px; font-size:12px}
+  .footer-tools > span {order:1; display:flex; align-items:center; min-height:44px}
+  .footer-tools .lang-switch {order:2}
+  body:is(.home,.is-home) .footer-tools::before {content:""; order:1; flex-basis:100%}
+  body:is(.home,.is-home) .footer-tools {column-gap:12px}
+  /* On inner pages the account link takes the old domain's place. */
+  body:not(.home,.is-home) .footer-layout {
+    grid-template-areas:"identity social social" "account language feedback";
+    grid-template-columns:1fr auto auto; grid-template-rows:auto auto; row-gap:8px; font-size:13px;
+  }
+  body:not(.home,.is-home) :is(.footer-explore,.footer-contact,.footer-identity p,.footer-account span:first-child,.footer-tools > :not(.lang-switch,.footer-feedback-trigger),.footer-social-label) {display:none}
+  body:not(.home,.is-home) .footer-account span:last-child {display:inline}
+  body:not(.home,.is-home) .footer-tools {display:contents; font-size:inherit}
+  body:not(.home,.is-home) .footer-layout .lang-switch {grid-area:language}
+  body:not(.home,.is-home) .footer-feedback-trigger {grid-area:feedback}
+  body:not(.home,.is-home) .footer-social {justify-self:end; gap:8px}
+  body:not(.home,.is-home) .footer-social-link {
+    width:38px; min-height:38px; justify-content:center; border-radius:50%;
+    background:#17352d06; border:1px solid #17352d20;
+  }
+}

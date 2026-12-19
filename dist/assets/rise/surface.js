@@ -56,6 +56,11 @@ h.classList.toggle('open',!desktop&&on);if(on)nav.scrollTop=0
 nav.inert=desktop&&h.classList.contains('sc')&&!on
 hamb.textContent=on?'×':'=';hamb.setAttribute('aria-expanded',on);hamb.setAttribute('aria-label',on?'Đóng menu':'Mở menu');if(!on)drop.open=false;document.body.style.overflow=on&&!desktop?'hidden':'';q('#up').inert=q('main').inert=q('footer').inert=on&&!desktop}
 hamb.onclick=()=>{menu(!h.matches('.open,.expanded'));if(h.matches('.open'))nav.querySelector('button').focus({preventScroll:true})}
+q('#up').addEventListener('click',e=>{
+ e.preventDefault()
+ menu(false)
+ window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
+})
 matchMedia('(min-width:981px)').addEventListener('change',()=>menu(false))
 document.addEventListener('click',e=>{let link=e.target.closest('a[href]');if(e.defaultPrevented)return;if(link&&link.hash&&link.getAttribute('href').startsWith('#')){e.preventDefault();menu(false);q(link.hash)?.scrollIntoView()}if(!drop.contains(e.target))drop.open=false;if(!credit.contains(e.target))credit.open=false;if(e.target.closest('nav a,nav button,.brand')||(!h.contains(e.target)&&h.matches('.expanded')))menu(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Tab'&&h.classList.contains('open')){if(e.target===hamb&&!e.shiftKey){e.preventDefault();q('.brand').focus()}else if(e.target===q('.brand')&&e.shiftKey){e.preventDefault();hamb.focus()}}if(e.key==='Escape'){if(drop.open)drop.open=false;else if(h.matches('.open,.expanded')){menu(false);hamb.focus()}credit.open=false}})
@@ -113,7 +118,7 @@ if(sheet){
  })
  reduced.addEventListener('change',()=>{if(reduced.matches)animation?.finish()})
  invitation?.addEventListener('click',()=>openProposal(invitation))
- for(const el of document.querySelectorAll('nav a[href="#partner"],footer a[href="https://holarise.org/tham-gia/"],[data-go="partner"],[data-go="en-partner"]')){
+ for(const el of document.querySelectorAll('nav a[href="#partner"],[data-go="partner"],[data-go="en-partner"]')){
    el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-controls','proposal')
  }
  window.partnership={open:openProposal,close:hide,active:()=>sheet.open&&!closing}
@@ -168,10 +173,10 @@ document.addEventListener('click',e=>{
  if(id.endsWith('article')&&a.matches('.drawer-en,.lang-switch'))return
  if(a.closest('nav')&&href.startsWith('#')&&!a.dataset.go)key=href==='#story'?'journey':href.slice(1)
  if(href==='#story'&&!key)key='journey'
- if(a.classList.contains('brand')||a.closest('footer')&&href==='#top')key='home'
+ if(a.classList.contains('brand'))key='home'
  const base=id.replace(/^en-/,'')
  const pair={login:'join',policy:'privacy'}
- if(href==='https://holarise.org/en/'||a.dataset.info==='english'){
+ if(a.matches('.lang-switch')||href==='https://holarise.org/en/'||a.dataset.info==='english'){
    key=eng?({join:'login',privacy:'policy'}[base]||base):'en-'+(pair[base]||base)
    if(!window.hasPage(key)){e.preventDefault();show('English','Chưa có bản tiếng Anh cho màn nội bộ này.');return}
  }else if(eng&&!a.dataset.go&&key)key='en-'+(pair[key]||key)
@@ -467,7 +472,7 @@ function sketch(svg,delay=0){
 }
 const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
 onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead',words)
-onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag,footer .footer-grid>div,footer .footer-bottom',(e,i)=>rise(e,stagger(i%4),ops?9:16,ops?240:460))
+onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag,footer .footer-layout>div',(e,i)=>rise(e,stagger(i%4),ops?9:16,ops?240:460))
 onView('.inner form',e=>rise(e,0,12,310))
 onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
 onView('.today',e=>{rise(e);run(e,[{clipPath:'inset(0 80% 0 0)'},{clipPath:'inset(0)'}],620)})

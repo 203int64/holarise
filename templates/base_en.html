@@ -107,69 +107,47 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="footer-logo-row" href="/en/" aria-label="{{BRAND_EN_NAME}}">
-            <img src="{{LOGO_LIGHT}}" alt="{{BRAND_EN_NAME}}" width="104" height="24" loading="lazy" style="height: 22px; width: auto;">
-          </a>
-          <p class="footer-web-only footer-brand-name">{{BRAND_EN_NAME}}</p>
-          {{FOOTER_SOCIAL_HTML}}
-        </div>
-
-        <div>
-          <h2 class="footer-heading">Explore</h2>
-          <ul class="footer-links">
-            <li><a href="/en/about/">About HolaRise</a></li>
-            <li><a href="/en/schedule/">Schedule</a></li>
-            <li><a href="/en/journey/">Journey</a></li>
-            <li><a href="/en/bio/">Quick Hub</a></li>
-            <li><a href="/en/privacy/">Transparency &amp; Privacy</a></li>
-            <li>
-              <button class="pwa-install-footer-btn" type="button" data-pwa-install hidden>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3v12"></path>
-                  <path d="m7 10 5 5 5-5"></path>
-                  <path d="M5 21h14"></path>
-                </svg>
-                <span>Install app</span>
-              </button>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 class="footer-heading">Programs</h2>
-          <ul class="footer-links">
-            <li><a href="/en/about/#holaconnect">HolaConnect</a></li>
-            <li><a href="/en/about/#holaheart">HolaHeart</a></li>
-            <li><a href="/en/about/#holagreen">HolaGreen</a></li>
-            <li><a href="/en/join/">Get involved</a></li>
-            <li><a href="/en/join/?tab=member">Member Portal</a></li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 class="footer-heading">Contact</h2>
-          <ul class="footer-links">
-            <li>{{CONTACT_ADDRESS_EN}}</li>
-            <li><a href="tel:{{CONTACT_PHONE_RAW}}">{{CONTACT_PHONE}}</a></li>
-            <li><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></li>
-          </ul>
-        </div>
+    <div class="footer-layout">
+      <div class="footer-identity">
+        <a class="footer-logo" href="/en/">
+          <img src="{{LOGO_LIGHT}}" alt="HolaRise" width="142" height="32" loading="lazy">
+        </a>
+        <p>A community of young people in Hoa Lac</p>
       </div>
-
-      <div class="footer-bottom">
-        <div class="footer-bottom-left">
-          <a class="footer-domain-link" href="/en/">holarise.org</a>
-          <span class="footer-web-only" aria-hidden="true">·</span>
-          <span class="footer-web-only">© 2026 {{BRAND_EN_NAME}}</span>
-        </div>
-        <div class="footer-bottom-meta">
-          <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="en">{{LANG_SWITCH_LABEL}}</a>
-          <span class="footer-web-only" aria-hidden="true">·</span>
-          <button class="footer-feedback-trigger" type="button" data-open-feedback-modal><span>Feedback &amp; Bug Report</span><span class="footer-feedback-arrow" aria-hidden="true">↗</span></button>
-        </div>
+      {{FOOTER_SOCIAL_HTML}}
+      <div class="footer-explore">
+        <h2>Explore</h2>
+        <a href="/en/about/">About HolaRise</a>
+        <a href="/en/schedule/">Schedule</a>
+        <a href="/en/journey/">Journey</a>
+        <a href="/en/join/" data-footer-partner>Partner with us</a>
+      </div>
+      <div class="footer-programs">
+        <h2>Get involved</h2>
+        <a href="/en/about/#holaconnect">HolaConnect</a>
+        <a href="/en/about/#holaheart">HolaHeart</a>
+        <a href="/en/about/#holagreen">HolaGreen</a>
+        <a class="footer-account" href="/en/join/?tab=member"><span>Member portal</span><span>Account</span></a>
+      </div>
+      <div class="footer-contact">
+        <h2>Contact</h2>
+        <span>Hoa Lac, Hanoi</span>
+        <a href="tel:{{CONTACT_PHONE_RAW}}">{{CONTACT_PHONE}}</a>
+        <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>
+      </div>
+      <div class="footer-tools">
+        <span>© 2026 HolaRise</span>
+        <a href="/en/privacy/">Privacy and transparency</a>
+        <button class="footer-feedback-trigger" type="button" data-open-feedback-modal>Feedback</button>
+        <button class="pwa-install-footer-btn" type="button" data-pwa-install hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M5 21h14"></path>
+          </svg>
+          <span>Install app</span>
+        </button>
+        <a class="lang-switch" href="{{LANG_SWITCH_HREF}}" aria-label="{{LANG_SWITCH_ARIA}}" lang="vi">{{LANG_SWITCH_LABEL}}</a>
       </div>
     </div>
   </footer>
