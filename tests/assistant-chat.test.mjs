@@ -680,3 +680,48 @@ test("Mild fatigue gets conversational guidance while explicit danger still trig
   }
   assert.ok(detectCrisisIntent("Mình mệt quá, mình không muốn sống nữa"));
 });
+
+test("Hola preserves full names in replies, citations and links in both languages", async () => {
+  const db = createSqliteD1Mock();
+  const title = "Ngày Hội [Xanh] – Cùng nhau chăm sóc con đường quanh trường";
+  const titleEn = "Green Day [2026] – Looking after the paths around our campus";
+  db.raw.prepare("UPDATE events SET title=?,title_en=? WHERE id=?").run(title, titleEn, "workshop-cuoc-doi-cua-cha");
+  for (const lang of ["vi", "en"]) {
+    const vi = lang === "vi";
+    const full = vi ? title : titleEn;
+    const opts = {db, lang, pageUrl:"/su-kien/workshop-cuoc-doi-cua-cha/", message:vi?"Buổi này còn chỗ không?":"How many seats are left for this event?"};
+    const result = await runGeminiAssistant({...opts, env:{GEMINI_API_KEY:"test-key-12345678"},
+      fetchImpl:async()=>Response.json({output_text: vi ? "Tụi mình có buổi Ngày Hội [Xanh]." : "Please join Green Day [2026]."})});
+    assert.equal(result.reply,vi ? "Chúng mình có buổi " + full + "." : "Please join " + full + ".");
+    assert.ok(result.citations.some(item => item.label.endsWith(full)));
+    const schedule = await runGeminiAssistant({db, lang, env:{}, message: vi?"Lịch tuần này?":"What's on this week?"});
+    assert.ok(schedule.suggestedLinks.some(item => item.label.endsWith(full)));
+    assert.ok(schedule.reply.includes(full));
+  }
+});
+
+test("Repair a dropped title word, without guessing between titles or changing 'một mình'", () => {
+  const title = "Code Happiness – Giải mã hạnh phúc";
+  const context = {events:true, upcoming:[{title}], matchedEvents:[], recentPast:[]};
+  const fix = text => sanitizeAssistantOutput(text, "vi", context);
+  assert.equal(fix("Tuần này tụi mình có buổi Code – Giải mã hạnh phúc."), "Tuần này chúng mình có buổi " + title + ".");
+  assert.equal(fix("Bọn mình đón bạn đi một mình."), "Chúng mình đón bạn đi một mình.");
+  assert.equal(fix("Tuần này bên mình có buổi " + title), "Tuần này chúng mình có buổi " + title);
+  assert.equal(fix("Bạn mang theo bên mình."), "Bạn mang theo bên mình.");
+  assert.equal(fix(title), title);
+  context.upcoming.push({title:"Code Happiness – Một góc nhìn khác"});
+  assert.equal(fix("Code Happiness"), "Code Happiness");
+});
+
+test("SSE repairs wording and full titles across split deltas", async () => {
+  const db = createSqliteD1Mock();
+  const title = "Chiều cuối tuần – Dạo bước dưới tán thông";
+  db.raw.prepare("UPDATE events SET title=? WHERE id=?").run(title, "workshop-cuoc-doi-cua-cha");
+  const chunks = ["Tụ", "i mình có buổi Chiều cuối", " tuần."];
+  const stream = createAssistantSseStream({db, env:{GEMINI_API_KEY:"test-key-12345678"},
+    message:"Lịch tuần này có gì?", lang:"vi",
+    fetchImpl:async()=>new Response(chunks.map(text=>"data: "+JSON.stringify({event_type:"step.delta",delta:{type:"text",text}})+"\n\n").join(""),
+      {headers:{"Content-Type":"text/event-stream"}})});
+  const messages = await readAllSseEvents(stream);
+  assert.equal(messages.filter(m=>m.event==="delta").map(m=>m.data.text).join(""), "Chúng mình có buổi " + title + ".");
+});
