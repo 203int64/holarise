@@ -23,7 +23,7 @@ for (const [lang, root, other, about, place] of [
     // The logo is the home link. There are four direct links and one disclosure.
     assert.ok(header.includes('class="brand-link" href="/' + root + '"'));
     assert.equal((header.match(/class="nav-link/g) || []).length, 4);
-    assert.equal((header.match(/class="hr-roll-in"/g) || []).length, 5);
+    assert.doesNotMatch(header, /hr-roll|logo-part-/);
     assert.equal((home.match(/class="drawer-link/g) || []).length, 4);
     assert.ok(!header.includes('class="nav-link" href="/' + root + '"'));
     assert.equal((header.match(/<summary>/g) || []).length, 1);

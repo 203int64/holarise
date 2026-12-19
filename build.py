@@ -252,8 +252,6 @@ def build_nav_links(active_path: str, mobile: bool = False) -> str:
     links = []
     for href, label in items:
         text = esc(label)
-        if not mobile:
-            text = f'<span class="hr-roll"><span class="hr-roll-in" data-text="{text}">{text}</span></span>'
         if not href:
             about = "/en/about/" if en else "/gioi-thieu/"
             groups = "".join(
@@ -1977,29 +1975,6 @@ def write_page(
     contact_address_en = c.get("addressEn") or "Tan Xa, Hoa Lac, Thach That, Hanoi, Vietnam"
 
     resolved_cache_bust = esc(cache_bust or CURRENT_BUILD_HASH)
-    gsap_body_classes = {"is-home", "page-home", "page-about", "page-news", "page-journey"}
-    gsap_content_hooks = (
-        "data-hero-card",
-        "data-reveal",
-        "data-scrub-words",
-        "data-curtain",
-        "data-stagger-group",
-        "data-magnetic",
-        "data-sunrise-pass",
-        "data-hover-photo",
-        "data-hairline",
-        "data-counter",
-    )
-    body_tokens = set(str(body_class or "").split())
-    needs_gsap = bool(body_tokens & gsap_body_classes) or any(hook in main_content for hook in gsap_content_hooks)
-    if needs_gsap:
-        gsap_scripts = (
-            f'  <script src="/assets/vendor/gsap.min.js?v={resolved_cache_bust}" defer></script>\n'
-            f'  <script src="/assets/vendor/ScrollTrigger.min.js?v={resolved_cache_bust}" defer></script>\n'
-        )
-    else:
-        gsap_scripts = ""
-
     extra_head_parts = []
     if preload_image:
         extra_head_parts.append(
@@ -2057,7 +2032,6 @@ def write_page(
             "CURRENT_YEAR": str(datetime.date.today().year),
             "CACHE_BUST": resolved_cache_bust,
             "EXTRA_HEAD_HTML": extra_head_html,
-            "GSAP_SCRIPTS": gsap_scripts,
             "JSON_LD_SCRIPTS": json_ld_html,
         },
     )

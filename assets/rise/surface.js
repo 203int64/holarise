@@ -1,26 +1,11 @@
 window.setupRise=function(){
 const q=s=>document.querySelector(s),h=q('header'),hamb=q('#hamb'),nav=q('nav'),drop=q('nav details'),credit=q('.credit')||document.createElement('details'),dlg=q('dialog')
-let v=document.body.classList[0],reduced=matchMedia('(prefers-reduced-motion:reduce)')
-let i=1
-const word=q('.slogan span')
-function jump(){
-if(reduced.matches||document.hidden||scrollY>innerHeight)return
-word.textContent=(eng?['connect.','listen.','give back.']:['kết nối.','đối thoại.','góp sức.'])[i++%3]
-word.animate([{transform:'translateY(.7em)',opacity:0},{transform:'translateY(-.12em)',opacity:1,offset:.66},{transform:'translateY(0)',opacity:1}],{duration:580,easing:'ease-out'})
-}
-if(word)setInterval(jump,2700)
-const panels=[...document.querySelectorAll('.hero,.dark,footer,.partner')]
+const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 const summary=drop.querySelector('summary')
-nav.querySelectorAll(':scope > button,:scope > a:not(.drawer-en),summary').forEach(el=>{
- const mask=document.createElement('span'),track=document.createElement('span')
- mask.className='roll';track.className='track'
- track.dataset.label=track.textContent=el.textContent
- mask.append(track);el.replaceChildren(mask)
-})
 let hoverTimer,autoOpened=false
 function stopHover(){clearTimeout(hoverTimer)}
 drop.addEventListener('pointerenter',e=>{
- if(e.pointerType!=='mouse'||innerWidth<=980||nav.inert)return
+ if(e.pointerType!=='mouse'||innerWidth<=980)return
  stopHover()
  if(!drop.open){autoOpened=true;drop.open=true}
 })
@@ -59,57 +44,60 @@ function syncReadingProgress(){
 addEventListener('resize',syncReadingProgress)
 if('ResizeObserver' in window)new ResizeObserver(syncReadingProgress).observe(document.body)
 
+// Only the background changes. A small dead band avoids flicker on trackpads.
 function onScroll(){
-syncReadingProgress()
-const compact=scrollY>48
-if(compact!==h.classList.contains('sc')){
-if(innerWidth>980){drop.open=false;h.classList.remove('expanded');hamb.textContent='=';hamb.setAttribute('aria-expanded','false');hamb.setAttribute('aria-label','Mở menu')}
-h.classList.toggle('sc',compact)
+ const y=window.scrollY
+ if(y>48)h.classList.add('sc')
+ else if(y<16)h.classList.remove('sc')
+ syncReadingProgress()
 }
-if(innerWidth>980)nav.inert=compact&&!h.classList.contains('expanded')
-h.classList.toggle('over',panels.some(el=>{const r=el.getBoundingClientRect();return r.top<=38&&r.bottom>38&&getComputedStyle(el).color.match(/rgb[(]2[0-9][0-9],/) }))
-}
-addEventListener('scroll',onScroll,{passive:true});onScroll()
+let scheduled=false
+addEventListener('scroll',()=>{
+ if(scheduled)return
+ scheduled=true
+ requestAnimationFrame(()=>{scheduled=false;onScroll()})
+},{passive:true})
+onScroll()
 
-function menu(on){const desktop=innerWidth>980
-h.classList.toggle('expanded',desktop&&on)
-h.classList.toggle('open',!desktop&&on);if(on)nav.scrollTop=0
-nav.inert=desktop&&h.classList.contains('sc')&&!on
-hamb.textContent=on?'×':'=';hamb.setAttribute('aria-expanded',on);hamb.setAttribute('aria-label',on?'Đóng menu':'Mở menu');if(!on)drop.open=false;document.body.style.overflow=on&&!desktop?'hidden':'';up.inert=q('main').inert=q('footer').inert=on&&!desktop}
-hamb.onclick=()=>{menu(!h.matches('.open,.expanded'));if(h.matches('.open'))nav.querySelector('button').focus({preventScroll:true})}
+function menu(on){
+ h.classList.toggle('open',on)
+ if(on)nav.scrollTop=0
+ else drop.open=false
+ hamb.textContent=on?'×':'='
+ hamb.setAttribute('aria-expanded',String(on))
+ hamb.setAttribute('aria-label',document.documentElement.lang==='en'?(on?'Close menu':'Open menu'):(on?'Đóng menu':'Mở menu'))
+ document.body.style.overflow=on?'hidden':''
+ up.inert=q('main').inert=q('footer').inert=on
+}
+hamb.onclick=()=>{
+ menu(!h.classList.contains('open'))
+ if(h.classList.contains('open'))nav.querySelector('button').focus({preventScroll:true})
+}
 up.addEventListener('click',e=>{
  e.preventDefault()
  menu(false)
  window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
 })
 matchMedia('(min-width:981px)').addEventListener('change',()=>menu(false))
-document.addEventListener('click',e=>{let link=e.target.closest('a[href]');if(e.defaultPrevented)return;if(link&&link.hash&&link.getAttribute('href').startsWith('#')){e.preventDefault();menu(false);q(link.hash)?.scrollIntoView()}if(!drop.contains(e.target))drop.open=false;if(!credit.contains(e.target))credit.open=false;if(e.target.closest('nav a,nav button,.brand')||(!h.contains(e.target)&&h.matches('.expanded')))menu(false)})
-document.addEventListener('keydown',e=>{if(e.key==='Tab'&&h.classList.contains('open')){if(e.target===hamb&&!e.shiftKey){e.preventDefault();q('.brand').focus()}else if(e.target===q('.brand')&&e.shiftKey){e.preventDefault();hamb.focus()}}if(e.key==='Escape'){if(drop.open)drop.open=false;else if(h.matches('.open,.expanded')){menu(false);hamb.focus()}credit.open=false}})
+document.addEventListener('click',e=>{let link=e.target.closest('a[href]');if(e.defaultPrevented)return;if(link&&link.hash&&link.getAttribute('href').startsWith('#')){e.preventDefault();menu(false);q(link.hash)?.scrollIntoView()}if(!drop.contains(e.target))drop.open=false;if(!credit.contains(e.target))credit.open=false;if(e.target.closest('nav a,nav button,.brand'))menu(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Tab'&&h.classList.contains('open')){if(e.target===hamb&&!e.shiftKey){e.preventDefault();q('.brand').focus()}else if(e.target===q('.brand')&&e.shiftKey){e.preventDefault();hamb.focus()}}if(e.key==='Escape'){if(drop.open)drop.open=false;else if(h.matches('.open')){menu(false);hamb.focus()}credit.open=false}})
 credit.onpointerenter=e=>{if(e.pointerType==='mouse')credit.open=true};credit.onpointerleave=e=>{if(e.pointerType==='mouse')credit.open=false}
 function show(title,copy,photo){q('dialog h3').textContent=title;q('dialog p').textContent=copy;let img=q('dialog img');img.hidden=!photo;img.style.display=photo?'block':'none';if(photo)img.src=photo;dlg.showModal()}
 q('dialog button').onclick=()=>dlg.close()
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
 document.querySelectorAll('.wall button').forEach(b=>b.onclick=()=>show(b.firstChild.alt,'',b.firstChild.src))
 const all=(s,root=document)=>Array.from(root.querySelectorAll(s))
-const ease='cubic-bezier(.18,.78,.18,1)'
-function play(el,frames,duration,delay=0,easing=ease){
- if(!el||reduced.matches||!el.animate)return
- return el.animate(frames,{duration,delay,easing,fill:'backwards'})
-}
 const id=document.body.dataset.id,eng=document.documentElement.lang==='en'
 const sheet=q('#proposal'),invitation=q('#partner .propose')
 if(sheet){
  let opener,closing=false,animation,downOnBackdrop=false
- const narrow=matchMedia('(max-width:760px)')
  const onOutside=e=>{const r=sheet.getBoundingClientRect();return e.target===sheet&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)}
- const frames=()=>narrow.matches
-   ?[{transform:'translateY(100%)'},{transform:'translateY(0)'}]
-   :[{transform:'translateY(26px) scale(.965)',opacity:0},{transform:'translateY(0) scale(1)',opacity:1}]
+ const frames=()=>[{opacity:0},{opacity:1}]
  function animate(opening){
    if(reduced.matches||!sheet.animate){if(!opening)sheet.close();return}
    if(animation?.playState==='running'){animation.reverse();return}
    const keys=frames()
-   animation=sheet.animate(opening?keys:keys.reverse(),{duration:opening?440:260,easing:opening?'cubic-bezier(.16,.86,.23,1)':'cubic-bezier(.4,0,.7,.25)'})
+   animation=sheet.animate(opening?keys:keys.reverse(),{duration:opening?180:140,easing:opening?'cubic-bezier(.16,.86,.23,1)':'cubic-bezier(.4,0,.7,.25)'})
    animation.onfinish=()=>{animation=null;if(closing&&sheet.open)sheet.close()}
  }
  function hide(){
@@ -119,7 +107,7 @@ if(sheet){
  function openProposal(el){
    if(sheet.open&&!closing)return
    if(!sheet.open){
-     const inMenu=h.matches('.open,.expanded')&&h.contains(el)
+     const inMenu=h.matches('.open')&&h.contains(el)
      opener=inMenu?hamb:el
      menu(false)
      sheet.showModal()
@@ -219,8 +207,6 @@ document.addEventListener('click',e=>{
  if(a.hasAttribute('data-photo'))openPhoto(a)
 },true)
 if(id==='edit')for(const slider of document.querySelectorAll('input'))slider.oninput=()=>q('.split img').style.filter='brightness('+q('#light').value+'%) contrast('+q('#contrast').value+'%)'
-if(eng)new MutationObserver(()=>hamb.setAttribute('aria-label',hamb.ariaExpanded==='true'?'Close menu':'Open menu')).observe(hamb,{attributes:true,attributeFilter:['aria-expanded']})
-
 let tiles=Array.from(document.querySelectorAll('button[data-photo]'))
 let current=0
 function openPhoto(a){
@@ -425,181 +411,14 @@ document.querySelectorAll('form').forEach(f=>{
 })
 })();
 window.programme.mount()
-const main=q('main'),ops=main.classList.contains('ops'),small=matchMedia('(max-width:760px)')
-const live=new Set(),effects=new Map(),active=new WeakMap()
-const out='cubic-bezier(.19,1,.25,1)',smooth='cubic-bezier(.65,0,.22,1)'
-function run(el,frames,ms,delay=0,curve=out){
- if(!el||reduced.matches||!el.animate)return
- const a=el.animate(frames,{duration:ms,easing:curve,delay,fill:'backwards'})
- live.add(a)
- a.onfinish=a.oncancel=()=>live.delete(a)
- return a
-}
-const stagger=(i,n=4)=>Math.min(n,i)*(ops?25:65)
-function rise(el,delay=0,y=22,duration=580){
- run(el,[{opacity:0,translate:'0 '+y+'px'},{opacity:1,translate:'0 0'}],duration,delay)
-}
-function draw(path,ms=800,delay=0){
- if(!path||reduced.matches)return
- const l=path.getAttribute('pathLength')||Math.ceil(path.getTotalLength())+2
- run(path,[{strokeDasharray:l+' '+l,strokeDashoffset:l},{strokeDasharray:l+' '+l,strokeDashoffset:0}],ms,delay,'cubic-bezier(.38,0,.2,1)')
-}
-function words(el){
- if(!el||el.querySelector('a,button')||ops)return rise(el,0,9,270)
- if(!el.querySelector('.word8')){
-  const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
-  const nodes=[];while(walk.nextNode())nodes.push(walk.currentNode)
-  for(const text of nodes){
-   if(!text.textContent.trim()||text.parentElement.closest('svg'))continue
-   const frag=document.createDocumentFragment()
-   for(const part of text.textContent.split(/(\s+)/)){
-    if(!part.trim())frag.append(part)
-    else {const span=document.createElement('span');span.className='word8';span.textContent=part;frag.append(span)}
-   }
-   text.replaceWith(frag)
-  }
- }
- const parts=all('.word8',el)
- parts.forEach((w,i)=>run(w,[{opacity:0,transform:'perspective(460px) translateY(.74em) rotateX(-54deg)',clipPath:'inset(-40% -20% 110%)'},
-  {opacity:1,offset:.68,clipPath:'inset(-40% -20% -40%)'},
-  {opacity:1,transform:'perspective(460px) translateY(0) rotateX(0)',clipPath:'inset(-40% -20% -40%)'}],740,i*Math.min(72,335/parts.length)))
-}
-function develop(el,i=0){
- const lag=stagger(i%3)
- run(el,[{clipPath:'inset(68% 9% 14% 9% round 42px)',opacity:0},{opacity:1,offset:.46},{opacity:1,clipPath:'inset(0 0 0 0 round 0px)'}],890,lag,'cubic-bezier(.25,.78,.18,1)')
- const img=el.matches('img')?el:el.querySelector('img')
- run(img,[{scale:'1.12'},{scale:'1'}],1120,lag)
-}
-function sketch(svg,delay=0){
- if(!svg||reduced.matches||svg.getAnimations({subtree:true}).some(a=>live.has(a)))return
- const paths=all('path',svg),kind=paths[0]?.getAttribute('d')?.slice(0,4)
- function pop(node,wait,origin='50% 80%',tilt=0){
-  node.style.transformOrigin=origin
-  run(node,[{transform:'scale(.08) rotate('+tilt+'deg)',opacity:0},{transform:'scale(1.09) rotate(-3deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],650,delay+wait,'cubic-bezier(.24,.78,.28,1)')
- }
- if(kind==='M2 1'){
-  draw(paths[0],730,delay)
-  for(const p of paths.slice(1,4)){
-   p.style.transformOrigin='55% 65%'
-   run(p,[{transform:'translate(-38px,31px) rotate(-62deg) scale(.45)',opacity:0},{transform:'translate(4px,-7px) rotate(14deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],780,delay+65,'cubic-bezier(.3,.82,.24,1)')
-  }
-  pop(paths[4],480,'50% 45%')
- }else if(kind==='M26 '){
-  pop(paths[0],0,'30% 80%',-18);draw(paths[1],840,delay+185);pop(paths[2],540)
- }else{
-  pop(paths[1],130,'48% 72%',32);pop(paths[0],270,'50% 58%',-30)
-  draw(paths[2],670,delay+85);draw(paths[3],650,delay+165);pop(paths[4],320)
- }
-}
-const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
-onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead',words)
-onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),ops?9:16,ops?240:460))
-onView('.inner form',e=>rise(e,0,12,310))
-onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
-onView('.today',e=>{rise(e);run(e,[{clipPath:'inset(0 80% 0 0)'},{clipPath:'inset(0)'}],620)})
-onView('.photos4',el=>{
- all('.shot4',el).forEach((a,i)=>{
-  const x=[5,-49,54][i],y=[14,-27,-44][i],angle=[8,-19,19][i]
-  run(a,[{translate:x+'% '+y+'%',rotate:angle+'deg',scale:'.76',opacity:0},{opacity:1,offset:.38},{translate:'0 0',rotate:'0deg',scale:'1',opacity:1}],1010,i*142,'cubic-bezier(.2,.86,.22,1)')
-  run(qImg(a),[{scale:'1.16'},{scale:'1'}],1350,i*128)
- })
- draw(el.querySelector('path'),750,415)
-})
-function qImg(el){return el?.querySelector('img')}
-onView('#programs .list',list=>all('article',list).forEach((el,i)=>{
- const t=i*(small.matches?400:420)
- run(el.querySelector('.rule'),[{scale:'0 1'},{scale:'1 1'}],720,t)
- rise(el.querySelector('h3'),t+80)
- rise(el.querySelector('p'),t+155,16)
- sketch(el.querySelector('svg'),t+45)
-}))
-onView('main .mark .art,main .formgrid>.art,main .formgrid>div>.art',(el,i)=>sketch(el,i*65+125))
-onView('.wall button,.duet figure,.inner .spread figure:not(.cluster),.inner .cluster img,.inner .portrait,.inner .cover figure,.inner .rail img,.inner .cal figure,.inner .asidephoto,.inner .panorama>img,.inner .after4>figure,.inner .recovery7 figure,.inner .strip7 img,.inner .split>div>img,.inner .split>figure',develop)
-onView('main .poster,.inner .post4',e=>run(e,[{opacity:0,transform:'perspective(950px) rotateY(-24deg) rotateZ(-5deg) translateY(55px) scale(.86)'},{opacity:1,transform:'none'}],820))
-onView('main .thread path,main .shuttle path[stroke-dasharray]',p=>draw(p,940,170))
-onView('main .moment', (el,i)=>{
- rise(el,stagger(i%3),18,460)
- all('.stack img',el).forEach((img,j)=>run(img,[{rotate:(j===0?13:-10)+'deg',translate:'0 12%',opacity:0},{rotate:'0deg',translate:'0 0',opacity:1}],670,stagger(i%3)+j*67))
-})
-onView('main .photos',el=>all('button',el).slice(0,10).forEach((btn,j)=>rise(btn,stagger(j,6),15,425)))
-onView('.film7',el=>run(el,[{opacity:0,translate:'8% 0'},{opacity:1,translate:'0 0'}],950))
-const observer='IntersectionObserver'in window?new IntersectionObserver(entries=>{
- for(const entry of entries){
-  if(!entry.isIntersecting)continue
-  observer.unobserve(entry.target)
-  if(!reduced.matches)effects.get(entry.target)?.()
- }
-},{rootMargin:'0px 0px -3% 0px'}):null
-for(const el of effects.keys())observer?.observe(el)
-if(!effects.size||(!q('.hero')&&!q('main h1,main .band,main .poster,main .moment,main .duet')))rise(main,0,12,320)
-all('#programs article,.feature7 .mark').forEach(el=>el.addEventListener('pointerenter',e=>{
- if(e.pointerType==='mouse')sketch(el.querySelector('.art'))
-}))
+// Native disclosures keep their keyboard handling and open immediately.
+const qImg=el=>el?.querySelector('img')
 all('.wall button').forEach(b=>b.setAttribute('aria-label',qImg(b).alt))
-// Allow a scene to be replayed without reloading, moving focus or clearing a form.
-window.reveal8=()=>{
- if(reduced.matches)return
- if(dlg.open){rise(qImg(dlg),0,12,340);return}
- if(sheet?.open){rise(sheet.querySelector('form'),0,10,290);return}
- for(const a of [...live])a.cancel()
- for(const [el,anim] of effects){
-  const r=el.getBoundingClientRect()
-  if(r.height&&r.bottom>0&&r.top<innerHeight)anim()
- }
-}
-function settle(){
- for(const a of live)a.cancel()
- for(const finish of [...pending.values()])finish()
-}
-const pending=new Map()
-reduced.addEventListener('change',()=>{if(reduced.matches)settle()})
-addEventListener('pagehide',()=>{observer?.disconnect();settle()},{once:true})
-// Measure current expansion before changing direction. Keep native keyboard disclosure.
-for(const el of all('main details')){
- const summary=el.querySelector('summary')
- if(!summary)continue
- let anim,wants=el.open
- summary.addEventListener('click',e=>{
-  if(reduced.matches||!el.animate)return
-  e.preventDefault()
-  wants=anim?!wants:!el.open
-  const from=el.getBoundingClientRect().height
-  anim?.cancel()
-  el.style.overflow='clip'
-  el.open=false
-  const shut=el.getBoundingClientRect().height
-  el.open=true
-  const to=wants?el.getBoundingClientRect().height:shut
-  const a=anim=el.animate([{height:from+'px'},{height:to+'px'}],{duration:wants?425:275,easing:wants?out:smooth})
-  const finish=()=>{
-   if(anim!==a)return
-   el.open=wants;anim=null;a.cancel();pending.delete(el);el.style.overflow=''
-  }
-  pending.set(el,finish);a.onfinish=finish
-  if(wants){
-   const grid=el.querySelector('.photos')
-   if(grid){observer?.unobserve(grid);effects.get(grid)?.()}
-   else rise(summary.nextElementSibling,35,8,310)
-  }
- })
-}
-// Use the actual thumbnail as origin. Swiping and the keyboard share the same controls.
-let previous=null,swipe=null,photoOpener=null
-function fromTile(tile){
- const r=tile.getBoundingClientRect(),d=dlg.getBoundingClientRect()
- return 'translate('+(r.x+r.width/2-d.x-d.width/2)+'px,'+(r.y+r.height/2-d.y-d.height/2)+'px) scale('+Math.max(.12,Math.min(.92,r.width/d.width))+')'
-}
+let swipe=null,photoOpener=null,photoFade
 function open8(tile,wasOpen){
  if(!wasOpen)photoOpener=tile
- if(reduced.matches)return
- const picture=qImg(dlg)
- if(!wasOpen)run(dlg,[{transform:fromTile(tile),opacity:.2},{transform:'none',opacity:1}],495)
- else if(tile!==previous){
-  const way=tiles.indexOf(tile)<tiles.indexOf(previous)?-1:1
-  active.get(picture)?.cancel()
-  active.set(picture,run(picture,[{translate:way*10+'% 0',opacity:.34,scale:'.98'},{translate:'0 0',opacity:1,scale:'1'}],355))
- }
- previous=tile
+ photoFade?.cancel()
+ if(!reduced.matches)photoFade=qImg(dlg).animate([{opacity:.55},{opacity:1}],{duration:150,easing:'ease-out'})
 }
 dlg.addEventListener('touchstart',e=>{swipe=e.touches.length===1?e.touches[0]:null},{passive:true})
 dlg.addEventListener('touchend',e=>{
@@ -610,21 +429,10 @@ dlg.addEventListener('touchend',e=>{
 },{passive:true})
 dlg.addEventListener('close',()=>{
  if(dlg.open)return
- photoOpener?.focus({preventScroll:true});photoOpener=null;previous=null;
- for(const a of dlg.getAnimations({subtree:true}))if(live.has(a))a.cancel()})
-document.addEventListener('click',e=>{
- const item=e.target.closest('main [data-task],main [data-filter],main #swap,main .go')
- if(!item||reduced.matches)return
- run(item,[{scale:'.96'},{scale:'1'}],225)
- if(item.hasAttribute('data-filter'))all('[data-cat]:not([hidden]),[data-green]:not([hidden])').forEach((el,i)=>rise(el,i*55,10,310))
- if(item.hasAttribute('data-task'))run(item.parentElement.querySelector('.pill'),[{scale:'.85'},{scale:'1.08'},{scale:'1'}],285)
+ photoFade?.cancel()
+ photoOpener?.focus({preventScroll:true})
+ photoOpener=null
 })
-new MutationObserver(list=>{
- for(const add of list){
-  if(add.target.matches('output:not([hidden]),.chosen'))rise(add.target,0,7,220)
-  for(const n of add.addedNodes)if(n.nodeType===1&&n.matches('.issue'))rise(n,0,5,190)
- }
-}).observe(document.body,{childList:true,subtree:true})
 const strip=q('.film7')
 if(strip){
  const pause=document.createElement('button')

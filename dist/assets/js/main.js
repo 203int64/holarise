@@ -99,18 +99,9 @@
 
   if (header) {
     var scrollRafPending = false;
-    var lastScrollY = 0;
     var onScroll = function () {
-      var currentY = Math.max(0, window.scrollY || 0);
-      var delta = currentY - lastScrollY;
-      header.classList.toggle("is-scrolled", currentY > 36);
-      // Accumulate small trackpad deltas so a slow scroll can also fold the wordmark.
-      if (currentY <= 18 || header.classList.contains("has-drawer") || delta < -7) {
-        header.classList.remove("is-compact");
-      } else if (currentY > 76 && delta > 7) {
-        header.classList.add("is-compact");
-      }
-      if (Math.abs(delta) > 7 || currentY === 0) lastScrollY = currentY;
+      if (window.scrollY > 48) header.classList.add("is-scrolled");
+      else if (window.scrollY < 16) header.classList.remove("is-scrolled");
     };
     window.addEventListener(
       "scroll",
@@ -266,7 +257,6 @@
       navToggle.setAttribute("aria-expanded", String(open));
       navToggle.setAttribute("aria-label", open ? t("Đóng trình đơn", "Close menu") : t("Mở trình đơn", "Open menu"));
       header.classList.toggle("has-drawer", open);
-      if (open) header.classList.remove("is-compact");
       mobileDrawer.classList.toggle("is-open", open);
       mobileDrawer.setAttribute("aria-hidden", String(!open));
       mobileDrawer.inert = !open;
@@ -279,7 +269,6 @@
     };
     navToggle.addEventListener("click", function () {
       if (!mobileViewport.matches) {
-        header.classList.remove("is-compact");
         header.querySelector(".main-nav a")?.focus({ preventScroll: true });
         return;
       }
@@ -2690,10 +2679,6 @@
         cntEl.textContent = String(nextCnt);
         cntEl.hidden = false;
       }
-      reactBtn.classList.remove("is-popping");
-      void reactBtn.offsetWidth;
-      reactBtn.classList.add("is-popping");
-
       var batchKey = refId + "::" + reactionType;
       if (!gbPendingBatches[batchKey]) {
         gbPendingBatches[batchKey] = { refId: refId, reactionType: reactionType, card: card, delta: 0, timer: null };
@@ -5077,25 +5062,6 @@
       }
     }
 
-    // Spring pop + floating "+1" spark particle when tapping reaction buttons
-    document.addEventListener("click", function (e) {
-      var rBtn = e.target.closest(".gb-react-btn");
-      if (!rBtn) return;
-      rBtn.classList.remove("is-popping");
-      void rBtn.offsetWidth;
-      rBtn.classList.add("is-popping");
-      if (!reduced) {
-        var spark = document.createElement("span");
-        spark.className = "apple-react-spark";
-        spark.setAttribute("aria-hidden", "true");
-        spark.textContent = "+1";
-        rBtn.appendChild(spark);
-        setTimeout(function () {
-          if (spark.parentNode) spark.remove();
-        }, 680);
-      }
-    });
-
     // 7. Apple Photos Memories Ken Burns Reel Player + Warm Felt-Piano Ambient Soundtrack
     var reelDlg = document.getElementById("memory-reel-dialog");
     var reelProgress = document.getElementById("memory-reel-progress");
@@ -6101,25 +6067,6 @@
     if (heartBtn) {
       var pendingDeltas = {};
       var pendingTimers = {};
-      var sessionBurst = {};
-
-      function spawnHeartBurst(btn, count) {
-        if (reduceMotion) return;
-        btn.classList.remove("is-popping");
-        void btn.offsetWidth;
-        btn.classList.add("is-popping");
-        var old = btn.querySelector(".hr-heart-burst");
-        if (old) old.remove();
-        var badge = document.createElement("span");
-        badge.className = "hr-heart-burst";
-        badge.setAttribute("aria-hidden", "true");
-        badge.textContent = "+" + String(count);
-        btn.appendChild(badge);
-        setTimeout(function () {
-          if (badge.parentNode) badge.remove();
-        }, 700);
-      }
-
       function flushHeroHeart(voiceId, useBeacon) {
         var delta = Number(pendingDeltas[voiceId] || 0);
         if (!voiceId || delta <= 0) return;
@@ -6182,8 +6129,6 @@
         } catch (_e) {}
         syncHeartUi(vId, nextCnt);
 
-        sessionBurst[vId] = (sessionBurst[vId] || 0) + 1;
-        spawnHeartBurst(heartBtn, sessionBurst[vId]);
 
         pendingDeltas[vId] = (pendingDeltas[vId] || 0) + 1;
         if (pendingDeltas[vId] >= 15) {
