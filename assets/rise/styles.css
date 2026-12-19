@@ -248,7 +248,15 @@ header:not(.open) nav details[open] summary:after{transform:rotate(225deg);margi
 #partner form button{background:#0d1613;color:white;border-radius:32px;min-height:52px;font-weight:500}
 #partner form button:hover{background:#15593f}
 #partner output{font-size:12px;font-weight:400;color:#52635c;text-align:center}
-#up{position:fixed;bottom:24px;right:14px;width:46px;height:46px;background:white;color:#0e1614;border:4px solid white;border-radius:50%;box-shadow:0 7px 24px #001d1b20,inset 0 0 0 2px #b55432;display:grid;place-items:center;z-index:5;font-size:21px}
+@property --reading-progress {
+ syntax: "<percentage>";
+ inherits: false;
+ initial-value: 0%;
+}
+@media(prefers-reduced-motion:no-preference){
+ #up{transition:--reading-progress 140ms ease-out}
+}
+#up{position:fixed;bottom:24px;right:14px;width:46px;height:46px;background:white;color:#0e1614;border:4px solid white;border-radius:50%;box-shadow:0 7px 24px #001d1b20;background-image:radial-gradient(circle closest-side,white 16.7px,transparent 17.2px),conic-gradient(#b55432 var(--reading-progress,0%),#e8e5dd 0);display:grid;place-items:center;z-index:5;font-size:21px}
 #up[hidden]{display:none}
 @media(max-width:760px){#partner p{margin-bottom:0;font-size:16px}#partner form{font-size:14px}#up{display:none}}
 @media(min-width:981px){header.sc #hamb{right:clamp(12px,2vw,36px)}header.sc .brand{margin-left:calc(clamp(12px,2vw,36px) - var(--g))}}

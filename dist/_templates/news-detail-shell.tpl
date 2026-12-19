@@ -93,13 +93,13 @@
 </script>
   __SSR_STORY_HREFLANG__
   __SSR_EXTRA_JSON_LD__
-<link rel="stylesheet" href="/assets/rise/styles.css?v=8657a00cda">
-<script defer src="/assets/rise/config.js?v=8657a00cda"></script>
-<script defer src="/assets/rise/programme.js?v=8657a00cda"></script>
-<script defer src="/assets/rise/actions.js?v=8657a00cda"></script>
-<script defer src="/assets/rise/bindings.js?v=8657a00cda"></script>
-<script defer src="/assets/rise/surface.js?v=8657a00cda"></script>
-<script defer src="/assets/rise/router.js?v=8657a00cda"></script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=1aa045b762">
+<script defer src="/assets/rise/config.js?v=1aa045b762"></script>
+<script defer src="/assets/rise/programme.js?v=1aa045b762"></script>
+<script defer src="/assets/rise/actions.js?v=1aa045b762"></script>
+<script defer src="/assets/rise/bindings.js?v=1aa045b762"></script>
+<script defer src="/assets/rise/surface.js?v=1aa045b762"></script>
+<script defer src="/assets/rise/router.js?v=1aa045b762"></script>
 </head>
 <body class="a inside" data-id="article" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part brand-part--h" alt="" src="/assets/rise/img/h.png"><img aria-hidden="true" class="brand-part brand-part--ola" alt="" src="/assets/rise/img/ola.png"><img aria-hidden="true" class="brand-part brand-part--r" alt="" src="/assets/rise/img/r.png"><img aria-hidden="true" class="brand-part brand-part--ise" alt="" src="/assets/rise/img/ise.png"></span></span></a>
 <nav><button data-info="about">Về HolaRise</button><details><summary>Chương trình</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Lịch hoạt động</button><a href="#story">Hành trình</a><a href="#partner">Hợp tác</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">English</a></nav><button id="hamb" aria-expanded="false" aria-label="Mở menu">=</button></header>
@@ -148,7 +148,7 @@
         <a class="lang-switch" href="__SSR_STORY_LANG_SWITCH__" aria-label="Switch to English version" lang="en">English</a>
       </div>
     </div>
-  </footer><a id="up" hidden href="#top" aria-label="Lên đầu trang">↑</a>
+  </footer><button type="button" id="up" hidden aria-label="Lên đầu trang">↑</button>
 <dialog><button aria-label="Đóng">×</button><h3></h3><p></p><img aria-hidden="true" loading="lazy" hidden alt=""></dialog><dialog class="proposal" id="proposal" aria-labelledby="proposal-title">
           <div class="proposal-head"><h2 id="proposal-title">Hợp tác cùng HolaRise</h2>
           <button type="button" class="proposal-x" aria-label="Đóng" autofocus><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"/></svg></button></div>
@@ -1037,16 +1037,16 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/vendor/gsap.min.js?v=8657a00cda" defer></script>
-  <script src="/assets/vendor/ScrollTrigger.min.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/motion.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/main.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/join-pass.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/member.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/pwa.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/story-card.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/soft-nav.js?v=8657a00cda" defer></script>
-  <script src="/assets/js/telemetry.js?v=8657a00cda" defer></script>
+  <script src="/assets/vendor/gsap.min.js?v=1aa045b762" defer></script>
+  <script src="/assets/vendor/ScrollTrigger.min.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/motion.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/main.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/join-pass.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/member.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/pwa.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/story-card.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/soft-nav.js?v=1aa045b762" defer></script>
+  <script src="/assets/js/telemetry.js?v=1aa045b762" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

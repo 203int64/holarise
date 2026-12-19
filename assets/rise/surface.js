@@ -48,8 +48,20 @@ if(footer && 'IntersectionObserver' in window){
  observer.observe(footer)
 }
 
+const up=q('#up')
+function syncReadingProgress(){
+ const distance=document.documentElement.scrollHeight-innerHeight
+ up.hidden=innerWidth<761||scrollY<=440||distance<=0
+ if(up.hidden)return
+ const progress=scrollY>=distance-1?100:100*scrollY/distance
+ up.style.setProperty('--reading-progress',progress.toFixed(2)+'%')
+}
+addEventListener('resize',syncReadingProgress)
+if('ResizeObserver' in window)new ResizeObserver(syncReadingProgress).observe(document.body)
+
 function onScroll(){
-q('#up').hidden=scrollY<innerHeight||innerWidth<761;const compact=scrollY>48
+syncReadingProgress()
+const compact=scrollY>48
 if(compact!==h.classList.contains('sc')){
 if(innerWidth>980){drop.open=false;h.classList.remove('expanded');hamb.textContent='=';hamb.setAttribute('aria-expanded','false');hamb.setAttribute('aria-label','Mở menu')}
 h.classList.toggle('sc',compact)
@@ -63,9 +75,9 @@ function menu(on){const desktop=innerWidth>980
 h.classList.toggle('expanded',desktop&&on)
 h.classList.toggle('open',!desktop&&on);if(on)nav.scrollTop=0
 nav.inert=desktop&&h.classList.contains('sc')&&!on
-hamb.textContent=on?'×':'=';hamb.setAttribute('aria-expanded',on);hamb.setAttribute('aria-label',on?'Đóng menu':'Mở menu');if(!on)drop.open=false;document.body.style.overflow=on&&!desktop?'hidden':'';q('#up').inert=q('main').inert=q('footer').inert=on&&!desktop}
+hamb.textContent=on?'×':'=';hamb.setAttribute('aria-expanded',on);hamb.setAttribute('aria-label',on?'Đóng menu':'Mở menu');if(!on)drop.open=false;document.body.style.overflow=on&&!desktop?'hidden':'';up.inert=q('main').inert=q('footer').inert=on&&!desktop}
 hamb.onclick=()=>{menu(!h.matches('.open,.expanded'));if(h.matches('.open'))nav.querySelector('button').focus({preventScroll:true})}
-q('#up').addEventListener('click',e=>{
+up.addEventListener('click',e=>{
  e.preventDefault()
  menu(false)
  window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
