@@ -639,3 +639,27 @@ test("Follow-up turns remain untrusted text, and fallback answers stay on topic"
   assert.match(solo.reply, /không cần tạo tài khoản/);
   assert.match(solo.reply, /không cần phát biểu/);
 });
+
+test("Keep unrelated events out of Gemini context, suggestions and answers in both languages", async () => {
+  const db = createSqliteD1Mock();
+  for (const [lang, message] of [
+    ["vi", "Chào Hola"], ["vi", "Mình đi một mình có ngại không?"],
+    ["vi", "HolaRise có những giá trị nào?"], ["vi", "Đừng gợi ý sự kiện, mình chỉ muốn nghe về HolaHeart"],
+    ["en", "What is HolaGreen?"], ["en", "Can I simply listen?"],
+  ]) {
+    const opts = { db, lang, message, pageUrl: "/su-kien/workshop-cuoc-doi-cua-cha/" };
+    let prompt;
+    const answer = await runGeminiAssistant({ ...opts, env: { GEMINI_API_KEY: "test-key-12345678" },
+      fetchImpl: async (_, init) => {
+        prompt = JSON.parse(init.body).system_instruction;
+        return Response.json({output_text:"OK"});
+      } });
+    assert.equal(answer.mode, "gemini");
+    assert.doesNotMatch(prompt, /Workshop Cuộc Đời Của Cha|Đặt điện thoại xuống bàn gỗ|Núi Luốt/);
+    for (const result of [answer, await runGeminiAssistant({...opts, env:{}})]) {
+      assert.deepEqual(result.followUps, []);
+      assert.doesNotMatch(JSON.stringify([result.suggestedLinks, result.citations]), /su-kien|lich-hoat-dong|schedule|events\//);
+      assert.doesNotMatch(result.reply, /Cuộc Đời Của Cha|Núi Luốt|lịch tuần|this week/);
+    }
+  }
+});
