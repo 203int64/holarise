@@ -2550,6 +2550,12 @@ dialog.cms-dialog::backdrop {
   max-width: 100%;
 }
 
+@media (pointer: coarse) {
+  body input[type="search"], body select.filter-select, body .ngv-search-input {
+    font-size: max(16px, 1rem);
+  }
+}
+
 .toolbar-form--4 {
   grid-template-columns: minmax(0, 1fr) 220px 170px auto;
 }

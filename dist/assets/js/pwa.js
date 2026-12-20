@@ -30,20 +30,6 @@
   var supportsWebInstall = typeof Navigator !== "undefined" && typeof Navigator.prototype.install === "function";
 
   var deferredInstallPrompt;
-  var standaloneZoomLocked = false;
-
-  function lockStandaloneZoom() {
-    if (standaloneZoomLocked) return;
-    standaloneZoomLocked = true;
-
-    var vp = document.querySelector('meta[name="viewport"]');
-    if (vp) {
-      vp.setAttribute(
-        "content",
-        "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-      );
-    }
-  }
 
   function isStandaloneMode() {
     return Boolean((standaloneMq && standaloneMq.matches) || window.navigator.standalone === true);
@@ -74,9 +60,6 @@
   function syncStandaloneClass() {
     var standalone = isStandaloneMode();
     htmlEl.classList.toggle("is-standalone", standalone);
-    if (standalone) {
-      lockStandaloneZoom();
-    }
     syncInstallButtons();
   }
 

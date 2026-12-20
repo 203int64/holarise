@@ -219,8 +219,9 @@ document.addEventListener('click',e=>{
 },true)
 if(id==='edit')for(const slider of document.querySelectorAll('input'))slider.oninput=()=>q('.split img').style.filter='brightness('+q('#light').value+'%) contrast('+q('#contrast').value+'%)'
 let tiles=Array.from(document.querySelectorAll('button[data-photo]'))
-let current=0
+let current=0, resetPhoto
 function openPhoto(a){
+ resetPhoto?.()
  tiles=Array.from(a.closest('.photos').querySelectorAll('button[data-photo]'));current=tiles.indexOf(a)
  const im=a.querySelector('img')
  const wasOpen=dlg.open;show(im.alt,(current+1)+' / '+tiles.length,im.src)
@@ -239,6 +240,14 @@ dlg.addEventListener('keydown',e=>{
 })
 if(tiles.length){
  dlg.classList.add('photo-view')
+ const photo=dlg.querySelector('img')
+ const frame=document.createElement('div')
+ frame.className='photo-frame'
+ photo.replaceWith(frame)
+ frame.append(photo)
+ resetPhoto=window.bindPhotoGestures?.(photo, direction=>{
+  if(tiles.length>1)openPhoto(tiles[(current+direction+tiles.length)%tiles.length])
+ })
  const paging=document.createElement('div')
  paging.className='paging'
  for(const direction of [-1,1]){
@@ -424,7 +433,7 @@ document.querySelectorAll('form').forEach(f=>{
 window.programme.mount()
 const qImg=el=>el?.querySelector('img')
 all('.wall button').forEach(b=>b.setAttribute('aria-label',qImg(b).alt))
-let swipe=null,photoOpener=null,photoFade,previous
+let photoOpener=null,photoFade,previous
 function fromTile(tile){
  const r=tile.getBoundingClientRect(),d=dlg.getBoundingClientRect()
  return 'translate('+(r.x+r.width/2-d.x-d.width/2)+'px,'+(r.y+r.height/2-d.y-d.height/2)+'px) scale('+Math.max(.12,Math.min(.92,r.width/d.width))+')'
@@ -441,13 +450,6 @@ function open8(tile,wasOpen){
  previous=tile
 }
 reduced.addEventListener('change',()=>{if(reduced.matches)photoFade?.cancel()})
-dlg.addEventListener('touchstart',e=>{swipe=e.touches.length===1?e.touches[0]:null},{passive:true})
-dlg.addEventListener('touchend',e=>{
- if(!swipe||!tiles.length)return
- const end=e.changedTouches[0],x=end.clientX-swipe.clientX,y=end.clientY-swipe.clientY
- if(Math.abs(x)>48&&Math.abs(x)>Math.abs(y)*1.6)openPhoto(tiles[(current+(x<0?1:-1)+tiles.length)%tiles.length])
- swipe=null
-},{passive:true})
 dlg.addEventListener('close',()=>{
  if(dlg.open)return
  photoFade?.cancel()

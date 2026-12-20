@@ -126,7 +126,6 @@ html {
   -webkit-text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-height) + 20px);
   overflow-x: clip;
-  touch-action: manipulation;
 }
 
 body {

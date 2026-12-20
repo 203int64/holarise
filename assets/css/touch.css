@@ -1,0 +1,35 @@
+/* Keep touch scrolling native. Only the open photo handles pinch and pan. */
+:root { touch-action: pan-x pan-y; }
+
+.photo-frame, .lightbox-media-wrap { overflow: hidden; }
+.photo-frame { border-radius: 8px; }
+.photo-frame img, #lightbox-img, #lb-img {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Tap feedback belongs to the control. Keep text, contact links and fields copyable. */
+:where(a, button, summary, .photo-tile, label, input, select, textarea, [role="button"], [role="tab"], [role="link"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, summary, .photo-tile, [role="button"], [role="tab"], [role="link"],
+       input[type="button"], input[type="submit"], .filepicker,
+       header a, nav a, footer a:not([href^="mailto:"], [href^="tel:"]),
+       a[data-go], a[data-programme], a[download], a.btn, a.go, a.tab,
+       a.ops-return, a.textlink, .ask-resources a, .ask-help) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:where(button, summary, .photo-tile, [role="button"]) {
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  :where(a, button, summary, .photo-tile, [role="button"], [role="tab"], [role="link"]):active {
+    opacity: .76;
+  }
+}

@@ -393,10 +393,12 @@ html.is-standalone .media-topbar {
   transition: transform 0.16s var(--ease-expo), box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.album-card:hover {
-  border-color: var(--line-strong);
-  box-shadow: 0 10px 26px rgba(11, 17, 15, 0.07);
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .album-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: 0 10px 26px rgba(11, 17, 15, 0.07);
+    transform: translateY(-2px);
+  }
 }
 
 .album-card-cover {
@@ -414,8 +416,10 @@ html.is-standalone .media-topbar {
   transition: transform 0.35s var(--ease-expo);
 }
 
-.album-card:hover .album-card-cover img {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .album-card:hover .album-card-cover img {
+    transform: scale(1.03);
+  }
 }
 
 .album-card-cover--empty {
@@ -658,7 +662,6 @@ html.is-standalone .media-topbar {
   overflow: hidden;
   background: var(--surface-hover);
   cursor: pointer;
-  user-select: none;
   border: 2px solid transparent;
   transition: transform 0.14s ease, border-color 0.14s ease;
 }
@@ -672,9 +675,11 @@ html.is-standalone .media-topbar {
   transition: transform 0.25s var(--ease-expo);
 }
 
-.photo-tile:hover img,
-.photo-tile:hover video {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .photo-tile:hover img,
+  .photo-tile:hover video {
+    transform: scale(1.03);
+  }
 }
 
 .photo-tile.is-selected {
@@ -1053,6 +1058,7 @@ a.lb-action-btn {
 
 .lb-nav {
   position: absolute;
+  z-index: 1;
   top: 50%;
   transform: translateY(-50%);
   width: 44px;

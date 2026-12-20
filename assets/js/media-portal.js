@@ -873,8 +873,10 @@
   }
 
   let lightboxLoadSeq = 0;
+  let resetPhoto;
 
   function renderLightbox() {
+    resetPhoto?.();
     const list = getFilteredPhotos();
     const idx = list.findIndex((p) => p.id === state.lightboxPhotoId);
     const photo = idx !== -1 ? list[idx] : state.photos.find((p) => p.id === state.lightboxPhotoId);
@@ -2188,29 +2190,8 @@
       });
     }
 
-    // Touch swipe inside Lightbox stage
-    const lbStage = $("#lb-stage");
-    if (lbStage) {
-      let touchStartX = 0;
-      lbStage.addEventListener(
-        "touchstart",
-        (e) => {
-          touchStartX = e.touches?.[0]?.clientX || 0;
-        },
-        { passive: true }
-      );
-      lbStage.addEventListener(
-        "touchend",
-        (e) => {
-          const endX = e.changedTouches?.[0]?.clientX || 0;
-          const dx = endX - touchStartX;
-          if (Math.abs(dx) > 48) {
-            stepLightbox(dx > 0 ? -1 : 1);
-          }
-        },
-        { passive: true }
-      );
-    }
+    const photo = $("#lb-img");
+    if (photo) resetPhoto = window.bindPhotoGestures?.(photo, stepLightbox);
 
     // Progressive Passkey Login
     async function handleBiometricLogin(btnEl) {

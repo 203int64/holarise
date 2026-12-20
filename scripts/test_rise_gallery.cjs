@@ -22,7 +22,7 @@ for (const [engine,width] of [[chromium,1440],[webkit,390]]) {
  await login.locator('button.go').click()
  await login.locator('output.done9').waitFor()
  const album=await p.evaluate(async()=> (await read10('session&albums=1')).albums.find(a=>a.event_id==='thu-da-qua').id)
- const upload=p.locator('form:has(input[type=file])')
+ const upload=p.locator('main form:has(input[type=file])')
  await upload.locator('select').selectOption(album)
  await upload.locator('input[type=file]').setInputFiles('assets/images/logo-mark.png')
  await upload.locator('input[type=checkbox]').check()

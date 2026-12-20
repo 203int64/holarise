@@ -17,7 +17,7 @@ SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "hola-hub", 
 
 
 def offline_assets(version):
-    return ["/offline/", "/site.webmanifest",
+    return ["/offline/", "/site.webmanifest", f"/assets/js/photo-gestures.js?v={version}",
             *[f"/assets/rise/{name}?v={version}" for name in ["styles.css", *[s+".js" for s in SCRIPTS]]],
             "/assets/images/logo-dark.svg", "/assets/images/logo-light.svg"]
 
@@ -62,7 +62,7 @@ def render(root, dist, version):
     assets = dist / "assets/rise"
     shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
     with (assets / "styles.css").open("a") as bundle:
-        for part in ("footer", "mobile-glass"):
+        for part in ("footer", "mobile-glass", "touch"):
             bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     images["logo"] = "/assets/images/logo-dark.svg"
@@ -196,6 +196,7 @@ def render(root, dist, version):
             if hero:
                 files += markup(f'<link rel="preload" as="image" href="{hero[1]}" fetchpriority="high">') + "\n"
                 content = content.replace('<img id="heroimg"', '<img id="heroimg" fetchpriority="high"', 1)
+        files += f'<script defer src="/assets/js/photo-gestures.js?v={version}"></script>\n'
         files += "\n".join(f'<script defer src="/assets/rise/{name}.js?v={version}"></script>' for name in SCRIPTS)
         head = head.replace("</head>", files + "\n</head>")
         body_class = {"home": "home", "partner": "partnerview"}.get(mode, "inside")

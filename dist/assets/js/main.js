@@ -665,6 +665,7 @@
     };
 
     var showGalleryIndex = function (idx) {
+      if (resetPhoto) resetPhoto();
       if (!activeSlides.length) return;
       var total = activeSlides.length;
       activeGalleryIdx = ((idx % total) + total) % total;
@@ -1101,29 +1102,9 @@
       }
     });
 
-    var lbTouchX = 0;
-    var lbTouchY = 0;
-    lightbox.addEventListener(
-      "touchstart",
-      function (e) {
-        if (!e.touches || !e.touches.length) return;
-        lbTouchX = e.touches[0].clientX;
-        lbTouchY = e.touches[0].clientY;
-      },
-      { passive: true }
-    );
-    lightbox.addEventListener(
-      "touchend",
-      function (e) {
-        if (!e.changedTouches || !e.changedTouches.length || activeSlides.length <= 1) return;
-        var dx = e.changedTouches[0].clientX - lbTouchX;
-        var dy = e.changedTouches[0].clientY - lbTouchY;
-        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          showGalleryIndex(dx < 0 ? activeGalleryIdx + 1 : activeGalleryIdx - 1);
-        }
-      },
-      { passive: true }
-    );
+    var resetPhoto = window.bindPhotoGestures && window.bindPhotoGestures(lightboxImg, function (direction) {
+      if (activeSlides.length > 1) showGalleryIndex(activeGalleryIdx + direction);
+    });
   }
 
   /* 6. Quick Event Registration Dialog Trigger */

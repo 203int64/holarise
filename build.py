@@ -2617,6 +2617,11 @@ def build_site() -> list:
             source = css_dir / f"{part}.css"
             bundle.write(f"\n/* {part} */\n" + source.read_text(encoding="utf-8"))
             source.unlink()
+    touch = css_dir / "touch.css"
+    for name in ("styles.css", "admin.css"):
+        with (css_dir / name).open("a", encoding="utf-8") as bundle:
+            bundle.write("\n" + touch.read_text(encoding="utf-8"))
+    touch.unlink()
     shutil.copytree(DATA_DIR / "drive-web", DIST_DIR / "_templates" / "drive-web")
     for css_file in (DIST_DIR / "assets" / "css").glob("*.css"):
         raw_css = css_file.read_text(encoding="utf-8")

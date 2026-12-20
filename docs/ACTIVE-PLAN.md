@@ -1,4 +1,17 @@
-# Đợt 2 · Nội dung cộng đồng bằng tiếng Việt và tiếng Anh
+# Thao tác chạm và xem ảnh trên điện thoại
+
+Chủ dự án chọn giữ khung trang cố định khi dùng hai ngón. Chỉ ảnh đã mở được phóng to. Kéo để xem chi tiết, thu về 1× để vuốt đổi ảnh. Bản thử đặt giới hạn 4×. Nút và trình đơn phản hồi khi nhấn, còn nội dung đọc, số điện thoại, email và ô nhập vẫn cho phép chọn chữ.
+
+Dùng quy tắc chạm chung cho Rise, giao diện cũ và hai cổng quản lý. Ba trình xem ảnh dùng hộp thoại gốc chia sẻ một bộ xử lý cử chỉ. Giữ PhotoSwipe sẵn có cho album tương thích ở giao diện cũ. Không đổi đường dẫn, nội dung, dữ liệu hay quyền truy cập.
+
+- Đối chiếu [WebKit](https://webkit.org/blog/5610/more-responsive-tapping-on-ios/), [Ionic](https://github.com/ionic-team/ionic-framework/blob/main/core/src/css/core.scss) và [MUI ButtonBase](https://github.com/mui/material-ui/blob/master/packages/mui-material/src/ButtonBase/ButtonBase.js). Giới hạn chọn chữ trên nút. Theo [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/touch-action), `manipulation` vẫn cho phép phóng trang bằng hai ngón. Dùng `pan-x pan-y` trên trang và xử lý riêng cử chỉ trong ảnh. Người cần đọc chữ lớn sẽ mất cách phóng trang bằng hai ngón. Giữ nguyên khả năng tăng cỡ chữ qua trình duyệt.
+- Bản cục bộ `c9dd0c7069` trên nền `a02c031`. Đã kiểm tra dựng trang nghiêm ngặt và 184/184 kiểm thử Node ở từng chế độ Classic và Rise. Hai thư mục đầu ra Rise khớp nhau. Đã rà soát nội dung Việt và Anh, nguồn ảnh và phạm vi dữ liệu của thay đổi.
+- Dùng `scripts/preview_rise.py` với dữ liệu mẫu. Đã chạy `test_touch.cjs`, `test_nav_stability.cjs`, `test_page_motion.cjs`, `test_hola_hub.cjs`, `test_rise_gallery.cjs` và `test_rise.cjs`. Thử hai ngón ở cấp trình duyệt trên Chromium, mô phỏng sự kiện chạm trong WebKit. Đã kiểm tra riêng kho ảnh với album mẫu, kể cả ảnh lỗi và trường hợp không tải được mã cử chỉ.
+- Chưa phát hành. Trước khi nghiệm thu trên máy thật, thử trong Safari và Zalo với trang Hành trình, mở ảnh, phóng, kéo, thu nhỏ, đổi ảnh và đóng. Kiểm tra thêm khả năng đọc với cỡ chữ lớn.
+
+---
+
+## Đợt 2 · Nội dung cộng đồng bằng tiếng Việt và tiếng Anh
 
 Khôi phục theo 5df56ab trên nền 28273d0. Bốn giá trị, năm nguyên tắc, sáu định hướng. Các chương trình chưa triển khai vẫn ghi đúng trạng thái. Hai giao diện chính sách dùng lại nội dung từng ngôn ngữ từ mẫu chính. Trang Hợp tác và Đăng nhập có đường dẫn tương ứng.
 
