@@ -720,7 +720,7 @@ test("SSE repairs wording and full titles across split deltas", async () => {
   const chunks = ["Tụ", "i mình có buổi Chiều cuối", " tuần."];
   const stream = createAssistantSseStream({db, env:{GEMINI_API_KEY:"test-key-12345678"},
     message:"Lịch tuần này có gì?", lang:"vi",
-    fetchImpl:async()=>new Response(chunks.map(text=>"data: "+JSON.stringify({event_type:"step.delta",delta:{type:"text",text}})+"\n\n").join(""),
+    fetchImpl:async()=>new Response(chunks.map(text=>"data: "+JSON.stringify({event_type:"step.delta",delta:{type:"text",text}})+"\n\n").join("") + "data: [DONE]\n\n",
       {headers:{"Content-Type":"text/event-stream"}})});
   const messages = await readAllSseEvents(stream);
   assert.equal(messages.filter(m=>m.event==="delta").map(m=>m.data.text).join(""), "Chúng mình có buổi " + title + ".");
@@ -734,4 +734,136 @@ test("Vietnamese reception questions stay distinct from loneliness and retain th
   }
   assert.match((await ask("Mình cảm thấy cô đơn")).reply, /kể mình nghe/);
   assert.match((await ask("Workshop Cuộc Đời Của Cha lúc mấy giờ?")).reply, /Chúng mình tổ chức Workshop Cuộc Đời Của Cha.*19:15/);
+});
+
+const providerFixture = fetchImpl => ({
+  db: createSqliteD1Mock(), message:"Chào Hola", lang:"vi", fetchImpl,
+  env: { GEMINI_API_KEYS:"test-key-one,test-key-two,test-key-three,test-key-four" },
+});
+
+test("400 unrelated to thinking is not retried on another key or endpoint", async () => {
+  let calls = 0;
+  const opts = providerFixture(async () => {
+    calls++;
+    return Response.json({error:{message:"Invalid request payload"}}, {status:400});
+  });
+  assert.equal((await runGeminiAssistant(opts)).mode, "grounded_fallback");
+  assert.equal(calls, 1);
+});
+
+test("Only an unsupported thinking parameter is removed on a 400 retry", async () => {
+  const requests = [];
+  const opts = providerFixture(async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return requests.length === 1 ?
+      Response.json({error:{message:"Unsupported thinking_level"}}, {status:400}) :
+      Response.json({output_text:"Chào bạn."});
+  });
+  assert.equal((await runGeminiAssistant(opts)).mode, "gemini");
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].generation_config.thinking_level, "low");
+  assert.equal(requests[1].generation_config.thinking_level, undefined);
+  assert.equal(requests[1].store, false);
+});
+
+test("Daily quota pauses the entire project across JSON and SSE", async () => {
+  let calls = 0;
+  const opts = providerFixture(async () => {
+    calls++;
+    return Response.json({error:{message:"Daily quota exhausted for this project"}}, {status:429});
+  });
+  assert.equal((await runGeminiAssistant(opts)).mode, "grounded_fallback");
+  const events = await readAllSseEvents(createAssistantSseStream(opts));
+  assert.equal(events.find(e=>e.event==="meta").data.mode,"grounded_fallback");
+  assert.equal(calls, 1);
+});
+
+test("Model cooldown respects Retry-After without replaying on other keys", async () => {
+  const models = [];
+  const opts = providerFixture(async (_, init) => {
+    models.push(JSON.parse(init.body).model);
+    if (models.length === 1) return Response.json({error:{message:"Per model quota exceeded"}}, {status:429, headers:{"Retry-After":"90"}});
+    return Response.json({output_text:"Chào bạn."});
+  });
+  assert.equal((await runGeminiAssistant(opts)).mode, "gemini");
+  assert.equal((await runGeminiAssistant(opts)).mode, "gemini");
+  assert.deepEqual(models, [DEFAULT_GEMINI_CHAT_MODEL,DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,DEFAULT_GEMINI_CHAT_FALLBACK_MODEL]);
+});
+
+test("Transient and empty responses cannot exceed three attempts", async () => {
+  for (const code of [503, 200]) {
+    let calls = 0;
+    const opts = providerFixture(async () => {
+      calls++;
+      return Response.json({}, {status:code});
+    });
+    assert.equal((await runGeminiAssistant(opts)).mode, "grounded_fallback");
+    assert.equal(calls,3);
+  }
+});
+
+test("A broken SSE stream never appends a second answer after sending a sentence", async () => {
+  let calls = 0;
+  const opts = providerFixture(async () => {
+    calls++;
+    const stream = new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('data: {"event_type":"step.delta","delta":{"type":"text","text":"Xin chào."}}\n\n'));
+      },
+      pull(c) { c.error(new Error("connection closed")); },
+    });
+    return new Response(stream,{headers:{"Content-Type":"text/event-stream"}});
+  });
+  const events = await readAllSseEvents(createAssistantSseStream(opts));
+  assert.deepEqual(events.filter(e=>e.event==="delta").map(e=>e.data.text),["Xin chào."]);
+  assert.deepEqual(events.at(-1).data,{ok:false,incomplete:true});
+  assert.equal(calls,1);
+});
+
+test("Malformed model response advances only when the provider specifically rejects the model", async () => {
+  const calls = [];
+  const opts = providerFixture(async (_, init) => {
+    calls.push(JSON.parse(init.body).model);
+    return calls.length === 1 ? Response.json({error:{message:"Model does not support this request"}},{status:400}) :
+      Response.json({output_text:"Chào bạn."});
+  });
+  assert.equal((await runGeminiAssistant(opts)).mode, "gemini");
+  assert.deepEqual(calls, [DEFAULT_GEMINI_CHAT_MODEL, DEFAULT_GEMINI_CHAT_FALLBACK_MODEL]);
+});
+
+test("An explicit SSE error after a delta is incomplete, never a successful Gemini answer", async () => {
+  const opts = providerFixture(async () => new Response(
+    'data: {"event_type":"step.delta","delta":{"type":"text","text":"Xin chào."}}\n\ndata: {"event_type":"error","error":{"code":429}}\n\n',
+    {headers:{"Content-Type":"text/event-stream"}}
+  ));
+  const events = await readAllSseEvents(createAssistantSseStream(opts));
+  assert.deepEqual(events.at(-1).data, {ok:false,incomplete:true});
+  assert.ok(!events.some(event=>event.data.mode === "gemini"));
+});
+
+test("Only a completed stream may be marked Gemini after EOF", async () => {
+  const delta = 'data: {"event_type":"step.delta","delta":{"type":"text","text":"Chào bạ"}}\n\n';
+  for (const complete of [false,true]) {
+    const terminal = complete ? 'data: {"event_type":"interaction.completed","interaction":{"status":"completed"}}\n\n' : "";
+    const opts = providerFixture(async () => new Response(delta+terminal, {headers:{"Content-Type":"text/event-stream"}}));
+    const events = await readAllSseEvents(createAssistantSseStream(opts));
+    assert.equal(events.some(e=>e.data.mode==="gemini"),complete);
+  }
+});
+
+test("Free Tier daily limits apply only to the named model across turns", async () => {
+  const calls = [];
+  const opts = providerFixture(async (_, init) => {
+    const {model} = JSON.parse(init.body);
+    calls.push(model);
+    if (model === "gemini-2.5-flash") return Response.json({output_text:"Chào bạn."});
+    return Response.json({error:{message:
+      `Rate limit exceeded for model ${model} (limit: 20 requests per day on Free Tier).`
+    }}, {status:429});
+  });
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await runGeminiAssistant(opts)).model, "gemini-2.5-flash");
+  }
+  assert.equal(new Set(calls).size, 4);
+  assert.equal(calls.length, 5);
 });

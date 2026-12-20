@@ -3439,6 +3439,7 @@
           var reader = res.body.getReader();
           var decoder = new TextDecoder();
           var sseBuffer = "";
+          var answerComplete = false;
 
           function handleSseBlock(block) {
             var lines = block.split(/\r?\n/);
@@ -3462,6 +3463,8 @@
             } else if (eventName === "delta" && typeof payload.text === "string" && payload.text) {
               streamedText += payload.text;
               updateStreamingText(streamedText);
+            } else if (eventName === "done") {
+              answerComplete = payload.ok === true && !payload.incomplete;
             } else if (eventName === "meta") {
               finalMeta = {
                 suggestedLinks: Array.isArray(payload.suggestedLinks) ? payload.suggestedLinks : [],
@@ -3483,6 +3486,9 @@
             }
           }
           if (sseBuffer.trim()) handleSseBlock(sseBuffer);
+          if (!answerComplete) {
+            throw new Error(t("Câu trả lời bị ngắt. Bạn thử lại nhé.", "The reply was interrupted. Please try again."));
+          }
         } else {
           var data = await res.json().catch(function () { return {}; });
           if (data.ok === false || !data.reply) {

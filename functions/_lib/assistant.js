@@ -1365,8 +1365,114 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
   return simple(isEn ? "I don’t have enough information to answer that yet." : "Chúng mình chưa có đủ thông tin để trả lời chắc chắn.");
 }
 
-function isRetryableStatus(status) {
-  return status === 429 || status === 403 || status === 408 || status >= 500;
+// Shared by JSON and SSE. A warm Worker remembers only model names and deadlines.
+// Separate transports keep tests isolated. No prompt, API key or visitor data is cached.
+const cooldowns = new WeakMap();
+
+function retryDelay(response, error) {
+  const header = response.headers.get("retry-after");
+  const seconds = Number(header);
+  const date = Date.parse(header || "");
+  const hint = error.details?.find?.(item => item?.retryDelay)?.retryDelay;
+  return Math.max(0, Number.isFinite(seconds) ? seconds * 1000 :
+    Number.isFinite(date) ? date - Date.now() : 0, (parseFloat(hint) || 0) * 1000);
+}
+
+function nextPacificMidnight() {
+  // Resolve tomorrow's local midnight using the offset at midnight, including DST.
+  const now = new Date();
+  const pacific = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles", year:"numeric", month:"numeric", day:"numeric", hour:"numeric", hourCycle:"h23"
+  });
+  const parts = time => Object.fromEntries(pacific.formatToParts(time).map(p => [p.type, Number(p.value)]));
+  const {year, month, day} = parts(now);
+  const morning = Date.UTC(year, month - 1, day + 1, 8);
+  return morning - parts(morning).hour * 3600000;
+}
+
+async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, input, stream}) {
+  if (!cooldowns.has(fetchImpl)) cooldowns.set(fetchImpl, new Map());
+  const until = cooldowns.get(fetchImpl);
+  const deadline = Date.now() + (stream ? 22000 : 14000);
+  let attempts = 0;
+  let keyIndex = 0;
+  let dailyRejections = 0;
+  for (const model of models) {
+    if (until.get("*") > Date.now()) return;
+    if (until.get(model) > Date.now()) continue;
+    const config = buildInteractionGenerationConfig(model);
+    let endpoint = GEMINI_CHAT_INTERACTIONS_URL;
+    while ((attempts < 3 || (attempts === 3 && dailyRejections === 3)) && keyIndex < keyPool.length) {
+      const left = deadline - Date.now();
+      if (left <= 0) return;
+      attempts++;
+      let res;
+      try {
+        res = await fetchImpl(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": keyPool[keyIndex].key,
+            "Api-Revision": GEMINI_API_REVISION,
+          },
+          signal: AbortSignal.timeout(left),
+          body: JSON.stringify({ model, system_instruction: systemInstruction, input,
+            store: false, ...(stream ? {stream:true} : {}), generation_config: config }),
+        });
+      } catch {
+        break;
+      }
+      if (res.ok) {
+        yield {res, model};
+        break;
+      }
+      const error = (await res.json().catch(() => null))?.error || {};
+      const reason = String(error.message || "");
+      const status = res.status;
+      const delay = retryDelay(res, error);
+      const details = reason + " " + JSON.stringify(error.details || []);
+      const daily = /per[ _-]?day|daily|requestsperday/i.test(details);
+      const badKey = status === 401 || ([400, 403].includes(status) && /api[_ ]?key|key expired/i.test(details));
+      const thinking = status === 400 && /thinking[_ .-]?level/i.test(details);
+      const badModel = /model.*(not found|not supported|does not support|unavailable|not available|does not exist|deprecated|retired)/i.test(reason);
+      const category = badKey ? "key" : thinking ? "thinking" : badModel ? "model" :
+        status === 429 ? (daily ? "daily" : "rate") : "request";
+      // Only fixed categories, model positions and HTTP statuses may enter logs.
+      console.warn("Hola provider", models.indexOf(model), status, category);
+      if (badKey) {
+        keyIndex++;
+        continue;
+      }
+      if (status === 429) {
+        const modelScoped = /per[ _-]?model|for model\s+gemini-|model:\s*gemini-|"model"\s*:\s*"gemini-/i.test(details);
+        const scope = !modelScoped && (daily || /per[ _-]?project/i.test(details)) ? "*" : model;
+        const resume = Math.max(Date.now() + (delay || 60000), daily ? nextPacificMidnight() : 0);
+        until.set(scope, Math.max(until.get(scope) || 0, resume));
+        // A daily rejection consumed no generation. Allow the last model once,
+        // even on the first request in a new Worker with three exhausted models.
+        if (daily && modelScoped) dailyRejections++;
+        break;
+      }
+      if (thinking && config.thinking_level) {
+        delete config.thinking_level;
+        continue;
+      }
+      if (status === 404 && !badModel && endpoint === GEMINI_CHAT_INTERACTIONS_URL) {
+        endpoint = GEMINI_CHAT_INTERACTIONS_FALLBACK_URL;
+        continue;
+      }
+      if (badModel || status === 404) {
+        until.set(model, Date.now() + 300000);
+        break;
+      }
+      if (status === 408 || status >= 500) {
+        if (delay) until.set(model, Date.now() + delay);
+        break;
+      }
+      // A malformed input will not improve by replaying it with other keys or endpoints.
+      return;
+    }
+  }
 }
 
 function buildInputPayload(history, message) {
@@ -1463,79 +1569,26 @@ export async function runGeminiAssistant({
   const systemInstruction = buildSystemInstruction(grounding, normLang, pageUrl, memberName);
   const inputPayload = buildInputPayload(history, message);
   const modelsToTry = resolveModelsToTry(env, message, history);
-  const endpoints = [GEMINI_CHAT_INTERACTIONS_URL, GEMINI_CHAT_INTERACTIONS_FALLBACK_URL];
-
-  // Log only aggregate provider statuses, never keys, prompts, or response bodies.
-  const failures = new Set();
-  for (const model of modelsToTry) {
-    for (const slot of keyPool) {
-      for (const endpoint of endpoints) {
-        try {
-          const makeReq = (genConfig) =>
-            fetchImpl(endpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": slot.key,
-                "Api-Revision": GEMINI_API_REVISION,
-              },
-              signal: AbortSignal.timeout(14000),
-              body: JSON.stringify({
-                model,
-                system_instruction: systemInstruction,
-                input: inputPayload,
-                store: false,
-                generation_config: genConfig,
-              }),
-            });
-
-          const baseCfg = buildInteractionGenerationConfig(model);
-          let res = await makeReq(baseCfg);
-          // Retry once without thinking_level if a specific model rejects that field (HTTP 400)
-          if (!res.ok && res.status === 400 && baseCfg.thinking_level) {
-            const { thinking_level: _omit, ...plainCfg } = baseCfg;
-            res = await makeReq(plainCfg);
-          }
-
-          if (!res.ok) {
-            // Categorise the failure without recording provider messages or request data.
-            const reason = await res.json().then(body => String(body?.error?.message || "")).catch(() => "");
-            const category = /per.day|daily/i.test(reason) ? "daily" : /per.minute/i.test(reason) ? "minute"
-              : /quota/i.test(reason) ? "quota" : /model.*(support|found|available)/i.test(reason) ? "model"
-              : /API key/i.test(reason) ? "key" : /invalid argument/i.test(reason) ? "argument" : "other";
-            failures.add(`${res.status}:${category}`);
-            if ((res.status === 404 || res.status === 400) && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
-            if (isRetryableStatus(res.status)) break;
-            break;
-          }
-
-          const json = await res.json();
-          const rawReply = extractTextFromInteractionResponse(json);
-          if (rawReply) {
-            const reply = sanitizeAssistantOutput(rawReply, normLang, grounding);
-            const isRefusal = REFUSAL_HISTORY_MARKERS.some((re) => re.test(reply));
-            return {
-              reply,
-              mode: "gemini",
-              model,
-              offTopicBlocked: isRefusal,
-              handoffSuggested: !isRefusal && /077\.777\.1948|phungsu@holarise\.org|góp ý|feedback/i.test(reply),
-              suggestedLinks: pickSuggestedLinks(message, grounding, normLang),
-              citations: isRefusal ? [] : pickSourceCitations(message, grounding, normLang),
-              followUps: pickFollowUps(message, grounding, normLang),
-            };
-          }
-          failures.add("empty");
-          break;
-        } catch {
-          failures.add("request");
-          break;
-        }
-      }
+  for await (const {res, model} of geminiResponses({
+    fetchImpl, models: modelsToTry, keyPool, systemInstruction, input: inputPayload, stream: false,
+  })) {
+    const json = await res.json().catch(() => null);
+    const rawReply = extractTextFromInteractionResponse(json);
+    if (rawReply) {
+      const reply = sanitizeAssistantOutput(rawReply, normLang, grounding);
+      const isRefusal = REFUSAL_HISTORY_MARKERS.some((re) => re.test(reply));
+      return {
+        reply,
+        mode: "gemini",
+        model,
+        offTopicBlocked: isRefusal,
+        handoffSuggested: !isRefusal && /077\.777\.1948|phungsu@holarise\.org|góp ý|feedback/i.test(reply),
+        suggestedLinks: pickSuggestedLinks(message, grounding, normLang),
+        citations: isRefusal ? [] : pickSourceCitations(message, grounding, normLang),
+        followUps: pickFollowUps(message, grounding, normLang),
+      };
     }
   }
-
-  console.warn("Hola provider fallback", [...failures].join(","));
   return buildGroundedFallbackAnswer(message, grounding, normLang);
 }
 
@@ -1560,7 +1613,9 @@ export function createAssistantSseStream({
 
   return new ReadableStream({
     async start(controller) {
+      let emitted = false;
       const send = (eventName, payload) => {
+        if (eventName === "delta") emitted = true;
         try {
           controller.enqueue(encoder.encode(formatSseEvent(eventName, payload)));
         } catch {
@@ -1569,6 +1624,11 @@ export function createAssistantSseStream({
       };
 
       const finishWithResult = (result) => {
+        if (emitted) {
+          send("done", {ok:false, incomplete:true});
+          controller.close();
+          return;
+        }
         if (result.offTopicBlocked && typeof onOffTopicStrike === "function") {
           Promise.resolve(onOffTopicStrike()).catch(() => {});
         }
@@ -1616,160 +1676,141 @@ export function createAssistantSseStream({
         const systemInstruction = buildSystemInstruction(grounding, normLang, pageUrl, memberName);
         const inputPayload = buildInputPayload(history, message);
         const modelsToTry = resolveModelsToTry(env, message, history);
-        const endpoints = [GEMINI_CHAT_INTERACTIONS_URL, GEMINI_CHAT_INTERACTIONS_FALLBACK_URL];
+        for await (const {res, model} of geminiResponses({
+          fetchImpl, models: modelsToTry, keyPool, systemInstruction, input: inputPayload, stream: true,
+        })) {
+          const contentType = String(res.headers?.get?.("content-type") || "").toLowerCase();
 
-        for (const model of modelsToTry) {
-          for (const slot of keyPool) {
-            for (const endpoint of endpoints) {
-              try {
-                const makeStreamReq = (genConfig) =>
-                  fetchImpl(endpoint, {
-                    method: "POST",
-                    headers: {
-                      "Content-Type": "application/json",
-                      "Accept": "text/event-stream",
-                      "x-goog-api-key": slot.key,
-                      "Api-Revision": GEMINI_API_REVISION,
-                    },
-                    signal: AbortSignal.timeout(22000),
-                    body: JSON.stringify({
-                      model,
-                      system_instruction: systemInstruction,
-                      input: inputPayload,
-                      store: false,
-                      stream: true,
-                      generation_config: genConfig,
-                    }),
-                  });
+          if (!contentType.includes("text/event-stream") || !res.body) {
+            const json = await res.json().catch(() => null);
+            const rawText = extractTextFromInteractionResponse(json);
+            if (rawText) {
+              const cleanReply = sanitizeAssistantOutput(rawText, normLang, grounding);
+              const isRefusal = REFUSAL_HISTORY_MARKERS.some((re) => re.test(cleanReply));
+              finishWithResult({
+                reply: cleanReply,
+                mode: "gemini",
+                model,
+                offTopicBlocked: isRefusal,
+                handoffSuggested: !isRefusal && /077\.777\.1948|phungsu@holarise\.org|góp ý|feedback/i.test(cleanReply),
+                suggestedLinks: pickSuggestedLinks(message, grounding, normLang),
+                citations: isRefusal ? [] : pickSourceCitations(message, grounding, normLang),
+                followUps: pickFollowUps(message, grounding, normLang),
+              });
+              return;
+            }
+            continue;
+          }
 
-                const baseCfg = buildInteractionGenerationConfig(model);
-                let res = await makeStreamReq(baseCfg);
-                if (!res.ok && res.status === 400 && baseCfg.thinking_level) {
-                  const { thinking_level: _omit, ...plainCfg } = baseCfg;
-                  res = await makeStreamReq(plainCfg);
-                }
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let accumulated = "";
+          let pending = "";
+          let abortedByOutputRail = false;
+          let streamFailed = false;
+          let completed = false;
 
-                if (!res.ok) {
-                  if ((res.status === 404 || res.status === 400) && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
-                  if (isRetryableStatus(res.status)) break;
-                  break;
-                }
-
-                const contentType = String(res.headers?.get?.("content-type") || "").toLowerCase();
-
-                if (!contentType.includes("text/event-stream") || !res.body) {
-                  const json = await res.json().catch(() => null);
-                  const rawText = extractTextFromInteractionResponse(json);
-                  if (rawText) {
-                    const cleanReply = sanitizeAssistantOutput(rawText, normLang, grounding);
-                    const isRefusal = REFUSAL_HISTORY_MARKERS.some((re) => re.test(cleanReply));
-                    finishWithResult({
-                      reply: cleanReply,
-                      mode: "gemini",
-                      model,
-                      offTopicBlocked: isRefusal,
-                      handoffSuggested: !isRefusal && /077\.777\.1948|phungsu@holarise\.org|góp ý|feedback/i.test(cleanReply),
-                      suggestedLinks: pickSuggestedLinks(message, grounding, normLang),
-                      citations: isRefusal ? [] : pickSourceCitations(message, grounding, normLang),
-                      followUps: pickFollowUps(message, grounding, normLang),
-                    });
-                    return;
-                  }
-                  break;
-                }
-
-                const reader = res.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = "";
-                let accumulated = "";
-                let pending = "";
-                let abortedByOutputRail = false;
-
-                const processSseBlock = (block) => {
-                  if (abortedByOutputRail) return;
-                  const lines = block.split(/\r?\n/);
-                  const dataLines = [];
-                  for (const rawLine of lines) {
-                    if (rawLine.startsWith("data:")) {
-                      dataLines.push(rawLine.slice(5).trim());
-                    }
-                  }
-                  if (dataLines.length === 0) return;
-                  const joined = dataLines.join("\n").trim();
-                  if (!joined || joined === "[DONE]") return;
-                  try {
-                    const parsed = JSON.parse(joined);
-                    const piece = extractTextDeltaFromSseEvent(parsed);
-                    if (piece && accumulated.length < 1400) {
-                      const candidate = accumulated + piece;
-                      if (/```|<holarise_verified_data_/i.test(candidate)) {
-                        abortedByOutputRail = true;
-                        return;
-                      }
-                      const remainingBudget = 1400 - accumulated.length;
-                      const clipped = piece.slice(0, remainingBudget);
-                      accumulated += clipped;
-                      // A model can split a pronoun or event name across consecutive deltas.
-                      pending += clipped;
-                      const completeTitle = eventTitles(grounding, normLang).some(title => pending.trimEnd().endsWith(title));
-                      if (completeTitle || /[.!?]\s*$/u.test(pending)) {
-                        send("delta", { text: restoreNames(pending, normLang, grounding) });
-                        pending = "";
-                      }
-                    }
-                  } catch {
-                    // Ignore malformed or heartbeat frames
-                  }
-                };
-
-                while (true) {
-                  const { value, done } = await reader.read();
-                  if (done) break;
-                  buffer += decoder.decode(value, { stream: true });
-                  const blocks = buffer.split(/\r?\n\r?\n/);
-                  buffer = blocks.pop() || "";
-                  for (const blk of blocks) {
-                    if (blk.trim()) processSseBlock(blk);
-                  }
-                  if (abortedByOutputRail) {
-                    try { await reader.cancel(); } catch {}
-                    break;
-                  }
-                }
-                if (!abortedByOutputRail && buffer.trim()) processSseBlock(buffer);
-
-                if (abortedByOutputRail) {
-                  finishWithResult(buildGuardrailRefusalReply({ kind: "off_topic", locked: false, lang: normLang }));
-                  return;
-                }
-
-                if (accumulated.trim()) {
-                  if (pending) send("delta", { text: restoreNames(pending, normLang, grounding) });
-                  const isRefusal = REFUSAL_HISTORY_MARKERS.some((re) => re.test(accumulated));
-                  if (isRefusal && typeof onOffTopicStrike === "function") {
-                    Promise.resolve(onOffTopicStrike()).catch(() => {});
-                  }
-                  send("meta", {
-                    mode: "gemini",
-                    model,
-                    handoffSuggested: !isRefusal && /077\.777\.1948|phungsu@holarise\.org|góp ý|feedback/i.test(accumulated),
-                    suggestedLinks: pickSuggestedLinks(message, grounding, normLang),
-                    citations: isRefusal ? [] : pickSourceCitations(message, grounding, normLang),
-                    followUps: pickFollowUps(message, grounding, normLang),
-                  });
-                  send("done", { ok: true });
-                  try {
-                    controller.close();
-                  } catch {
-                    // Already closed
-                  }
-                  return;
-                }
-                break;
-              } catch {
-                break;
+          const processSseBlock = (block) => {
+            if (abortedByOutputRail || streamFailed) return;
+            const lines = block.split(/\r?\n/);
+            const dataLines = [];
+            for (const rawLine of lines) {
+              if (rawLine.startsWith("data:")) {
+                dataLines.push(rawLine.slice(5).trim());
               }
             }
+            if (dataLines.length === 0) return;
+            const joined = dataLines.join("\n").trim();
+            if (!joined) return;
+            if (joined === "[DONE]") {
+              completed = true;
+              return;
+            }
+            try {
+              const parsed = JSON.parse(joined);
+              if (parsed.event_type === "interaction.completed") {
+                completed = parsed.interaction?.status === "completed";
+                streamFailed = !completed;
+                return;
+              }
+              if (parsed.error || parsed.event_type === "error" || parsed.event_type === "interaction.failed") {
+                streamFailed = true;
+                return;
+              }
+              const piece = extractTextDeltaFromSseEvent(parsed);
+              if (piece && accumulated.length < 1400) {
+                const candidate = accumulated + piece;
+                if (/```|<holarise_verified_data_/i.test(candidate)) {
+                  abortedByOutputRail = true;
+                  return;
+                }
+                const remainingBudget = 1400 - accumulated.length;
+                const clipped = piece.slice(0, remainingBudget);
+                accumulated += clipped;
+                // A model can split a pronoun or event name across consecutive deltas.
+                pending += clipped;
+                const completeTitle = eventTitles(grounding, normLang).some(title => pending.trimEnd().endsWith(title));
+                if (completeTitle || /[.!?]\s*$/u.test(pending)) {
+                  send("delta", { text: restoreNames(pending, normLang, grounding) });
+                  pending = "";
+                }
+              }
+            } catch {
+              // Ignore malformed or heartbeat frames
+            }
+          };
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop() || "";
+            for (const blk of blocks) {
+              if (blk.trim()) processSseBlock(blk);
+            }
+            if (abortedByOutputRail || streamFailed) {
+              try { await reader.cancel(); } catch {}
+              break;
+            }
+          }
+          if (!abortedByOutputRail && buffer.trim()) processSseBlock(buffer);
+
+          if (abortedByOutputRail) {
+            finishWithResult(buildGuardrailRefusalReply({ kind: "off_topic", locked: false, lang: normLang }));
+            return;
+          }
+
+          if (streamFailed || !completed) {
+            if (emitted) {
+              send("done", {ok:false, incomplete:true});
+              controller.close();
+              return;
+            }
+            break;
+          }
+          if (accumulated.trim()) {
+            if (pending) send("delta", { text: restoreNames(pending, normLang, grounding) });
+            const isRefusal = REFUSAL_HISTORY_MARKERS.some((re) => re.test(accumulated));
+            if (isRefusal && typeof onOffTopicStrike === "function") {
+              Promise.resolve(onOffTopicStrike()).catch(() => {});
+            }
+            send("meta", {
+              mode: "gemini",
+              model,
+              handoffSuggested: !isRefusal && /077\.777\.1948|phungsu@holarise\.org|góp ý|feedback/i.test(accumulated),
+              suggestedLinks: pickSuggestedLinks(message, grounding, normLang),
+              citations: isRefusal ? [] : pickSourceCitations(message, grounding, normLang),
+              followUps: pickFollowUps(message, grounding, normLang),
+            });
+            send("done", { ok: true });
+            try {
+              controller.close();
+            } catch {
+              // Already closed
+            }
+            return;
           }
         }
 
