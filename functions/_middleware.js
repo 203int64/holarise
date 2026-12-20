@@ -218,10 +218,15 @@ export async function onRequest(context) {
     headers,
   });
 
-  // Dynamic Edge SEO verification tags & optional Cloudflare Web Analytics beacon injection
-  if (isPublicHtml && context.env?.DB) {
+  // The media entry and missing-page templates have editable artwork too.
+  // They stay outside public analytics, verification tags and HTML caching.
+  const visualTemplate = context.request.method === "GET" && contentType.includes("text/html") && (
+    (response.status === 200 && /^\/media\/?$/.test(url.pathname)) ||
+    (response.status === 404 && isTrackablePublicPath(url.pathname) && !isScannerNoisePath(url.pathname))
+  );
+  if ((isPublicHtml || visualTemplate) && context.env?.DB) {
     const [seoCfg, photos] = await Promise.all([
-      loadAnalyticsSeoConfig(context.env.DB, context.env).catch(() => null),
+      isPublicHtml ? loadAnalyticsSeoConfig(context.env.DB, context.env).catch(() => null) : null,
       readPhotos(context.env.DB),
     ]);
     const hasPhotos = Object.keys(photos).length > 0;

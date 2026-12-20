@@ -86,9 +86,45 @@ async function test(engine,profile) {
     assert.deepEqual(await save(),{})
     await open('/?fresh=1')
     assert.equal(await page.locator('#heroimg').getAttribute('src'),'/assets/rise/img/music.webp')
+    if (!profile.hasTouch) await checkSharedPhotos(page, open)
     assert.deepEqual(errors,[])
   } finally {
     await browser.close()
+  }
+}
+// Verify scope across full page loads and subviews, including the non-tracked media entrance.
+async function checkSharedPhotos(page, open) {
+  const put = rise => page.evaluate(async rise => {
+    const response = await fetch('/api/admin/visuals', {
+      method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({rise})
+    })
+    return response.status
+  }, rise)
+  assert.equal(await put({hero:{url:'/api/media/edit-unapproved.jpg'}}),400)
+  assert.equal(await put({hero:{url:'https://example.com/photo.webp'}}),400)
+  const shared = '/assets/rise/img/a29.webp', local = '/assets/rise/img/f2.webp'
+  const settings = {
+    'asset-a17':{url:shared,alt:'Ảnh chung',altEn:'Shared photo',x:80,y:70},
+    'home-a17-1':{url:local,alt:'Ảnh riêng',altEn:'Local',x:15,y:40},
+    'media-m8-1':{url:local},'contact-a27-1':{url:local},'heart-m6-1':{url:local},
+    'not-found-p8-1':{url:local}
+  }
+  assert.equal(await put(settings),200)
+  try {
+    for (const [path,key,url] of [
+      ['/?fresh=1','home-a17-1',local],['/en/?fresh=1','home-a17-2',shared],
+      ['/gioi-thieu/?fresh=1','about-a17-1',shared],
+      ['/tham-gia/?view=contact','contact-a27-1',local],['/en/join/?view=en-contact','contact-a27-1',local],
+      ['/gioi-thieu/?view=heart','heart-m6-1',local],['/media/','media-m8-1',local],
+      ['/missing-photo-page/','not-found-p8-1',local]
+    ]) {
+      await open(path)
+      const img = page.locator('[data-rise-photo="'+key+'"]').first()
+      assert.equal(await img.getAttribute('src'),url,path)
+      console.log('photo override', path, 'PASS')
+    }
+  } finally {
+    assert.equal(await put({}),200)
   }
 }
 ;(async()=>{
