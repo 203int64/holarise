@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import {
   buildSystemInstruction,
+  GEMINI_CHAT_INTERACTIONS_URL,
   createAssistantSseStream,
   DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
   DEFAULT_GEMINI_CHAT_MODEL,
@@ -889,4 +890,29 @@ test("Ambiguous Interactions 400 uses stateless content with the same model, key
   assert.equal(extractTextFromInteractionResponse({candidates:[{
     finishReason:"MAX_TOKENS",content:{parts:[{text:"partial"}]}
   }]}),"");
+});
+
+test("Private Gemini binding keeps the same request and excludes browser headers", async t => {
+  const {default:worker} = await import("../workers/hola-assistant/index.mjs");
+  const opts = providerFixture(undefined);
+  let requests = 0;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests++;
+    assert.equal(String(url), GEMINI_CHAT_INTERACTIONS_URL);
+    assert.equal(init.headers.get("cookie"),null);
+    assert.equal(init.headers.get("x-goog-api-key"),"test-key-one");
+    assert.equal(init.redirect,"error");
+    assert.equal((await new Response(init.body).json()).store,false);
+    return Response.json({output_text:"Chào bạn."});
+  });
+  opts.env.HOLA_ASSISTANT = {fetch(url,init) {
+    const request = new Request(url,init);
+    request.headers.set("cookie","ignore");
+    return worker.fetch(request);
+  }};
+  assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+  for (const url of ["https://example.org/v1beta/interactions","https://generativelanguage.googleapis.com/v1beta/files"]) {
+    assert.equal((await worker.fetch(new Request(url,{method:"POST"}))).status,404);
+  }
+  assert.equal(requests,1);
 });
