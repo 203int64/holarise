@@ -92,19 +92,22 @@ credit.onpointerenter=e=>{if(e.pointerType==='mouse')credit.open=true};credit.on
 function show(title,copy,photo){q('dialog h3').textContent=title;q('dialog p').textContent=copy;let img=q('dialog img');img.hidden=!photo;img.style.display=photo?'block':'none';if(photo)img.src=photo;dlg.showModal()}
 q('dialog button').onclick=()=>dlg.close()
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
-document.querySelectorAll('.wall button').forEach(b=>b.onclick=()=>show(b.firstChild.alt,'',b.firstChild.src))
+document.querySelectorAll('.wall button').forEach(b=>b.onclick=()=>{show(b.firstChild.alt,'',b.firstChild.src);open8(b,false)})
 const all=(s,root=document)=>Array.from(root.querySelectorAll(s))
 const id=document.body.dataset.id,eng=document.documentElement.lang==='en'
 const sheet=q('#proposal'),invitation=q('#partner .propose')
 if(sheet){
  let opener,closing=false,animation,downOnBackdrop=false
  const onOutside=e=>{const r=sheet.getBoundingClientRect();return e.target===sheet&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)}
- const frames=()=>[{opacity:0},{opacity:1}]
+ const narrow=matchMedia('(max-width:760px)')
+ const frames=()=>narrow.matches
+   ?[{transform:'translateY(100%)'},{transform:'translateY(0)'}]
+   :[{transform:'translateY(26px) scale(.965)',opacity:0},{transform:'translateY(0) scale(1)',opacity:1}]
  function animate(opening){
    if(reduced.matches||!sheet.animate){if(!opening)sheet.close();return}
    if(animation?.playState==='running'){animation.reverse();return}
    const keys=frames()
-   animation=sheet.animate(opening?keys:keys.reverse(),{duration:opening?180:140,easing:opening?'cubic-bezier(.16,.86,.23,1)':'cubic-bezier(.4,0,.7,.25)'})
+   animation=sheet.animate(opening?keys:keys.reverse(),{duration:opening?440:260,easing:opening?'cubic-bezier(.16,.86,.23,1)':'cubic-bezier(.4,0,.7,.25)'})
    animation.onfinish=()=>{animation=null;if(closing&&sheet.open)sheet.close()}
  }
  function hide(){
@@ -419,15 +422,25 @@ document.querySelectorAll('form').forEach(f=>{
 })
 })();
 window.programme.mount()
-// Native disclosures keep their keyboard handling and open immediately.
 const qImg=el=>el?.querySelector('img')
 all('.wall button').forEach(b=>b.setAttribute('aria-label',qImg(b).alt))
-let swipe=null,photoOpener=null,photoFade
+let swipe=null,photoOpener=null,photoFade,previous
+function fromTile(tile){
+ const r=tile.getBoundingClientRect(),d=dlg.getBoundingClientRect()
+ return 'translate('+(r.x+r.width/2-d.x-d.width/2)+'px,'+(r.y+r.height/2-d.y-d.height/2)+'px) scale('+Math.max(.12,Math.min(.92,r.width/d.width))+')'
+}
 function open8(tile,wasOpen){
  if(!wasOpen)photoOpener=tile
  photoFade?.cancel()
- if(!reduced.matches)photoFade=qImg(dlg).animate([{opacity:.55},{opacity:1}],{duration:150,easing:'ease-out'})
+ if(reduced.matches)return
+ const way=tiles.indexOf(tile)<tiles.indexOf(previous)?-1:1
+ const frames=wasOpen
+  ?[{translate:way*10+'% 0',opacity:.34,scale:'.98'},{translate:'0 0',opacity:1,scale:'1'}]
+  :[{transform:fromTile(tile),opacity:.2},{transform:'none',opacity:1}]
+ photoFade=(wasOpen?qImg(dlg):dlg).animate(frames,{duration:wasOpen?355:495,easing:'cubic-bezier(.19,1,.25,1)'})
+ previous=tile
 }
+reduced.addEventListener('change',()=>{if(reduced.matches)photoFade?.cancel()})
 dlg.addEventListener('touchstart',e=>{swipe=e.touches.length===1?e.touches[0]:null},{passive:true})
 dlg.addEventListener('touchend',e=>{
  if(!swipe||!tiles.length)return
@@ -439,7 +452,7 @@ dlg.addEventListener('close',()=>{
  if(dlg.open)return
  photoFade?.cancel()
  photoOpener?.focus({preventScroll:true})
- photoOpener=null
+ photoOpener=previous=null
 })
 const strip=q('.film7')
 if(strip){
