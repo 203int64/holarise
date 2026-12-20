@@ -1409,6 +1409,15 @@ function nextPacificMidnight() {
   return morning - parts(morning).hour * 3600000;
 }
 
+// Keep diagnostic values finite. Never log upstream text, prompts, URLs or credentials.
+const publicModelIds = new Set([DEFAULT_GEMINI_CHAT_MODEL, DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
+  DEFAULT_GEMINI_CHAT_TERTIARY_MODEL, DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL]);
+
+function reportFailure(model, endpoint, useContent, attempt, status, category) {
+  const protocol = useContent ? "content" : endpoint === GEMINI_CHAT_INTERACTIONS_URL ? "interactions-beta" : "interactions-v1";
+  console.warn("Hola provider", publicModelIds.has(model) ? model : "custom", status, category, protocol, attempt);
+}
+
 async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, input, stream}) {
   if (!cooldowns.has(fetchImpl)) cooldowns.set(fetchImpl, new Map());
   const until = cooldowns.get(fetchImpl);
@@ -1420,6 +1429,9 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
     if (until.get("*") > Date.now()) return;
     if (until.get(model) > Date.now()) continue;
     const config = buildInteractionGenerationConfig(model);
+    const thinkingKey = "omit-thinking:" + model;
+    if (until.get(thinkingKey) > Date.now()) delete config.thinking_level;
+    let rejectedEndpoint = "";
     let endpoint = GEMINI_CHAT_INTERACTIONS_URL;
     let useContent = until.get("content:" + model) > Date.now();
     while ((attempts < 3 || (attempts === 3 && dailyRejections === 3)) && keyIndex < keyPool.length) {
@@ -1455,10 +1467,11 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
       } catch (error) {
         const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
         if (timedOut) until.set(model, Date.now() + 30000);
-        console.warn("Hola provider", models.indexOf(model), 0, timedOut ? "timeout" : "transport");
+        reportFailure(model, endpoint, useContent, attempts, 0, timedOut ? "timeout" : "transport");
         break;
       }
       if (res.ok) {
+        if (rejectedEndpoint === endpoint && !useContent) until.set(thinkingKey, Date.now() + 300000);
         if (useContent) until.set("content:" + model, Date.now() + 300000);
         yield {res, model};
         break;
@@ -1472,14 +1485,21 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
       const badKey = status === 401 || ([400, 403].includes(status) && /api[_ ]?key|key expired/i.test(details));
       const thinking = status === 400 && /thinking[_ .-]?level/i.test(details);
       const badModel = /model.*(not found|not supported|does not support|unavailable|not available|does not exist|deprecated|retired)/i.test(reason);
-      const category = badKey ? "key" : thinking ? "thinking" : badModel ? "model" :
+      const policyBlock = /\b(?:policy|blocked|safety)\b/i.test(details);
+      const missingInput = /empty input|input contents must be provided/i.test(details);
+      const category = status === 400 && policyBlock ? "policy" :
+        status === 400 && missingInput ? "missing-input" : badKey ? "key" : thinking ? "thinking" : badModel ? "model" :
         status === 429 ? (daily ? "daily" : "rate") :
         /location|region/i.test(reason) ? "region" :
         /token limit|too long/i.test(reason) ? "length" :
         /policy|blocked|safety/i.test(reason) ? "policy" :
         useContent ? "content" : "request";
-      // Only fixed categories, model positions and HTTP statuses may enter logs.
-      console.warn("Hola provider", models.indexOf(model), status, category);
+      const diagnosis = category === "request" && status === 400 ?
+        /api.revision/i.test(details) ? "revision" :
+        /invalid request payload|unknown name/i.test(details) ? "schema" : "unclassified"
+        : category;
+      reportFailure(model, endpoint, useContent, attempts, status, diagnosis);
+      if (status === 400 && (policyBlock || missingInput)) return;
       if (badKey) {
         keyIndex++;
         continue;
@@ -1495,6 +1515,7 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         break;
       }
       if (!useContent && thinking && config.thinking_level) {
+        rejectedEndpoint = endpoint;
         delete config.thinking_level;
         continue;
       }

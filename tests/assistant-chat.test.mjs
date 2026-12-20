@@ -997,3 +997,46 @@ test("Hola excludes private steps, marked thoughts and unmarked planning text", 
   assert.equal(result.reply,"Chào bạn.");
   assert.equal(result.mode,"gemini");
 });
+
+test("Confirmed thinking mismatch is not replayed on the next turn; diagnostics are bounded", async t => {
+  const log = t.mock.method(console,"warn",()=>{});
+  const sent = [];
+  const opts = providerFixture(async (_, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body.generation_config.thinking_level);
+    if (body.generation_config.thinking_level) return Response.json({error:{
+      message:"Unsupported thinking_level private upstream text"
+    }},{status:400});
+    return Response.json({output_text:"Chào bạn."});
+  });
+  for (let i=0; i<2; i++) assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+  assert.deepEqual(sent,["low",undefined,undefined]);
+  assert.deepEqual(log.mock.calls.map(c=>c.arguments),[
+    ["Hola provider",DEFAULT_GEMINI_CHAT_MODEL,400,"thinking","interactions-beta",1]
+  ]);
+});
+
+test("Do not log configured model strings, raw upstream details or user text", async t => {
+  const log = t.mock.method(console,"warn",()=>{});
+  const opts = providerFixture(async () => Response.json({error:{
+    message:"Invalid request payload with confidential details"
+  }},{status:400}));
+  opts.env.GEMINI_CHAT_MODEL = "private-id";
+  await runGeminiAssistant(opts);
+  assert.deepEqual(log.mock.calls.map(c=>c.arguments),[
+    ["Hola provider","custom",400,"schema","interactions-beta",1]
+  ]);
+});
+
+test("Missing input and policy failures take precedence over model retries", async () => {
+  for (const message of ["Input contents must be provided in request.",
+    "Model not supported by safety policy", "Blocked by policy: thinking_level"]) {
+    let calls = 0;
+    const opts = providerFixture(async () => {
+      calls++;
+      return Response.json({error:{message}},{status:400});
+    });
+    assert.equal((await runGeminiAssistant(opts)).mode,"grounded_fallback");
+    assert.equal(calls,1);
+  }
+});
