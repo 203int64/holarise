@@ -928,7 +928,7 @@ body #proposal{box-sizing:border-box;width:min(532px,92vw);max-width:none;max-he
 .duet img{display:block;width:100%;aspect-ratio:1.34;object-fit:cover;transition:transform .85s cubic-bezier(.18,.78,.18,1)}
 .duet small{display:block;color:var(--leaf);text-transform:uppercase;font:var(--text-caption);font-weight:650;letter-spacing:.1em}
 .duet h2{margin:18px 0 20px;font:var(--text-h2);font-size:clamp(32px,3.42vw,52px);letter-spacing:-.056em;line-height:1.13;text-wrap:balance}
-.duet h2 span{color:#b55129}
+.duet h2 span:not(.word8){color:#b55129}
 .duet-copy p{color:var(--ink-secondary);max-width:39ch;font:var(--text-body);text-wrap:pretty}
 .duet-copy .textlink{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;text-decoration:underline;text-underline-offset:5px;font:var(--text-button);color:var(--ink)}
 #partner .duet .propose{margin-top:22px}
@@ -1415,17 +1415,30 @@ body dialog.ask-panel[open]{display:flex;flex-direction:column}
 body dialog.ask-panel .ask-resources button{border:1px solid #bdcdc6;text-align:left;white-space:normal;line-height:1.4}
 @media(max-width:760px){body.at-footer .ask-launch{display:none}}
 
-/* Give the cover its own rhythm without changing header geometry. */
+main .word8{display:inline-block;transform-origin:50% 92%;max-width:100%;vertical-align:baseline}
+body .inner .paper .intro h1 .word8{color:inherit;font:inherit}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ main .art{transition:rotate .48s var(--ease)}
+ .home #programs article:hover .art{rotate:-5deg}
+ .moment summary:hover .stack img:first-child{transform:rotate(-11deg) translateX(-6%)}
+ .moment summary:hover .stack img:nth-child(2){transform:rotate(10deg) translateX(6%)}
+}
+
 @media (prefers-reduced-motion:no-preference){
- .hero .piece,.hero .slogan,.hero .btn{animation:cover-entry .78s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*80ms) backwards}
- .hero .slogan{animation-delay:.52s}
- .hero .btn{animation-delay:.68s}
- .hero em path{stroke-dasharray:320;animation:cover-line .84s ease-out .64s backwards}
- .a #heroimg{animation:cover-drift 16s ease-in-out infinite alternate}
+ .hero .piece{animation:cover-entry .9s cubic-bezier(.17,.8,.25,1) calc(var(--i,0)*75ms) backwards}
+ .hero .slogan,.hero .btn,.paper .salute,.paper .signed,.paper .invitebody figure{animation:paper-entry .72s cubic-bezier(.22,1,.36,1) backwards}
+ .paper .signed{animation-delay:.22s}
+ .inv .kick{animation:rally .9s cubic-bezier(.22,.7,.22,1) both}
+ @keyframes rally{from{transform:translate(-65px,-18px) rotate(-48deg)}to{transform:translate(0,0) rotate(0deg)}}
+ @keyframes paper-entry{from{opacity:0;transform:translateY(16px)}}
+ .hero .slogan{animation-delay:.62s}
+ .hero .btn{animation-delay:.76s}
+ .hero em path{stroke-dasharray:320;animation:cover-line .85s ease-out .8s backwards}
+ .a #heroimg{animation:cover-drift 14s ease-in-out infinite alternate}
  .hero.offscreen #heroimg{animation-play-state:paused}
- @keyframes cover-entry{from{opacity:0;transform:translateY(.36em)}}
+ @keyframes cover-entry{from{opacity:0;transform:translateY(.65em) rotate(2deg)}}
  @keyframes cover-line{from{stroke-dashoffset:320}to{stroke-dashoffset:0}}
- @keyframes cover-drift{from{transform:scale(1)}to{transform:scale(1.05)}}
+ @keyframes cover-drift{from{transform:scale(1.005)}to{transform:scale(1.065)}}
 }
 body .ask-launch:active{cursor:grabbing}
 body:has(.ask-panel[open]){overflow:hidden}

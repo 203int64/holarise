@@ -280,81 +280,202 @@ function restorePageMotion(main,en){
  const hero=main.querySelector('.hero'),word=hero?.querySelector('.slogan span')
  if(word){
   const phrases=en?['connect.','listen.','give back.']:['kết nối.','đối thoại.','góp sức.']
-  let i=0,timer,visible=true
+  let i=0,timer,visible=true,transition
   function cycle(){
    clearInterval(timer)
+   transition?.cancel()
    const paused=reduced.matches||document.hidden||!visible
    hero.classList.toggle('offscreen',paused)
    if(paused)return
    timer=setInterval(()=>{
-    const fade=word.animate([{opacity:1},{opacity:0,transform:'translateY(-.18em)'}],180)
-    fade.onfinish=()=>{
-     word.textContent=phrases[++i%phrases.length]
-     if(!reduced.matches)word.animate([{opacity:0,transform:'translateY(.3em)'},{opacity:1,transform:'none'}],{duration:440,easing:'ease-out'})
-    }
-   },3200)
+    word.textContent=phrases[++i%phrases.length]
+    transition=word.animate([{transform:'translateY(.7em)',opacity:0},
+     {transform:'translateY(-.06em)',opacity:1,offset:.7},
+     {transform:'translateY(0)',opacity:1}],{duration:580,easing:'ease-out'})
+   },2700)
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;cycle()}).observe(hero)
   document.addEventListener('visibilitychange',cycle)
   reduced.addEventListener('change',cycle)
  }
- // Observe individual tiles so that narrow screens do not finish a whole
- // row's animation while the later items are still below the viewport.
- const active=new Set()
- function play(el,frames,ms,delay=0){
-  if(!el||reduced.matches||document.hidden)return
-  const effect=el.animate(frames,{duration:ms,delay,fill:'backwards',easing:'cubic-bezier(.2,.74,.24,1)'})
-  active.add(effect)
-  effect.onfinish=effect.oncancel=()=>active.delete(effect)
+ const all=(selector,root=main)=>Array.from(root.querySelectorAll(selector))
+ const live=new Set(),effects=new Map()
+ const out='cubic-bezier(.19,1,.25,1)',smooth='cubic-bezier(.65,0,.22,1)'
+ function run(el,frames,ms,delay=0,curve=out){
+  if(!el||reduced.matches||document.hidden||!el.animate)return
+  const a=el.animate(frames,{duration:ms,easing:curve,delay,fill:'backwards'})
+  live.add(a)
+  a.onfinish=a.oncancel=()=>live.delete(a)
+  return a
  }
- function rise(el,delay=0){
-  play(el,[{opacity:0,translate:'0 26px'},{opacity:1,translate:'0 0'}],740,delay)
+ const stagger=(i,n=4)=>Math.min(n,i)*65
+ function rise(el,delay=0,y=22,duration=580){
+  run(el,[{opacity:0,translate:'0 '+y+'px'},{opacity:1,translate:'0 0'}],duration,delay)
  }
- function draw(path,delay){
-  if(!path)return
-  const length=path.getTotalLength()
-  play(path,[{strokeDasharray:String(length),strokeDashoffset:String(length)},
-             {strokeDasharray:String(length),strokeDashoffset:'0'}],910,delay)
+ function draw(path,ms=800,delay=0){
+  if(!path||reduced.matches)return
+  const l=path.getAttribute('pathLength')||Math.ceil(path.getTotalLength())+2
+  run(path,[{strokeDasharray:l+' '+l,strokeDashoffset:l},{strokeDasharray:l+' '+l,strokeDashoffset:0}],ms,delay,'cubic-bezier(.38,0,.2,1)')
  }
- const effects=new Map()
- function watch(selector,render){
-  main.querySelectorAll(selector).forEach((el,i)=>effects.set(el,()=>render(el,i)))
+ function words(el){
+  if(el.querySelector('a,button,input,select,textarea'))return rise(el,0,9,270)
+  if(!el.querySelector('.word8')){
+   const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+   const nodes=[];while(walk.nextNode())nodes.push(walk.currentNode)
+   for(const text of nodes){
+    if(!text.textContent.trim()||text.parentElement.closest('svg'))continue
+    const frag=document.createDocumentFragment()
+    for(const part of text.textContent.split(/(\s+)/)){
+     if(!part.trim())frag.append(part)
+     else {const span=document.createElement('span');span.className='word8';span.textContent=part;frag.append(span)}
+    }
+    text.replaceWith(frag)
+   }
+  }
+  const parts=all('.word8',el)
+  parts.forEach((w,i)=>run(w,[{opacity:0,transform:'perspective(460px) translateY(.74em) rotateX(-54deg)',clipPath:'inset(-40% -20% 110%)'},
+   {opacity:1,offset:.68,clipPath:'inset(-40% -20% -40%)'},
+   {opacity:1,transform:'perspective(460px) translateY(0) rotateX(0)',clipPath:'inset(-40% -20% -40%)'}],740,i*Math.min(72,335/parts.length)))
  }
- watch('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.band h2,.subhead,.hello h2,.empty h2',el=>rise(el))
- watch('.today,.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .facts,.inner .meeting,.inner .act,.inner .next-event,.inner .qa details,.inner .moment,.inner .post4,.inner .poster,.inner .filters,.inner .ticket,.inner .legal,.inner .after4 .copy p',el=>rise(el,65))
- watch('.photos4 .shot4',(el,i)=>{
-  play(el,[{opacity:0,translate:['0 15%','-18% 10%','16% 10%'][i%3],scale:'.92'},
-           {opacity:1,translate:'0 0',scale:'1'}],920,110*i)
-  play(el.querySelector('img'),[{scale:'1.12'},{scale:'1'}],1250,110*i)
- })
- watch('.photos4 svg path,.thread path',path=>draw(path,180))
- watch('#programs .list article',(el,i)=>{
-  const lag=innerWidth>760?i*105:0
-  play(el.querySelector('.rule'),[{scale:'0 1',transformOrigin:'left'},{scale:'1 1',transformOrigin:'left'}],820,lag)
-  rise(el.querySelector('h3'),lag+70)
-  rise(el.querySelector('p'),lag+155)
- })
- watch('.art',svg=>{
-  svg.querySelectorAll('path').forEach((path,i)=>{
-   if(path.hasAttribute('stroke')&&!path.hasAttribute('stroke-dasharray'))draw(path,i*65)
-   else play(path,[{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],620,i*65)
+ function develop(el,i=0){
+  const lag=stagger(i%3)
+  run(el,[{clipPath:'inset(68% 9% 14% 9% round 42px)',opacity:0},{opacity:1,offset:.46},{opacity:1,clipPath:'inset(0 0 0 0 round 0px)'}],890,lag,'cubic-bezier(.25,.78,.18,1)')
+  const img=el.matches('img')?el:el.querySelector('img')
+  run(img,[{scale:'1.12'},{scale:'1'}],1120,lag)
+ }
+ function sketch(svg,delay=0){
+  if(!svg||reduced.matches||svg.getAnimations({subtree:true}).some(a=>live.has(a)))return
+  const paths=all('path',svg)
+  const kind=svg.closest('article')?.id
+  function pop(node,wait,origin='50% 80%',tilt=0){
+   if(!node)return
+   node.style.transformOrigin=origin
+   run(node,[{transform:'scale(.08) rotate('+tilt+'deg)',opacity:0},{transform:'scale(1.09) rotate(-3deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],650,delay+wait,'cubic-bezier(.24,.78,.28,1)')
+  }
+  if(kind==='connect'){
+   draw(paths[0],730,delay)
+   for(const p of paths.slice(1,4)){
+    p.style.transformOrigin='55% 65%'
+    run(p,[{transform:'translate(-38px,31px) rotate(-62deg) scale(.45)',opacity:0},{transform:'translate(4px,-7px) rotate(14deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],780,delay+65,'cubic-bezier(.3,.82,.24,1)')
+   }
+   pop(paths[4],480,'50% 45%')
+  }else if(kind==='heart'){
+   pop(paths[0],0,'30% 80%',-18);draw(paths[1],840,delay+185);pop(paths[2],540)
+  }else{
+   pop(paths[1],130,'48% 72%',22);pop(paths[0],270,'50% 58%',-20)
+   draw(paths[2],670,delay+85);draw(paths[3],650,delay+165);pop(paths[4],320)
+   paths.slice(5).forEach(p=>draw(p,720,delay))
+  }
+ }
+ const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
+ onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead',words)
+ onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),16,460))
+ onView('.inner form:not([hidden])',e=>rise(e,0,12,310))
+ onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
+ onView('.today',e=>{rise(e);run(e,[{clipPath:'inset(0 80% 0 0)'},{clipPath:'inset(0)'}],620)})
+ onView('.photos4',el=>{
+  all('.shot4',el).forEach((a,i)=>{
+   const x=[5,-49,54][i%3],y=[14,-27,-44][i%3],angle=[8,-19,19][i%3]
+   run(a,[{translate:x+'% '+y+'%',rotate:angle+'deg',scale:'.76',opacity:0},{opacity:1,offset:.38},{translate:'0 0',rotate:'0deg',scale:'1',opacity:1}],1010,i*142,'cubic-bezier(.2,.86,.22,1)')
+   run(a.querySelector('img'),[{scale:'1.16'},{scale:'1'}],1350,i*128)
   })
+  draw(el.querySelector('path'),750,415)
  })
- watch('.wall button,.duet figure,.inner .cover figure,.inner .rail img,.inner .cal figure,.inner .portrait,.inner .asidephoto,.inner .split>figure,.inner .after4>figure,.inner .cluster img,.inner .photos button,.inner .panorama>img',(el,i)=>{
-  const lag=innerWidth>760?(i%3)*95:0
-  play(el,[{opacity:0,clipPath:'inset(15% 0 0 0)'},{opacity:1,clipPath:'inset(0)'}],850,lag)
-  play(el.matches('img')?el:el.querySelector('img'),[{scale:'1.09'},{scale:'1'}],1150,lag)
+
+ // Observe each row separately on phones. A row below the fold should
+ // still draw when it comes into view.
+ onView('#programs .list article',(el,i)=>{
+  const t=innerWidth<=760?0:i*155
+  run(el.querySelector('.rule'),[{scale:'0 1'},{scale:'1 1'}],720,t)
+  rise(el.querySelector('h3'),t+80)
+  rise(el.querySelector('p'),t+155,16)
+  sketch(el.querySelector('svg'),t+45)
  })
+ onView('main .mark .art,main .formgrid>.art,main .formgrid>div>.art',(el,i)=>sketch(el,i*65+125))
+ onView('.wall button,.duet figure,.inner .spread figure:not(.cluster),.inner .cluster img,.inner .portrait,.inner .cover figure,.inner .rail img,.inner .cal figure,.inner .asidephoto,.inner .panorama>img,.inner .after4>figure,.inner .recovery7 figure,.inner .strip7 img,.inner .split>div>img,.inner .split>figure',develop)
+ onView('main .poster,.inner .post4',e=>run(e,[{opacity:0,transform:'perspective(950px) rotateY(-24deg) rotateZ(-5deg) translateY(55px) scale(.86)'},{opacity:1,transform:'none'}],820))
+ onView('main .thread path,main .shuttle path[stroke-dasharray]',p=>draw(p,940,170))
+ onView('main .moment', (el,i)=>{
+  rise(el,stagger(i%3),18,460)
+  all('.stack img',el).forEach((img,j)=>run(img,[{rotate:(j===0?13:-10)+'deg',translate:'0 12%',opacity:0},{rotate:'0deg',translate:'0 0',opacity:1}],670,stagger(i%3)+j*67))
+ })
+ onView('main .photos button', (el,i)=>rise(el,stagger(i%4),15,425))
+ onView('.film7',el=>run(el,[{opacity:0,translate:'8% 0'},{opacity:1,translate:'0 0'}],950))
+
+ // Hidden tabs and quiet mode should not consume the entrance animations.
  const observer=new IntersectionObserver(entries=>{
+  if(document.hidden||reduced.matches)return
   for(const {target,isIntersecting} of entries){
    if(!isIntersecting)continue
    observer.unobserve(target)
-   effects.get(target)()
+   effects.get(target)?.()
    effects.delete(target)
   }
- },{rootMargin:'0px 0px -5% 0px'})
- for(const el of effects.keys())observer.observe(el)
- function settle(){for(const effect of active)effect.cancel()}
- reduced.addEventListener('change',()=>{if(reduced.matches)settle()})
- main.addEventListener('focusin',settle)
+ },{rootMargin:'0px 0px -3% 0px'})
+ const pending=new Map()
+ function settle(){
+  for(const animation of live)animation.cancel()
+  for(const finish of [...pending.values()])finish()
+ }
+ function observe(){
+  observer.disconnect()
+  if(document.hidden||reduced.matches){settle();return}
+  for(const el of effects.keys())observer.observe(el)
+ }
+ observe()
+ document.addEventListener('visibilitychange',observe)
+ reduced.addEventListener('change',observe)
+ main.addEventListener('focusin',e=>{
+  for(const animation of live){
+   if(animation.effect.target.contains(e.target))animation.cancel()
+  }
+ })
+ for(const el of all('#programs article,.feature7 .mark')){
+  el.addEventListener('pointerenter',e=>{
+   if(e.pointerType==='mouse')sketch(el.querySelector('.art'))
+  })
+ }
+
+ // Animate the measured heights. On reversal take the current rendered
+ // height before cancelling, and let only the latest click settle state.
+ for(const el of all('details.moment,.qa details,details.authfold')){
+  const summary=el.querySelector(':scope > summary')
+  if(!summary)continue
+  let anim,wants
+  summary.addEventListener('click',e=>{
+   if(reduced.matches||e.defaultPrevented||e.target.closest('a,button,input'))return
+   e.preventDefault()
+   wants=anim?!wants:!el.open
+   const from=el.getBoundingClientRect().height
+   anim?.cancel()
+   el.style.overflow='clip'
+   el.open=wants
+   const to=el.getBoundingClientRect().height
+   el.open=true
+   const a=anim=el.animate([{height:from+'px'},{height:to+'px'}],
+    {duration:wants?425:275,easing:wants?out:smooth})
+   const finish=()=>{
+    if(anim!==a)return
+    el.open=wants
+    anim=null
+    a.cancel()
+    pending.delete(el)
+    el.style.overflow=''
+   }
+   pending.set(el,finish)
+   a.onfinish=finish
+   if(wants&&!el.querySelector('.photos'))rise(summary.nextElementSibling,35,8,310)
+  })
+ }
+ if(all('[data-filter]').length){
+  window.addEventListener('click',e=>{
+   if(!e.target.closest('[data-filter]'))return
+   all('.next-event:not([hidden]),[data-green]:not([hidden]),[data-none]:not([hidden])').forEach((el,i)=>{
+    observer.unobserve(el)
+    effects.delete(el)
+    for(const a of el.getAnimations())if(live.has(a))a.cancel()
+    rise(el,stagger(i),10,310)
+   })
+  },true)
+ }
 }
