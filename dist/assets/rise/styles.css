@@ -49,7 +49,7 @@ header{--ease-expo:cubic-bezier(.22,1,.36,1);background:transparent;color:var(--
 header.on-dark{color:white;text-shadow:0 1px 5px #001d1bb3}
 header:not(.open)::before{
  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
- -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+ -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
  -webkit-mask-image:linear-gradient(black 70%,transparent);mask-image:linear-gradient(black 70%,transparent);
  opacity:0;transition:opacity .18s ease
 }
@@ -1498,5 +1498,61 @@ body dialog.ask-panel .ask-resources button{border:1px solid #bdcdc6;text-align:
   body:not(.home,.is-home) .footer-social-link {
     width:38px; min-height:38px; justify-content:center; border-radius:50%;
     background:#17352d06; border:1px solid #17352d20;
+  }
+}
+
+/* Mobile: keep the emblem at its original coordinates. The wordmark uses the
+   same SVG, cropped at the gap between the emblem and the first letter. */
+@media (max-width:980px) {
+  header:not(.open):not(.has-drawer)::before {display:none}
+  header :is(.brand,.brand-link,#hamb,.nav-toggle) {position:relative;isolation:isolate}
+  header .brand-glyph-canvas {
+    position:relative;
+    width:calc(24px * 2246 / 412);
+    height:24px;
+    flex:none;
+    pointer-events:none;
+  }
+  header .brand-glyph-canvas .brand-part {
+    width:100%;height:100%;clip-path:inset(0 77% 0 0);transition:none;
+  }
+  header .brand-glyph-canvas::after {
+    content:"";position:absolute;inset:0 0 0 24%;
+    background:url("/assets/images/logo-dark.svg") no-repeat right center / auto 100%;
+    transition:background-position .32s cubic-bezier(.22,1,.36,1),opacity .18s ease;
+  }
+  header:is(.on-dark,.open,.has-drawer) .brand-glyph-canvas::after {
+    background-image:url("/assets/images/logo-light.svg");
+  }
+  header:is(.sc,.is-scrolled):not(.open,.has-drawer) :is(.brand,.brand-link) {
+    width:44px;justify-content:flex-start;
+  }
+  header .brand-morph-stage {flex:none;pointer-events:none}
+  header:is(.sc,.is-scrolled):not(.open,.has-drawer) .brand-glyph-canvas::after {
+    background-position:right 102px center;
+    opacity:0;
+    transition:background-position .28s cubic-bezier(.4,0,.2,1),opacity .19s ease .04s;
+  }
+
+  /* Two transparent lenses. Narrow, offset highlights suggest a bevel. */
+  header :is(.brand,.brand-link,#hamb,.nav-toggle)::before {
+    content:"";position:absolute;top:50%;left:0;width:44px;height:44px;
+    transform:translateY(-50%);border-radius:16px;z-index:-1;pointer-events:none;
+    opacity:0;transition:opacity .18s ease;
+    -webkit-backdrop-filter:blur(3px) saturate(115%);
+    backdrop-filter:blur(3px) saturate(115%);
+    background:
+      linear-gradient(135deg,#fff2 10%,#fffa 14%,#fff2 15%,transparent 24% 79%,#fff5 88%,transparent 89%),
+      linear-gradient(120deg,#ffffff12,transparent 46%,#06292209);
+    box-shadow:inset 1px 1px 0 #ffffffa3,inset -1px -1px 0 #ffffff68,
+      inset 0 -2px 4px #07332b19,0 2px 8px #021e1917;
+  }
+  header :is(.brand,.brand-link) {margin-left:-8px;padding-left:8px;box-sizing:border-box}
+  header:is(.sc,.is-scrolled):not(.open,.has-drawer) :is(.brand,.brand-link,#hamb,.nav-toggle)::before {
+    opacity:1;transition-delay:.12s;
+  }
+  @media (prefers-reduced-motion:reduce) {
+    header .brand-glyph-canvas::after,
+    header :is(.brand,.brand-link,#hamb,.nav-toggle)::before {transition:none!important}
   }
 }

@@ -55,6 +55,15 @@ async function check(engine) {
         assert.equal(await nav.isVisible(), !mobile, label)
         assert.equal(await toggle.isVisible(), mobile, label)
         if (path === '/' && mobile) {
+          for (const top of [150, 0]) {
+            await page.evaluate(top => scrollTo({top, behavior:'instant'}), top)
+            await page.waitForFunction(top => {
+              const canvas = document.querySelector('header .brand-glyph-canvas')
+              const brand = canvas.closest('.brand,.brand-link')
+              return getComputedStyle(canvas,'::after').opacity === (top ? '0' : '1') &&
+                getComputedStyle(brand,'::before').opacity === (top ? '1' : '0')
+            }, top)
+          }
           await toggle.click()
           const drawer = classic ? page.locator('.mobile-drawer') : nav
           await drawer.waitFor({state:'visible'})

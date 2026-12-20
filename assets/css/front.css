@@ -27,7 +27,7 @@
 .site-header.on-dark .brand-part {content:url("/assets/images/logo-light.svg")}
 .site-header.is-scrolled:not(.has-drawer)::before {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
   -webkit-mask-image:linear-gradient(black 70%,transparent);mask-image:linear-gradient(black 70%,transparent);
 }
 .member-chip {

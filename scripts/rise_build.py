@@ -62,7 +62,8 @@ def render(root, dist, version):
     assets = dist / "assets/rise"
     shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
     with (assets / "styles.css").open("a") as bundle:
-        bundle.write("\n" + (root / "assets/css/footer.css").read_text())
+        for part in ("footer", "mobile-glass"):
+            bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     images["logo"] = "/assets/images/logo-dark.svg"
     config = dict(routes=ROUTES, images=images, version=version,
