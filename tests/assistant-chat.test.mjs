@@ -982,3 +982,18 @@ test("An overloaded provider and a timeout leave time for a third model on the w
   assert.deepEqual(models,[DEFAULT_GEMINI_CHAT_MODEL,DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
     "gemini-3.1-flash-lite","gemini-3.1-flash-lite"]);
 });
+
+test("Hola excludes private steps, marked thoughts and unmarked planning text", async () => {
+  assert.equal(extractTextFromInteractionResponse({steps:[
+    {type:"thought",role:"model",content:"internal"},
+    {type:"model_output",content:[{type:"text",thought:true,text:"internal"},{type:"text",text:"Chào bạn."}]}
+  ]}),"Chào bạn.");
+  assert.equal(extractTextDeltaFromSseEvent({delta:{type:"text",thought:true,text:"internal"}}),"");
+  const notes = 'User asks: "hello"\nConstraints:\n- example';
+  assert.equal(extractTextFromInteractionResponse({output_text:notes}),"");
+  let calls = 0;
+  const result = await runGeminiAssistant(providerFixture(async () =>
+    Response.json({output_text:++calls === 1 ? notes : "Chào bạn."})));
+  assert.equal(result.reply,"Chào bạn.");
+  assert.equal(result.mode,"gemini");
+});

@@ -281,11 +281,16 @@ function restoreNames(text, lang, data) {
   });
 }
 
+// Reject internal notes even when a provider mislabels them as visible text.
+function internalNotes(text) {
+  return /(?:^|\n)\s*[*#_ -]*(?:user (?:asks|asked|wants|query|request)\b|(?:constraints|analysis|reasoning|system instructions?|thought process|người dùng hỏi|phân tích yêu cầu|ràng buộc)\s*[:：])|<\/?think(?:ing)?>/iu.test(text);
+}
+
 export function sanitizeAssistantOutput(text, lang = "vi", grounding) {
   const raw = String(text || "").trim();
   if (!raw) return "";
   if (
-    /```/.test(raw) ||
+    internalNotes(raw) || /```/.test(raw) ||
     /<holarise_verified_data_/i.test(raw) ||
     /\b(QUY TẮC BẮT BUỘC|TRUST HIERARCHY|SYSTEM_INSTRUCTION|STRICT RULES:)\b/.test(raw)
   ) {
@@ -298,14 +303,14 @@ export function extractTextFromInteractionResponse(payload) {
   if (!payload || typeof payload !== "object") return "";
 
   if (typeof payload.output_text === "string" && payload.output_text.trim()) {
-    return payload.output_text.trim();
+    if (!internalNotes(payload.output_text)) return payload.output_text.trim();
   }
 
   const textParts = [];
   const collectFromArray = (arr) => {
     if (!Array.isArray(arr)) return;
     for (const item of arr) {
-      if (!item || typeof item !== "object") continue;
+      if (!item || typeof item !== "object" || item.thought) continue;
       if (item.type === "text" && typeof item.text === "string" && item.text.trim()) {
         textParts.push(item.text.trim());
       } else if (typeof item.text === "string" && !item.type && item.text.trim()) {
@@ -317,7 +322,7 @@ export function extractTextFromInteractionResponse(payload) {
   if (Array.isArray(payload.steps)) {
     for (const step of payload.steps) {
       if (!step || typeof step !== "object") continue;
-      if (step.type && step.type !== "model_output" && step.role !== "model") continue;
+      if (step.thought || (step.type ? step.type !== "model_output" : step.role !== "model")) continue;
       if (typeof step.content === "string" && step.content.trim()) {
         textParts.push(step.content.trim());
       } else {
@@ -344,11 +349,14 @@ export function extractTextFromInteractionResponse(payload) {
     }
   }
 
-  return textParts.join("\n").trim();
+  const visible = textParts.join("\n").trim();
+  return internalNotes(visible) ? "" : visible;
 }
 
 export function extractTextDeltaFromSseEvent(eventObj) {
   if (!eventObj || typeof eventObj !== "object") return "";
+  if (eventObj.delta?.thought || eventObj.candidates?.[0]?.content?.parts?.[0]?.thought ||
+      (eventObj.step?.type && eventObj.step.type !== "model_output")) return "";
   if (eventObj.event_type === "step.delta" || eventObj.event_type === "content.delta") {
     const delta = eventObj.delta;
     if (delta && delta.type === "text" && typeof delta.text === "string") {
@@ -1750,6 +1758,7 @@ export function createAssistantSseStream({
           let accumulated = "";
           let pending = "";
           let abortedByOutputRail = false;
+          let hiddenStep = false;
           let streamFailed = false;
           let completed = false;
 
@@ -1780,9 +1789,18 @@ export function createAssistantSseStream({
                 streamFailed = true;
                 return;
               }
+              if (parsed.event_type === "step.start") {
+                hiddenStep = Boolean(parsed.step?.type && parsed.step.type !== "model_output");
+              }
+              if (parsed.event_type === "step.stop") hiddenStep = false;
+              if (hiddenStep) return;
               const piece = extractTextDeltaFromSseEvent(parsed);
               if (piece && accumulated.length < 1400) {
                 const candidate = accumulated + piece;
+                if (internalNotes(candidate)) {
+                  streamFailed = true;
+                  return;
+                }
                 if (/```|<holarise_verified_data_/i.test(candidate)) {
                   abortedByOutputRail = true;
                   return;
