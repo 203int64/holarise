@@ -55,7 +55,7 @@ function dockHola(button,open){
   const side=e.key==='ArrowRight'?'right':e.key==='ArrowLeft'?'left':position?.side||'left'
   snap(side,(button.offsetTop-top+(e.key==='ArrowUp'?-48:e.key==='ArrowDown'?48:0))/Math.max(1,bottom-top))
  }
- button.onclick=e=>{if(!suppressClick||!e.detail)open()}
+ button.onclick=e=>{if(!suppressClick||!e.detail)open(e)}
 }
 
 async function holaScreenshot(){
@@ -136,8 +136,16 @@ window.mountHolaHub=function({add,t,en}){
  ask.onclick=()=>select(0)
  feedback.onclick=()=>select(1)
  select(0)
- dockHola(launcher,()=>panel.showModal())
- window.openHolaFeedback=()=>{select(1);panel.showModal();feedback.focus()}
+ // WebKit can give the first tab a keyboard focus ring even after a tap.
+ function showPanel(event){
+  panel.classList.toggle('pointer-open',!!event?.detail)
+  panel.showModal()
+  if(!event?.detail)(note.hidden?ask:feedback).focus({preventScroll:true})
+ }
+ panel.addEventListener('keydown',()=>panel.classList.remove('pointer-open'))
+ panel.addEventListener('pointerdown',()=>panel.classList.add('pointer-open'))
+ dockHola(launcher,showPanel)
+ window.openHolaFeedback=event=>{select(1);showPanel(event)}
  if(document.body.dataset.page==='feedback'){
   const form=document.querySelector('main form')
   if(form){

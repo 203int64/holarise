@@ -1,3 +1,4 @@
+import { normalizePhotos } from "../../_lib/rise-visuals.js";
 import { checkMediaAssetAccess } from "../../_lib/media-access.js";
 import { safeJsonParse } from "../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../_lib/security.js";
@@ -56,6 +57,7 @@ export function mergeSiteVisuals(rawValue) {
         ? Boolean(src.aboutIsIllustration)
         : DEFAULT_SITE_VISUALS.aboutIsIllustration,
     pillars: {},
+    rise: normalizePhotos(src.rise) || {},
   };
 
   for (const key of ["holaheart", "holagreen", "holaconnect"]) {
@@ -94,7 +96,7 @@ export async function onRequestPut(context) {
   const auth = await requireAdmin(context);
   if (!auth.ok) return auth.response;
 
-  const parsed = await readJsonBody(context.request, 32 * 1024);
+  const parsed = await readJsonBody(context.request, 512 * 1024);
   if (!parsed.ok) return parsed.response;
 
   const row = await context.env.DB.prepare("SELECT value FROM settings WHERE key = 'site_visuals_json'")
@@ -108,7 +110,10 @@ export async function onRequestPut(context) {
   }
 
   const next = validated.value;
+  next.rise = normalizePhotos(parsed.data.rise === undefined ? current.rise : parsed.data.rise);
+  if (!next.rise) return errorResponse(400, "VALIDATION_ERROR", "Kiểm tra lại đường dẫn ảnh và vị trí căn khung.");
   const replacements = [
+    ...Object.entries(next.rise).map(([key, photo]) => ["rise." + key, current.rise[key]?.url, photo.url]),
     ["heroImage", current.heroImage, next.heroImage],
     ["aboutImage", current.aboutImage, next.aboutImage],
     ...Object.entries(next.pillars).map(([key, pillar]) => [`pillars.${key}.image`, current.pillars[key].image, pillar.image]),
@@ -118,7 +123,7 @@ export async function onRequestPut(context) {
     const path = url.split(/[?#]/, 1)[0];
     const id = path.split("/").at(-1);
     const media = path.startsWith("/api/media/drive/") ? { driveFileId: id } : { kvMediaKey: id };
-    const access = await checkMediaAssetAccess(context.env, new Request(context.request.url), media);
+    const access = await checkMediaAssetAccess(context.env, new Request(context.request.url), { ...media, strictLookup: true });
     if (access.restricted) {
       return errorResponse(400, "VALIDATION_ERROR", "Chọn ảnh đã được duyệt công khai.", {
         [field]: "Ảnh này đang giới hạn quyền xem.",
@@ -134,6 +139,6 @@ export async function onRequestPut(context) {
   return jsonResponse({
     ok: true,
     visuals: mergeSiteVisuals(JSON.stringify(validated.value)),
-    message: "Đã cập nhật hình ảnh giao diện thành công!",
+    message: "Đã lưu hình ảnh giao diện.",
   });
 }

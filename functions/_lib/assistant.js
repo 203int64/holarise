@@ -26,8 +26,10 @@ export const GEMINI_CHAT_INTERACTIONS_FALLBACK_URL = "https://generativelanguage
 export const GEMINI_CHAT_INTERACTIONS_BETA_URL = GEMINI_CHAT_INTERACTIONS_URL;
 export const DEFAULT_GEMINI_CHAT_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_GEMINI_CHAT_FALLBACK_MODEL = "gemini-4-hydrogen";
-export const DEFAULT_GEMINI_CHAT_TERTIARY_MODEL = "gemini-3.6-flash";
-export const DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL = "gemini-2.5-flash";
+// 2.5 Flash now routes to the primary model. Use a distinct Flash-Lite model
+// within the normal three-call budget before the last daily-quota reserve.
+export const DEFAULT_GEMINI_CHAT_TERTIARY_MODEL = "gemini-3.1-flash-lite";
+export const DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL = "gemini-3.6-flash";
 
 const ZALO_COMMUNITY_GROUP_URL = "https://zalo.me/g/7fock88aizzrdkmr9ggf";
 const ZALO_HOTLINE_URL = "https://zalo.me/0777771948";
@@ -1160,6 +1162,9 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
 
   const simple = reply => ({ reply, mode: "grounded_fallback", handoffSuggested: false,
     suggestedLinks: [], citations: [], followUps: [] });
+  if (/\b(bat chuyen|mo loi|start a conversation|break the ice)\b/.test(q))
+    return simple(isEn ? 'Try asking “Is this your first time here too?” or “How did you hear about HolaRise?”'
+      : 'Bạn thử hỏi “Bạn cũng mới tới lần đầu à?” hoặc “Bạn biết đến HolaRise qua đâu vậy?” nhé.');
   if (/\b(an com|have you eaten|had lunch|had dinner)\b/.test(q))
     return simple(isEn ? "Thanks for asking. Have you eaten yet?" : "Cảm ơn bạn đã hỏi thăm Hola. Bạn ăn gì chưa?");
   if (/\b(giup gi|giup duoc gi|lam duoc gi|what can you do|how can you help)\b/.test(q))
@@ -1476,7 +1481,11 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         endpoint = GEMINI_CHAT_INTERACTIONS_FALLBACK_URL;
         continue;
       }
-      if (badModel || status === 404) {
+      // Availability may differ by model at the same location. Keep the
+      // same credentials and endpoint. Do not replay safety or policy blocks.
+      const unavailableHere = status === 400 && category === "region" &&
+        !/policy|safety|blocked|invalid request payload|empty input/i.test(details);
+      if (badModel || status === 404 || unavailableHere) {
         until.set(model, Date.now() + 300000);
         break;
       }
@@ -1549,7 +1558,6 @@ export function resolveModelsToTry(env, message = "", history = []) {
  */
 function buildInteractionGenerationConfig(model) {
   const cfg = {
-    temperature: 0.55,
     max_output_tokens: 2048,
   };
   const m = String(model || "").toLowerCase();

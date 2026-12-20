@@ -1,3 +1,4 @@
+import { projectPhotos, readPhotos } from "./_lib/rise-visuals.js";
 /**
  * Global Pages Functions middleware:
  * - Canonicalizes www.holarise.org & holarise.pages.dev -> https://holarise.org (301 permanent redirect)
@@ -219,7 +220,11 @@ export async function onRequest(context) {
 
   // Dynamic Edge SEO verification tags & optional Cloudflare Web Analytics beacon injection
   if (isPublicHtml && context.env?.DB) {
-    const seoCfg = await loadAnalyticsSeoConfig(context.env.DB, context.env).catch(() => null);
+    const [seoCfg, photos] = await Promise.all([
+      loadAnalyticsSeoConfig(context.env.DB, context.env).catch(() => null),
+      readPhotos(context.env.DB),
+    ]);
+    const hasPhotos = Object.keys(photos).length > 0;
     const headTags = [];
     if (seoCfg?.google_site_verification) {
       headTags.push(`<meta name="google-site-verification" content="${escAttr(seoCfg.google_site_verification)}">`);
@@ -232,9 +237,10 @@ export async function onRequest(context) {
       ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: cfToken })}'></script>`
       : "";
 
-    if (headTags.length > 0 || cfBeacon) {
+    if (hasPhotos || headTags.length > 0 || cfBeacon) {
       if (typeof HTMLRewriter !== "undefined") {
         let rewriter = new HTMLRewriter();
+        if (hasPhotos) rewriter = projectPhotos(rewriter, photos, url.pathname.startsWith("/en/"));
         if (headTags.length > 0) {
           rewriter = rewriter.on("head", {
             element(el) {

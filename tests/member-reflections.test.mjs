@@ -58,6 +58,7 @@ function createFullMockD1() {
     "migrations/0005_cuoc_doi_cua_cha_event.sql",
     "migrations/0006_member_auth_and_reflections.sql",
     "migrations/0011_event_seats_and_slugs.sql",
+    "migrations/0016_media_approval_workflow.sql",
     "migrations/0020_deep_member_media_event_control.sql",
   ]) {
     db.exec(fs.readFileSync(path.join(ROOT, file), "utf8"));

@@ -124,6 +124,7 @@
       if (lang) document.querySelectorAll('.lang-switch,.drawer-en').forEach(a=>a.href=lang.href)
     }
     restorePublicSections(base(selected), main, en)
+    applyPhotoSettings(main, en)
     body.dataset.ready='true'
   } catch(error) {
     console.error(error)
@@ -478,4 +479,40 @@ function restorePageMotion(main,en){
    })
   },true)
  }
+}
+
+function applyPhotoSettings(main, en) {
+  const data = document.getElementById('rise-visuals')
+  if (!data) return
+  const photos = JSON.parse(data.textContent)
+  for (const img of main.querySelectorAll('img')) {
+    const src = img.getAttribute('src')
+    const asset = img.dataset.originalPhoto || /^\/assets\/rise\/img\/(\w+)\.webp$/.exec(src)?.[1]
+    if (!asset) continue
+    const shared = photos['asset-' + asset]
+    const local = photos[img.dataset.risePhoto]
+    if (!shared && !local) continue
+    const url = local?.url || shared?.url
+    // A live cover or album record takes priority over its template placeholder.
+    if (img.dataset.originalPhoto && src !== url) continue
+    const field = en ? 'altEn' : 'alt'
+    const alt = local?.[field] || (!local?.url && shared?.[field])
+    if (url && src !== url) {
+      img.removeAttribute('srcset')
+      img.src = url
+    }
+    if (alt || url) {
+      img.alt = alt || ''
+      if (alt) img.removeAttribute('aria-hidden')
+      const credit = img.id === 'heroimg' && main.querySelector('.credit span')
+      if (credit) credit.textContent = alt || (en ? 'HolaRise archive' : 'Tư liệu HolaRise')
+    }
+    for (const prefix of ['', 'm']) {
+      const x = prefix+'x', y = prefix+'y'
+      const frame = local?.[x] != null ? local : local?.url ? null : shared
+      if (frame?.[x] == null) continue
+      img.setAttribute('data-'+prefix+'framed', '')
+      img.style.setProperty('--'+prefix+'frame', frame[x]+'% '+frame[y]+'%')
+    }
+  }
 }

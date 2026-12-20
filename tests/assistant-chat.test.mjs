@@ -856,13 +856,13 @@ test("Free Tier daily limits apply only to the named model across turns", async 
   const opts = providerFixture(async (_, init) => {
     const {model} = JSON.parse(init.body);
     calls.push(model);
-    if (model === "gemini-2.5-flash") return Response.json({output_text:"Chào bạn."});
+    if (model === "gemini-3.6-flash") return Response.json({output_text:"Chào bạn."});
     return Response.json({error:{message:
       `Rate limit exceeded for model ${model} (limit: 20 requests per day on Free Tier).`
     }}, {status:429});
   });
   for (let i = 0; i < 2; i++) {
-    assert.equal((await runGeminiAssistant(opts)).model, "gemini-2.5-flash");
+    assert.equal((await runGeminiAssistant(opts)).model, "gemini-3.6-flash");
   }
   assert.equal(new Set(calls).size, 4);
   assert.equal(calls.length, 5);
@@ -889,4 +889,38 @@ test("Ambiguous Interactions 400 uses stateless content with the same model, key
   assert.equal(extractTextFromInteractionResponse({candidates:[{
     finishReason:"MAX_TOKENS",content:{parts:[{text:"partial"}]}
   }]}),"");
+});
+
+test("Daily quota followed by regional unavailability still reaches another Gemini model", async () => {
+  for (const stream of [false, true]) {
+    const calls = [];
+    const opts = providerFixture(async (url, init) => {
+      const {model} = JSON.parse(init.body);
+      calls.push({model, url, key:init.headers["x-goog-api-key"]});
+      if (model === DEFAULT_GEMINI_CHAT_MODEL)
+        return Response.json({error:{message:"Daily quota for model " + model}},{status:429});
+      if (model === DEFAULT_GEMINI_CHAT_FALLBACK_MODEL)
+        return Response.json({error:{message:"User location is not supported for the API use."}},{status:400});
+      return Response.json({output_text:"Chào bạn."});
+    });
+    if (stream) {
+      const events = await readAllSseEvents(createAssistantSseStream(opts));
+      assert(events.some(e=>e.data.mode === "gemini"));
+    } else {
+      assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+    }
+    assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+    assert.deepEqual(calls.map(c=>c.model),[DEFAULT_GEMINI_CHAT_MODEL, DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
+      "gemini-3.1-flash-lite", "gemini-3.1-flash-lite"]);
+    assert.equal(new Set(calls.map(c=>c.key)).size,1);
+    assert.equal(new Set(calls.map(c=>c.url)).size,1);
+  }
+});
+
+test("First-visit conversation starters do not turn into calendar suggestions during an outage", async () => {
+  const result = await runGeminiAssistant({db:createSqliteD1Mock(),env:{},
+    message:"Bạn gợi ý cho mình một cách bắt chuyện ở buổi gặp đầu tiên của HolaRise được không?"});
+  assert.equal(result.mode, "grounded_fallback");
+  assert.match(result.reply,/mới tới lần đầu/);
+  assert.deepEqual(result.suggestedLinks,[]);
 });

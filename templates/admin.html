@@ -1240,15 +1240,20 @@
             <section class="panel-box" id="box-visuals">
               <div class="panel-box-head">
                 <div>
-                  <h2>Hình ảnh Giao diện Website</h2>
+                  <h2>Ảnh trên website</h2>
                   <p>Thay ảnh chụp thực tế cho Trang chủ, Về HolaRise và 3 trụ cột mà không cần sửa mã nguồn.</p>
                 </div>
               </div>
               <form class="admin-form" id="visuals-form" novalidate>
+                <div class="field" id="visual-page-field" hidden>
+                  <label for="visual-page">Chọn trang hoặc bộ ảnh</label>
+                  <select id="visual-page"></select>
+                  <small id="visual-page-hint"></small>
+                </div>
                 <div class="visuals-editor-grid" id="visuals-editor-grid"></div>
-                <div class="form-alert" id="visuals-alert" role="status" hidden></div>
-                <div class="btn-row">
-                  <button class="btn btn--primary" type="submit" id="btn-save-visuals">Lưu hình ảnh giao diện</button>
+                <div class="visual-save">
+                  <div class="form-alert" id="visuals-alert" role="status" hidden></div>
+                  <button class="btn btn--primary" type="submit" id="btn-save-visuals" disabled>Lưu hình ảnh giao diện</button>
                 </div>
               </form>
             </section>

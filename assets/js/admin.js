@@ -75,7 +75,7 @@
     settings: "Thành viên & Hệ thống",
   };
 
-  const VISUAL_SLOTS = [
+  const VISUAL_SLOTS = window.riseVisualSlots || [
     { key: "hero", label: "Ảnh Hero Trang chủ", fallback: "/assets/images/hero-holarise-binh-minh.webp" },
     { key: "about", label: "Ảnh Trang Về HolaRise", fallback: "/assets/images/hero-holarise-binh-minh.webp" },
     { key: "holaheart", label: "Ảnh Đại diện HolaHeart", fallback: "/assets/images/events/holaheart-2026-11-15/07-speaker-sharing.jpg" },
@@ -826,6 +826,8 @@
         const data = await uploadImageAsset({ file, category: cropState.category, forceBlob: true });
         if (cropState.targetInput) cropState.targetInput.value = data.url;
         if (cropState.previewImg) cropState.previewImg.src = data.url;
+        const reset = cropState.targetInput?.closest("[data-visual-slot]")?.querySelector("[data-visual-reset]");
+        if (reset) reset.hidden = false;
         if (cropState.metaEl) {
           cropState.metaEl.textContent = `Đã cắt khung (${exportW}×${exportH}px · ${formatKb(blob.size)}) và tải lên thành công.`;
         }
@@ -3843,6 +3845,7 @@
      ========================================================================= */
   function getVisualSlotData(visuals, key) {
     const v = visuals && typeof visuals === "object" ? visuals : {};
+    if (window.riseVisualSlots) return v.rise?.[key] || {};
     if (key === "hero" || key === "about") {
       return {
         url: v[`${key}Image`] || "",
@@ -3855,21 +3858,81 @@
     return { url: p.image || "", alt: p.imageAlt || "", altEn: p.imageAltEn || "", isIllustration: Boolean(p.isIllustration) };
   }
 
+  function frameControls(slot, cur) {
+    const hero = slot.key === "hero";
+    const defaults = hero ? { x: 62, y: 38, mx: 73, my: 50 } : {};
+    return `<select aria-label="Xem trước khung ảnh" data-frame-device>
+      <option value="">Máy tính</option><option value="m">Điện thoại</option>
+    </select>` + ["", "m"].map(prefix => `
+      <div data-frame="${prefix}" ${prefix ? "hidden" : ""} ${cur[prefix+"x"] != null ? "data-adjusted" : ""}>
+        ${["x","y"].map((axis, i) => {
+          const name = prefix + axis;
+          const original = defaults[name] ?? 50;
+          return `<label>${i ? "Dọc" : "Ngang"}
+            <input data-axis="${name}" type="range" min="0" max="100" data-default="${original}" value="${cur[name] ?? original}">
+          </label>`;
+        }).join("")}
+      </div>`).join("");
+  }
+
+  function previewFrame(card) {
+    const device = card.querySelector("[data-frame-device]")?.value;
+    if (device == null) return;
+    card.classList.toggle("phone-frame", device === "m");
+    for (const group of card.querySelectorAll("[data-frame]")) {
+      group.hidden = group.dataset.frame !== device;
+      if (group.hidden) continue;
+      const [x, y] = group.querySelectorAll("input");
+      card.querySelector("img").style.objectPosition = x.value + "% " + y.value + "%";
+    }
+  }
+
+  function sharedPhoto(slot) {
+    if (!slot.group || slot.key.startsWith("asset-")) return null;
+    const name = slot.fallback.split("/").pop().split(".")[0];
+    return state.visuals.rise?.["asset-" + name];
+  }
+
   function renderVisualsEditor() {
     const grid = $("#visuals-editor-grid");
     if (!grid) return;
-    grid.innerHTML = VISUAL_SLOTS.map((slot) => {
+    grid.replaceChildren();
+    const pages = $("#visual-page");
+    if (window.riseVisualSlots) {
+      $("#visual-page-field").hidden = false;
+      $("#box-visuals .panel-box-head p").textContent = "Dùng ảnh chụp thực tế. Căn khung riêng cho máy tính và điện thoại. Bản tiếng Việt và tiếng Anh dùng chung ảnh.";
+      const selected = pages.value;
+      const groups = [...new Set(VISUAL_SLOTS.map(slot => slot.group))];
+      pages.replaceChildren(...groups.map(name => new Option(name, name)));
+      pages.value = selected || groups[0];
+      pages.onchange = () => showVisualGroup(pages.value);
+    }
+    showVisualGroup(pages.value);
+    $("#btn-save-visuals").disabled = false;
+  }
+
+  // Mount each group once, keeping drafts when switching between pages.
+  function showVisualGroup(group) {
+    const grid = $("#visuals-editor-grid");
+    for (const card of grid.children) card.hidden = card.dataset.group !== group;
+    $("#visual-page-hint").textContent = !group ? "" : group === "Ảnh dùng chung"
+      ? "Áp dụng ở mọi vị trí dùng ảnh này, trừ nơi đã thay ảnh riêng."
+      : "Ảnh bìa hoạt động, bài viết và ảnh trong kho được sửa tại từng mục tương ứng.";
+    if (grid.querySelector("article:not([hidden])")) return;
+    const slots = VISUAL_SLOTS.filter(slot => (slot.group || "") === group);
+    grid.insertAdjacentHTML("beforeend", slots.map((slot, index) => {
       const cur = getVisualSlotData(state.visuals, slot.key);
-      const src = cur.url || slot.fallback;
-      const isCustom = Boolean(cur.url && cur.url !== slot.fallback);
-      return `<article class="visual-slot-card" data-visual-slot="${esc(slot.key)}">
+      const shared = sharedPhoto(slot);
+      const src = cur.url || shared?.url || slot.fallback;
+      const isCustom = Boolean(slot.group ? Object.keys(cur).length : cur.url && cur.url !== slot.fallback);
+      return `<article class="visual-slot-card" data-visual-slot="${esc(slot.key)}" data-group="${esc(group)}">
         <div class="visual-slot-media">
           <img id="vis-prev-${esc(slot.key)}" src="${esc(src)}" alt="Xem trước ${esc(slot.label)}" loading="lazy">
-          <span class="visual-slot-badge ${isCustom ? "is-custom" : ""}">${isCustom ? "Ảnh CMS" : "Mặc định"}</span>
+          <span class="visual-slot-badge ${isCustom ? "is-custom" : ""}">${isCustom ? "Đã chỉnh" : "Mặc định"}</span>
         </div>
         <div class="visual-slot-body">
           <div class="visual-slot-bar">
-            <strong>${esc(slot.label)}</strong>
+            <strong>${group ? (index+1) + ". " : ""}${esc(slot.label)}</strong>
             <div class="visual-slot-actions">
               <label class="btn btn--outline btn--sm visual-pick-btn">
                 <span>Thay ảnh</span>
@@ -3880,22 +3943,23 @@
             </div>
           </div>
           <div class="upload-meta visual-slot-meta" id="vis-meta-${esc(slot.key)}"></div>
+          ${group ? frameControls(slot, cur) : ""}
           <details class="visual-slot-more">
             <summary>Mô tả ảnh &amp; tùy chọn nâng cao</summary>
             <div class="visual-slot-more-body">
               <div class="field">
                 <label for="vis-alt-${esc(slot.key)}">Mô tả ảnh tiếng Việt</label>
-                <input type="text" id="vis-alt-${esc(slot.key)}" value="${esc(cur.alt || "")}" placeholder="Mô tả ngắn gọn nội dung ảnh">
+                <input type="text" maxlength="240" id="vis-alt-${esc(slot.key)}" value="${esc(cur.alt || "")}" placeholder="Mô tả ngắn gọn nội dung ảnh">
               </div>
               <div class="field">
                 <label for="vis-alt-en-${esc(slot.key)}">Mô tả ảnh tiếng Anh</label>
-                <input type="text" id="vis-alt-en-${esc(slot.key)}" value="${esc(cur.altEn || "")}" placeholder="Describe what is visible in the photo" lang="en">
+                <input type="text" maxlength="240" id="vis-alt-en-${esc(slot.key)}" value="${esc(cur.altEn || "")}" placeholder="Mô tả ngắn bằng tiếng Anh">
               </div>
               <div class="field">
                 <label for="vis-url-${esc(slot.key)}">Đường dẫn ảnh</label>
                 <input type="text" id="vis-url-${esc(slot.key)}" value="${esc(cur.url || "")}" placeholder="${esc(slot.fallback)}" autocorrect="off" autocapitalize="none" spellcheck="false">
               </div>
-              <label class="check-chip">
+              <label class="check-chip" ${group ? "hidden" : ""}>
                 <input type="checkbox" id="vis-real-${esc(slot.key)}" ${cur.isIllustration ? "" : "checked"}>
                 <span>Ảnh chụp thật (ẩn nhãn Ảnh định hướng)</span>
               </label>
@@ -3903,7 +3967,8 @@
           </details>
         </div>
       </article>`;
-    }).join("");
+    }).join(""));
+    for (const card of grid.querySelectorAll("article:not([hidden])")) previewFrame(card);
   }
 
   function renderPartnersList() {
@@ -4324,6 +4389,7 @@
       state.visuals = vRes.value.visuals || {};
       renderVisualsEditor();
     }
+    if (vRes.status !== "fulfilled") showAlert($("#visuals-alert"), "Chưa tải được ảnh. Bạn thử tải lại trang nhé.");
     if (pRes.status === "fulfilled") {
       state.partners = pRes.value.items || [];
       renderPartnersList();
@@ -5819,6 +5885,17 @@
       if (prev && typeof prev.pause === "function") prev.pause();
     });
 
+    $("#visuals-editor-grid")?.addEventListener("input", (e) => {
+      const card = e.target.closest("[data-visual-slot]");
+      if (!card) return;
+      if (e.target.matches("[data-axis]")) e.target.closest("[data-frame]").dataset.adjusted = "";
+      if (!e.target.matches("[data-frame-device], [data-visual-upload]")) {
+        card.querySelector("[data-visual-reset]").hidden = false;
+        showAlert($("#visuals-alert"), "");
+      }
+      previewFrame(card);
+    });
+
     $("#visuals-editor-grid")?.addEventListener("click", (e) => {
       const resetBtn = e.target.closest("button[data-visual-reset]");
       if (!resetBtn) return;
@@ -5829,8 +5906,14 @@
       const prevEl = document.getElementById(`vis-prev-${slotKey}`);
       const metaEl = document.getElementById(`vis-meta-${slotKey}`);
       if (urlEl) urlEl.value = "";
-      if (prevEl) prevEl.src = slot.fallback;
-      if (metaEl) metaEl.textContent = "Đã khôi phục ảnh mặc định — bấm Lưu để áp dụng.";
+      const card = resetBtn.closest("article");
+      for (const range of card.querySelectorAll("[data-axis]")) range.value = range.dataset.default;
+      for (const frame of card.querySelectorAll("[data-frame]")) delete frame.dataset.adjusted;
+      for (const alt of card.querySelectorAll('[id^="vis-alt-"]')) alt.value = "";
+      previewFrame(card);
+      if (prevEl) prevEl.src = sharedPhoto(slot)?.url || slot.fallback;
+      if (metaEl) metaEl.textContent = "Đã khôi phục ảnh mặc định. Bấm lưu để áp dụng.";
+      showAlert($("#visuals-alert"), "");
       resetBtn.hidden = true;
     });
 
@@ -5839,14 +5922,27 @@
       const btn = $("#btn-save-visuals");
       const alertEl = $("#visuals-alert");
       showAlert(alertEl, "");
-      const payload = { pillars: {} };
+      if (document.querySelector("[data-visual-upload]:disabled")) {
+        showAlert(alertEl, "Bạn chờ ảnh tải lên xong rồi lưu nhé.");
+        return;
+      }
+      const payload = window.riseVisualSlots ? { rise: { ...state.visuals.rise } } : { pillars: {} };
       VISUAL_SLOTS.forEach((slot) => {
-        const url = (document.getElementById(`vis-url-${slot.key}`)?.value || "").trim() || slot.fallback;
+        const card = document.querySelector(`[data-visual-slot="${slot.key}"]`);
+        if (!card) return;
+        const rawUrl = document.getElementById(`vis-url-${slot.key}`).value.trim();
+        const url = rawUrl || slot.fallback;
         const previous = getVisualSlotData(state.visuals, slot.key);
         const currentAlt = (document.getElementById(`vis-alt-${slot.key}`)?.value || "").trim();
         const currentAltEn = (document.getElementById(`vis-alt-en-${slot.key}`)?.value || "").trim();
-        const alt = url !== previous.url && currentAlt === previous.alt ? "" : currentAlt;
-        const altEn = url !== previous.url && currentAltEn === previous.altEn ? "" : currentAltEn;
+        const alt = url !== (previous.url || slot.fallback) && currentAlt === previous.alt ? "" : currentAlt;
+        const altEn = url !== (previous.url || slot.fallback) && currentAltEn === previous.altEn ? "" : currentAltEn;
+        if (slot.group) {
+          const photo = { url: rawUrl, alt, altEn };
+          for (const input of card.querySelectorAll("[data-adjusted] input")) photo[input.dataset.axis] = Number(input.value);
+          payload.rise[slot.key] = photo;
+          return;
+        }
         const isReal = Boolean(document.getElementById(`vis-real-${slot.key}`)?.checked);
         if (slot.key === "hero" || slot.key === "about") {
           payload[`${slot.key}Image`] = url;
@@ -5863,7 +5959,7 @@
         const res = await api("/api/admin/visuals", { method: "PUT", body: payload });
         state.visuals = res.visuals || {};
         renderVisualsEditor();
-        showAlert(alertEl, "Đã cập nhật hình ảnh giao diện trực tiếp lên website!", true);
+        showAlert(alertEl, "Đã lưu ảnh. Trang công khai có thể mất khoảng một phút để cập nhật.", true);
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {

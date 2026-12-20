@@ -5908,3 +5908,21 @@ body[data-role-theme="media_manager"] { --role-accent: #0f766e; }
   background: var(--surface);
   font-size: 0.8rem !important;
 }
+
+#visuals-form .visuals-editor-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+#visuals-form [hidden]{display:none!important}
+#visuals-form .visual-slot-actions{flex-wrap:wrap}
+#visuals-form .phone-frame .visual-slot-media{aspect-ratio:9 / 16;width:150px;align-self:center}
+#visuals-form [data-frame] label{display:grid;grid-template-columns:4em 1fr;align-items:center;font-size:13px}
+#visuals-form [data-axis]{min-width:0;width:100%;padding:0;accent-color:var(--ink);height:32px}
+#visuals-form [data-frame-device],#visual-page{width:100%;max-width:100%;min-width:0}
+#visual-page-hint{color:var(--ink-muted)}
+
+#visuals-form .visual-save{position:sticky;bottom:0;background:var(--bg);padding:10px 0;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#visuals-form .visual-save .form-alert{margin:0;flex:1 1 200px}
+#visuals-form [data-frame-device],#visual-page{min-height:40px}
+@media(max-width:760px){
+  #visuals-form .visual-save{bottom:calc(68px + env(safe-area-inset-bottom))}
+  #visuals-form .visual-slot-card{scroll-margin-bottom:142px}
+  #visuals-form .visual-save button{width:100%}
+}

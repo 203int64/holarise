@@ -1376,7 +1376,6 @@ body dialog.ask-panel button[aria-pressed=true],body dialog.ask-panel button.go{
 .ask-tabs{display:flex;gap:2px;align-items:center;flex:none}
 .ask-panel form{margin-top:12px;display:grid;grid-auto-rows:max-content;gap:14px;overscroll-behavior:contain;min-height:0}
 html:has(dialog.ask-panel[open]),body dialog.ask-panel,body dialog.ask-panel form{touch-action:pan-x pan-y}
-.ask-panel textarea:focus{border-color:#145c4a;outline:2px solid #145c4a;outline-offset:2px}
 .ask-panel textarea{box-sizing:border-box;touch-action:pan-x pan-y;font:inherit;font-size:max(16px,1em);background:white;border:1px solid #bdcdc6;border-radius:14px;padding:14px;width:100%;resize:vertical}
 .ask-panel output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 body .inner .paper .intro small:before,body .inner .paper .intro small:after{content:"";width:32px;height:1px;background:#bb805a;border-radius:0}
@@ -1462,7 +1461,11 @@ body dialog.ask-panel button.ask-reset{font-size:13px;text-decoration:underline;
 .ask-panel details input{display:block;width:100%;background:white;border:1px solid #bdcdc6;border-radius:12px;padding:12px;font:inherit;font-size:16px;margin-bottom:8px}
 .ask-panel .ask-preview{display:grid;justify-items:center;gap:4px}
 .ask-panel .ask-preview img{width:100%;height:auto;max-height:200px;object-fit:contain;border-radius:12px}
-.ask-panel button:focus-visible,.ask-panel summary:focus-visible{outline:2px solid #145c4a;outline-offset:2px}
+.ask-launch,.ask-panel :is(button,summary,a,input,textarea){-webkit-tap-highlight-color:transparent}
+.ask-panel.pointer-open :is(button,summary,a):focus{outline:none}
+.ask-panel :is(button,summary,a):focus-visible,.ask-launch:focus-visible{outline:2px solid #198268;outline-offset:2px}
+.ask-panel :is(button,summary):active{filter:brightness(.93)}
+.ask-panel details input:focus,.ask-panel textarea:focus{outline:none;border-color:#198268;box-shadow:0 0 0 3px #19826822}
 @media(hover:hover){body dialog.ask-panel button:not(.go,[aria-pressed=true]):hover{background:#d9ede5}}
 @media(max-width:390px){
  body dialog.ask-panel{padding:12px}
@@ -1474,6 +1477,9 @@ body dialog.ask-panel button.ask-reset{font-size:13px;text-decoration:underline;
  body dialog.ask-panel[open]{animation:hub-enter .24s ease-out}
  @keyframes hub-enter{from{opacity:0;translate:0 9px}}
 }
+@media (width > 760px){main img[data-framed]{object-position:var(--frame)!important}}
+@media (max-width:760px){main img[data-mframed]{object-position:var(--mframe)!important}}
+.a .hero .credit span{max-width:min(70vw,320px);white-space:normal;overflow-wrap:anywhere}
 
 /* Shared public footer. Keep a single member link across all layouts. */
 .site-footer {

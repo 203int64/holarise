@@ -75,14 +75,51 @@ def render(root, dist, version):
         text = re.sub(r"@(\w+)@", lambda m: images[m[1]], text)
         return re.sub(r'<img\b(?=[^>]*\balt="")(?![^>]*aria-hidden)', '<img aria-hidden="true"', text)
 
+    # Assign separate positions to repeated photos without coupling VI/EN to
+    # translated text. Keep the same key if unrelated images are inserted.
+    slots = {}
+    def visual_markup(key, content):
+        page = key.removeprefix("en-")
+        if key not in views or views[key][3] == "ops":
+            return content
+        page = {"privacy": "policy", "join": "login"}.get(page, page)
+        # Single-photo translations can use a different archive photo by default.
+        # Editing that position must still update both languages.
+        pattern = r'<img\b[^>]*\bsrc="@(\w+)@"[^>]*>'
+        original = re.findall(pattern, views.get(page, views[key])[2])
+        single = original[0] if len(original) == 1 and len(re.findall(pattern, content)) == 1 else None
+        counts = {}
+        def mark(match):
+            tag, asset = match[0], match[1]
+            if asset not in images or asset == "logo":
+                return tag
+            counts[asset] = counts.get(asset, 0) + 1
+            slot = "hero" if 'id="heroimg"' in tag else f"{page}-{single or asset}-{counts[asset]}"
+            if 'class="extra"' not in tag:
+                alt = re.search(r'\balt="([^"]*)"', tag)
+                if slot not in slots:
+                    title = views.get(page, views[key])[1]
+                    slots[slot] = dict(key=slot, group=title, fallback=images[asset],
+                                       label="Ảnh bìa trang chủ" if slot=="hero" else
+                                       (html.unescape(alt[1]) if alt and alt[1] and not key.startswith("en-") else "Ảnh nội dung"))
+                return tag[:-1] + f' data-rise-photo="{slot}">'
+            return tag
+        return re.sub(pattern, mark, content)
+
     for lang in ("vi", "en"):
         entries = {}
         for key, (_, title, content, mode) in views.items():
             if key.startswith("en-") != (lang == "en"):
                 continue
             content = content.replace("@LAYOUT@", shell["sections"]["en-" if lang == "en" else ""])
-            entries[key] = [title, markup(content)]
+            entries[key] = [title, markup(visual_markup(key, content))]
         (assets / f"{lang}.json").write_text(json.dumps(entries, ensure_ascii=False))
+
+    # Dynamically selected fallback covers, form asides and repeated photos.
+    for name, url in images.items():
+        if name != "logo":
+            slots["asset-"+name] = dict(key="asset-"+name, group="Ảnh dùng chung", label="Ảnh " + name, fallback=url)
+    (assets / "visuals.js").write_text("window.riseVisualSlots=" + json.dumps(list(slots.values()), ensure_ascii=False) + ";\n")
 
     # Reuse the original local directory on both language routes.
     directories = {}
@@ -124,6 +161,7 @@ def render(root, dist, version):
         else:
             _, _, content, mode = views[key]
         content = content.replace("@LAYOUT@", shell["sections"]["en-" if en else ""])
+        content = visual_markup(key, content)
         # Event data is only rendered after resolving the slug against the current calendar.
         if key.endswith("invite"):
             content = ""
@@ -136,6 +174,7 @@ def render(root, dist, version):
             tools = original.replace("</head>", f'<link rel="stylesheet" href="/assets/rise/manage.css?v={version}"></head>')
             back = '<a class="ops-return" href="/admin/?view=admin">Điều phối</a>'
             if key == "staff":
+                tools = tools.replace('<script src="/assets/js/admin.js', f'<script defer src="/assets/rise/visuals.js?v={version}"></script>\n  <script src="/assets/js/admin.js')
                 for group in ("mobile-topbar-right", "admin-topbar-actions"):
                     tag = f'<div class="{group}">'
                     tools = tools.replace(tag, tag + back)
