@@ -1040,3 +1040,24 @@ test("Missing input and policy failures take precedence over model retries", asy
     assert.equal(calls,1);
   }
 });
+
+test("Worker preserves 400 for Pages and logs only fixed diagnostic identifiers", async t => {
+  const {default:worker} = await import("../workers/hola-assistant/index.mjs");
+  const log = t.mock.method(console,"warn",()=>{});
+  const payload = {error:{status:"INVALID_ARGUMENT",message:"private",details:[
+    {fieldViolations:[{field:"generation_config.thinking_level",description:"private"}]}
+  ]}};
+  t.mock.method(globalThis,"fetch",async () => Response.json(payload,{status:400}));
+  for (const error of [payload.error, {code:"private",details:[{fieldViolations:[{field:"private"}]}]}]) {
+    payload.error = error;
+    const res = await worker.fetch(new Request(GEMINI_CHAT_INTERACTIONS_URL, {
+      method:"POST",headers:{"x-goog-api-key":"test-only"},body:"{}"
+    }));
+    assert.equal(res.status,400);
+    assert.deepEqual(await res.json(),payload);
+  }
+  assert.deepEqual(log.mock.calls.map(c=>c.arguments),[
+    ["Gemini rejection","INVALID_ARGUMENT","generation_config.thinking_level"],
+    ["Gemini rejection","unknown","unspecified"]
+  ]);
+});

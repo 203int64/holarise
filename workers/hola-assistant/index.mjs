@@ -16,6 +16,19 @@ export default {
     if (response.status >= 300 && response.status < 400) {
       return new Response(null, {status:502});
     }
+    if (response.status === 400) {
+      // The Pages handler keeps the original error for retry decisions.
+      // Only allowlisted protocol identifiers may enter the Worker log.
+      const error = (await response.clone().json().catch(() => null))?.error;
+      const code = [error?.status, error?.code].find(value =>
+        ["INVALID_ARGUMENT", "FAILED_PRECONDITION", "invalid_request", "invalid_argument"].includes(value));
+      const violations = Array.isArray(error?.details)
+        ? error.details.flatMap(item => Array.isArray(item?.fieldViolations) ? item.fieldViolations : [])
+        : [];
+      const field = violations.map(item => item?.field).find(value =>
+        ["model", "input", "contents", "generation_config.thinking_level", "generation_config.max_output_tokens"].includes(value));
+      console.warn("Gemini rejection", code || "unknown", field || "unspecified");
+    }
     return response;
   },
 };
