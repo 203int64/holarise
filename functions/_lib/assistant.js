@@ -330,10 +330,12 @@ export function extractTextFromInteractionResponse(payload) {
   }
 
   if (textParts.length === 0) {
-    const parts = payload?.candidates?.[0]?.content?.parts;
+    const candidate = payload?.candidates?.[0];
+    if (candidate?.finishReason && candidate.finishReason !== "STOP") return "";
+    const parts = candidate?.content?.parts;
     if (Array.isArray(parts)) {
       for (const p of parts) {
-        if (typeof p?.text === "string" && p.text.trim()) {
+        if (!p?.thought && typeof p?.text === "string" && p.text.trim()) {
           textParts.push(p.text.trim());
         }
       }
@@ -1402,27 +1404,36 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
     if (until.get(model) > Date.now()) continue;
     const config = buildInteractionGenerationConfig(model);
     let endpoint = GEMINI_CHAT_INTERACTIONS_URL;
+    let useContent = until.get("content:" + model) > Date.now();
     while ((attempts < 3 || (attempts === 3 && dailyRejections === 3)) && keyIndex < keyPool.length) {
       const left = deadline - Date.now();
       if (left <= 0) return;
       attempts++;
       let res;
       try {
-        res = await fetchImpl(endpoint, {
+        const url = useContent
+          ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+          : endpoint;
+        res = await fetchImpl(url, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "x-goog-api-key": keyPool[keyIndex].key,
-            "Api-Revision": GEMINI_API_REVISION,
+            ...(!useContent && {"Api-Revision": GEMINI_API_REVISION}),
           },
           signal: AbortSignal.timeout(left),
-          body: JSON.stringify({ model, system_instruction: systemInstruction, input,
+          body: JSON.stringify(useContent ? {
+            systemInstruction: {parts:[{text:systemInstruction}]},
+            contents: [{role:"user", parts:[{text:input}]}],
+            generationConfig: {maxOutputTokens:config.max_output_tokens},
+          } : { model, system_instruction: systemInstruction, input,
             store: false, ...(stream ? {stream:true} : {}), generation_config: config }),
         });
       } catch {
         break;
       }
       if (res.ok) {
+        if (useContent) until.set("content:" + model, Date.now() + 300000);
         yield {res, model};
         break;
       }
@@ -1436,7 +1447,11 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
       const thinking = status === 400 && /thinking[_ .-]?level/i.test(details);
       const badModel = /model.*(not found|not supported|does not support|unavailable|not available|does not exist|deprecated|retired)/i.test(reason);
       const category = badKey ? "key" : thinking ? "thinking" : badModel ? "model" :
-        status === 429 ? (daily ? "daily" : "rate") : "request";
+        status === 429 ? (daily ? "daily" : "rate") :
+        /location|region/i.test(reason) ? "region" :
+        /token limit|too long/i.test(reason) ? "length" :
+        /policy|blocked|safety/i.test(reason) ? "policy" :
+        useContent ? "content" : "request";
       // Only fixed categories, model positions and HTTP statuses may enter logs.
       console.warn("Hola provider", models.indexOf(model), status, category);
       if (badKey) {
@@ -1453,11 +1468,11 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         if (daily && modelScoped) dailyRejections++;
         break;
       }
-      if (thinking && config.thinking_level) {
+      if (!useContent && thinking && config.thinking_level) {
         delete config.thinking_level;
         continue;
       }
-      if (status === 404 && !badModel && endpoint === GEMINI_CHAT_INTERACTIONS_URL) {
+      if (!useContent && status === 404 && !badModel && endpoint === GEMINI_CHAT_INTERACTIONS_URL) {
         endpoint = GEMINI_CHAT_INTERACTIONS_FALLBACK_URL;
         continue;
       }
@@ -1469,7 +1484,13 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         if (delay) until.set(model, Date.now() + delay);
         break;
       }
-      // A malformed input will not improve by replaying it with other keys or endpoints.
+      // Translate once to the stateless content protocol on an ambiguous
+      // Interactions rejection. Never replay a known input or policy failure.
+      if (!useContent && status === 400 &&
+          !/invalid request payload|location|region|safety|policy|blocked|too long|token limit|empty input/i.test(details)) {
+        useContent = true;
+        continue;
+      }
       return;
     }
   }

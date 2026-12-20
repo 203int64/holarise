@@ -867,3 +867,26 @@ test("Free Tier daily limits apply only to the named model across turns", async 
   assert.equal(new Set(calls).size, 4);
   assert.equal(calls.length, 5);
 });
+
+test("Ambiguous Interactions 400 uses stateless content with the same model, key and context", async () => {
+  const calls = [];
+  const opts = providerFixture(async (url, init) => {
+    calls.push({url, headers:init.headers, data:JSON.parse(init.body)});
+    if (calls.length === 1) return Response.json({error:{message:"Invalid argument"}},{status:400});
+    return Response.json({candidates:[{finishReason:"STOP",content:{parts:[
+      {thought:true,text:"Private"}, {text:"Chào bạn."}
+    ]}}]});
+  });
+  assert.equal((await runGeminiAssistant(opts)).reply,"Chào bạn.");
+  assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+  assert.equal(calls.length,3);
+  for (const c of calls.slice(1)) {
+    assert.ok(c.url.endsWith("/"+calls[0].data.model+":generateContent"));
+    assert.equal(c.headers["x-goog-api-key"],calls[0].headers["x-goog-api-key"]);
+    assert.equal(c.data.contents[0].parts[0].text,calls[0].data.input);
+    if (c === calls[1]) assert.equal(c.data.systemInstruction.parts[0].text,calls[0].data.system_instruction);
+  }
+  assert.equal(extractTextFromInteractionResponse({candidates:[{
+    finishReason:"MAX_TOKENS",content:{parts:[{text:"partial"}]}
+  }]}),"");
+});
