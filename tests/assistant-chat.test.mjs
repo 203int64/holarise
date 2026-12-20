@@ -725,3 +725,13 @@ test("SSE repairs wording and full titles across split deltas", async () => {
   const messages = await readAllSseEvents(stream);
   assert.equal(messages.filter(m=>m.event==="delta").map(m=>m.data.text).join(""), "Chúng mình có buổi " + title + ".");
 });
+
+test("Vietnamese reception questions stay distinct from loneliness and retain the community voice", async () => {
+  const db = createSqliteD1Mock();
+  const ask = message => runGeminiAssistant({db, message, lang:"vi", env:{}});
+  for (const question of ["Nếu đi một mình, các bạn có đón mình không?", "Co don minh khong?"]) {
+    assert.match((await ask(question)).reply, /^Chúng mình sẽ đón/);
+  }
+  assert.match((await ask("Mình cảm thấy cô đơn")).reply, /kể mình nghe/);
+  assert.match((await ask("Workshop Cuộc Đời Của Cha lúc mấy giờ?")).reply, /Chúng mình tổ chức Workshop Cuộc Đời Của Cha.*19:15/);
+});

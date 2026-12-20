@@ -1168,7 +1168,13 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
     return simple(isEn ? "Hi, I’m listening." : "Chào bạn, chúng mình nghe đây.");
   if (/^(cam on|thanks|thank you|tam biet|bye|ok)( ban| nhe| nha| hola)*[. ?!]*$/.test(q))
     return simple(isEn ? "You’re welcome." : "Chúng mình rất vui vì giúp được bạn.");
-  if (/\b(met qua|hoi met|tired|lonely|co don)\b/.test(q))
+  // "Có đón" and "cô đơn" coincide after accent folding.
+  const reception = /có đón/iu.test(message.normalize("NFC")) ||
+    /\b(ai don|nguoi don|co don (minh|toi|em|ban)|meet me|greet me)\b/.test(q);
+  if (reception && !grounding.activeEvent && !grounding.events)
+    return simple(isEn ? "We’ll meet you at the meeting point and invite you to join in. You don’t have to introduce yourself to the group."
+      : "Chúng mình sẽ đón bạn ở điểm hẹn và rủ bạn vào chơi cùng. Bạn không cần giới thiệu trước cả nhóm.");
+  if (/\b(met qua|hoi met|tired|lonely)\b/.test(q) || (!reception && /\bco don\b/.test(q)))
     return simple(isEn ? "Sounds like a hard day. Want to talk about it?" : "Nghe có vẻ hôm nay hơi khó khăn với bạn. Bạn muốn kể mình nghe không?");
   if (/\b(thanh vien chinh thuc|phai lam thanh vien|become a member|membership required)\b/.test(q))
     return simple(isEn ? "You can come when you're free. If you want to join the team later, you can apply or be referred after spending time together." : "Bạn cứ đến chơi khi rảnh. Sau một thời gian đồng hành, nếu muốn gắn bó lâu dài, bạn có thể tự đăng ký hoặc được giới thiệu.");
@@ -1228,6 +1234,9 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
     const title = isEn && ev.titleEn ? ev.titleEn : ev.title;
     const summary = isEn && ev.summaryEn ? ev.summaryEn : ev.summary;
     const seatLabel = formatLiveSeatLabel(ev, isEn);
+    if (!isEn && ev.time && /\b(may gio|luc nao)\b/.test(q) && !/\b(phi|cho trong|o dau|dia diem)\b/.test(q)) {
+      return { ...simple(`Chúng mình tổ chức ${title} vào ${ev.dateDisplay || ev.date}, ${ev.time}.`), suggestedLinks: links, citations };
+    }
     return {
       reply: isEn
         ? `Here is what Hola found for ${title}:\n• Time: ${ev.dateDisplay || ev.date}${ev.time ? ` (${ev.time})` : ""}\n• Venue: ${ev.location || "Hoa Lac"}\n• Fee & Seats: ${ev.fee || "Free admission"} · ${seatLabel}${summary ? `\n${cleanStr(summary, 140)}` : ""}`
@@ -1277,7 +1286,7 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
     return {
       reply: isEn
         ? "A coordinator will meet you and introduce you to the group. You can simply listen if you prefer."
-        : "Sẽ có người đón và rủ bạn vào chơi cùng. Bạn có thể chỉ ngồi nghe nếu muốn.",
+        : "Chúng mình sẽ đón và rủ bạn vào chơi cùng. Bạn có thể chỉ ngồi nghe nếu muốn.",
       mode: "grounded_fallback",
       handoffSuggested: false,
       suggestedLinks: [],
@@ -1489,7 +1498,12 @@ export async function runGeminiAssistant({
           }
 
           if (!res.ok) {
-            failures.add(res.status);
+            // Categorise the failure without recording provider messages or request data.
+            const reason = await res.json().then(body => String(body?.error?.message || "")).catch(() => "");
+            const category = /per.day|daily/i.test(reason) ? "daily" : /per.minute/i.test(reason) ? "minute"
+              : /quota/i.test(reason) ? "quota" : /model.*(support|found|available)/i.test(reason) ? "model"
+              : /API key/i.test(reason) ? "key" : /invalid argument/i.test(reason) ? "argument" : "other";
+            failures.add(`${res.status}:${category}`);
             if ((res.status === 404 || res.status === 400) && endpoint === GEMINI_CHAT_INTERACTIONS_URL) continue;
             if (isRetryableStatus(res.status)) break;
             break;
