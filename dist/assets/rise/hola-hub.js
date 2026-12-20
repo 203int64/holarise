@@ -142,7 +142,10 @@ window.mountHolaHub=function({add,t,en}){
   panel.showModal()
   if(!event?.detail)(note.hidden?ask:feedback).focus({preventScroll:true})
  }
- panel.addEventListener('keydown',()=>panel.classList.remove('pointer-open'))
+ // Sending temporarily disables the focused control, so Tab can start at body.
+ document.addEventListener('keydown',e=>{
+  if(panel.open && e.key==='Tab')panel.classList.remove('pointer-open')
+ },true)
  panel.addEventListener('pointerdown',()=>panel.classList.add('pointer-open'))
  dockHola(launcher,showPanel)
  window.openHolaFeedback=event=>{select(1);showPanel(event)}

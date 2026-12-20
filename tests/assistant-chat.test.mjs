@@ -964,3 +964,21 @@ test("Gemini Worker rejects redirects without forwarding credentials or Location
   assert.equal(res.headers.has("location"),false);
   assert.equal(outbound.mock.callCount(),1);
 });
+
+test("An overloaded provider and a timeout leave time for a third model on the web", async t => {
+  const budgets = [], models = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal,"timeout",ms=>{ budgets.push(ms); return timeout(ms); });
+  const opts = providerFixture(async (_, init)=>{
+    models.push(JSON.parse(init.body).model);
+    if (models.length === 1) return Response.json({error:{message:"Busy"}},{status:503});
+    if (models.length === 2) throw new DOMException("Timed out","TimeoutError");
+    return Response.json({output_text:"Chào bạn."});
+  });
+  assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+  assert.equal((await runGeminiAssistant(opts)).mode,"gemini");
+  assert.deepEqual(budgets.slice(0,2),[7500,7500]);
+  assert(budgets[2] <= 14000);
+  assert.deepEqual(models,[DEFAULT_GEMINI_CHAT_MODEL,DEFAULT_GEMINI_CHAT_FALLBACK_MODEL,
+    "gemini-3.1-flash-lite","gemini-3.1-flash-lite"]);
+});

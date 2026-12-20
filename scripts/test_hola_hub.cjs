@@ -32,6 +32,8 @@ async function check(engine,profile){
   else await launcher.click()
   await panel.locator('.ask-resources button').first().click()
   await panel.locator('.ask-thread p:nth-child(2)').waitFor()
+  await p.keyboard.press('Tab')
+  assert.equal(await panel.evaluate(el=>el.classList.contains('pointer-open')),false)
   await open('/')
   await launcher.click()
   assert.equal(await panel.locator('.ask-thread p').count(),2)

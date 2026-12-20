@@ -1418,6 +1418,11 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
       const left = deadline - Date.now();
       if (left <= 0) return;
       attempts++;
+      // Reserve time for another available model on the non-streaming site.
+      // A stream keeps its full deadline so this cannot cut off displayed text.
+      const hasAlternative = !stream && attempts < 3 &&
+        models.slice(models.indexOf(model) + 1).some(next => !(until.get(next) > Date.now()));
+      const timeout = hasAlternative ? Math.min(left, 7500) : left;
       let res;
       try {
         const url = useContent
@@ -1430,7 +1435,7 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
             "x-goog-api-key": keyPool[keyIndex].key,
             ...(!useContent && {"Api-Revision": GEMINI_API_REVISION}),
           },
-          signal: AbortSignal.timeout(left),
+          signal: AbortSignal.timeout(timeout),
           body: JSON.stringify(useContent ? {
             systemInstruction: {parts:[{text:systemInstruction}]},
             contents: [{role:"user", parts:[{text:input}]}],
@@ -1439,7 +1444,10 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
             store: false, ...(stream ? {stream:true} : {}), generation_config: config }),
         };
         res = typeof fetchImpl === "function" ? await fetchImpl(url, init) : await fetchImpl.fetch(url, init);
-      } catch {
+      } catch (error) {
+        const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+        if (timedOut) until.set(model, Date.now() + 30000);
+        console.warn("Hola provider", models.indexOf(model), 0, timedOut ? "timeout" : "transport");
         break;
       }
       if (res.ok) {
@@ -1495,7 +1503,7 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         break;
       }
       if (status === 408 || status >= 500) {
-        if (delay) until.set(model, Date.now() + delay);
+        until.set(model, Date.now() + (delay || 30000));
         break;
       }
       // Translate once to the stateless content protocol on an ambiguous
