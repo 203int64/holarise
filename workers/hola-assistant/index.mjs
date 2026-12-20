@@ -11,6 +11,11 @@ export default {
     const headers = new Headers({"Content-Type":"application/json","x-goog-api-key":key});
     const revision = request.headers.get("Api-Revision");
     if (revision) headers.set("Api-Revision", revision);
-    return fetch(url, {method:"POST", headers, body:request.body, duplex:"half", redirect:"error", signal:request.signal});
+    const response = await fetch(url, {method:"POST", headers, body:request.body, duplex:"half", redirect:"manual", signal:request.signal});
+    // Never forward a redirect to Pages or send the API key to another host.
+    if (response.status >= 300 && response.status < 400) {
+      return new Response(null, {status:502});
+    }
+    return response;
   },
 };

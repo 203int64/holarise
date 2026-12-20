@@ -935,7 +935,7 @@ test("Private Gemini binding keeps the same request and excludes browser headers
     assert.equal(String(url), GEMINI_CHAT_INTERACTIONS_URL);
     assert.equal(init.headers.get("cookie"),null);
     assert.equal(init.headers.get("x-goog-api-key"),"test-key-one");
-    assert.equal(init.redirect,"error");
+    assert.equal(init.redirect,"manual");
     assert.equal((await new Response(init.body).json()).store,false);
     return Response.json({output_text:"Chào bạn."});
   });
@@ -949,4 +949,18 @@ test("Private Gemini binding keeps the same request and excludes browser headers
     assert.equal((await worker.fetch(new Request(url,{method:"POST"}))).status,404);
   }
   assert.equal(requests,1);
+});
+
+test("Gemini Worker rejects redirects without forwarding credentials or Location", async t => {
+  const {default:worker} = await import("../workers/hola-assistant/index.mjs");
+  const outbound = t.mock.method(globalThis, "fetch", async (_, init) => {
+    assert.equal(init.redirect, "manual");
+    return Response.redirect("https://example.org/", 307);
+  });
+  const res = await worker.fetch(new Request(GEMINI_CHAT_INTERACTIONS_URL, {
+    method:"POST",headers:{"x-goog-api-key":"test-only"},body:"{}"
+  }));
+  assert.equal(res.status,502);
+  assert.equal(res.headers.has("location"),false);
+  assert.equal(outbound.mock.callCount(),1);
 });
