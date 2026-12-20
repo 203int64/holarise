@@ -13,7 +13,7 @@ ROUTES = {
     "en-journey": "/en/journey/", "en-partner": "/en/join/", "en-bio": "/en/bio/",
     "en-privacy": "/en/privacy/",
 }
-SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "router"]
+SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "hola-hub", "router"]
 
 
 def offline_assets(version):

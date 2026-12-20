@@ -182,6 +182,7 @@ document.addEventListener('click',e=>{
  let a=e.target.closest('[data-go],a,[data-info],[data-photo],[data-task]')
  if(!a)return
  let href=a.getAttribute('href')||'',key=a.dataset.go||paths[href.replace('https://holarise.org/','')]||({about:'about',agenda:'schedule',feedback:'feedback',install:'install',account:'login',english:'en-home'})[a.dataset.info]
+ if(a.dataset.info==='feedback'&&window.openHolaFeedback){e.preventDefault();window.openHolaFeedback();return}
  if(a.dataset.locale){
    if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();go(a.dataset.locale)}
    return

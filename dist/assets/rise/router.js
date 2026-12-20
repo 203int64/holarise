@@ -271,81 +271,40 @@ function restorePublicSections(page,main,en){
   update()
  }
  if(main.classList.contains('ops'))return
- const launcher=add(document.body,'button','','ask-launch')
- launcher.setAttribute('aria-label',t('Hỏi Hola hoặc góp ý','Ask Hola or send feedback'))
- launcher.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 20v-14a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8Z"/><path d="M8 9h8M8 12h5"/></svg>'
- const panel=add(document.body,'dialog','','ask-panel')
- panel.setAttribute('aria-label',launcher.getAttribute('aria-label'))
- launcher.onclick=()=>panel.showModal()
- const close=add(panel,'button','×','dismiss')
- close.setAttribute('aria-label',t('Đóng','Close'))
- close.onclick=()=>panel.close()
- const tabs=add(panel,'div','','ask-tabs')
- const ask=add(tabs,'button',t('Hỏi Hola · AI','Ask Hola · AI'))
- const feedback=add(tabs,'button',t('Góp ý','Feedback'))
- const form=add(panel,'form'),input=add(form,'textarea'),trap=add(form,'input')
- trap.hidden=true;trap.name='website'
- input.required=true;input.rows=4
- const send=add(form,'button',t('Gửi','Send'),'go')
- const result=add(form,'output')
- result.setAttribute('aria-live','polite')
- const resources=add(form,'div','','ask-resources')
- const drafts=['',''],responses=['',''],history=[]
- function showResources(data){
-  resources.replaceChildren()
-  const seen=new Set()
-  for(const item of [...(data.citations||[]),...(data.suggestedLinks||[])]){
-   if(!item?.label||!item.href)continue
-   let url
-   try{url=new URL(item.href,location.origin)}catch{continue}
-   if(url.origin!==location.origin&&url.origin!=='https://zalo.me')continue
-   if(!['http:','https:'].includes(url.protocol)||seen.has(url.href))continue
-   seen.add(url.href)
-   add(resources,'a',item.label).href=url.href
+ if('IntersectionObserver' in window && Element.prototype.animate)restorePageMotion(main,en)
+ window.mountHolaHub({add,t,en})
+}
+
+function restorePageMotion(main,en){
+ const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+ const hero=main.querySelector('.hero'),word=hero?.querySelector('.slogan span')
+ if(word){
+  const phrases=en?['connect.','listen.','give back.']:['kết nối.','đối thoại.','góp sức.']
+  let i=0,timer,visible=true
+  function cycle(){
+   clearInterval(timer)
+   const paused=reduced.matches||document.hidden||!visible
+   hero.classList.toggle('offscreen',paused)
+   if(paused)return
+   timer=setInterval(()=>{
+    const fade=word.animate([{opacity:1},{opacity:0,transform:'translateY(-.18em)'}],180)
+    fade.onfinish=()=>{
+     word.textContent=phrases[++i%phrases.length]
+     if(!reduced.matches)word.animate([{opacity:0,transform:'translateY(.3em)'},{opacity:1,transform:'none'}],{duration:440,easing:'ease-out'})
+    }
+   },3200)
   }
-  for(const question of data.followUps||[]){
-   const next=add(resources,'button',question)
-   next.type='button'
-   next.onclick=()=>{
-    if(mode||send.disabled)return
-    input.value=question
-    form.requestSubmit()
-   }
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;cycle()}).observe(hero)
+  document.addEventListener('visibilitychange',cycle)
+  reduced.addEventListener('change',cycle)
+ }
+ const reveal=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+   if(!isIntersecting)continue
+   reveal.unobserve(target)
+   if(!reduced.matches)target.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],
+    {duration:620,easing:'cubic-bezier(.22,.75,.25,1)'})
   }
- }
- let mode=0
- function switchTo(i){
-  drafts[mode]=input.value;mode=i
-  ask.setAttribute('aria-pressed',String(!i))
-  feedback.setAttribute('aria-pressed',String(!!i))
-  input.value=drafts[i];result.textContent=responses[i];resources.hidden=!!i;form.scrollTop=0
-  input.placeholder=i?t('Bạn muốn HolaRise cải thiện điều gì?','What could we improve?'):t('Bạn muốn hỏi gì về HolaRise?','What would you like to know about HolaRise?')
-  input.setAttribute('aria-label',input.placeholder)
-  input.minLength=i?8:2;input.maxLength=500
- }
- ask.onclick=()=>switchTo(0);feedback.onclick=()=>switchTo(1);switchTo(0)
- form.onsubmit=async e=>{
-  e.preventDefault()
-  const message=input.value.trim(), i=mode,lang=en?'en':'vi',website=trap.value
-  if(send.disabled||message.length<input.minLength)return
-  send.disabled=input.disabled=feedback.disabled=ask.disabled=true
-  if(!i)resources.replaceChildren()
-  result.textContent=t('Đang gửi…','Sending…')
-  try{
-   const data=i?await live.request('registrations',{source:'feedback',note:message,role:t('Góp ý','Feedback'),lang,website}):await live.request('chat/assistant',{message,lang,website,pageUrl:location.pathname,history,stream:false})
-   if(!i&&data.reply){
-    history.push({role:'user',text:message},{role:'model',text:data.reply})
-    if(history.length>8)history.splice(0,2)
-    showResources(data)
-   }
-   responses[i]=i?t('Cảm ơn bạn đã góp ý.','Thank you for your feedback.'):data.reply
-   drafts[i]=''
-   if(mode===i)input.value=''
-  }catch(err){responses[i]=err.message}
-  finally{
-   send.disabled=input.disabled=feedback.disabled=ask.disabled=false
-   result.textContent=responses[mode]
-   if(panel.open)form.scrollTop=Math.max(0,result.offsetTop-6)
-  }
- }
+ },{rootMargin:'0px 0px -4% 0px'})
+ main.querySelectorAll('#arrival h2,#programs h2,#gallery h2,.duet h2,.inner h1,.band h2,.subhead,.moment,.poster,.wall,.spread4 .photos4').forEach(el=>reveal.observe(el))
 }

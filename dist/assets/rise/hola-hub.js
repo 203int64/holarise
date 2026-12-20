@@ -1,0 +1,346 @@
+// Persist the dock position across visits. Chat history is scoped to one tab and language.
+function dockHola(button,open){
+ const key='holarise_fab_pos_v1'
+ let drag,position,suppressClick=false
+ try{position=JSON.parse(localStorage.getItem(key))}catch{}
+ function bounds(){
+  const gap=12,top=90
+  return {gap,top,right:innerWidth-button.offsetWidth-gap,bottom:Math.max(top,innerHeight-button.offsetHeight-(innerWidth>760?82:36))}
+ }
+ function place(x,y){
+  const {gap,top,right,bottom}=bounds()
+  button.style.left=Math.max(gap,Math.min(right,x))+'px'
+  button.style.top=Math.max(top,Math.min(bottom,y))+'px'
+  button.style.bottom='auto'
+ }
+ function restore(){
+  if(!position||!Number.isFinite(position.yRatio))return
+  const {gap,top,right,bottom}=bounds()
+  place(position.side==='right'?right:gap,top+position.yRatio*(bottom-top))
+ }
+ function snap(side,yRatio){
+  position={side,yRatio:Math.min(1,Math.max(0,yRatio))}
+  try{localStorage.setItem(key,JSON.stringify(position))}catch{}
+  button.classList.add('snap')
+  restore()
+ }
+ restore()
+ window.addEventListener('resize',()=>{if(!drag)restore()})
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return
+  suppressClick=false
+  const {left,top}=button.getBoundingClientRect()
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,left,top}
+  button.setPointerCapture(e.pointerId)
+ }
+ button.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(!suppressClick&&Math.hypot(dx,dy)<7)return
+  suppressClick=true
+  button.classList.remove('snap')
+  place(drag.left+dx,drag.top+dy)
+ }
+ button.onlostpointercapture=button.onpointerup=button.onpointercancel=e=>{
+  if(drag?.id!==e.pointerId)return
+  drag=null
+  if(!suppressClick)return
+  const {top,bottom}=bounds()
+  snap(button.offsetLeft+button.offsetWidth/2>innerWidth/2?'right':'left',(button.offsetTop-top)/Math.max(1,bottom-top))
+ }
+ button.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+  e.preventDefault()
+  const {top,bottom}=bounds()
+  const side=e.key==='ArrowRight'?'right':e.key==='ArrowLeft'?'left':position?.side||'left'
+  snap(side,(button.offsetTop-top+(e.key==='ArrowUp'?-48:e.key==='ArrowDown'?48:0))/Math.max(1,bottom-top))
+ }
+ button.onclick=e=>{if(!suppressClick||!e.detail)open()}
+}
+
+async function holaScreenshot(){
+ if(!window.modernScreenshot){
+  await new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src='/assets/vendor/modern-screenshot.min.js'
+   script.onload=resolve
+   script.onerror=reject
+   document.head.append(script)
+  })
+ }
+ return window.modernScreenshot.domToCanvas(document.body,{
+  width:innerWidth,height:innerHeight,scale:1,timeout:1500,font:false,backgroundColor:'#fff',
+  style:{transform:'translate('+(-scrollX)+'px,'+(-scrollY)+'px)',transformOrigin:'top left',
+   width:document.documentElement.scrollWidth+'px',height:document.documentElement.scrollHeight+'px'},
+  filter:node=>{
+   if(!node.matches)return true
+   if(node.matches('dialog,script,noscript,iframe,video,.ask-launch,input,textarea,select,[contenteditable],[data-private],.ops'))return false
+   if(node.matches('img')){
+    const rect=node.getBoundingClientRect()
+    if(rect.bottom<0||rect.top>innerHeight)return false
+   }
+   return true
+  }
+ })
+}
+
+async function holaAttachment(source){
+ let image=source
+ if(source instanceof File){
+  if(!/^image\/(jpeg|png|webp)$/.test(source.type)||source.size>16*1024*1024)throw Error()
+  image=new Image()
+  const url=URL.createObjectURL(source)
+  try{image.src=url;await image.decode()}finally{URL.revokeObjectURL(url)}
+ }
+ const canvas=document.createElement('canvas')
+ for(let size=1280;size>=480;size-=200){
+  const scale=Math.min(1,size/Math.max(image.width,image.height))
+  canvas.width=Math.max(1,Math.round(image.width*scale))
+  canvas.height=Math.max(1,Math.round(image.height*scale))
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#fff'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.drawImage(image,0,0,canvas.width,canvas.height)
+  const encoded=canvas.toDataURL('image/jpeg',.83)
+  if(encoded.startsWith('data:image/jpeg;')&&encoded.length<690000)return encoded
+ }
+ throw Error()
+}
+
+window.mountHolaHub=function({add,t,en}){
+ const lang=en?'en':'vi'
+ const button=(parent,label,cls)=>{
+  const el=add(parent,'button',label,cls)
+  el.type='button'
+  return el
+ }
+ const launcher=button(document.body,'','ask-launch')
+ launcher.title=t('Hỏi Hola · Góp ý · Kéo để di chuyển','Ask Hola · Feedback · Drag to move')
+ launcher.setAttribute('aria-label',launcher.title)
+ launcher.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H8Z"/><path d="M8 9h8M8 13h5"/></svg>'
+ const panel=add(document.body,'dialog','','ask-panel')
+ panel.setAttribute('aria-label',t('Hỏi Hola và góp ý','Ask Hola and send feedback'))
+ const tabs=add(panel,'div','','ask-tabs')
+ const ask=button(tabs,t('Hỏi Hola · AI','Ask Hola · AI'))
+ const feedback=button(tabs,t('Góp ý','Feedback'))
+ const close=button(tabs,'×','dismiss')
+ close.setAttribute('aria-label',t('Đóng','Close'))
+ close.onclick=()=>panel.close()
+ panel.setAttribute('closedby','any')
+ const chat=add(panel,'form'),note=add(panel,'form')
+ function select(i){
+  chat.hidden=!!i;note.hidden=!i
+  ask.setAttribute('aria-pressed',String(!i))
+  feedback.setAttribute('aria-pressed',String(!!i))
+ }
+ ask.onclick=()=>select(0)
+ feedback.onclick=()=>select(1)
+ select(0)
+ dockHola(launcher,()=>panel.showModal())
+ window.openHolaFeedback=()=>{select(1);panel.showModal();feedback.focus()}
+ if(document.body.dataset.page==='feedback'){
+  const form=document.querySelector('main form')
+  if(form){
+   const entry=button(form.parentElement,t('Gửi góp ý hoặc báo lỗi','Send feedback or report a bug'),'go')
+   entry.onclick=window.openHolaFeedback
+   form.remove()
+  }
+ }
+ function field(parent,placeholder,max,tag='textarea'){
+  const el=add(parent,tag)
+  el.placeholder=placeholder
+  el.setAttribute('aria-label',placeholder)
+  el.maxLength=max
+  if(tag==='textarea'){el.rows=2;el.required=true}
+  return el
+ }
+ function trap(form){
+  const input=add(form,'input')
+  input.hidden=true;input.name='website';input.autocomplete='off'
+  return input
+ }
+ const chatTrap=trap(chat),noteTrap=trap(note)
+ const prompt=add(chat,'div','','ask-row')
+ const heading=add(prompt,'strong',t('Bạn muốn hỏi gì?','How can we help?'))
+ const reset=button(prompt,t('Làm mới','New chat'),'ask-reset')
+ const thread=add(chat,'div','','ask-thread')
+ thread.setAttribute('role','log')
+ const resources=add(chat,'div','','ask-resources')
+ const input=field(chat,t('Nhập câu hỏi cho Hola','Ask Hola a question'),500)
+ input.minLength=2
+ const send=add(chat,'button',t('Gửi câu hỏi','Send question'),'go')
+ const status=add(chat,'output')
+ const help=add(chat,'a',t('Liên hệ ban điều phối qua Zalo','Contact the team on Zalo'),'ask-help')
+ help.href='https://zalo.me/0777771948';help.target='_blank';help.rel='noopener noreferrer'
+ const history=[]
+ function suggest(question){
+  const next=button(resources,question)
+  next.onclick=()=>{if(!send.disabled){input.value=question;chat.requestSubmit()}}
+ }
+ function fresh(){
+  history.length=0
+  input.value=status.textContent=''
+  thread.replaceChildren();resources.replaceChildren()
+  heading.textContent=t('Bạn muốn hỏi gì?','How can we help?')
+  for(const q of [t('Tuần này có hoạt động nào?','What’s on this week?'),t('Mình đi một mình được không?','Can I come alone?'),t('HolaRise có những chương trình nào?','What programmes does HolaRise run?'),t('Làm sao để ghép xe?','How can I share a ride?')])suggest(q)
+  chat.scrollTop=0
+ }
+ const sessionKey='holarise.chat.'+lang
+ reset.onclick=()=>{
+  try{sessionStorage.removeItem(sessionKey)}catch{}
+  fresh()
+ }
+ fresh()
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(sessionKey))
+  if(Array.isArray(saved)&&saved.length&&saved.every(row=>['user','model'].includes(row?.role)&&typeof row.text==='string')){
+   history.push(...saved.slice(-8))
+   heading.textContent=t('Trò chuyện với Hola','Chat with Hola')
+   resources.replaceChildren()
+   for(const row of history)add(thread,'p',row.text,row.role==='user'?'ask-question':'')
+   panel.addEventListener('toggle',()=>{if(panel.open&&!chat.hidden)chat.scrollTop=chat.scrollHeight},{once:true})
+  }
+ }catch{}
+ function showResources(data){
+  resources.replaceChildren()
+  const seen=new Set()
+  for(const item of [...(data.citations||[]),...(data.suggestedLinks||[])]){
+   if(!item?.label||!item.href)continue
+   let url
+   try{url=new URL(item.href,location.origin)}catch{continue}
+   if(url.origin!==location.origin&&url.origin!=='https://zalo.me')continue
+   if(!['http:','https:'].includes(url.protocol)||seen.has(url.href))continue
+   seen.add(url.href)
+   add(resources,'a',item.label).href=url.href
+  }
+  for(const q of data.followUps||[])suggest(q)
+ }
+ chat.onsubmit=async e=>{
+  e.preventDefault()
+  const message=input.value.trim()
+  if(send.disabled)return
+  if(message.length<2){
+   status.textContent=t('Bạn nhập câu hỏi dài hơn một chút nhé.','Please enter a longer question.')
+   return
+  }
+  send.disabled=input.disabled=reset.disabled=true
+  status.textContent=t('Hola đang trả lời…','Hola is replying…')
+  try{
+   const data=await live.request('chat/assistant',{message,lang,website:chatTrap.value,pageUrl:location.pathname,history,stream:false})
+   if(!data.reply)throw Error(t('Chưa có câu trả lời. Bạn thử lại nhé.','No reply yet. Please try again.'))
+   history.push({role:'user',text:message},{role:'model',text:data.reply})
+   if(history.length>8)history.splice(0,2)
+   try{sessionStorage.setItem(sessionKey,JSON.stringify(history))}catch{}
+   heading.textContent=t('Trò chuyện với Hola','Chat with Hola')
+   const question=add(thread,'p',message,'ask-question')
+   add(thread,'p',data.reply)
+   showResources(data)
+   input.value=status.textContent=''
+   if(panel.open&&!chat.hidden)chat.scrollTop=question.offsetTop-8
+  }catch(err){status.textContent=err.message}
+  finally{send.disabled=input.disabled=reset.disabled=false}
+ }
+ const kinds=add(note,'div','','ask-kinds')
+ const hints=[t('Bạn muốn HolaRise cải thiện điều gì?','What could we improve?'),
+  t('Bạn có ý tưởng gì cho HolaRise?','What would you like to suggest?'),
+  t('Bạn gặp lỗi ở bước nào? Điều gì đã xảy ra?','Which step failed? What happened?')]
+ const content=field(note,hints[0],1500)
+ content.rows=4;content.minLength=4
+ const labels=[t('Góp ý','Feedback'),t('Đề xuất','Idea'),t('Báo lỗi','Bug report')]
+ const options=labels.map(label=>button(kinds,label))
+ let kind=0
+ function choose(i){
+  kind=i
+  content.placeholder=hints[i]
+  content.setAttribute('aria-label',hints[i])
+  options.forEach((option,index)=>option.setAttribute('aria-pressed',String(i===index)))
+ }
+ options.forEach((option,i)=>option.onclick=()=>choose(i))
+ choose(0)
+ const tools=add(note,'div','','ask-tools')
+ const capture=button(tools,t('Chụp màn hình','Screenshot'))
+ const upload=button(tools,t('Thêm ảnh','Add photo'))
+ const file=add(tools,'input')
+ file.type='file';file.hidden=true;file.accept='image/png,image/jpeg,image/webp'
+ const preview=add(note,'div','','ask-preview')
+ const photo=add(preview,'img')
+ photo.alt=t('Ảnh đính kèm','Attachment')
+ const remove=button(preview,t('Xoá ảnh','Remove photo'))
+ add(preview,'small',t('Kiểm tra thông tin riêng tư trong ảnh trước khi gửi.','Check the image for private details before sending.'))
+ const contact=add(note,'details')
+ add(contact,'summary',t('Để lại liên hệ nếu muốn nhận phản hồi','Add contact details for a reply'))
+ const author=field(contact,t('Tên của bạn','Your name'),100,'input')
+ const address=field(contact,t('Email hoặc Zalo','Email or Zalo'),120,'input')
+ add(contact,'small',t('Nếu đã đăng nhập, thông tin tài khoản sẽ đi kèm khi bạn để lại liên hệ.','If signed in, your account will be linked when you leave contact details.'))
+ const submit=add(note,'button','','go')
+ const result=add(note,'output')
+ result.setAttribute('aria-live','polite')
+ const identified=()=>contact.open&&!!(author.value.trim()||address.value.trim())
+ function label(){
+  submit.textContent=identified()?t('Gửi góp ý','Send feedback'):t('Gửi ẩn danh','Send anonymously')
+ }
+ contact.ontoggle=author.oninput=address.oninput=label
+ label()
+ let attachment=''
+ function attach(url){
+  attachment=url;preview.hidden=!url;content.minLength=url?2:4
+  if(url)photo.src=url
+  else photo.removeAttribute('src')
+  file.value=''
+ }
+ attach('')
+ remove.onclick=()=>attach('')
+ upload.onclick=()=>file.click()
+ async function prepare(source){
+  if(!source||submit.disabled)return
+  capture.disabled=upload.disabled=remove.disabled=submit.disabled=true
+  result.textContent=t('Đang chuẩn bị ảnh…','Preparing image…')
+  let timer
+  try{
+   const image=source===capture?await Promise.race([holaScreenshot(),new Promise((_,reject)=>{
+    timer=setTimeout(reject,10000)
+   })]):source
+   attach(await holaAttachment(image))
+   result.textContent=''
+  }catch{
+   file.value=''
+   result.textContent=t('Chưa thêm được ảnh. Hãy chọn ảnh JPEG, PNG hoặc WebP dưới 16 MB.','Could not attach the image. Choose JPEG, PNG or WebP under 16 MB.')
+  }finally{
+   clearTimeout(timer)
+   capture.disabled=upload.disabled=remove.disabled=submit.disabled=false
+   if(panel.open&&!note.hidden)note.scrollTop=(result.textContent?result:preview).offsetTop-12
+  }
+ }
+ note.onpaste=e=>{
+  const image=Array.from(e.clipboardData?.files||[]).find(file=>file.type.startsWith('image/'))
+  if(image){e.preventDefault();prepare(image)}
+ }
+ file.onchange=()=>prepare(file.files[0])
+ capture.onclick=()=>prepare(capture)
+ note.onsubmit=async e=>{
+  e.preventDefault()
+  if(submit.disabled)return
+  const message=content.value.trim(),named=identified()
+  if(message.length<content.minLength){
+   result.textContent=t('Vui lòng viết rõ hơn một chút.','Please add a little more detail.')
+   return
+  }
+  const data={lang,website:noteTrap.value,topicLabel:labels[kind],content:message,
+   sourceKind:kind===2?'bug':'site',category:kind===1?'de-xuat':'cai-thien',
+   pageUrl:location.pathname,isAnonymous:!named,authorName:named?author.value.trim():'',
+   authorContact:named?address.value.trim():'',attachmentDataUrl:attachment,
+   diagnostics:kind===2?innerWidth+' × '+innerHeight:''}
+  for(const control of note.elements)control.disabled=true
+  result.textContent=t('Đang gửi…','Sending…')
+  try{
+   const response=await live.request('event-feedback',data)
+   const missing=attachment&&!response.attachmentSaved
+   note.reset();contact.open=false;choose(0);attach('');label()
+   result.textContent=missing?t('Đã nhận lời nhắn nhưng chưa lưu được ảnh.','Message received, but the image could not be saved.'):t('Cảm ơn bạn. HolaRise đã nhận được góp ý.','Thank you. HolaRise received your feedback.')
+  }catch(err){result.textContent=en?'Could not send feedback. Please try again.':err.message}
+  finally{
+   for(const control of note.elements)control.disabled=false
+   if(panel.open&&!note.hidden)note.scrollTop=note.scrollHeight
+  }
+ }
+}

@@ -1367,14 +1367,14 @@ body .inv.paper .invitebody figure{border-radius:6px}
  .visit-line li:before{top:8px;left:-4px}
  .visit-line li:last-child{border-color:transparent}
 }
-body .ask-launch{display:grid;place-items:center;position:fixed;left:16px;bottom:max(18px,env(safe-area-inset-bottom));width:44px;height:44px;z-index:30;background:#103d36;color:white;border-radius:50%;border:1px solid #ffffff88;box-shadow:0 4px 24px #122d2522}
-body dialog.ask-panel{padding:24px;box-sizing:border-box;width:min(420px,92vw);max-height:82dvh;margin:auto;background:#fffcf5;color:#103d36;border:0;border-radius:24px;overflow:auto}
+body .ask-launch{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;place-items:center;position:fixed;left:16px;bottom:max(18px,env(safe-area-inset-bottom));width:44px;height:44px;z-index:30;background:linear-gradient(135deg,#fff5,transparent 30% 78%,#fff4),#073d34cf;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);color:white;border-radius:50%;border:1px solid #ffffff88;box-shadow:inset 1px 1px 1px #fffa,0 4px 18px #122d2530}
+body dialog.ask-panel{padding:18px;box-sizing:border-box;width:min(440px,94vw);max-width:94vw;max-height:min(760px,90dvh);margin:auto;background:#fffdf6f9;color:#103d36;border:1px solid #fff;border-radius:26px;overflow:hidden;box-shadow:0 18px 70px #00251d38;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .ask-panel::backdrop{background:#05292370}
 body dialog.ask-panel button{position:static;width:auto;height:auto;display:inline-flex;align-items:center;padding:10px 14px;background:transparent;color:inherit;border-radius:22px;font-size:15px;font-weight:600}
-body dialog.ask-panel button.dismiss{position:absolute;right:8px;top:14px;font-size:22px}
+body dialog.ask-panel button.dismiss{margin-left:auto;font-size:24px;width:40px;padding:0;justify-content:center}
 body dialog.ask-panel button[aria-pressed=true],body dialog.ask-panel button.go{background:#103d36;color:#fff}
-.ask-tabs{display:flex;gap:2px;padding-right:22px}
-.ask-panel form{margin-top:20px;display:grid;gap:14px}
+.ask-tabs{display:flex;gap:2px;align-items:center;flex:none}
+.ask-panel form{margin-top:12px;display:grid;grid-auto-rows:max-content;gap:14px;overscroll-behavior:contain;min-height:0}
 html:has(dialog.ask-panel[open]),body dialog.ask-panel,body dialog.ask-panel form{touch-action:pan-x pan-y}
 .ask-panel textarea:focus{border-color:#145c4a;outline:2px solid #145c4a;outline-offset:2px}
 .ask-panel textarea{box-sizing:border-box;touch-action:pan-x pan-y;font:inherit;font-size:max(16px,1em);background:white;border:1px solid #bdcdc6;border-radius:14px;padding:14px;width:100%;resize:vertical}
@@ -1388,7 +1388,7 @@ body .paper .invitebody figure:after{content:"";position:absolute;inset:7px;bord
 @media(max-width:760px){
  body.inside[data-id] .inner .paper .intro h1{font-size:clamp(29px,9.8vw,46px)}
  body .paper .facts span,body .paper .facts b{font-size:14px}
- body .ask-launch{left:max(12px,env(safe-area-inset-left));width:36px;height:36px;opacity:.86}
+ body .ask-launch{left:max(12px,env(safe-area-inset-left));width:46px;height:46px}
  body .inner .paper .facts b{white-space:normal}
 }
 
@@ -1414,3 +1414,50 @@ body dialog.ask-panel[open]{display:flex;flex-direction:column}
 .ask-resources a{text-decoration:underline;text-underline-offset:4px}
 body dialog.ask-panel .ask-resources button{border:1px solid #bdcdc6;text-align:left;white-space:normal;line-height:1.4}
 @media(max-width:760px){body.at-footer .ask-launch{display:none}}
+
+/* Give the cover its own rhythm without changing header geometry. */
+@media (prefers-reduced-motion:no-preference){
+ .hero .piece,.hero .slogan,.hero .btn{animation:cover-entry .78s cubic-bezier(.2,.75,.25,1) calc(var(--i,0)*80ms) backwards}
+ .hero .slogan{animation-delay:.52s}
+ .hero .btn{animation-delay:.68s}
+ .hero em path{stroke-dasharray:320;animation:cover-line .84s ease-out .64s backwards}
+ .a #heroimg{animation:cover-drift 16s ease-in-out infinite alternate}
+ .hero.offscreen #heroimg{animation-play-state:paused}
+ @keyframes cover-entry{from{opacity:0;transform:translateY(.36em)}}
+ @keyframes cover-line{from{stroke-dashoffset:320}to{stroke-dashoffset:0}}
+ @keyframes cover-drift{from{transform:scale(1)}to{transform:scale(1.05)}}
+}
+body .ask-launch:active{cursor:grabbing}
+body:has(.ask-panel[open]){overflow:hidden}
+body .ask-launch svg{pointer-events:none}
+body dialog.ask-panel [hidden],.ask-panel :is(output,.ask-thread,.ask-resources):empty{display:none}
+body dialog.ask-panel button{min-height:40px;line-height:1.2;justify-content:center;cursor:pointer}
+body dialog.ask-panel button:disabled{opacity:.62;cursor:wait}
+body dialog.ask-panel button.go{width:100%;min-height:46px}
+body dialog.ask-panel .ask-resources button{justify-content:flex-start;border-radius:16px}
+.ask-panel .ask-row,.ask-kinds,.ask-tools{display:flex;align-items:center;gap:5px;justify-content:space-between}
+.ask-panel .ask-row strong{font-size:18px;letter-spacing:-.035em}
+body dialog.ask-panel button.ask-reset{font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:5px;flex:none}
+.ask-panel :is(.ask-kinds,.ask-tools) button{background:#0b473711;flex:1;padding:9px 6px;font-size:14px}
+.ask-panel .ask-tools button{border:1px dashed #83a397;background:transparent;border-radius:13px}
+.ask-panel .ask-help,.ask-panel small{text-transform:none;letter-spacing:normal;font-weight:400;font-size:13px;line-height:1.5;text-align:center;display:block;color:#365d53}
+.ask-panel .ask-help{text-decoration:underline;text-underline-offset:3px}
+.ask-panel .ask-thread p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px;line-height:1.55}
+.ask-panel .ask-thread .ask-question{background:#d9ede5;border-radius:16px 16px 4px 16px;padding:9px 14px;width:fit-content;max-width:90%;margin-left:auto}
+.ask-panel details{font-size:14px}
+.ask-panel summary{cursor:pointer;padding:10px 0}
+.ask-panel details input{display:block;width:100%;background:white;border:1px solid #bdcdc6;border-radius:12px;padding:12px;font:inherit;font-size:16px;margin-bottom:8px}
+.ask-panel .ask-preview{display:grid;justify-items:center;gap:4px}
+.ask-panel .ask-preview img{width:100%;height:auto;max-height:200px;object-fit:contain;border-radius:12px}
+.ask-panel button:focus-visible,.ask-panel summary:focus-visible{outline:2px solid #145c4a;outline-offset:2px}
+@media(hover:hover){body dialog.ask-panel button:not(.go,[aria-pressed=true]):hover{background:#d9ede5}}
+@media(max-width:390px){
+ body dialog.ask-panel{padding:12px}
+ body dialog.ask-panel button{font-size:14px;padding:9px}
+ body dialog.ask-panel .ask-kinds button{padding:8px 3px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body .ask-launch.snap{transition:left .24s cubic-bezier(.22,.78,.25,1),top .24s ease-out}
+ body dialog.ask-panel[open]{animation:hub-enter .24s ease-out}
+ @keyframes hub-enter{from{opacity:0;translate:0 9px}}
+}
