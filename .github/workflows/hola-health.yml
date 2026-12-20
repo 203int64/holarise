@@ -1,0 +1,50 @@
+name: Hola AI health
+on:
+  schedule:
+    # Allow the runner to warm up. The plan and check steps gate the exact date and time.
+    - cron: '37 7 21 12 *'
+  push:
+    branches: [main]
+    paths:
+      - 'functions/_lib/assistant*.js'
+      - 'functions/_lib/ai-retouch.js'
+      - 'functions/api/chat/assistant.js'
+      - 'workers/hola-assistant/**'
+      - 'assets/rise/hola-hub.js'
+      - 'assets/js/rise/hola-hub.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  id-token: write
+
+jobs:
+  check:
+    if: github.repository == '203int64/holarise' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: plan
+        run: node workers/hola-health/check.mjs plan
+      - name: Install pinned browser tools
+        if: steps.plan.outputs.enabled == 'true'
+        working-directory: workers/hola-health
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium webkit
+      - name: Check four Gemini models on both browsers
+        if: steps.plan.outputs.enabled == 'true'
+        timeout-minutes: 38
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node workers/hola-health/check.mjs check
+      - name: Send results including failures
+        if: always() && steps.plan.outputs.send == 'true'
+        run: node workers/hola-health/check.mjs report

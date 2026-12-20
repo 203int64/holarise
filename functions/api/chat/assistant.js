@@ -6,6 +6,8 @@
  * - Grounded in live D1 events/posts + active page context + deterministic crisis guardrail
  */
 
+import { HEALTH_MODELS } from "../../_lib/assistant-models.js";
+import { healthRequest } from "../../_lib/health.js";
 import { createAssistantSseStream, runGeminiAssistant } from "../../_lib/assistant.js";
 import {
   checkRateLimit,
@@ -131,7 +133,16 @@ export async function onRequestPost(context) {
     });
   }
 
+  let probe;
+  const model = request.headers.get("X-Hola-Model");
+  if (model !== null) {
+    if (!HEALTH_MODELS.includes(model) || !(await healthRequest(context, "verify")).ok) {
+      return new Response(null, {status:403});
+    }
+    probe = {model, status:0};
+  }
   const result = await runGeminiAssistant({
+    probe,
     env,
     db: env?.DB || null,
     message,
@@ -148,6 +159,7 @@ export async function onRequestPost(context) {
 
   return jsonResponse({
     ok: true,
+    ...(probe ? {probe, model:result.model} : {}),
     reply: result.reply,
     mode: result.mode,
     handoffSuggested: Boolean(result.handoffSuggested),

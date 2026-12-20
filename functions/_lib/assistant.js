@@ -24,12 +24,8 @@ import { cleanStr } from "./validation.js";
 export const GEMINI_CHAT_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const GEMINI_CHAT_INTERACTIONS_FALLBACK_URL = "https://generativelanguage.googleapis.com/v1/interactions";
 export const GEMINI_CHAT_INTERACTIONS_BETA_URL = GEMINI_CHAT_INTERACTIONS_URL;
-export const DEFAULT_GEMINI_CHAT_MODEL = "gemini-3.5-flash-lite";
-export const DEFAULT_GEMINI_CHAT_FALLBACK_MODEL = "gemini-4-hydrogen";
-// 2.5 Flash now routes to the primary model. Use a distinct Flash-Lite model
-// within the normal three-call budget before the last daily-quota reserve.
-export const DEFAULT_GEMINI_CHAT_TERTIARY_MODEL = "gemini-3.1-flash-lite";
-export const DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL = "gemini-3.6-flash";
+import { DEFAULT_GEMINI_CHAT_MODEL, DEFAULT_GEMINI_CHAT_FALLBACK_MODEL, DEFAULT_GEMINI_CHAT_TERTIARY_MODEL, DEFAULT_GEMINI_CHAT_QUATERNARY_MODEL } from "./assistant-models.js";
+export * from "./assistant-models.js";
 
 const ZALO_COMMUNITY_GROUP_URL = "https://zalo.me/g/7fock88aizzrdkmr9ggf";
 const ZALO_HOTLINE_URL = "https://zalo.me/0777771948";
@@ -1418,9 +1414,9 @@ function reportFailure(model, endpoint, useContent, attempt, status, category) {
   console.warn("Hola provider", publicModelIds.has(model) ? model : "custom", status, category, protocol, attempt);
 }
 
-async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, input, stream}) {
+async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, input, stream, probe}) {
   if (!cooldowns.has(fetchImpl)) cooldowns.set(fetchImpl, new Map());
-  const until = cooldowns.get(fetchImpl);
+  const until = probe ? new Map() : cooldowns.get(fetchImpl);
   const deadline = Date.now() + (stream ? 22000 : 14000);
   let attempts = 0;
   let keyIndex = 0;
@@ -1435,6 +1431,7 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
     let endpoint = GEMINI_CHAT_INTERACTIONS_URL;
     let useContent = until.get("content:" + model) > Date.now();
     while ((attempts < 3 || (attempts === 3 && dailyRejections === 3)) && keyIndex < keyPool.length) {
+      if (probe && attempts) return;
       const left = deadline - Date.now();
       if (left <= 0) return;
       attempts++;
@@ -1467,9 +1464,11 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
       } catch (error) {
         const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
         if (timedOut) until.set(model, Date.now() + 30000);
+        if (probe) probe.reason = timedOut ? "timeout" : "transport";
         reportFailure(model, endpoint, useContent, attempts, 0, timedOut ? "timeout" : "transport");
         break;
       }
+      if (probe) probe.status = res.status;
       if (res.ok) {
         if (rejectedEndpoint === endpoint && !useContent) until.set(thinkingKey, Date.now() + 300000);
         if (useContent) until.set("content:" + model, Date.now() + 300000);
@@ -1498,6 +1497,7 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         /api.revision/i.test(details) ? "revision" :
         /invalid request payload|unknown name/i.test(details) ? "schema" : "unclassified"
         : category;
+      if (probe) probe.reason = diagnosis;
       reportFailure(model, endpoint, useContent, attempts, status, diagnosis);
       if (status === 400 && (policyBlock || missingInput)) return;
       if (badKey) {
@@ -1618,6 +1618,7 @@ export async function runGeminiAssistant({
   pageUrl = "/",
   memberName = "",
   priorServerStrikes = 0,
+  probe,
   fetchImpl = assistantTransport(env),
 }) {
   const normLang = lang === "en" ? "en" : "vi";
@@ -1639,9 +1640,9 @@ export async function runGeminiAssistant({
 
   const systemInstruction = buildSystemInstruction(grounding, normLang, pageUrl, memberName);
   const inputPayload = buildInputPayload(history, message);
-  const modelsToTry = resolveModelsToTry(env, message, history);
+  const modelsToTry = probe ? [probe.model] : resolveModelsToTry(env, message, history);
   for await (const {res, model} of geminiResponses({
-    fetchImpl, models: modelsToTry, keyPool, systemInstruction, input: inputPayload, stream: false,
+    fetchImpl, models: modelsToTry, keyPool, systemInstruction, input: inputPayload, stream: false, probe,
   })) {
     const json = await res.json().catch(() => null);
     const rawReply = extractTextFromInteractionResponse(json);

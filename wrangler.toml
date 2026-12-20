@@ -32,3 +32,7 @@ id = "84511492700740039e98811e621a40bd"
 [[env.production.services]]
 binding = "HOLA_ASSISTANT"
 service = "holarise-assistant"
+
+[[env.production.services]]
+binding = "HOLA_HEALTH"
+service = "holarise-health"
