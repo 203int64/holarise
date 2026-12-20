@@ -13,7 +13,7 @@ ROUTES = {
     "en-journey": "/en/journey/", "en-partner": "/en/join/", "en-bio": "/en/bio/",
     "en-privacy": "/en/privacy/",
 }
-SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "hola-hub", "router"]
+SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "hola-hub", "event-voices", "router"]
 
 
 def offline_assets(version):
@@ -62,11 +62,26 @@ def render(root, dist, version):
     assets = dist / "assets/rise"
     shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
     with (assets / "styles.css").open("a") as bundle:
-        for part in ("footer", "mobile-glass", "touch"):
+        for part in ("footer", "mobile-glass", "touch", "event-voices"):
             bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     images["logo"] = "/assets/images/logo-dark.svg"
-    config = dict(routes=ROUTES, images=images, version=version,
+    # Resolve curated photos from the actual public album, never from calendar position.
+    archives = {}
+    for event in json.loads((root / "data/workshops.json").read_text())["pastTopics"]:
+        page = event.get("albumView")
+        if not page:
+            continue
+        album = views[page][2]
+        keys = re.findall(r'<button data-photo[^>]*><img src="@(\w+)@"', album)
+        highlights = event.get("albumHighlights", [])
+        if not keys or not set(highlights).issubset(keys):
+            raise ValueError(f"Missing public album photos for {page}")
+        keys = list(dict.fromkeys(highlights + keys))
+        archives[event["id"]] = dict(
+            photos=[images[k] for k in keys], key=re.search(r'data-event="([^"]+)"', album)[1],
+            shortTitle=event.get("shortTitle", ""), shortTitleEn=event.get("shortTitleEn", ""))
+    config = dict(routes=ROUTES, images=images, version=version, archives=archives,
                   modes={key: view[3] for key, view in views.items()})
     config["modes"].update({"article": "", "en-article": ""})
     (assets / "config.js").write_text("window.rise=" + json.dumps(config, ensure_ascii=False) + ";\n")

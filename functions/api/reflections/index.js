@@ -47,6 +47,7 @@ export function serializePublicReflection(
     photoUrls,
     heartCount: totalHearts,
     heartedByMe: Boolean(myReaction),
+    supportsReactions: Boolean(row.member_id),
     myReaction,
     reactions: {
       heart: Number(counts.heart || 0),
@@ -85,6 +86,7 @@ export async function onRequestGet(context) {
   }
 
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "60", 10) || 60, 1), 100);
+  const offset = Math.max(0, Math.min(100000, parseInt(url.searchParams.get("offset"), 10) || 0));
   const sessionMember = await getSessionMember(env.DB, request);
 
   const cookies = parseCookies(request);
@@ -95,32 +97,36 @@ export async function onRequestGet(context) {
       ? `rdr:${readerCookie}`
       : "";
 
-  const [approvedRes, commRes, mineRow, heartsRes, reactionSummaryRes] = await Promise.all([
+  // Count all public entries for the event link, then apply the homepage pin
+  // rule to editorial cards only. Page the two sources together in D1.
+  const featured = url.searchParams.get("featured") === "1";
+  const [approvedRes, mineRow, heartsRes, reactionSummaryRes] = await Promise.all([
     env.DB.prepare(
-      `SELECT r.*,
-              m.name AS author_name,
-              m.organization AS author_org,
-              m.avatar_url AS author_avatar_url,
-              m.member_code AS author_member_code,
-              m.pillar_choice AS author_pillar
-       FROM activity_reflections r
-       JOIN members m ON m.id = r.member_id
-       WHERE r.activity_slug = ? AND r.status = 'approved' AND m.is_active = 1
-       ORDER BY r.created_at DESC
-       LIMIT ?`
+      `WITH published AS (
+         SELECT r.id, r.member_id, r.activity_slug, r.participant_role, r.pull_quote,
+                r.content, r.photo_url, r.photos_json, r.mood, r.heart_count, r.status,
+                r.admin_note, r.created_at, r.updated_at, m.name AS author_name,
+                m.organization AS author_org, m.avatar_url AS author_avatar_url,
+                m.member_code AS author_member_code, m.pillar_choice AS author_pillar, 1 AS featured
+         FROM activity_reflections r
+         JOIN members m ON m.id = r.member_id
+         WHERE r.activity_slug = ? AND r.status = 'approved' AND m.is_active = 1
+         UNION ALL
+         SELECT id, NULL, activity_slug, author_role, pull_quote, content, photo_url,
+                '[]', '', heart_count, status, '', created_at, updated_at, author_name,
+                author_org, '', '', '', is_featured_home
+         FROM community_testimonials
+         WHERE activity_slug = ? AND status = 'approved'
+       ), counted AS (
+         SELECT *, COUNT(*) OVER() AS total_rows, SUM(heart_count) OVER() AS total_hearts
+         FROM published
+       )
+       SELECT * FROM counted WHERE ? = 0 OR featured = 1
+       ORDER BY created_at DESC, member_id IS NOT NULL, id
+       LIMIT ? OFFSET ?`
     )
-      .bind(slug, limit)
-      .all()
-      .catch(() => ({ results: [] })),
-    env.DB.prepare(
-      `SELECT * FROM community_testimonials
-       WHERE activity_slug = ? AND status = 'approved'
-       ORDER BY created_at DESC
-       LIMIT ?`
-    )
-      .bind(slug, limit)
-      .all()
-      .catch(() => ({ results: [] })),
+      .bind(slug, slug, Number(featured), limit, offset)
+      .all(),
     sessionMember
       ? env.DB.prepare(
           `SELECT r.*,
@@ -175,18 +181,12 @@ export async function onRequestGet(context) {
   }
   const currentMemberId = sessionMember ? sessionMember.id : "";
 
-  const merged = [
-    ...(commRes.results || []).map((row) =>
-      serializePublicReflection(row, { heartedSet, myReactionMap, reactionCountsMap })
-    ),
-    ...(approvedRes.results || []).map((row) =>
-      serializePublicReflection(row, { heartedSet, myReactionMap, reactionCountsMap, currentMemberId })
-    ),
-  ].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-
+  const rows = approvedRes.results || [];
   return jsonResponse({
     ok: true,
-    items: merged.slice(0, limit),
+    items: rows.map(row => serializePublicReflection(row, { heartedSet, myReactionMap, reactionCountsMap, currentMemberId })),
+    total: Number(rows[0]?.total_rows || 0),
+    totalHearts: Number(rows[0]?.total_hearts || 0),
     myReflection: mineRow
       ? serializePublicReflection(mineRow, { heartedSet, myReactionMap, reactionCountsMap, currentMemberId })
       : null,

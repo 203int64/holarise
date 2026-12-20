@@ -123,15 +123,40 @@ window.mountHolaHub=function({add,t,en}){
  const tabs=add(panel,'div','','ask-tabs')
  const ask=button(tabs,t('Hỏi Hola · AI','Ask Hola · AI'))
  const feedback=button(tabs,t('Góp ý','Feedback'))
- const close=button(tabs,'×','dismiss')
+ const close=button(tabs,'','dismiss')
+ const icon=(target,path)=>{
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  const line=document.createElementNS(svg.namespaceURI,'path')
+  line.setAttribute('d',path)
+  svg.append(line)
+  target.prepend(svg)
+ }
+ icon(close,'M6 6l12 12M6 18 18 6')
+ icon(ask,'M10 3Q10 13 1 13Q10 13 10 22Q10 13 19 13Q10 13 10 3ZM19 1v6m-3-3h6')
  close.setAttribute('aria-label',t('Đóng','Close'))
  close.onclick=()=>panel.close()
  panel.setAttribute('closedby','any')
- const chat=add(panel,'form'),note=add(panel,'form')
+ const chat=add(panel,'form','','ask-chat'),note=add(panel,'form','','ask-note')
+ // The OS keyboard can shrink the visible area without changing the layout viewport.
+ const viewport=window.visualViewport
+ function fitPanel(){
+  if(!viewport||!panel.open)return
+  panel.style.setProperty('--visible-height',viewport.height+'px')
+  panel.style.setProperty('--visible-top',viewport.offsetTop+'px')
+ }
+ panel.addEventListener('close',()=>{
+  if(panel.open)return
+  viewport?.removeEventListener('resize',fitPanel)
+  viewport?.removeEventListener('scroll',fitPanel)
+ })
+ let unread=false
  function select(i){
   chat.hidden=!!i;note.hidden=!i
   ask.setAttribute('aria-pressed',String(!i))
   feedback.setAttribute('aria-pressed',String(!!i))
+  if(!i&&panel.open&&unread)showLatest()
  }
  ask.onclick=()=>select(0)
  feedback.onclick=()=>select(1)
@@ -140,6 +165,10 @@ window.mountHolaHub=function({add,t,en}){
  function showPanel(event){
   panel.classList.toggle('pointer-open',!!event?.detail)
   panel.showModal()
+  fitPanel()
+  viewport?.addEventListener('resize',fitPanel)
+  viewport?.addEventListener('scroll',fitPanel)
+  if(!chat.hidden&&unread)showLatest()
   if(!event?.detail)(note.hidden?ask:feedback).focus({preventScroll:true})
  }
  // Sending temporarily disables the focused control, so Tab can start at body.
@@ -174,18 +203,35 @@ window.mountHolaHub=function({add,t,en}){
  const prompt=add(chat,'div','','ask-row')
  const heading=add(prompt,'strong',t('Bạn muốn hỏi gì?','How can we help?'))
  const reset=button(prompt,t('Làm mới','New chat'),'ask-reset')
- const thread=add(chat,'div','','ask-thread')
+ icon(reset,'M3 4v6h6M3.5 10a8.5 8.5 0 1 1 .8 6')
+ const timeline=add(chat,'div','','ask-scroll')
+ heading.id='ask-heading'
+ timeline.tabIndex=0
+ timeline.setAttribute('role','region')
+ timeline.setAttribute('aria-labelledby',heading.id)
+ const thread=add(timeline,'div','','ask-thread')
  thread.setAttribute('role','log')
- const resources=add(chat,'div','','ask-resources')
+ const status=add(timeline,'output')
+ const resources=add(timeline,'div','','ask-resources')
  const input=field(chat,t('Nhập câu hỏi cho Hola','Ask Hola a question'),500)
  input.minLength=2
  const send=add(chat,'button',t('Gửi câu hỏi','Send question'),'go')
- const status=add(chat,'output')
+ icon(send,'M4 12h16m-7-7 7 7-7 7')
  const help=add(chat,'a',t('Liên hệ ban điều phối qua Zalo','Contact the team on Zalo'),'ask-help')
  help.href='https://zalo.me/0777771948';help.target='_blank';help.rel='noopener noreferrer'
  const history=[]
- function suggest(question){
+ // Only the conversation scrolls. Keep the beginning of long replies in view.
+ function showLatest(smooth=false){
+  unread=!panel.open||chat.hidden
+  if(unread)return
+  const last=thread.lastElementChild
+  const question=last?.classList.contains('ask-question')?last:last?.previousElementSibling
+  const top=question?question.offsetTop-4+Math.max(0,question.offsetHeight+60-timeline.clientHeight):timeline.scrollHeight
+  timeline.scrollTo({top,behavior:smooth&&matchMedia('(prefers-reduced-motion: no-preference)').matches?'smooth':'instant'})
+ }
+ function suggest(question,path){
   const next=button(resources,question)
+  if(path)icon(next,path)
   next.onclick=()=>{if(!send.disabled){input.value=question;chat.requestSubmit()}}
  }
  function fresh(){
@@ -193,8 +239,12 @@ window.mountHolaHub=function({add,t,en}){
   input.value=status.textContent=''
   thread.replaceChildren();resources.replaceChildren()
   heading.textContent=t('Bạn muốn hỏi gì?','How can we help?')
-  for(const q of [t('Tuần này có hoạt động nào?','What’s on this week?'),t('Mình đi một mình được không?','Can I come alone?'),t('HolaRise có những chương trình nào?','What programmes does HolaRise run?'),t('Làm sao để ghép xe?','How can I share a ride?')])suggest(q)
-  chat.scrollTop=0
+  suggest(t('Tuần này có hoạt động nào?','What’s on this week?'),'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M8 15h3')
+  suggest(t('Mình đi một mình được không?','Can I come alone?'),'M15 20v-1a6 5 0 0 0-12 0v1M12.5 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM16 5a3 3 0 0 1 0 6m1 4q4 1 4 5')
+  suggest(t('HolaRise có những chương trình nào?','What programmes does HolaRise run?'),'M5 17a1 1 0 1 1 0 2 1 1 0 1 1 0-2ZM5 18v-2Q2 3 21 3q0 16-14 15m-4 3 11-11')
+  suggest(t('Làm sao để ghép xe?','How can I share a ride?'),'M3 16a4 4 0 1 0 8 0 4 4 0 0 0-8 0Zm12 0a4 4 0 1 0 8 0 4 4 0 0 0-8 0ZM7 16l4-8h5m3 8L15 4h-3')
+  timeline.scrollTop=0
+  unread=false
  }
  const sessionKey='holarise.chat.'+lang
  reset.onclick=()=>{
@@ -209,7 +259,7 @@ window.mountHolaHub=function({add,t,en}){
    heading.textContent=t('Trò chuyện với Hola','Chat with Hola')
    resources.replaceChildren()
    for(const row of history)add(thread,'p',row.text,row.role==='user'?'ask-question':'')
-   panel.addEventListener('toggle',()=>{if(panel.open&&!chat.hidden)chat.scrollTop=chat.scrollHeight},{once:true})
+   unread=true
   }
  }catch{}
  function showResources(data){
@@ -228,14 +278,20 @@ window.mountHolaHub=function({add,t,en}){
  }
  chat.onsubmit=async e=>{
   e.preventDefault()
-  const message=input.value.trim()
+  const draft=input.value,message=draft.trim()
   if(send.disabled)return
   if(message.length<2){
    status.textContent=t('Bạn nhập câu hỏi dài hơn một chút nhé.','Please enter a longer question.')
+   timeline.scrollTop=status.offsetTop-4
    return
   }
-  send.disabled=input.disabled=reset.disabled=true
+  send.disabled=reset.disabled=true
+  resources.hidden=true
+  chat.classList.add('is-waiting')
+  const question=add(thread,'p',message,'ask-question')
+  input.value=''
   status.textContent=t('Hola đang trả lời…','Hola is replying…')
+  showLatest(true)
   try{
    const data=await live.request('chat/assistant',{message,lang,website:chatTrap.value,pageUrl:location.pathname,history,stream:false})
    if(!data.reply)throw Error(t('Chưa có câu trả lời. Bạn thử lại nhé.','No reply yet. Please try again.'))
@@ -243,19 +299,30 @@ window.mountHolaHub=function({add,t,en}){
    if(history.length>8)history.splice(0,2)
    try{sessionStorage.setItem(sessionKey,JSON.stringify(history))}catch{}
    heading.textContent=t('Trò chuyện với Hola','Chat with Hola')
-   const question=add(thread,'p',message,'ask-question')
+   const following=timeline.scrollTop+timeline.clientHeight>=timeline.scrollHeight-12
+   status.textContent=''
    add(thread,'p',data.reply)
    showResources(data)
-   input.value=status.textContent=''
-   if(panel.open&&!chat.hidden)chat.scrollTop=question.offsetTop-8
-  }catch(err){status.textContent=err.message}
-  finally{send.disabled=input.disabled=reset.disabled=false}
+   resources.hidden=false
+   if(following||!panel.open||chat.hidden)showLatest(true)
+  }catch(err){
+   question.remove()
+   const error=en?'Could not get a reply. Please try again.':err.message
+   status.textContent=input.value?message+'\n'+error:error
+   if(!input.value)input.value=draft
+   resources.hidden=false
+   timeline.scrollTop=status.offsetTop-4
+  }finally{
+   chat.classList.remove('is-waiting')
+   send.disabled=reset.disabled=false
+  }
  }
- const kinds=add(note,'div','','ask-kinds')
+ const fields=add(note,'div','','ask-scroll')
+ const kinds=add(fields,'div','','ask-kinds')
  const hints=[t('Bạn muốn HolaRise cải thiện điều gì?','What could we improve?'),
   t('Bạn có ý tưởng gì cho HolaRise?','What would you like to suggest?'),
   t('Bạn gặp lỗi ở bước nào? Điều gì đã xảy ra?','Which step failed? What happened?')]
- const content=field(note,hints[0],1500)
+ const content=field(fields,hints[0],1500)
  content.rows=4;content.minLength=4
  const labels=[t('Góp ý','Feedback'),t('Đề xuất','Idea'),t('Báo lỗi','Bug report')]
  const options=labels.map(label=>button(kinds,label))
@@ -268,23 +335,25 @@ window.mountHolaHub=function({add,t,en}){
  }
  options.forEach((option,i)=>option.onclick=()=>choose(i))
  choose(0)
- const tools=add(note,'div','','ask-tools')
+ const tools=add(fields,'div','','ask-tools')
  const capture=button(tools,t('Chụp màn hình','Screenshot'))
  const upload=button(tools,t('Thêm ảnh','Add photo'))
+ icon(capture,'M9 5l1.5-2h3L15 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z')
+ icon(upload,'M14 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-9M3 17l5-5 4 4 2-2 6 6M19 2v6m-3-3h6')
  const file=add(tools,'input')
  file.type='file';file.hidden=true;file.accept='image/png,image/jpeg,image/webp'
- const preview=add(note,'div','','ask-preview')
+ const preview=add(fields,'div','','ask-preview')
  const photo=add(preview,'img')
  photo.alt=t('Ảnh đính kèm','Attachment')
  const remove=button(preview,t('Xoá ảnh','Remove photo'))
  add(preview,'small',t('Kiểm tra thông tin riêng tư trong ảnh trước khi gửi.','Check the image for private details before sending.'))
- const contact=add(note,'details')
+ const contact=add(fields,'details')
  add(contact,'summary',t('Để lại liên hệ nếu muốn nhận phản hồi','Add contact details for a reply'))
  const author=field(contact,t('Tên của bạn','Your name'),100,'input')
  const address=field(contact,t('Email hoặc Zalo','Email or Zalo'),120,'input')
  add(contact,'small',t('Nếu đã đăng nhập, thông tin tài khoản sẽ đi kèm khi bạn để lại liên hệ.','If signed in, your account will be linked when you leave contact details.'))
  const submit=add(note,'button','','go')
- const result=add(note,'output')
+ const result=add(fields,'output')
  result.setAttribute('aria-live','polite')
  const identified=()=>contact.open&&!!(author.value.trim()||address.value.trim())
  function label(){
@@ -319,7 +388,7 @@ window.mountHolaHub=function({add,t,en}){
   }finally{
    clearTimeout(timer)
    capture.disabled=upload.disabled=remove.disabled=submit.disabled=false
-   if(panel.open&&!note.hidden)note.scrollTop=(result.textContent?result:preview).offsetTop-12
+   if(panel.open&&!note.hidden)fields.scrollTop=(result.textContent?result:preview).offsetTop-12
   }
  }
  note.onpaste=e=>{
@@ -334,6 +403,7 @@ window.mountHolaHub=function({add,t,en}){
   const message=content.value.trim(),named=identified()
   if(message.length<content.minLength){
    result.textContent=t('Vui lòng viết rõ hơn một chút.','Please add a little more detail.')
+   fields.scrollTop=fields.scrollHeight
    return
   }
   const data={lang,website:noteTrap.value,topicLabel:labels[kind],content:message,
@@ -351,7 +421,7 @@ window.mountHolaHub=function({add,t,en}){
   }catch(err){result.textContent=en?'Could not send feedback. Please try again.':err.message}
   finally{
    for(const control of note.elements)control.disabled=false
-   if(panel.open&&!note.hidden)note.scrollTop=note.scrollHeight
+   if(panel.open&&!note.hidden)fields.scrollTop=fields.scrollHeight
   }
  }
 }

@@ -9,6 +9,8 @@
   "pastTopics": [
     {
       "id": "holaheart-cuoc-doi-cua-cha-2026-11-29",
+      "albumView": "fatherset",
+      "albumHighlights": ["f7", "f11", "f8"],
       "type": "HolaHeart · Lắng nghe & Gia đình",
       "typeEn": "HolaHeart · Listening & Family",
       "languageLabelEn": "Vietnamese Gathering",
@@ -98,6 +100,7 @@
     },
     {
       "id": "holaconnect-leo-nui-lam-nghiep-2026-11-26",
+      "albumView": "hillset",
       "type": "HolaConnect · Dã ngoại & Gắn kết",
       "typeEn": "HolaConnect · Outdoor & Connection",
       "languageLabelEn": "Vietnamese / English Friendly",
@@ -191,6 +194,7 @@
     },
     {
       "id": "holaheart-first-event-2026",
+      "albumView": "album",
       "date": "15/11/2026",
       "dateEn": "15 Nov 2026",
       "eventDate": "2026-11-15",
@@ -212,6 +216,7 @@
     },
     {
       "id": "holaheart-musicspace-series",
+      "albumView": "concert",
       "date": "2025 – 2026",
       "dateEn": "2025 – 2026",
       "title": "Chuỗi Đêm Nhạc Mộc & Đối Thoại · HolaHeart × MusicSpace",

@@ -81,15 +81,37 @@ function publicEvent(event, past, en, hosts) {
   };
 }
 
+// Only project public metadata. Photo access remains enforced by the gallery endpoint.
+async function memoryIndex(db) {
+  const query = async (sql) => {
+    try { return (await db.prepare(sql).all()).results; }
+    catch { return []; } // Calendar stays usable on older installations.
+  };
+  const [albums, member, community] = await Promise.all([
+    query(`SELECT event_id, id FROM media_albums
+           WHERE status='published' AND visibility='public' AND event_id<>''
+           ORDER BY sort_order DESC, id DESC`),
+    query(`SELECT DISTINCT r.activity_slug FROM activity_reflections r
+           JOIN members m ON m.id=r.member_id WHERE r.status='approved' AND m.is_active=1`),
+    query("SELECT DISTINCT activity_slug FROM community_testimonials WHERE status='approved' AND is_featured_home=1"),
+  ]);
+  const byEvent = new Map(albums.map(row => [row.event_id, row.id]));
+  const slugs = new Set([...member, ...community].map(row => row.activity_slug));
+  return ev => ({ albumId: byEvent.get(ev.id) || "", hasReflections: slugs.has(ev.slug) });
+}
+
 export async function onRequestGet({ request, env }) {
   const headers = { "Cache-Control": "no-store" };
   const en = new URL(request.url).searchParams.get("lang") === "en";
   try {
-    const [rows, hosts] = await Promise.all([env.DB.prepare(publicCalendarSql).all(), publicHosts(env.DB)]);
+    const [rows, hosts, memories] = await Promise.all([
+      env.DB.prepare(publicCalendarSql).all(), publicHosts(env.DB),
+      new URL(request.url).searchParams.has("memories") ? memoryIndex(env.DB) : null,
+    ]);
     const { upcoming, past } = splitEventsByDate(rows.results.filter(row => row.status === "published"));
     return Response.json({
       upcoming: upcoming.map(ev => publicEvent(ev, false, en, hosts)),
-      past: past.map(ev => publicEvent(ev, true, en, hosts)),
+      past: past.map(ev => ({ ...publicEvent(ev, true, en, hosts), ...memories?.(ev) })),
     }, { headers });
   } catch {
     return Response.json({ error: "CALENDAR_UNAVAILABLE" }, { status: 503, headers });

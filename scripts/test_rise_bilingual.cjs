@@ -33,7 +33,20 @@ async function run(engine,width){
      for(const line of [site.philosophy.mission,site.philosophy.vision,...[...site.philosophy.coreValues,...site.principles,...site.sdgs].flatMap(obj=>[obj.title,obj.description]),...site.sdgs.map(s=>s.code)])assert(text.includes(line),line)
     }
     if(name==='policy'){
-     for(const summary of await p.locator('main .qa summary').all())await summary.click()
+     for(const summary of await p.locator('main .qa summary').all()){
+      // Let each disclosure finish moving before targeting the next one in WebKit.
+      await summary.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+      await p.evaluate(async()=>{
+       await document.fonts.ready
+       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+      })
+      const settle=()=>summary.evaluate(el=>Promise.allSettled(el.closest('details').getAnimations().map(a=>a.finished)))
+      await settle()
+      if(width===390)await summary.tap()
+      else await summary.click()
+      await settle()
+      assert(await summary.evaluate(el=>el.closest('details').open))
+     }
      const text=await p.locator('main').innerText()
      for(const term of [data.contact.email,data.contact.phoneDisplay,...(english?['journal','Anonymous','minor','language','blur','contributions']:['Nhật ký','ẩn danh','chưa thành niên','ngôn ngữ','làm mờ','nguồn lực'])])assert(text.includes(term),term)
      assert.equal(await p.locator('main a[href="mailto:'+data.contact.email+'"]').count(),1)

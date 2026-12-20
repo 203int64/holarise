@@ -54,7 +54,7 @@ export async function onRequestGet({ request, env }) {
       .first()
       .catch(() => null),
     env.DB.prepare(
-      `SELECT author_name, author_role, author_org, pull_quote, content, photo_url
+      `SELECT id, activity_slug, author_name, author_role, author_org, pull_quote, content, photo_url
        FROM community_testimonials
        WHERE status = 'approved' AND is_featured_home = 1
        ORDER BY created_at DESC

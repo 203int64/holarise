@@ -1655,9 +1655,9 @@ export function renderPublicTestimonialsHtml(rows, lang = "vi") {
         r.photo_url && isSafeMediaUrl(r.photo_url)
           ? `<figure style="margin:0 0 14px;border-radius:10px;overflow:hidden;"><img src="${escHtml(r.photo_url)}" alt="${isEn ? "Memory from" : "Kỷ niệm từ"} ${escHtml(r.author_name)}" loading="lazy" style="width:100%;height:180px;object-fit:cover;display:block;"></figure>`
           : "";
-      return `<article class="testimonial-card">
+      return `<article class="testimonial-card" data-testimonial-id="${escHtml(r.id || "")}">
         ${photoHtml}
-        <p class="testimonial-quote">“${escHtml(quote)}”</p>
+        <p class="testimonial-quote" translate="no" dir="auto">“${escHtml(quote)}”</p>
         <div class="testimonial-author">
           <strong>${escHtml(r.author_name)}</strong>
           ${meta ? `<span>${escHtml(meta)}</span>` : ""}

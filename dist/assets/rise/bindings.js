@@ -50,6 +50,11 @@ function bindAlbum10(doc,k,s){
  const current=selectAlbum10(albums,window.context||select.value)
  select.replaceChildren(...albums.map(a=>{const option=new Option(albumTitle10(a,s.events,labels),a.id);option.dataset.alias=albumKey10(a);return option}))
  if(current)select.value=current.id
+ else if(k==='upload'&&window.context){
+  const msg=doc.documentElement.lang==='en'?'Album unavailable · Choose an album':'Chưa mở được bộ ảnh · Chọn bộ ảnh'
+  select.prepend(new Option(msg,'',true,true))
+  select.value=''
+ }
  select.required=true
  const preview=doc.querySelector('.strip7')
  function refresh(){

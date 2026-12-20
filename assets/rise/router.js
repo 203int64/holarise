@@ -173,24 +173,8 @@ function restorePublicSections(page,main,en){
    }
   }
  }
- if(page==='home'||page==='about'){
-  const quotes=new Map()
-  for(const card of source.querySelectorAll('[data-voice-quote],.testimonial-card')){
-   const quote=card.dataset.voiceQuote||card.querySelector('.testimonial-quote')?.textContent
-   const author=card.dataset.voiceName||card.querySelector('.testimonial-author strong')?.textContent
-   if(quote&&author)quotes.set(quote.replace(/[“”]/g,''),author)
-  }
-  if(quotes.size){
-   const block=section(t('Sau buổi gặp','After the gathering'))
-   const list=add(block,'div','','public-grid voices')
-   for(const [quote,author] of quotes){
-    const item=add(list,'blockquote')
-    add(item,'p','“'+quote+'”')
-    add(item,'cite',author)
-   }
-   const link=add(block,'a',t('Viết cảm nghĩ','Write a reflection'),'textlink')
-   link.href=window.riseLink(en?'en-reflection':'reflection')
-  }
+ if(['home','about','after'].includes(page)){
+  window.mountEventVoices({page,main,source,en,t,add})
  }
  if(page==='journey'){
   const archive=main.querySelector('.archive')

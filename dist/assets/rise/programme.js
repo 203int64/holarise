@@ -24,7 +24,8 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch("/api/programme?lang=" + local("vi", "en"), { cache: "no-store", signal: controller.signal });
+      const memories = /^(en-)?(home|about|invite|after)$/.test(new URLSearchParams(location.search).get("view") || document.body?.dataset?.id || "");
+      const response = await fetch("/api/programme?lang=" + local("vi", "en") + (memories ? "&memories=1" : ""), { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw new Error("calendar");
       const data = await response.json();
       if (!Array.isArray(data.upcoming) || !Array.isArray(data.past)) throw new Error("calendar");
@@ -250,18 +251,14 @@
         write(link, local("Vào nhóm Zalo", "Join the Zalo group"));
       }
     } else if (page === "after") {
-      set(".copy small", parts(ev.date, ev.pillar));
+      // Event Voices fills the recap with this event's public album and guestbook.
       set(".copy h1", ev.title);
-      set(".copy p", ev.summary);
-      const gallery = one('.copy [data-go$="fatherset"]');
-      route(gallery, "journey");
-      write(gallery, local("Xem hành trình", "View stories"));
     } else if (["sold", "postponed", "cancelled"].includes(page)) {
       set(".intro h1", ev.title);
       set(".intro p", parts(ev.label, when(ev), ev.location));
     }
-    if (["sold", "after"].includes(page)) cover(one("main"), ev, Math.max(0, upcoming.indexOf(ev) - 1));
+    if (page === "sold") cover(one("main"), ev, Math.max(0, upcoming.indexOf(ev) - 1));
   }
 
-  window.programme = { load, select, resolve, mount };
+  window.programme = { load, select, resolve, mount, get past() { return past; }, get failed() { return failed; } };
 })();

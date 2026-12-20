@@ -1,3 +1,26 @@
+# Sau buổi gặp · phát hành cùng Hỏi Hola
+
+Chủ dự án đã duyệt đưa phần Cảm nhận và hộp thoại Hỏi Hola lên `main` cùng đợt. Giữ thư mời đang dùng. Trang chủ và Giới thiệu hiển thị ảnh, bài thành viên đã duyệt và bài biên tập đã ghim. Liên kết đến từng buổi gặp mở danh sách đầy đủ các cảm nhận công khai.
+
+Bật `REVIEW_VOICES=1` khi chạy `scripts/preview_rise.py` sau `python3 build.py --rise --check --strict-copy`. Mở `/#huong-khi`. Bài viết gắn nhãn Mẫu chỉ được tạo trong cơ sở dữ liệu thử tách riêng. Ảnh lấy từ bộ ảnh có sẵn của buổi gặp.
+
+Đã chạy `scripts/test_event_voices.cjs` ở 320, 390 và 1440 px. Đã kiểm tra bốn buổi mẫu, cả bài được ghim ngoài hai buổi đầu và bài đã bỏ ghim. Buổi đầu hiện ba bài trên trang chủ và đủ bốn bài đã duyệt trên trang sự kiện. Bài chờ duyệt và lời nhắn ẩn danh không xuất hiện. Đã thử mở ảnh, gửi ẩn danh và thả cảm xúc trên dữ liệu thử. Bài kiểm thử song ngữ chờ chuyển động của mục Chính sách và dùng thao tác chạm trong WebKit. Không đổi giao diện trang Chính sách.
+
+Chủ dự án đã chốt giữ ngôn ngữ gốc cho cảm nhận trên cả hai hệ trang. Phần trích và toàn văn giữ nguyên lời người viết. Tiêu đề, nút và hướng dẫn theo ngôn ngữ trang. Đã thử đăng nhập, lưu nhật ký riêng và gửi bài kèm ảnh trên Chromium và WebKit với tài khoản mẫu. Bài chờ duyệt được ẩn khỏi danh sách công khai. Không có thay đổi cấu hình, migration hay ghi dữ liệu thật.
+
+---
+
+# Hỏi Hola và Góp ý · sửa khung hội thoại
+
+Nền `20b3056`. Giữ hai thẻ, kiểu chữ, màu và đường gửi hiện tại. Khung cao tối đa 640 px, thu theo vùng nhìn thấy khi bàn phím mở. Câu trả lời dài, ảnh, trạng thái chờ và báo lỗi cuộn trong phần giữa. Không đổi API trò chuyện hay dữ liệu thành viên.
+
+- Giữ đầu và chân hộp thoại theo [Fluent 2](https://fluent2.microsoft.design/components/web/react/core/dialog/usage). Tham khảo cách chia vùng cuộn trong [MUI Dialog](https://github.com/mui/material-ui/blob/master/packages/mui-material/src/Dialog/Dialog.js). Dùng dialog có sẵn, CSS Grid và [VisualViewport](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport) để theo dõi bàn phím. Không thêm thư viện.
+- Với cùng nội dung thử, mép trên dao động 151,6 px trên Chromium và 76,4 px trên WebKit trước khi sửa. Sau khi sửa, chênh lệch là 0 px ở cả hai. Đã đo lúc mở, chờ, trả lời ngắn, trả lời dài, chuyển sang Góp ý, mở liên hệ và làm mới.
+- Hai chế độ Classic và Rise đều đạt kiểm tra nội dung nghiêm ngặt và 184/184 bài kiểm thử Node. Đã thử thao tác chạm, bàn phím, giảm chuyển động, đóng mở nhanh và gửi lỗi bằng scripts/test_hola_hub.cjs, scripts/test_touch.cjs và kịch bản trình duyệt với dữ liệu mẫu.
+- Chưa thử bàn phím trên thiết bị thật trong Zalo hoặc Messenger. Video dùng phản hồi mô phỏng. Sau khi đẩy, đối chiếu mã commit với Cloudflare Pages, GitHub Actions và kiểm tra hai hệ trang trên holarise.org.
+
+---
+
 # Thao tác chạm và xem ảnh trên điện thoại
 
 Chủ dự án chọn giữ khung trang cố định khi dùng hai ngón. Chỉ ảnh đã mở được phóng to. Kéo để xem chi tiết, thu về 1× để vuốt đổi ảnh. Bản thử đặt giới hạn 4×. Nút và trình đơn phản hồi khi nhấn, còn nội dung đọc, số điện thoại, email và ô nhập vẫn cho phép chọn chữ.

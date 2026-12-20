@@ -67,7 +67,7 @@ export async function onRequestGet({ request, env }) {
               m.name AS author_name, m.organization AS author_org, m.avatar_url AS author_avatar_url
        FROM activity_reflections r
        JOIN members m ON m.id = r.member_id
-       WHERE r.status = 'approved'
+       WHERE r.status = 'approved' AND m.is_active = 1
        ORDER BY r.created_at DESC
        LIMIT 5`
     )
