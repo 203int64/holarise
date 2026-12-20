@@ -391,7 +391,7 @@ test("Full end-to-end CMS & Registration API flow on real SQLite D1 mock", async
         title: "Cuối Tuần Xanh #20: Dọn sạch công viên Hòa Lạc",
         type: "HolaGreen · Sạch",
         filters: ["sach"],
-        date: "2026-12-20",
+        date: "2099-12-20",
         time: "07:00 – 09:30",
         location: "Tân Xã, Hòa Lạc",
         fee: "Miễn phí",
@@ -404,7 +404,7 @@ test("Full end-to-end CMS & Registration API flow on real SQLite D1 mock", async
   });
   assert.equal(evCreate.status, 201);
   const createdEvent = (await evCreate.json()).item;
-  assert.equal(createdEvent.dateDisplay, "CN, 20/12/2026");
+  assert.equal(createdEvent.dateDisplay, "CN, 20/12/2099");
 
   const evUpd = await eventsUpdate({
     request: makeReq(`/api/admin/events/${createdEvent.id}`, {
