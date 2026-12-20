@@ -298,13 +298,63 @@ function restorePageMotion(main,en){
   document.addEventListener('visibilitychange',cycle)
   reduced.addEventListener('change',cycle)
  }
- const reveal=new IntersectionObserver(entries=>{
+ // Observe individual tiles so that narrow screens do not finish a whole
+ // row's animation while the later items are still below the viewport.
+ const active=new Set()
+ function play(el,frames,ms,delay=0){
+  if(!el||reduced.matches||document.hidden)return
+  const effect=el.animate(frames,{duration:ms,delay,fill:'backwards',easing:'cubic-bezier(.2,.74,.24,1)'})
+  active.add(effect)
+  effect.onfinish=effect.oncancel=()=>active.delete(effect)
+ }
+ function rise(el,delay=0){
+  play(el,[{opacity:0,translate:'0 26px'},{opacity:1,translate:'0 0'}],740,delay)
+ }
+ function draw(path,delay){
+  if(!path)return
+  const length=path.getTotalLength()
+  play(path,[{strokeDasharray:String(length),strokeDashoffset:String(length)},
+             {strokeDasharray:String(length),strokeDashoffset:'0'}],910,delay)
+ }
+ const effects=new Map()
+ function watch(selector,render){
+  main.querySelectorAll(selector).forEach((el,i)=>effects.set(el,()=>render(el,i)))
+ }
+ watch('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.band h2,.subhead,.hello h2,.empty h2',el=>rise(el))
+ watch('.today,.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .facts,.inner .meeting,.inner .act,.inner .next-event,.inner .qa details,.inner .moment,.inner .post4,.inner .poster,.inner .filters,.inner .ticket,.inner .legal,.inner .after4 .copy p',el=>rise(el,65))
+ watch('.photos4 .shot4',(el,i)=>{
+  play(el,[{opacity:0,translate:['0 15%','-18% 10%','16% 10%'][i%3],scale:'.92'},
+           {opacity:1,translate:'0 0',scale:'1'}],920,110*i)
+  play(el.querySelector('img'),[{scale:'1.12'},{scale:'1'}],1250,110*i)
+ })
+ watch('.photos4 svg path,.thread path',path=>draw(path,180))
+ watch('#programs .list article',(el,i)=>{
+  const lag=innerWidth>760?i*105:0
+  play(el.querySelector('.rule'),[{scale:'0 1',transformOrigin:'left'},{scale:'1 1',transformOrigin:'left'}],820,lag)
+  rise(el.querySelector('h3'),lag+70)
+  rise(el.querySelector('p'),lag+155)
+ })
+ watch('.art',svg=>{
+  svg.querySelectorAll('path').forEach((path,i)=>{
+   if(path.hasAttribute('stroke')&&!path.hasAttribute('stroke-dasharray'))draw(path,i*65)
+   else play(path,[{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],620,i*65)
+  })
+ })
+ watch('.wall button,.duet figure,.inner .cover figure,.inner .rail img,.inner .cal figure,.inner .portrait,.inner .asidephoto,.inner .split>figure,.inner .after4>figure,.inner .cluster img,.inner .photos button,.inner .panorama>img',(el,i)=>{
+  const lag=innerWidth>760?(i%3)*95:0
+  play(el,[{opacity:0,clipPath:'inset(15% 0 0 0)'},{opacity:1,clipPath:'inset(0)'}],850,lag)
+  play(el.matches('img')?el:el.querySelector('img'),[{scale:'1.09'},{scale:'1'}],1150,lag)
+ })
+ const observer=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
    if(!isIntersecting)continue
-   reveal.unobserve(target)
-   if(!reduced.matches)target.animate([{opacity:0,translate:'0 16px'},{opacity:1,translate:'0 0'}],
-    {duration:620,easing:'cubic-bezier(.22,.75,.25,1)'})
+   observer.unobserve(target)
+   effects.get(target)()
+   effects.delete(target)
   }
- },{rootMargin:'0px 0px -4% 0px'})
- main.querySelectorAll('#arrival h2,#programs h2,#gallery h2,.duet h2,.inner h1,.band h2,.subhead,.moment,.poster,.wall,.spread4 .photos4').forEach(el=>reveal.observe(el))
+ },{rootMargin:'0px 0px -5% 0px'})
+ for(const el of effects.keys())observer.observe(el)
+ function settle(){for(const effect of active)effect.cancel()}
+ reduced.addEventListener('change',()=>{if(reduced.matches)settle()})
+ main.addEventListener('focusin',settle)
 }
