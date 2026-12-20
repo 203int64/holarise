@@ -1376,6 +1376,10 @@ export function buildGroundedFallbackAnswer(message, grounding, lang = "vi") {
 // Separate transports keep tests isolated. No prompt, API key or visitor data is cached.
 const cooldowns = new WeakMap();
 
+function assistantTransport(env) {
+  return env?.HOLA_ASSISTANT?.fetch ? env.HOLA_ASSISTANT : fetch;
+}
+
 function retryDelay(response, error) {
   const header = response.headers.get("retry-after");
   const seconds = Number(header);
@@ -1419,7 +1423,7 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
         const url = useContent
           ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
           : endpoint;
-        res = await fetchImpl(url, {
+        const init = {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -1433,7 +1437,8 @@ async function* geminiResponses({fetchImpl, models, keyPool, systemInstruction, 
             generationConfig: {maxOutputTokens:config.max_output_tokens},
           } : { model, system_instruction: systemInstruction, input,
             store: false, ...(stream ? {stream:true} : {}), generation_config: config }),
-        });
+        };
+        res = typeof fetchImpl === "function" ? await fetchImpl(url, init) : await fetchImpl.fetch(url, init);
       } catch {
         break;
       }
@@ -1576,7 +1581,7 @@ export async function runGeminiAssistant({
   pageUrl = "/",
   memberName = "",
   priorServerStrikes = 0,
-  fetchImpl = fetch,
+  fetchImpl = assistantTransport(env),
 }) {
   const normLang = lang === "en" ? "en" : "vi";
 
@@ -1635,7 +1640,7 @@ export function createAssistantSseStream({
   memberName = "",
   priorServerStrikes = 0,
   onOffTopicStrike = null,
-  fetchImpl = fetch,
+  fetchImpl = assistantTransport(env),
 }) {
   const normLang = lang === "en" ? "en" : "vi";
   const encoder = new TextEncoder();
