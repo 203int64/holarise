@@ -28,27 +28,27 @@ export default {
   "principles": [
     {
       "tag": "Phi lợi nhuận",
-      "title": "Minh bạch chi phí từng con số",
+      "title": "Chi phí ghi trong thư mời",
       "description": "HolaRise hoạt động phi lợi nhuận. Thư mời ghi rõ từng khoản bạn tự chi trả."
     },
     {
       "tag": "Đồng đẳng",
-      "title": "Tôn trọng sự tự nguyện",
+      "title": "Bạn tự chọn cách tham gia",
       "description": "Ở HolaHeart, bạn tự chọn mức độ chia sẻ. Trò chuyện giữa bạn bè không thay thế trị liệu tâm lý."
     },
     {
       "tag": "Độc lập",
-      "title": "Ưu tiên đồng hành hiện vật",
+      "title": "Ưu tiên hỗ trợ bằng hiện vật",
       "description": "Chúng tôi ưu tiên địa điểm, sách, cây giống và học cụ. Không thu quỹ tự phát hay bán hàng."
     },
     {
       "tag": "Trung thực",
-      "title": "Tư liệu kiểm chứng rõ ràng",
+      "title": "Tư liệu từ buổi gặp",
       "description": "Chỉ công bố ảnh và số liệu ghi nhận tại hiện trường. Hoạt động đang chuẩn bị được ghi rõ trạng thái."
     },
     {
       "tag": "Riêng tư",
-      "title": "Bảo vệ phẩm giá và dữ liệu",
+      "title": "Quyền riêng tư của người tham dự",
       "description": "Tôn trọng quyền riêng tư của người tham dự và trẻ em. Chỉ thu thập thông tin cần cho buổi gặp."
     }
   ],

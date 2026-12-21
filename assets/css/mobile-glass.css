@@ -24,6 +24,7 @@
   header:is(.sc,.is-scrolled):not(.open,.has-drawer) :is(.brand,.brand-link) {
     width:44px;justify-content:flex-start;
   }
+  header.sc:not(.open) #hamb {margin-right:-8px}
   header .brand-morph-stage {flex:none;pointer-events:none}
   header:is(.sc,.is-scrolled):not(.open,.has-drawer) .brand-glyph-canvas::after {
     background-position:right 102px center;

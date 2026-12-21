@@ -22,14 +22,13 @@
   else if (['#holaconnect','#holaheart','#holagreen'].includes(location.hash)) key = (en?'en-':'') + location.hash.slice(5)
   const section = base(key)
   if (key!==body.dataset.id) {
-    main.style.visibility='hidden'
     document.querySelector('meta[name=robots]')?.setAttribute('content','noindex, follow')
   }
   if(location.protocol==='https:' && 'serviceWorker' in navigator)
     navigator.serviceWorker.register('/sw.js').catch(()=>{})
   const eventPath = location.pathname.match(/^\/(?:su-kien|en\/events)\/([^/]+)/)
   window.eventId = eventPath ? decodeURIComponent(eventPath[1]) : query.get('eventId') || ''
-  window.filterKey = query.get('filter') || 'all'
+  window.filterKey = ['connect','heart','green'].includes(query.get('filter')) ? query.get('filter') : 'all'
   window.context = query.get('album') || ''
   window.asset = k => Object.hasOwn(images,k) ? images[k] : ''
   const read = k => { try { return JSON.parse(sessionStorage.getItem('rise.'+k)) } catch { return null } }
@@ -68,7 +67,7 @@
     if (window.context && (group==='journey'||group==='media')) params.set('album', window.context)
     // Distinguish the Rise album chooser from older direct workspace links.
     if (page==='media' && window.context) params.set('view','media')
-    if (page==='schedule' && window.filterKey!=='all') params.set('filter', window.filterKey)
+    if (['schedule','upcoming'].includes(page) && window.filterKey!=='all') params.set('filter', window.filterKey)
     return url.pathname+url.search
   }
   window.go = target => {
@@ -83,7 +82,22 @@
   // Never submit a browser GET with form values, even while the page is starting.
   document.addEventListener('submit',e=>e.preventDefault(),true)
   window.addEventListener('pageshow',e=>{ if(e.persisted) location.reload() })
+  // Never leave the previous screen's controls active while resolving an event.
+  const loading = key!==body.dataset.id || !main.childElementCount || section==='schedule'
+  let loadingTimer
+  if (loading) {
+    main.className='inner'
+    main.replaceChildren()
+    loadingTimer=setTimeout(()=>{
+      const status=document.createElement('p')
+      status.setAttribute('role','status')
+      status.textContent=section==='reserve' ? (en?'Checking availability…':'Đang kiểm tra chỗ trống…')
+        : (en?'Loading…':'Đang tải…')
+      main.replaceChildren(status)
+    },150)
+  }
   try {
+    const setupPage=window.setupRiseNavigation(key)
     const calendar=window.programme.load()
     const fragments = ['home','about','article','partner','bio','policy','privacy','offline','not-found','staff','media'].includes(section) && key===body.dataset.id
       ? {} : await fetch('/assets/rise/'+(en?'en':'vi')+'.json?v='+version).then(r=>r.json())
@@ -92,7 +106,8 @@
     state.booked=!!(window.eventId && read('booking.'+window.eventId))
     const selected=window.programme.resolve(key)
     const mode=modes[selected]
-    if (selected!==body.dataset.id || !main.childElementCount) {
+    clearTimeout(loadingTimer)
+    if (loading || selected!==body.dataset.id) {
       const [title,html]=fragments[selected]
       main.innerHTML=html
       if (!eventPath) document.title=title+' · HolaRise'
@@ -104,7 +119,7 @@
     body.dataset.page=base(selected)
     body.dataset.tt=mode==='home'?window.demo:'empty'
     main.style.visibility=''
-    window.setupRise()
+    setupPage(selected)
     await window.live.mount(window)
     for(const link of document.querySelectorAll('a[data-go]')){
       if(hasPage(link.dataset.go) && !link.dataset.programme && link.getAttribute('href')!=='#cancel')
@@ -127,6 +142,7 @@
     applyPhotoSettings(main, en)
     body.dataset.ready='true'
   } catch(error) {
+    clearTimeout(loadingTimer)
     console.error(error)
     main.style.visibility=''
     const retry=document.createElement('button')
@@ -264,7 +280,7 @@ function restorePageMotion(main,en){
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
  const hero=main.querySelector('.hero'),word=hero?.querySelector('.slogan span')
  if(word){
-  const phrases=en?['connect.','listen.','give back.']:['kết nối.','đối thoại.','góp sức.']
+  const phrases=en?['A game of shuttlecock.','A walk under the pines.','An acoustic evening.']:['Một vòng đá cầu.','Một buổi đi bộ.','Một đêm nhạc mộc.']
   let i=0,timer,visible=true,transition
   function cycle(){
    clearInterval(timer)
@@ -331,7 +347,7 @@ function restorePageMotion(main,en){
  function sketch(svg,delay=0){
   if(!svg||reduced.matches||svg.getAnimations({subtree:true}).some(a=>live.has(a)))return
   const paths=all('path',svg)
-  const kind=svg.closest('article')?.id
+  const kind=svg.closest('article')?.id || (svg.closest('.feature7') && document.body.dataset.page)
   function pop(node,wait,origin='50% 80%',tilt=0){
    if(!node)return
    node.style.transformOrigin=origin
@@ -354,8 +370,8 @@ function restorePageMotion(main,en){
  }
  const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
  onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead',words)
- onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .intro+form,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .qa details,.inner .feedbackState,.inner .authfold,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),16,460))
- onView('.inner form:not([hidden])',e=>rise(e,0,12,310))
+ onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .feedbackState,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),16,460))
+
  onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
  onView('.today',e=>{rise(e);run(e,[{clipPath:'inset(0 80% 0 0)'},{clipPath:'inset(0)'}],620)})
  onView('.photos4',el=>{
@@ -367,10 +383,65 @@ function restorePageMotion(main,en){
   draw(el.querySelector('path'),750,415)
  })
 
- // Observe each row separately on phones. A row below the fold should
- // still draw when it comes into view.
+ // Reuse the same strokes on mobile, but scrub their paused timelines by
+ // distance. Each icon has its own interval, independent of scroll speed.
+ const phone=matchMedia('(max-width:760px)')
+ const programs=main.querySelector('#programs .list')
+ const rows=all('#programs .list article')
+ if(programs && rows.length){
+  let frame,tracks=[],near=false
+  function paint(){
+   frame=0
+   if(!tracks.length)return
+   const h=innerHeight
+   const positions=tracks.map(({svg})=>{
+    const box=svg.getBoundingClientRect()
+    return box.top+box.height/2
+   })
+   // Start when the icon is visible. Keep each stroke within one row.
+   const span=Math.min(160,h*.22,...rows.map(row=>row.offsetHeight))
+   tracks.forEach(({animations,end},i)=>{
+    const progress=Math.min(1,Math.max(0,(h-36-positions[i])/span))
+    for(const a of animations)a.currentTime=progress*end
+   })
+  }
+  function schedule(){
+   if(near && tracks.length && !frame)frame=requestAnimationFrame(paint)
+  }
+  function sync(){
+   for(const {animations} of tracks)for(const a of animations)a.cancel()
+   tracks=[]
+   if(!phone.matches || reduced.matches || document.hidden)return
+   for(const row of rows){
+    const svg=row.querySelector('svg.art')
+    if(!svg)continue
+    sketch(svg)
+    const animations=svg.getAnimations({subtree:true}).filter(a=>live.has(a))
+    for(const a of animations){
+     live.delete(a)
+     a.pause()
+     a.effect.updateTiming({fill:'both'})
+    }
+    const end=Math.max(0,...animations.map(a=>a.effect.getComputedTiming().endTime))
+    tracks.push({svg,animations,end})
+   }
+   paint()
+  }
+  new IntersectionObserver(([entry])=>{
+   near=entry.isIntersecting
+   if(near)schedule()
+  },{rootMargin:'200px'}).observe(programs)
+  if('ResizeObserver' in window)new ResizeObserver(schedule).observe(main)
+  window.addEventListener('scroll',schedule,{passive:true})
+  window.addEventListener('resize',schedule)
+  phone.addEventListener('change',sync)
+  reduced.addEventListener('change',sync)
+  document.addEventListener('visibilitychange',sync)
+  sync()
+ }
  onView('#programs .list article',(el,i)=>{
-  const t=innerWidth<=760?0:i*155
+  if(phone.matches)return
+  const t=i*155
   run(el.querySelector('.rule'),[{scale:'0 1'},{scale:'1 1'}],720,t)
   rise(el.querySelector('h3'),t+80)
   rise(el.querySelector('p'),t+155,16)
@@ -381,7 +452,7 @@ function restorePageMotion(main,en){
  onView('main .poster,.inner .post4',e=>run(e,[{opacity:0,transform:'perspective(950px) rotateY(-24deg) rotateZ(-5deg) translateY(55px) scale(.86)'},{opacity:1,transform:'none'}],820))
  onView('main .thread path,main .shuttle path[stroke-dasharray]',p=>draw(p,940,170))
  onView('main .moment', (el,i)=>{
-  rise(el,stagger(i%3),18,460)
+  // Keep the summary target stationary under a finger.
   all('.stack img',el).forEach((img,j)=>run(img,[{rotate:(j===0?13:-10)+'deg',translate:'0 12%',opacity:0},{rotate:'0deg',translate:'0 0',opacity:1}],670,stagger(i%3)+j*67))
  })
  onView('main .photos button', (el,i)=>rise(el,stagger(i%4),15,425))
@@ -417,7 +488,7 @@ function restorePageMotion(main,en){
  })
  for(const el of all('#programs article,.feature7 .mark')){
   el.addEventListener('pointerenter',e=>{
-   if(e.pointerType==='mouse')sketch(el.querySelector('.art'))
+   if(e.pointerType==='mouse' && !(phone.matches && el.closest('#programs')))sketch(el.querySelector('.art'))
   })
  }
 

@@ -1191,7 +1191,15 @@ body .inner.ops .opslink{font-size:16px;line-height:1.4;min-height:46px}
  #programs article .art{width:66px}
  #programs .list article p{grid-column:2;font:var(--text-body)}
  #programs .list article{grid-template-columns:66px minmax(0,1fr);column-gap:16px;row-gap:0}
- #programs .list article .art{grid-row:1/3;align-self:start}
+ #programs .list{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr}
+ #programs .list article{align-content:center;grid-template-rows:max-content max-content}
+ #programs .list article .art{grid-row:1/3;align-self:center}
+ #programs .more::after{content:"";position:absolute;inset:0}
+ #programs article:has(.more:active){background:#ffffff0a}
+ #gallery .wall button>span{opacity:1;font-size:13px;line-height:1.4;padding:42px 12px 12px;background:linear-gradient(transparent,#001d19ed)}
+ .public-grid h3,.inner .qa summary,#arrival .copy h2{text-wrap:balance}
+ .public-grid p,#programs .list article p,#arrival .copy p{text-wrap:pretty}
+ .a .hero .slogan{font-size:clamp(20px,5.6vw,26px)}
  #gallery .wall{grid-template-columns:1fr 1fr;gap:10px}
  #gallery .wall button:first-child{grid-column:1/-1;aspect-ratio:1.55}
  #gallery .wall button:nth-child(2),#gallery .wall button:last-child{margin:0;aspect-ratio:1;display:block;width:100%}
@@ -1403,13 +1411,13 @@ body .inner .paper .intro h1 .word8{color:inherit;font:inherit}
 
 @media (prefers-reduced-motion:no-preference){
  .hero .piece{animation:cover-entry .9s cubic-bezier(.17,.8,.25,1) calc(var(--i,0)*75ms) backwards}
- .hero .slogan,.hero .btn,.paper .salute,.paper .signed,.paper .invitebody figure{animation:paper-entry .72s cubic-bezier(.22,1,.36,1) backwards}
+ .hero .slogan,.paper .salute,.paper .signed,.paper .invitebody figure{animation:paper-entry .72s cubic-bezier(.22,1,.36,1) backwards}
  .paper .signed{animation-delay:.22s}
  .inv .kick{animation:rally .9s cubic-bezier(.22,.7,.22,1) both}
  @keyframes rally{from{transform:translate(-65px,-18px) rotate(-48deg)}to{transform:translate(0,0) rotate(0deg)}}
  @keyframes paper-entry{from{opacity:0;transform:translateY(16px)}}
  .hero .slogan{animation-delay:.62s}
- .hero .btn{animation-delay:.76s}
+
  .hero em path{stroke-dasharray:320;animation:cover-line .85s ease-out .8s backwards}
  .a #heroimg{animation:cover-drift 14s ease-in-out infinite alternate}
  .hero.offscreen #heroimg{animation-play-state:paused}

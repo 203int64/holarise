@@ -1,4 +1,4 @@
-window.setupRise=function(){
+window.setupRiseNavigation=function(id){
 const q=s=>document.querySelector(s),h=q('header'),hamb=q('#hamb'),nav=q('nav'),drop=q('nav details'),credit=q('.credit')||document.createElement('details'),dlg=q('dialog')
 const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 const summary=drop.querySelector('summary')
@@ -24,15 +24,6 @@ drop.addEventListener('keydown',e=>{
  if(e.key==='ArrowDown'&&e.target===summary){e.preventDefault();drop.open=true;drop.querySelector('a').focus()}
 })
 
-// Keep the floating assistant clear of account and language controls on phones.
-const footer=q('.site-footer')
-if(footer && 'IntersectionObserver' in window){
- const observer=new IntersectionObserver(([entry])=>{
-   document.body.classList.toggle('at-footer',entry.isIntersecting)
- })
- observer.observe(footer)
-}
-
 const up=q('#up')
 function syncReadingProgress(){
  const distance=document.documentElement.scrollHeight-innerHeight
@@ -45,7 +36,8 @@ addEventListener('resize',onScroll)
 if('ResizeObserver' in window)new ResizeObserver(onScroll).observe(document.body)
 
 // Keep the bar clear. Only the foreground changes at dark section boundaries.
-const darkPanels=[...document.querySelectorAll('main .hero,main .dark,main .band.forest')]
+const findPanels=()=>[...document.querySelectorAll('main .hero,main .dark,main .band.forest')]
+let darkPanels=findPanels()
 function onScroll(){
  const y=window.scrollY
  const mid=h.offsetHeight/2
@@ -92,9 +84,64 @@ credit.onpointerenter=e=>{if(e.pointerType==='mouse')credit.open=true};credit.on
 function show(title,copy,photo){q('dialog h3').textContent=title;q('dialog p').textContent=copy;let img=q('dialog img');img.hidden=!photo;img.style.display=photo?'block':'none';if(photo)img.src=photo;dlg.showModal()}
 q('dialog button').onclick=()=>dlg.close()
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
+const eng=document.documentElement.lang==='en'
+let openPhoto
+const paths={'gioi-thieu/':'about','gioi-thieu/#holaconnect':'connect','gioi-thieu/#holaheart':'heart','gioi-thieu/#holagreen':'green','lich-hoat-dong/':'schedule','hanh-trinh/':'journey','bio/':'bio','chinh-sach/':'policy','tham-gia/':'partner','tham-gia/?tab=member':'login','en/':eng?'home':'en-home'}
+const go=key=>window.go(key)
+document.addEventListener('click',e=>{
+ let a=e.target.closest('[data-go],a,[data-info],[data-photo],[data-task]')
+ if(!a)return
+ let href=a.getAttribute('href')||'',key=a.dataset.go||paths[href.replace('https://holarise.org/','')]||({about:'about',agenda:'schedule',feedback:'feedback',install:'install',account:'login',english:'en-home'})[a.dataset.info]
+ if(a.dataset.info==='feedback'&&window.openHolaFeedback){e.preventDefault();window.openHolaFeedback(e);return}
+ if(a.dataset.locale){
+   if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();go(a.dataset.locale)}
+   return
+ }
+ if(id.endsWith('article')&&a.matches('.drawer-en,.lang-switch'))return
+ if(a.closest('nav')&&href.startsWith('#')&&!a.dataset.go)key=href==='#story'?'journey':href.slice(1)
+ if(href==='#story'&&!key)key='journey'
+ if(a.classList.contains('brand'))key='home'
+ const base=id.replace(/^en-/,'')
+ const pair={login:'join',policy:'privacy'}
+ if(a.matches('.lang-switch')||href==='https://holarise.org/en/'||a.dataset.info==='english'){
+   key=eng?({join:'login',privacy:'policy'}[base]||base):'en-'+(pair[base]||base)
+   if(!window.hasPage(key)){e.preventDefault();show('English','Chưa có bản tiếng Anh cho màn nội bộ này.');return}
+ }else if(eng&&!a.dataset.go&&key)key='en-'+(pair[key]||key)
+
+
+ if(key==='inbox'||key==='en-inbox'){window.messageTeam=base==='shift';window.session9.from=base;window.session9.absent=href==='#cancel'}
+ if((key==='partner'||key==='en-partner')&&window.partnership){
+   e.preventDefault();window.partnership.open(a);return
+ }
+ if(key){
+   if(e.metaKey||e.ctrlKey||e.shiftKey)return
+   if(key.endsWith('schedule'))window.filterKey=['connect','heart','green'].includes(base)&&!a.closest('header,footer')?base:'all'
+
+   e.preventDefault()
+   const event=a.closest('[data-event]')?.dataset.event||(['hill','father','music','mother'].includes(base)?base:null)
+   if(event)window.context=event
+   go(key);return
+ }
+ if(a.hasAttribute('data-photo'))openPhoto?.(a)
+},true)
+
+// The header and navigation are ready before any calendar or screen fetch.
+// Attach controls to the final markup only after the route has resolved.
+return function setupPage(selected){
+ id=selected
+ darkPanels=findPanels()
+ onScroll()
+// Keep the floating assistant clear of account and language controls on phones.
+const footer=q('.site-footer')
+if(footer && 'IntersectionObserver' in window){
+ const observer=new IntersectionObserver(([entry])=>{
+   document.body.classList.toggle('at-footer',entry.isIntersecting)
+ })
+ observer.observe(footer)
+}
+
 document.querySelectorAll('.wall button').forEach(b=>b.onclick=()=>{show(b.firstChild.alt,'',b.firstChild.src);open8(b,false)})
 const all=(s,root=document)=>Array.from(root.querySelectorAll(s))
-const id=document.body.dataset.id,eng=document.documentElement.lang==='en'
 const sheet=q('#proposal'),invitation=q('#partner .propose')
 if(sheet){
  let opener,closing=false,animation,downOnBackdrop=false
@@ -179,48 +226,10 @@ function setup9(){
  if(page9==='editor'&&model9.draft)fields9(q('main form')).forEach((el,i)=>el.value=model9.draft[i])
 }
 queueMicrotask(setup9)
-const paths={'gioi-thieu/':'about','gioi-thieu/#holaconnect':'connect','gioi-thieu/#holaheart':'heart','gioi-thieu/#holagreen':'green','lich-hoat-dong/':'schedule','hanh-trinh/':'journey','bio/':'bio','chinh-sach/':'policy','tham-gia/':'partner','tham-gia/?tab=member':'login','en/':eng?'home':'en-home'}
-const go=key=>window.go(key)
-document.addEventListener('click',e=>{
- let a=e.target.closest('[data-go],a,[data-info],[data-photo],[data-task]')
- if(!a)return
- let href=a.getAttribute('href')||'',key=a.dataset.go||paths[href.replace('https://holarise.org/','')]||({about:'about',agenda:'schedule',feedback:'feedback',install:'install',account:'login',english:'en-home'})[a.dataset.info]
- if(a.dataset.info==='feedback'&&window.openHolaFeedback){e.preventDefault();window.openHolaFeedback(e);return}
- if(a.dataset.locale){
-   if(!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();go(a.dataset.locale)}
-   return
- }
- if(id.endsWith('article')&&a.matches('.drawer-en,.lang-switch'))return
- if(a.closest('nav')&&href.startsWith('#')&&!a.dataset.go)key=href==='#story'?'journey':href.slice(1)
- if(href==='#story'&&!key)key='journey'
- if(a.classList.contains('brand'))key='home'
- const base=id.replace(/^en-/,'')
- const pair={login:'join',policy:'privacy'}
- if(a.matches('.lang-switch')||href==='https://holarise.org/en/'||a.dataset.info==='english'){
-   key=eng?({join:'login',privacy:'policy'}[base]||base):'en-'+(pair[base]||base)
-   if(!window.hasPage(key)){e.preventDefault();show('English','Chưa có bản tiếng Anh cho màn nội bộ này.');return}
- }else if(eng&&!a.dataset.go&&key)key='en-'+(pair[key]||key)
-
-
- if(key==='inbox'||key==='en-inbox'){window.messageTeam=base==='shift';window.session9.from=base;window.session9.absent=href==='#cancel'}
- if((key==='partner'||key==='en-partner')&&window.partnership){
-   e.preventDefault();window.partnership.open(a);return
- }
- if(key){
-   if(e.metaKey||e.ctrlKey||e.shiftKey)return
-   if(key.endsWith('schedule'))window.filterKey=['connect','heart','green'].includes(base)&&!a.closest('header,footer')?base:'all'
-
-   e.preventDefault()
-   const event=a.closest('[data-event]')?.dataset.event||(['hill','father','music','mother'].includes(base)?base:null)
-   if(event)window.context=event
-   go(key);return
- }
- if(a.hasAttribute('data-photo'))openPhoto(a)
-},true)
 if(id==='edit')for(const slider of document.querySelectorAll('input'))slider.oninput=()=>q('.split img').style.filter='brightness('+q('#light').value+'%) contrast('+q('#contrast').value+'%)'
 let tiles=Array.from(document.querySelectorAll('button[data-photo]'))
 let current=0, resetPhoto
-function openPhoto(a){
+openPhoto=function(a){
  resetPhoto?.()
  tiles=Array.from(a.closest('.photos').querySelectorAll('button[data-photo]'));current=tiles.indexOf(a)
  const im=a.querySelector('img')
@@ -470,4 +479,5 @@ if(strip){
  syncStrip();strip.after(pause)
 }
 
+}
 }

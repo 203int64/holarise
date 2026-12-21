@@ -18,14 +18,43 @@ function dockHola(button,open){
   const {gap,top,right,bottom}=bounds()
   place(position.side==='right'?right:gap,top+position.yRatio*(bottom-top))
  }
+ // Observe only the area under the dock. Keep its saved position while
+ // a form or action scrolls past, without forcing layout on every scroll.
+ let zone
+ function protectActions(){
+  zone?.disconnect()
+  zone=null
+  if(drag||innerWidth>760||!window.IntersectionObserver){
+   button.style.visibility=''
+   return
+  }
+  const rect=button.getBoundingClientRect()
+  if(!rect.width)return // The menu or footer already hides the dock.
+  const occupied=new Set()
+  const margin=[-rect.top,rect.right-innerWidth,rect.bottom-innerHeight,-rect.left]
+  zone=new IntersectionObserver((entries,observer)=>{
+   if(observer!==zone||drag)return
+   for(const entry of entries){
+    if(entry.isIntersecting)occupied.add(entry.target)
+    else occupied.delete(entry.target)
+   }
+   button.style.visibility=occupied.size?'hidden':''
+  },{rootMargin:margin.map(n=>Math.ceil(n+3)+'px').join(' ')})
+  document.querySelectorAll('main :is(form,.go,.textlink,.rows a,summary,.act,#programs .list,h2)').forEach(el=>zone.observe(el))
+ }
  function snap(side,yRatio){
   position={side,yRatio:Math.min(1,Math.max(0,yRatio))}
   try{localStorage.setItem(key,JSON.stringify(position))}catch{}
   button.classList.add('snap')
   restore()
+  protectActions()
  }
  restore()
- window.addEventListener('resize',()=>{if(!drag)restore()})
+ protectActions()
+ // The launcher regains its dimensions when the menu or footer clears.
+ if(window.ResizeObserver)new ResizeObserver(()=>{if(!drag){restore();protectActions()}}).observe(button)
+ button.addEventListener('transitionend',protectActions)
+ window.addEventListener('resize',()=>{if(!drag){restore();protectActions()}})
  button.onpointerdown=e=>{
   if(!e.isPrimary||e.button!==0)return
   suppressClick=false

@@ -11,13 +11,37 @@ async function test(engine,profile){
   p.on('pageerror',e=>errors.push(e.message))
   await p.goto(base+'/')
   await p.waitForSelector('body[data-ready=true]')
-  await p.waitForFunction(()=>document.querySelector('.slogan span').textContent==='đối thoại.',null,{timeout:7000})
+  await p.waitForFunction(()=>document.querySelector('.slogan span').textContent==='Một buổi đi bộ.',null,{timeout:7000})
   const results={}
   for(const selector of ['.photos4 .shot4','#programs .list article h3','#gallery .wall button']){
    const el=p.locator(selector).first()
    await el.evaluate(node=>node.scrollIntoView({behavior:'instant',block:'center'}))
    await p.waitForTimeout(110)
-   results[selector]=await el.evaluate(node=>node.getAnimations().length)
+   if(profile.isMobile&&selector.includes('#programs')){
+    const progress=async fraction=>el.evaluate(async (node,fraction)=>{
+     const row=node.closest('article'), svg=row.querySelector('svg')
+     const span=Math.min(160,innerHeight*.22,row.offsetHeight)
+     const y=scrollY+svg.getBoundingClientRect().top+svg.getBoundingClientRect().height/2
+     scrollTo({top:y-innerHeight+36+span*fraction,behavior:'instant'})
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+     return Array.from(document.querySelectorAll('#programs article svg'),icon=>{
+      const animations=icon.getAnimations({subtree:true})
+      return animations[0]?.currentTime/Math.max(...animations.map(a=>a.effect.getComputedTiming().endTime))
+     })
+    },fraction)
+    const mid=await progress(.5)
+    assert(Math.abs(mid[0]-.5)<.02&&mid[1]===0&&mid[2]===0,JSON.stringify(mid))
+    await p.waitForTimeout(300)
+    assert.deepEqual(await progress(.5),mid)
+    const later=await progress(1.5)
+    assert(later[0]===1&&later[1]>0&&later[2]===0,JSON.stringify(later))
+    assert.deepEqual(await progress(.5),mid)
+    await p.emulateMedia({reducedMotion:'reduce'})
+    await p.waitForFunction(()=>!document.querySelector('#programs .art').getAnimations({subtree:true}).length)
+    await p.emulateMedia({reducedMotion:'no-preference'})
+    await p.waitForFunction(()=>document.querySelector('#programs .art').getAnimations({subtree:true}).length>0)
+    results[selector]=1
+   }else results[selector]=await el.evaluate(node=>node.getAnimations().length)
    if(selector.includes('shot4')){
     assert(await el.evaluate(n=>n.getAnimations().some(a=>'rotate' in a.effect.getKeyframes()[0])))
    }
@@ -53,4 +77,4 @@ async function test(engine,profile){
   assert(Object.values(results).every(n=>n>0))
  }finally{await browser.close()}
 }
-Promise.all([test(chromium,{viewport:{width:1885,height:1028}}),test(webkit,devices['iPhone 13'])]).catch(e=>{console.error(e);process.exitCode=1})
+Promise.all([test(chromium,{viewport:{width:1885,height:1028}}),test(webkit,devices['iPhone 13']),test(chromium,devices['Pixel 5'])]).catch(e=>{console.error(e);process.exitCode=1})

@@ -63,6 +63,19 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+// These standalone Edge pages do not load the public or admin CSS bundles.
+const MEMBER_TOUCH = `
+    :root { touch-action: pan-x pan-y; }
+    :where(a, button) {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media (pointer: coarse) {
+      :where(a, button):active { opacity: .76; }
+    }
+`;
+
 function renderNotFoundHtml(code, isEn = false) {
   return `<!doctype html>
 <html lang="${isEn ? "en" : "vi"}">
@@ -73,8 +86,9 @@ function renderNotFoundHtml(code, isEn = false) {
   <title>${isEn ? "Member Passport Not Found" : "Không tìm thấy Thẻ Thành Viên"} | HolaRise</title>
   <link rel="icon" type="image/png" href="/assets/images/favicon-96.png?v=79a4756fc8">
   <style>
-    body { margin: 0; background: #FAF8F4; color: #1B2420; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: grid; place-items: center; min-height: 100vh; padding: 20px; }
-    .nf-card { max-width: 480px; width: 100%; background: #FFFFFF; border: 1px solid #E8E3D9; border-radius: 20px; padding: 36px 28px; text-align: center; box-shadow: 0 16px 40px rgba(27,59,43,0.06); }
+    ${MEMBER_TOUCH}
+    body { box-sizing: border-box; margin: 0; background: #FAF8F4; color: #1B2420; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: grid; place-items: center; min-height: 100vh; padding: 20px; }
+    .nf-card { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; max-width: 480px; width: 100%; background: #FFFFFF; border: 1px solid #E8E3D9; border-radius: 20px; padding: 36px 28px; text-align: center; box-shadow: 0 16px 40px rgba(27,59,43,0.06); }
     .nf-kicker { font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: #B58342; font-weight: 600; margin: 0 0 10px; }
     .nf-card h1 { font-family: Georgia, "Times New Roman", serif; font-size: 1.45rem; color: #1B3B2B; margin: 0 0 12px; }
     .nf-card p { color: #4E5953; line-height: 1.65; margin: 0 0 24px; font-size: 0.94rem; }
@@ -371,6 +385,7 @@ export async function onRequestGet({ params, request, env }) {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Comfortaa:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
+    ${MEMBER_TOUCH}
     :root {
       --paper: #FAF8F4;
       --paper-2: #F3EFE6;

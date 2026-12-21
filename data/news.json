@@ -67,17 +67,21 @@
     "image": "/assets/images/musicspace-archive/15-671661990_1333975782086922_4394124200415584759_n.jpg",
     "imageAlt": "Vòng tròn chia sẻ và âm nhạc ngoài trời của người trẻ trong chuỗi HolaHeart × MusicSpace.",
     "imageAltEn": "Outdoor acoustic music and sharing circle during the HolaHeart × MusicSpace series.",
-    "excerpt": "Những buổi tối ngồi lại bên ánh đèn vàng ấm, tiếng đàn gỗ mộc và những cuộc trò chuyện chân thành khởi nguồn nên hành trình HolaRise.",
-    "excerptEn": "Warm weekend evenings with acoustic guitars and honest conversations that first sparked the HolaRise community in Hoa Lac.",
+    "excerpt": "Người chơi đàn và người nghe ngồi chung một vòng tròn ở Hòa Lạc. Giữa những bài hát, các bạn trẻ kể chuyện lớn lên.",
+    "excerptEn": "Musicians and listeners sat together in a circle in Hoa Lac. Between songs, they shared stories about growing up.",
     "content": [
-      "Khởi nguồn từ những buổi tối cuối tuần yên ả tại Hòa Lạc, chuỗi đêm nhạc mộc và đối thoại **HolaHeart × MusicSpace** mở ra một khoảng trời dịu lại sau những tuần học tập và làm việc căng thẳng.",
-      "Không bục sân khấu cách biệt, mỗi đêm nhạc là một vòng tròn ngang tầm mắt: tiếng đàn gỗ vang lên chậm rãi, những câu chuyện trưởng thành được lắng nghe trọn vẹn, để rồi từ đó những người bạn xa lạ bắt đầu đồng hành cùng nhau bền bỉ.",
-      "Nếu bạn từng góp mặt trong một đêm nhạc hay buổi trò chuyện của chuỗi chương trình này, mời bạn để lại đôi dòng cảm nhận ở khung bên dưới."
+      "Ở những đêm nhạc **HolaHeart × MusicSpace** tại Hòa Lạc, người chơi đàn và người nghe ngồi chung một vòng tròn.",
+      "Giữa những bài hát, các bạn trẻ kể cho nhau nghe chuyện lớn lên."
     ],
     "contentEn": [
-      "Born from quiet weekend evenings in Hoa Lac, the **HolaHeart × MusicSpace** acoustic and dialogue series created an unhurried refuge after demanding weeks of study and work.",
-      "Without a raised stage separating performers from guests, each evening took the form of an eye-level circle: acoustic guitar strings, honest stories of growing up, and strangers becoming steady companions.",
-      "If you joined one of these evenings, we invite you to leave a short reflection in the guestbook below."
-    ]
+      "At the **HolaHeart × MusicSpace** evenings in Hoa Lac, musicians and listeners sat together in a circle.",
+      "Between songs, people shared stories about growing up."
+    ],
+    "legacyParagraphs": {
+      "Khởi nguồn từ những buổi tối cuối tuần yên ả tại Hòa Lạc, chuỗi đêm nhạc mộc và đối thoại **HolaHeart × MusicSpace** mở ra một khoảng trời dịu lại sau những tuần học tập và làm việc căng thẳng.": "Ở những đêm nhạc **HolaHeart × MusicSpace** tại Hòa Lạc, người chơi đàn và người nghe ngồi chung một vòng tròn.",
+      "Không bục sân khấu cách biệt, mỗi đêm nhạc là một vòng tròn ngang tầm mắt: tiếng đàn gỗ vang lên chậm rãi, những câu chuyện trưởng thành được lắng nghe trọn vẹn, để rồi từ đó những người bạn xa lạ bắt đầu đồng hành cùng nhau bền bỉ.": "Giữa những bài hát, các bạn trẻ kể cho nhau nghe chuyện lớn lên.",
+      "Nếu bạn từng góp mặt trong một đêm nhạc hay buổi trò chuyện của chuỗi chương trình này, mời bạn để lại đôi dòng cảm nhận ở khung bên dưới.": ""
+    },
+    "reflectionAlbum": "music"
   }
 ]

@@ -157,7 +157,15 @@
     if (target.dataset.programme) select(target.dataset.programme);
     else {
       e.stopPropagation();
-      if (target.dataset.filter) filter(target.dataset.filter);
+      if (target.dataset.filter) {
+        filter(target.dataset.filter);
+        // Replace this entry so Back restores the list without stepping through every filter.
+        const url = new URL(location.href);
+        if (window.filterKey === "all") url.searchParams.delete("filter");
+        else url.searchParams.set("filter", window.filterKey);
+        if (url.href !== location.href) history.replaceState(history.state, "", url);
+        for (const link of document.querySelectorAll("[data-locale]")) link.href = window.riseLink(link.dataset.locale);
+      }
     }
   }, true);
 
