@@ -33,6 +33,7 @@
     updateProgress();
   }
 
+  var motionVersion = document.currentScript ? new URL(document.currentScript.src).search : '';
   var pageMotionAc = null;
   function unmountPageMotion() {
     if (pageMotionAc) {
@@ -45,6 +46,19 @@
     unmountPageMotion();
     pageMotionAc = typeof AbortController !== "undefined" ? new AbortController() : null;
     var signal = pageMotionAc ? pageMotionAc.signal : undefined;
+    var cover = document.querySelector(".front-cover");
+    if (cover && signal) {
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      var loadFriends = function () {
+        if (reduced.matches || signal.aborted) return;
+        reduced.removeEventListener("change", loadFriends);
+        import("/assets/js/hero-friends.js" + motionVersion)
+          .then(function (module) { module.mount(cover, signal); })
+          .catch(function () { /* The photo, title and action work independently. */ });
+      };
+      if (reduced.matches) reduced.addEventListener("change", loadFriends, { signal: signal });
+      else loadFriends();
+    }
   var storySection = document.querySelector("[data-story-section]");
   var storyStage = document.querySelector("[data-story-stage]");
   var storyTablist = storyStage ? storyStage.querySelector("[data-story-tablist]") : null;

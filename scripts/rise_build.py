@@ -64,7 +64,7 @@ def render(root, dist, version):
     # Reuse the event page encoder only when the visitor makes a postcard.
     shutil.copyfile(root / "functions/_lib/qr.js", assets / "qr.js")
     with (assets / "styles.css").open("a") as bundle:
-        for part in ("footer", "mobile-glass", "touch", "event-voices"):
+        for part in ("hero-friends", "footer", "mobile-glass", "touch", "event-voices"):
             bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     images["logo"] = "/assets/images/logo-dark.svg"

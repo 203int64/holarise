@@ -324,6 +324,15 @@ function restorePageMotion(main,en){
  const hero=main.querySelector('.hero'),word=hero?.querySelector('.slogan span')
  if(word){
   const phrases=en?['A game of shuttlecock.','A walk under the pines.','An acoustic evening.']:['Một vòng đá cầu.','Một buổi đi bộ.','Một đêm nhạc mộc.']
+  const loadFriends=()=>{
+   if(reduced.matches)return
+   reduced.removeEventListener('change',loadFriends)
+   import('/assets/js/hero-friends.js?v='+window.rise.version)
+    .then(({mount})=>mount(hero))
+    .catch(()=>{}) // Optional artwork must never interrupt the main navigation.
+  }
+  if(reduced.matches)reduced.addEventListener('change',loadFriends)
+  else loadFriends()
   let i=0,timer,visible=true,transition
   function cycle(){
    clearInterval(timer)

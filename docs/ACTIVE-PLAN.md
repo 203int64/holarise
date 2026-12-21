@@ -1,3 +1,13 @@
+# Bảy hoạt cảnh trên tiêu đề trang chủ
+
+Chủ dự án đã duyệt bảy cảnh và yêu cầu phát hành qua nhánh `main`. Hai người bạn cùng nhặt rác, cùng học, che ô, chơi bóng, giúp nhau qua chỗ khó và chơi đàn. Giữ nguyên vóc dáng trong mỗi cảnh. Dùng chung một lớp Canvas cho trang Việt và Anh. Mã chuyển động nén gzip khoảng 14 KB. Tạm dừng khi tiêu đề ra khỏi màn hình, người xem đổi thẻ hoặc bật giảm chuyển động. Không tải video hay thêm tệp vào bộ nhớ đệm ngoại tuyến ban đầu.
+
+Sau khi sửa cảnh trong `scripts/hero-friends/`, chạy `node scripts/hero-friends/bundle.cjs` với esbuild 0.28.2 và dựng lại trang bằng Python. Có thể kiểm tra đồng bộ mã bằng tùy chọn `--check` của trình đóng gói. Cloudflare Pages dùng mô-đun có sẵn trong `assets/js/`.
+
+Trước khi đẩy, cả hai chế độ dựng đều qua kiểm tra nghiêm ngặt và 191 kiểm thử Node. Đã kiểm tra trang Việt và Anh trên Chromium và WebKit ở 12 kích thước, chuyển qua 7 cảnh, tạm dừng, giảm chuyển động, xoay màn hình và 24 URL trong sitemap cục bộ. Chưa thử trên điện thoại thật trong Zalo hoặc Messenger. Sau khi triển khai, kiểm tra mô-đun và các nút trên hai trang chủ. Nếu cần khôi phục, bản liền trước là `4a0f274`. Không có thay đổi cấu trúc dữ liệu.
+
+---
+
 # Ba mẫu ảnh chia sẻ nhật ký
 
 Chủ dự án đã chọn cả ba mẫu. Mỗi lần mở, mẫu B (Nhật ký) ghép hai tấm ảnh trên nền giấy. Mẫu A (Thước phim) xếp ba ảnh theo chiều dọc. Mẫu C (Điện ảnh) dùng một ảnh kín khung. Có thể thay từng ảnh, chọn khổ 9:16 hoặc 4:5, thêm một dòng kỷ niệm và bật hoặc tắt mã QR.
