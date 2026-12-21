@@ -13,12 +13,9 @@ test("Edge HTML cache allows anonymous public editorial routes and bypasses stat
     "https://holarise.org/",
     "https://holarise.org/gioi-thieu/",
     "https://holarise.org/lich-hoat-dong/",
-    "https://holarise.org/hanh-trinh/",
-    "https://holarise.org/hanh-trinh/holaheart-musicspace/",
     "https://holarise.org/chinh-sach/",
     "https://holarise.org/en/",
     "https://holarise.org/en/schedule/",
-    "https://holarise.org/en/journey/holaheart-musicspace/",
   ];
 
   for (const href of allowUrls) {
@@ -28,6 +25,11 @@ test("Edge HTML cache allows anonymous public editorial routes and bypasses stat
   }
 
   const bypassCases = [
+    ["https://holarise.org/hanh-trinh/", {}],
+    ["https://holarise.org/hanh-trinh/holaheart-musicspace/", {}],
+    ["https://holarise.org/en/journey/", {}],
+    ["https://holarise.org/en/journey/holaheart-musicspace/", {}],
+    ["https://holarise.org/", { headers: { Cookie: "holarise_member_session=abc" } }],
     ["https://holarise.org/tham-gia/", {}],
     ["https://holarise.org/en/join/", {}],
     ["https://holarise.org/su-kien/cuoc-doi-cua-cha/", {}],

@@ -586,18 +586,23 @@
       if (urlInput && previewImg) {
         urlInput.addEventListener("input", () => {
           const v = urlInput.value.trim();
-          if (v.startsWith("/") || v.startsWith("https://")) previewImg.src = v;
+          if (targetId === "post-image") updatePostCover();
+          else if (v.startsWith("/") || v.startsWith("https://")) previewImg.src = v;
         });
       }
 
       async function handleUploadFile(file) {
-        if (!file) return;
+        if (!file || fileInput.disabled) return;
+        const postSession = targetId === "post-image" ? postEditor : null;
+        if (postSession && !postPerm("media.upload")) return;
         fileInput.disabled = true;
         if (metaEl) metaEl.textContent = "Đang tải ảnh lên...";
         try {
           const data = await uploadImageAsset({ file, category });
+          if (postSession && postSession !== postEditor) return;
           if (urlInput) urlInput.value = data.url;
-          if (previewImg) previewImg.src = data.url;
+          if (postSession) updatePostCover();
+          else if (previewImg) previewImg.src = data.url;
           if (metaEl) {
             metaEl.textContent =
               data.storage === "google_drive"
@@ -606,11 +611,14 @@
           }
           toast("Đã tải ảnh lên thành công.", "success");
         } catch (err) {
+          if (postSession && postSession !== postEditor) return;
           if (metaEl) metaEl.textContent = `Lỗi tải ảnh: ${err.message}`;
           toast(err.message, "error");
         } finally {
-          fileInput.disabled = false;
-          fileInput.value = "";
+          if (!postSession || postSession === postEditor) {
+            fileInput.disabled = false;
+            fileInput.value = "";
+          }
         }
       }
 
@@ -642,6 +650,11 @@
           }
           if (!imgFile) return;
           e.preventDefault();
+          if (targetId === "post-image" && e.target.id === "post-content") {
+            if (postPerm("media.upload")) queuePostPhoto(imgFile);
+            else toast("Hãy dán đường dẫn ảnh công khai.", "error");
+            return;
+          }
           handleUploadFile(imgFile);
         });
       }
@@ -826,6 +839,7 @@
         const data = await uploadImageAsset({ file, category: cropState.category, forceBlob: true });
         if (cropState.targetInput) cropState.targetInput.value = data.url;
         if (cropState.previewImg) cropState.previewImg.src = data.url;
+        if (cropState.targetInput?.id === "post-image") updatePostCover();
         const reset = cropState.targetInput?.closest("[data-visual-slot]")?.querySelector("[data-visual-reset]");
         if (reset) reset.hidden = false;
         if (cropState.metaEl) {
@@ -1169,6 +1183,10 @@
     }
     const redirected = rawInitialTab === "community" || rawInitialTab === "timeline" || rawInitialTab === "team";
     switchTab(safeInitialTab, redirected);
+    if (state.activeTab === "posts" && params.get("new") === "story" && postPerm("posts.draft")) {
+      syncUrlParams();
+      openPostDialog(null, true);
+    }
     window.__holariseNgv?.setUser(user);
     window.__holariseNgv?.probeHasShifts?.().then((has) => {
       if (has) window.__holariseManager?.enableStaffNgvTab?.(true);
@@ -1251,7 +1269,10 @@
     }
     else if (tab === "registrations") loadRegistrations(false, { silent: state.registrations.length > 0 });
     else if (tab === "events") loadEvents({ silent: state.events.length > 0 });
-    else if (tab === "posts") loadPosts({ silent: state.posts.length > 0 });
+    else if (tab === "posts") {
+      $("#btn-new-story").hidden = !postPerm("posts.draft");
+      loadPosts({ silent: state.posts.length > 0 });
+    }
     else if (tab === "inbox") window.__holariseAdminDesk?.open();
     else if (tab === "reflections") loadAdminReflections({ silent: state.reflections.length > 0 });
     else if (tab === "members") loadAdminMembers({ silent: state.members.length > 0 });
@@ -1986,6 +2007,144 @@
   /* =========================================================================
      TAB 3: POSTS & SAFE MARKDOWN LIVE PREVIEW
      ========================================================================= */
+  const STORY_CATEGORY = "Chuyện chúng mình";
+  const postPerm = (key) => window.__holariseManager?.hasPerm(key) ?? (state.isSoleAdmin || state.permissions.includes(key));
+  const isStory = () => $("#post-category").value === STORY_CATEGORY;
+  // Keep the preview in sync with isPostImageUrl in functions/_lib/validation.js.
+  function postImagePath(url) {
+    if (!url || url.length > 500 || url.includes("..")) return false;
+    if (/^\/api\/media\/drive\/[a-zA-Z0-9_-]{10,128}$/.test(url)) return true;
+    const key = url.match(/^\/api\/media\/([a-zA-Z0-9._-]{6,96})$/);
+    if (key) return !/^(vid|aud)-|\.(mp4|webm|mov|mp3|m4a|ogg|wav|svg|html)$/i.test(key[1]);
+    return /^\/assets\/images\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:jpe?g|png|webp|avif)$/i.test(url);
+  }
+  let postEditor = null;
+
+  function updatePostCover() {
+    const preview = $("#post-image-preview");
+    const url = $("#post-image").value.trim();
+    const valid = postImagePath(url) || (!isStory() && /^(?:https:\/\/|\/assets\/)/.test(url));
+    preview.hidden = !valid;
+    if (valid) preview.src = url;
+    else preview.removeAttribute("src");
+    $('[data-open-crop="post-image"]').hidden = !valid || !postPerm("media.upload");
+  }
+
+  function updatePostFields() {
+    const story = isStory();
+    const status = $("#post-status").value;
+    const id = $("#post-id").value;
+    $("#post-location-field").hidden = !story;
+    $("#post-filters").hidden = story;
+    $("#post-review-note-field").hidden = !postPerm("posts.publish") || (status !== "changes_requested" && !$("#post-review-note").value);
+    $("#post-dialog-title").textContent = story ? (id ? "Sửa chuyện" : "Viết chuyện") : (id ? "Chỉnh sửa bài viết" : "Viết bài mới");
+    $('#post-form button[type="submit"]').textContent = {
+      draft: "Lưu nháp", pending_review: "Gửi duyệt", changes_requested: "Gửi góp ý", published: postEditor?.published ? "Cập nhật bài" : "Đăng bài",
+    }[status] || "Lưu bài viết";
+    updatePostCover();
+    if (!$("#post-preview-pane").hidden) renderPostPreview();
+  }
+
+  // Keep files only in this dialog until the writer confirms the captions.
+  function clearPostPhotos() {
+    for (const img of $$("#post-photo-list img")) {
+      if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+    }
+    $("#post-photo-list").replaceChildren();
+    $("#post-photo-message").textContent = "";
+    $("#post-photo-queue").hidden = true;
+  }
+
+  function queuePostPhoto(file = null) {
+    if (!postEditor || postEditor.uploading || postEditor.saving) return;
+    const list = $("#post-photo-list");
+    const row = document.createElement("div");
+    row.className = "post-photo-row";
+    row.innerHTML = `<img alt="" hidden><div>
+      ${file ? "" : '<input data-photo-url type="text" maxlength="500" aria-label="Đường dẫn ảnh" placeholder="Đường dẫn ảnh công khai trên HolaRise">'}
+      <input data-photo-caption type="text" aria-label="Chú thích ảnh" maxlength="240" placeholder="Chú thích ảnh" required>
+      </div><button type="button" class="btn btn--ghost btn--sm">Bỏ ảnh</button>`;
+    const img = $("img", row);
+    if (file) {
+      row.photoFile = file;
+      img.src = URL.createObjectURL(file);
+      img.hidden = false;
+    } else {
+      const input = $("[data-photo-url]", row);
+      input.addEventListener("input", () => {
+        const url = input.value.trim();
+        img.hidden = !postImagePath(url);
+        if (!img.hidden) img.src = url;
+        else img.removeAttribute("src");
+      });
+    }
+    $("button", row).addEventListener("click", () => {
+      if (file) URL.revokeObjectURL(img.src);
+      row.remove();
+      if (!list.children.length) clearPostPhotos();
+    });
+    $("#post-photo-queue").hidden = false;
+    list.append(row);
+    if (list.children.length === 1) $("input", row).focus();
+  }
+
+  const postPhotoControls = "#post-photo-queue :is(button,input), .post-photo-tools button, #post-tab-preview, #post-form [type=submit], #post-form [data-md-insert]";
+
+  async function insertPostPhotos() {
+    const editor = postEditor;
+    const rows = $$("#post-photo-list .post-photo-row");
+    if (!editor || !rows.length || editor.uploading || editor.saving) return;
+    const msg = $("#post-photo-message");
+    for (const row of rows) {
+      const caption = $("[data-photo-caption]", row);
+      const url = $("[data-photo-url]", row);
+      if (url && !postImagePath(url.value.trim())) {
+        msg.textContent = "Dán đường dẫn ảnh bắt đầu bằng /api/media/ hoặc /assets/images/.";
+        url.focus();
+        return;
+      }
+      if (!caption.value.trim() || /[\[\]]/.test(caption.value)) {
+        msg.textContent = "Thêm chú thích cho từng ảnh, không dùng dấu ngoặc vuông.";
+        caption.focus();
+        return;
+      }
+    }
+    const ta = $("#post-content");
+    const buttons = $$(postPhotoControls);
+    editor.uploading = true;
+    ta.readOnly = true;
+    buttons.forEach(el => el.disabled = true);
+    try {
+      const lines = [];
+      for (const row of rows) {
+        if (row.photoFile && !row.uploadedUrl) {
+          msg.textContent = `Đang tải ảnh ${lines.length+1}/${rows.length}…`;
+          const result = await uploadImageAsset({ file: row.photoFile, category: "bai-viet" });
+          if (editor !== postEditor) return;
+          if (!postImagePath(result.url)) throw new Error("Ảnh chưa có đường dẫn hợp lệ. Bạn hãy thử lại.");
+          row.uploadedUrl = result.url;
+        }
+        const url = row.uploadedUrl || $("[data-photo-url]", row).value.trim();
+        lines.push(`![${$("[data-photo-caption]", row).value.trim()}](${url})`);
+      }
+      const offset = ta.selectionEnd ?? ta.value.length;
+      const insert = (offset ? "\n\n" : "") + lines.join("\n\n") + "\n\n";
+      if (ta.value.length + insert.length > ta.maxLength) throw new Error("Hãy rút ngắn bài trước khi chèn ảnh.");
+      ta.setRangeText(insert, offset, offset, "end");
+      clearPostPhotos();
+      ta.focus();
+      updatePostWordCount();
+    } catch (err) {
+      if (editor === postEditor) msg.textContent = formatApiError(err);
+    } finally {
+      if (editor === postEditor) {
+        editor.uploading = false;
+        ta.readOnly = false;
+        buttons.forEach(el => el.disabled = false);
+      }
+    }
+  }
+
   function renderSafeMarkdownPreview(rawText) {
     const lines = String(rawText || "")
       .split(/\r?\n\s*\r?\n|\r?\n/)
@@ -2021,7 +2180,13 @@
         continue;
       }
       closeList();
-      if (line.startsWith("### ")) out.push(`<h3>${formatInline(line.slice(4).trim())}</h3>`);
+      const photo = line.match(/^!\[([^\[\]]{1,240})\]\(([^)]+)\)$/);
+      if (photo && photo[1].trim() && postImagePath(photo[2])) {
+        const caption = esc(photo[1].trim());
+        out.push(`<figure><img src="${esc(photo[2])}" alt="${caption}"><figcaption>${caption}</figcaption></figure>`);
+      } else if (line.startsWith("![")) {
+        out.push("<p>Kiểm tra lại chú thích và đường dẫn ảnh.</p>");
+      } else if (line.startsWith("### ")) out.push(`<h3>${formatInline(line.slice(4).trim())}</h3>`);
       else if (line.startsWith("## ")) out.push(`<h2>${formatInline(line.slice(3).trim())}</h2>`);
       else if (line.startsWith("> ")) out.push(`<blockquote>${formatInline(line.slice(2).trim())}</blockquote>`);
       else out.push(`<p>${formatInline(line)}</p>`);
@@ -2038,10 +2203,22 @@
     if (el) el.textContent = `${words} từ · ~${mins} phút đọc`;
   }
 
+  function renderPostPreview() {
+    const preview = $("#post-preview-pane");
+    const cover = $("#post-image-preview");
+    const details = [$("#post-author").value.trim(), isStory() && $("#post-location").value.trim(), $("#post-date").value.split("-").reverse().join("/")].filter(Boolean);
+    preview.innerHTML = `<h2>${esc($("#post-title").value)}</h2>
+      <p class="field-hint">${esc(details.join(" · "))}</p>
+      ${cover.hidden ? "" : `<img src="${esc(cover.src)}" alt="${esc($("#post-image-alt").value)}">`}
+      ${isStory() ? `<p><strong>${esc($("#post-excerpt").value)}</strong></p>` : ""}
+      ${renderSafeMarkdownPreview($("#post-content").value)}`;
+  }
+
   function setPostEditorMode(mode) {
     switchSubtab("data-post-mode", "data-post-editor-pane", mode);
     if (mode === "preview") {
-      $("#post-preview-pane").innerHTML = renderSafeMarkdownPreview($("#post-content").value);
+      renderPostPreview();
+      $("#post-preview-pane").scrollTop = 0;
     }
   }
 
@@ -2063,9 +2240,9 @@
         state.posts.length ? "Không tìm thấy bài viết phù hợp" : "Chưa có bài viết nào",
         state.posts.length
           ? "Thử đổi bộ lọc hoặc từ khóa tìm kiếm."
-          : "Viết bài tường thuật đầu tiên — trang SEO /hanh-trinh/<slug>/ sẽ xuất hiện ngay lập tức.",
-        state.posts.length ? "" : "+ Viết bài mới",
-        "new-post"
+          : "Chọn Viết chuyện để lưu lại một hoạt động bằng hình ảnh và lời kể.",
+        "",
+        ""
       );
       return;
     }
@@ -2080,7 +2257,7 @@
     box.innerHTML = `<div class="item-list">${filtered
       .map(
         (p) => `<article class="item-row">
-          <img class="item-thumb" src="${esc(p.image)}" alt="${esc(p.imageAlt || p.title)}" loading="lazy">
+          ${p.image ? `<img class="item-thumb" src="${esc(p.image)}" alt="${esc(p.imageAlt || p.title)}" loading="lazy">` : '<span class="item-thumb post-no-image">Chưa có ảnh</span>'}
           <div class="item-body">
             <div class="item-meta">
               <span class="badge badge--${p.status === "published" ? "published" : p.status === "changes_requested" ? "cancelled" : p.status === "pending_review" ? "new" : "draft"}">${esc(POST_STATUS_LABEL[p.status] || p.status)}</span>
@@ -2093,10 +2270,10 @@
             ${p.reviewNote ? `<p class="item-excerpt" style="color:#b45309;font-weight:500;">Góp ý duyệt: ${esc(p.reviewNote)}</p>` : ""}
           </div>
           <div class="item-actions">
-            ${p.status === "published" ? `<button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(`${SITE_ORIGIN}/hanh-trinh/${p.slug}/`)}">Copy link</button>` : ""}
+            ${p.status === "published" ? `<button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(`${SITE_ORIGIN}/hanh-trinh/${p.slug}/`)}">Sao chép liên kết</button>` : ""}
             ${p.status === "published" ? `<a class="btn btn--ghost btn--sm" href="/hanh-trinh/${esc(p.slug)}/" target="_blank" rel="noopener">Xem ↗</a>` : ""}
-            <button class="btn btn--outline btn--sm" type="button" data-edit-post="${esc(p.id)}">Sửa</button>
-            <button class="btn btn--danger-ghost btn--sm" type="button" data-delete-post="${esc(p.id)}">Xóa</button>
+            ${p.status !== "published" || postPerm("posts.publish") ? `<button class="btn btn--outline btn--sm" type="button" data-edit-post="${esc(p.id)}">${p.status === "pending_review" && postPerm("posts.publish") ? "Xem và duyệt" : "Sửa"}</button>` : ""}
+            ${window.__holariseManager?.isEffectiveSuperAdmin() ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-post="${esc(p.id)}">Xóa</button>` : ""}
           </div>
         </article>`
       )
@@ -2118,40 +2295,55 @@
     }
   }
 
-  function openPostDialog(post = null) {
+  function openPostDialog(post = null, story = false) {
+    if (!postPerm("posts.draft") || $("#post-dialog").open) return;
     const form = $("#post-form");
     form.reset();
+    clearPostPhotos();
+    postEditor = { published: post?.status === "published", uploading: false, saving: false };
+    const canUpload = postPerm("media.upload");
+    $("#post-image-file").hidden = $("#post-choose-images").hidden = !canUpload;
+    $("#post-image-file").disabled = false;
+    $("#post-content").readOnly = false;
+    $$(postPhotoControls).forEach(el => el.disabled = false);
     showAlert($("#post-alert"), "");
     state.slugTouched = Boolean(post);
-    $("#post-dialog-title").textContent = post ? "Chỉnh sửa bài viết" : "Viết bài mới";
 
     $("#post-id").value = post ? post.id : "";
     $("#post-title").value = post ? post.title : "";
     $("#post-slug").value = post ? post.slug : "";
-    const canPublish = !window.__holariseManager || window.__holariseManager.hasPerm("posts.publish");
-    $("#post-status").value = post ? post.status : canPublish ? "published" : "pending_review";
-    $("#post-category").value = post ? post.category : "HolaGreen · Sạch";
-    $("#post-date").value = post ? post.date : new Date().toISOString().slice(0, 10);
-    $("#post-author").value = post ? post.author : "Ban Điều Phối HolaRise";
+    const canPublish = postPerm("posts.publish");
+    $("#post-status").value = post
+      ? (!canPublish && post.status === "changes_requested" ? "draft" : post.status)
+      : story ? "draft" : canPublish ? "published" : "pending_review";
+    const category = $("#post-category");
+    category.querySelector("[data-existing-category]")?.remove();
+    if (post?.category && !Array.from(category.options).some(opt => opt.value === post.category)) {
+      const option = new Option(post.category, post.category);
+      option.dataset.existingCategory = "1";
+      category.add(option);
+    }
+    category.value = post?.category || (story ? STORY_CATEGORY : "HolaGreen · Sạch");
+    $("#post-slug").readOnly = postEditor.published;
+    $("#post-location").value = post?.location || "";
+    $("#post-date").value = post?.date || new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+    $("#post-author").value = post?.author || (story ? "HolaRise" : "Ban Điều Phối HolaRise");
     $("#post-excerpt").value = post ? post.excerpt : "";
     $("#post-content").value = post && Array.isArray(post.content) ? post.content.join("\n\n") : "";
-    const imgUrl = post ? post.image : "/assets/images/activity-environment.jpg";
-    $("#post-image").value = imgUrl;
-    $("#post-image-preview").src = imgUrl;
+    $("#post-image").value = post?.image || "";
     $("#post-image-alt").value = post ? post.imageAlt || "" : "";
     if ($("#post-youtube-url")) $("#post-youtube-url").value = post ? post.youtubeUrl || "" : "";
-    $("#post-image-meta").textContent = "Khuyến nghị ảnh ngang 16:9 hoặc 3:2.";
+    $("#post-image-meta").textContent = canUpload
+      ? "Chọn ảnh ngang đã được phép công khai. Bạn có thể thêm ảnh bìa sau khi lưu nháp."
+      : "Dán đường dẫn ảnh của HolaRise hoặc để người duyệt bổ sung ảnh bìa.";
 
     const filters = new Set(post?.filters || []);
     $$('input[name="filters"]', form).forEach((cb) => {
       cb.checked = filters.has(cb.value);
     });
 
-    const canPub = !window.__holariseManager || window.__holariseManager.hasPerm("posts.publish");
-    const noteField = $("#post-review-note-field");
     const noteInput = $("#post-review-note");
     const noteBanner = $("#post-review-note-banner");
-    if (noteField) noteField.hidden = !canPub;
     if (noteInput) noteInput.value = post?.reviewNote || "";
     if (noteBanner) {
       if (post?.reviewNote) {
@@ -2164,7 +2356,10 @@
 
     setPostEditorMode("write");
     updatePostWordCount();
+    updatePostFields();
     $("#post-dialog").showModal();
+    form.scrollTop = 0;
+    $("#post-title").focus({ preventScroll: true });
   }
 
   /* =========================================================================
@@ -4953,6 +5148,31 @@
     // Posts filter, search, Markdown toolbar & submit
     $("#btn-refresh-posts")?.addEventListener("click", () => loadPosts({ silent: true }));
     $("#btn-new-post")?.addEventListener("click", () => openPostDialog(null));
+    $("#btn-new-story")?.addEventListener("click", () => openPostDialog(null, true));
+    $("#post-status").addEventListener("change", updatePostFields);
+    $("#post-category").addEventListener("change", () => {
+      if (isStory() && !$("#post-id").value) $("#post-status").value = "draft";
+      updatePostFields();
+    });
+    $("#post-dialog").addEventListener("close", () => {
+      postEditor = null;
+      clearPostPhotos();
+    });
+    $("#post-choose-images").addEventListener("click", () => $("#post-inline-files").click());
+    $("#post-inline-files").addEventListener("change", (e) => {
+      if (postPerm("media.upload")) {
+        for (const file of e.target.files) {
+          if (file.type.startsWith("image/")) queuePostPhoto(file);
+          else toast("Bạn hãy chọn tệp ảnh.", "error");
+        }
+      }
+      e.target.value = "";
+    });
+    $("#post-add-url").addEventListener("click", () => queuePostPhoto());
+    $("#post-insert-images").addEventListener("click", insertPostPhotos);
+    $("#post-form").addEventListener("input", () => {
+      if (!$("#post-preview-pane").hidden) renderPostPreview();
+    });
     $$("[data-post-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.postFilter = btn.getAttribute("data-post-filter");
@@ -5002,6 +5222,18 @@
       const alertEl = $("#post-alert");
       showAlert(alertEl, "");
 
+      const editor = postEditor;
+      if (!editor || editor.saving || editor.uploading) return;
+      if ($("#post-image-file").disabled) {
+        showAlert(alertEl, "Ảnh bìa đang tải lên. Vui lòng chờ một chút.");
+        return;
+      }
+      if (!$("#post-photo-queue").hidden) {
+        setPostEditorMode("write");
+        $("#post-photo-message").textContent = "Chèn hoặc bỏ ảnh đã chọn trước khi lưu bài.";
+        $("#post-insert-images").focus();
+        return;
+      }
       const id = $("#post-id").value.trim();
       const filters = $$('input[name="filters"]:checked', form).map((cb) => cb.value);
       const body = {
@@ -5009,6 +5241,8 @@
         slug: $("#post-slug").value.trim(),
         status: $("#post-status").value,
         category: $("#post-category").value,
+        categorySlug: isStory() ? "chuyen-chung-minh" : undefined,
+        location: isStory() ? $("#post-location").value.trim() : "",
         date: $("#post-date").value.trim(),
         author: $("#post-author").value.trim(),
         image: $("#post-image").value.trim(),
@@ -5017,27 +5251,34 @@
         excerpt: $("#post-excerpt").value.trim(),
         content: $("#post-content").value,
         reviewNote: $("#post-review-note")?.value?.trim() || "",
-        filters,
+        filters: isStory() ? [] : filters,
       };
 
+      editor.saving = true;
       btn.disabled = true;
-      btn.textContent = "Đang lưu...";
+      btn.textContent = "Đang lưu…";
       try {
-        if (id) {
-          await api(`/api/admin/posts/${encodeURIComponent(id)}`, { method: "PUT", body });
-          toast("Đã cập nhật bài viết!", "success");
-        } else {
-          await api("/api/admin/posts", { method: "POST", body });
-          toast("Đã xuất bản bài viết mới!", "success");
-        }
-        $("#post-dialog").close();
+        const result = await api(id ? `/api/admin/posts/${encodeURIComponent(id)}` : "/api/admin/posts", {
+          method: id ? "PUT" : "POST", body,
+        });
+        const status = result.item?.status || body.status;
+        toast({
+          draft: "Đã lưu bản nháp.", pending_review: "Đã gửi bài để duyệt.",
+          changes_requested: "Đã gửi góp ý.", published: editor.published ? "Đã cập nhật bài viết." : "Đã đăng bài lên Hành trình.",
+        }[status], "success");
+        if (postEditor === editor) $("#post-dialog").close();
         if (state.activeTab === "posts") loadPosts({ silent: true });
         else if (state.activeTab === "overview") loadOverview({ silent: true });
       } catch (err) {
+        if (postEditor !== editor) return;
         showAlert(alertEl, formatApiError(err));
+        alertEl.focus();
       } finally {
-        btn.disabled = false;
-        btn.textContent = "Lưu bài viết";
+        editor.saving = false;
+        if (postEditor === editor) {
+          btn.disabled = false;
+          updatePostFields();
+        }
       }
     });
 

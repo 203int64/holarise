@@ -2,6 +2,7 @@
  * Boundary validation, Vietnamese slugification, date formatting, and safe CSV export.
  */
 
+import { isSafeDriveFileId } from "./drive.js";
 import { extractYoutubeVideoId, normalizeYoutubeUrl } from "./youtube.js";
 
 export const VALID_FILTERS = new Set([
@@ -33,6 +34,8 @@ export const VALID_REEL_AUDIO_PRESETS = new Set([
   "preset:silent",
 ]);
 
+export const COMMUNITY_STORY = "chuyen-chung-minh";
+const COMMUNITY_LABEL = "Chuyện chúng mình";
 const CATEGORY_TO_SLUG = {
   "HolaGreen · Sạch": "moi-truong",
   "HolaHeart · Biết ơn & Tử tế": "workshop",
@@ -179,29 +182,58 @@ export function normalizeParagraphs(raw) {
     .filter(Boolean);
 }
 
+// A post can embed only same-site image paths, never remote trackers or arbitrary HTML.
+export function isPostImageUrl(url) {
+  if (typeof url !== "string" || !url || url.length > 500 || url.includes("..")) return false;
+  if (url.startsWith("/api/media/drive/")) return isSafeDriveFileId(url.slice("/api/media/drive/".length));
+  if (url.startsWith("/api/media/")) {
+    const key = extractMediaKeyFromUrl(url);
+    return Boolean(key) && !/^(vid|aud)-|\.(mp4|webm|mov|mp3|m4a|ogg|wav|svg|html)$/i.test(key);
+  }
+  return /^\/assets\/images\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:jpe?g|png|webp|avif)$/i.test(url);
+}
+
+export function parsePostPhoto(line) {
+  const match = /^!\[([^\[\]\r\n]{1,240})\]\(([^\s()]+)\)$/.exec(line);
+  if (!match || !match[1].trim() || !isPostImageUrl(match[2])) return null;
+  return { caption: match[1].trim(), url: match[2] };
+}
+
+// Keep existing string arrays unchanged. Only the storage layer sees the optional metadata block.
+export function encodePostContent({ content, location }) {
+  return JSON.stringify(location ? [{ type: "story-meta", location }, ...content] : content);
+}
+
 export function validatePostInput(body) {
   const fields = {};
   const title = cleanStr(body.title, 200);
   if (title.length < 5) fields.title = "Tiêu đề bài viết cần ít nhất 5 ký tự.";
 
-  const slug = body.slug ? slugifyVi(body.slug) : slugifyVi(title);
+  const slug = slugifyVi(body.slug || title).replace(/-$/, "");
   if (!slug || slug.length < 2) fields.slug = "Đường dẫn (slug) không hợp lệ.";
 
   const category = cleanStr(body.category, 80) || "HolaGreen · Sạch";
-  const categorySlug =
-    cleanStr(body.categorySlug || body.category_slug, 40) ||
-    CATEGORY_TO_SLUG[category] ||
-    "cong-dong";
+  const community = category === COMMUNITY_LABEL;
+  const suppliedSlug = cleanStr(body.categorySlug || body.category_slug, 40);
+  const categorySlug = community ? COMMUNITY_STORY
+    : (suppliedSlug !== COMMUNITY_STORY && suppliedSlug) || CATEGORY_TO_SLUG[category] || "cong-dong";
+  const location = community ? cleanStr(body.location, 161) : "";
+  if (location.length > 160) fields.location = "Địa điểm tối đa 160 ký tự.";
 
-  const filters = normalizeFilters(body.filters);
+  const filters = community ? [] : normalizeFilters(body.filters);
   const date = cleanStr(body.date, 20) || new Date().toISOString().slice(0, 10);
   if (!ISO_DATE_RE.test(date)) fields.date = "Ngày đăng phải theo định dạng YYYY-MM-DD.";
 
   const dateDisplay = cleanStr(body.dateDisplay || body.date_display, 30) || formatIsoDateVi(date, false);
   const author = cleanStr(body.author, 100) || "Ban Điều Phối HolaRise";
 
-  const image = cleanStr(body.image, 500) || "/assets/images/activity-environment.jpg";
-  if (!isSafeMediaUrl(image)) fields.image = "Đường dẫn ảnh bìa không hợp lệ (chỉ chấp nhận ảnh tải lên hoặc HTTPS).";
+  const placeholder = "/assets/images/activity-environment.jpg";
+  const image = cleanStr(body.image, 500) || (community ? "" : placeholder);
+  if (community) {
+    if (image && !isPostImageUrl(image)) fields.image = "Chọn ảnh bìa từ kho ảnh công khai của HolaRise.";
+  } else if (!isSafeMediaUrl(image)) {
+    fields.image = "Đường dẫn ảnh bìa không hợp lệ (chỉ chấp nhận ảnh tải lên hoặc HTTPS).";
+  }
 
   const imageAlt = cleanStr(body.imageAlt || body.image_alt, 240) || title;
   const excerpt = cleanStr(body.excerpt, 360);
@@ -209,6 +241,9 @@ export function validatePostInput(body) {
 
   const content = normalizeParagraphs(body.content);
   if (content.length === 0) fields.content = "Nội dung bài viết không được để trống.";
+  if (content.some((line) => line.startsWith("![") && !parsePostPhoto(line))) {
+    fields.content = "Mỗi ảnh cần nằm trên một dòng riêng, có chú thích tối đa 240 ký tự và đường dẫn ảnh hợp lệ.";
+  }
 
   const readTime = cleanStr(body.readTime || body.read_time, 30) || estimateReadTime(content);
   const rawYoutubeUrl = cleanStr(body.youtubeUrl ?? body.youtube_url, 500);
@@ -216,7 +251,10 @@ export function validatePostInput(body) {
   if (rawYoutubeUrl && !extractYoutubeVideoId(rawYoutubeUrl)) {
     fields.youtubeUrl = "Link YouTube chưa hợp lệ (hỗ trợ youtube.com/watch?v=..., youtu.be/..., youtube.com/shorts/...).";
   }
-  const status = cleanStr(body.status, 24) || "published";
+  const status = cleanStr(body.status, 24) || (community ? "draft" : "published");
+  if (community && status === "published" && (!image || image === placeholder)) {
+    fields.image = "Hãy chọn ảnh bìa của hoạt động trước khi đăng bài.";
+  }
   if (!VALID_POST_STATUSES.has(status)) {
     fields.status = "Trạng thái bài viết chỉ nhận 'published', 'pending_review', 'changes_requested' hoặc 'draft'.";
   }
@@ -232,6 +270,7 @@ export function validatePostInput(body) {
       title,
       category,
       category_slug: categorySlug,
+      location,
       filters,
       date,
       date_display: dateDisplay,

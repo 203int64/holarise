@@ -45,7 +45,24 @@ def policy_blocks(source, en):
             + f'<div class="legal"><h3>{callout[1]}</h3>{callout[2]}</div>')
 
 
-def render(root, dist, version):
+def journal_template(folder, name, en, **fields):
+    """Keep the labels shared by the index and its standalone stories."""
+    fields.update(
+        TITLE="Journey" if en else "Hành trình",
+        STORIES="Our stories" if en else "Chuyện chúng mình",
+        MEETINGS="Gatherings" if en else "Những buổi gặp",
+        STORY_ID="stories" if en else "cau-chuyen",
+        ALBUM_ID="photo-archive" if en else "thu-vien-anh",
+        EMPTY=("Our next community story will appear here." if en else
+               "Chúng mình đang chuẩn bị bài viết đầu tiên."),
+        BACK="/en/journey/#stories" if en else "/hanh-trinh/#cau-chuyen",
+        MORE="More stories" if en else "Đọc tiếp",
+        SHARE="Share" if en else "Chia sẻ",
+    )
+    return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: fields[m[1]], (folder / name).read_text())
+
+
+def render(root, dist, version, render_article_body, image_attrs):
     folder = root / "templates/rise"
     views = json.loads((folder / "views.json").read_text())
     for key in ("policy", "en-privacy"):
@@ -64,7 +81,7 @@ def render(root, dist, version):
     # Reuse the event page encoder only when the visitor makes a postcard.
     shutil.copyfile(root / "functions/_lib/qr.js", assets / "qr.js")
     with (assets / "styles.css").open("a") as bundle:
-        for part in ("hero-friends", "footer", "mobile-glass", "touch", "event-voices"):
+        for part in ("hero-friends", "footer", "mobile-glass", "touch", "event-voices", "journal"):
             bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     images["logo"] = "/assets/images/logo-dark.svg"
@@ -89,9 +106,10 @@ def render(root, dist, version):
             shortTitle=event.get("shortTitle", ""), shortTitleEn=event.get("shortTitleEn", ""))
     config = dict(routes=ROUTES, images=images, version=version, archives=archives,
                   modes={key: view[3] for key, view in views.items()})
+    news = {story["slug"]: story for story in json.loads((root / "data/news.json").read_text())}
     config["reflectionAlbums"] = {
         story["slug"]: story["reflectionAlbum"]
-        for story in json.loads((root / "data/news.json").read_text())
+        for story in news.values()
         if story.get("reflectionAlbum")
     }
     config["modes"].update({"article": "", "en-article": ""})
@@ -133,6 +151,14 @@ def render(root, dist, version):
         return re.sub(pattern, mark, content)
 
     for lang in ("vi", "en"):
+        key = "en-journey" if lang == "en" else "journey"
+        archive = views[key][2]
+        mast = re.search(r'<div class="mast">.*?(<a [^>]*data-go="[^"]*upload".*?</a>)</div>', archive, re.S)
+        if not mast:
+            raise ValueError("Missing archive upload link")
+        views[key][2] = journal_template(folder, "journey.html", lang == "en",
+                                         ARCHIVE=archive.replace(mast[0], ""), UPLOAD=mast[1],
+                                         FEED="<!-- JOURNAL_FEED -->")
         entries = {}
         for key, (_, title, content, mode) in views.items():
             if key.startswith("en-") != (lang == "en"):
@@ -171,19 +197,32 @@ def render(root, dist, version):
             elif rel.startswith(("/su-kien/", "/en/events/", "/_templates/")):
                 key = ("en-" if en else "") + "invite"
             elif rel.startswith(("/hanh-trinh/", "/en/journey/")):
-                key = ("en-" if en else "") + ("music" if "musicspace" in rel else "mother")
+                # Static stories use their own authored content, even without an event.
+                key = ("en-" if en else "") + "article"
             else:
                 continue
         if key.endswith("article"):
             mode = ""
-            content = (
-                '<div class="essay"><figure class="portrait">'
-                '<img __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__">'
-                '<figcaption>__SSR_ARTICLE_AUTHOR__</figcaption></figure>'
-                '<div><div class="intro"><small>__SSR_ARTICLE_DATE_DISPLAY__ / __SSR_ARTICLE_CATEGORY__</small>'
-                '<h1>__SSR_ARTICLE_TITLE__</h1></div></div></div>'
-                '<div class="reading">__SSR_ARTICLE_VIDEO_HTML__ __SSR_ARTICLE_BODY__</div>'
-            )
+            shell_page = rel.endswith("news-detail-shell.tpl")
+            content = journal_template(folder, "journey_article.html", en,
+                                        RELATED="__SSR_RELATED_NEWS__" if shell_page else "")
+            if not shell_page:
+                story = news[rel.strip("/").split("/")[-1]]
+                suffix = "En" if en else ""
+                article = {
+                    "KIND": "community" if story.get("categorySlug") == "chuyen-chung-minh" else "legacy",
+                    "TITLE": html.escape(story["title"+suffix]),
+                    "DATE": html.escape(story["date"]),
+                    "DATE_DISPLAY": html.escape(story["dateDisplay"+suffix]),
+                    "AUTHOR": html.escape(story["author"+suffix]),
+                    "LOCATION": html.escape(story.get("location"+suffix, "")),
+                    "IMAGE_ATTRS": image_attrs(story["image"], "(min-width: 1080px) 1080px, 100vw"),
+                    "IMAGE_ALT": html.escape(story["imageAlt"+suffix]),
+                    "EXCERPT": html.escape(story["excerpt"+suffix]),
+                    "BODY": render_article_body(story["content"+suffix]),
+                }
+                content = content.replace("    __SSR_ARTICLE_VIDEO_HTML__\n", "")
+                content = re.sub(r"__SSR_ARTICLE_([A-Z_]+?)__", lambda m: article[m[1]], content)
         else:
             _, _, content, mode = views[key]
         content = content.replace("@LAYOUT@", shell["sections"]["en-" if en else ""])
@@ -245,11 +284,19 @@ def render(root, dist, version):
         contact = f'<a href="mailto:{address}">{address}</a>'
         body = body.replace(contact, '<!--email_off-->' + contact + '<!--/email_off-->')
         # Below-fold photos keep the approved composition without delaying the hero.
-        body = re.sub(r'<img(?![^>]*(?:loading=|id="heroimg"|brand-part))', '<img loading="lazy"', body)
+        body = re.sub(r'<img(?![^>]*(?:loading=|fetchpriority="high"|id="heroimg"|brand-part))', '<img loading="lazy"', body)
         if en:
             body = body.replace("Tiếng Việt", "Vietnamese")
             # Keep official place names intact in the English typography.
             for place in ("Hòa Lạc", "Tân Xã", "Núi Luốt", "Thạch Thất", "Hà Nội", "Xuân Mai", "Mây Lang Thang"):
                 body = body.replace(place, place.encode("ascii", "xmlcharrefreplace").decode())
-        # Keep the existing CMS slots inert so Pages SSR can still populate them.
+        # Relocate the one NEWS_LIST marker pair into the visible page. No duplicate
+        # request or static copy of the list remains after an editor unpublishes a story.
+        if key in ("journey", "en-journey"):
+            feed = re.search(r"<!-- CMS:NEWS_LIST:START -->.*?<!-- CMS:NEWS_LIST:END -->", old, re.S)
+            if not feed or "<!-- JOURNAL_FEED -->" not in body:
+                raise ValueError("Missing journal CMS slot")
+            body = body.replace("<!-- JOURNAL_FEED -->", feed[0])
+            old = re.sub(r'(?m)^[ \t]*<div class="grid-editorial-stories" data-stagger-group>\s*</div>', "", old.replace(feed[0], ""))
+        # Keep the remaining CMS slots inert so Pages SSR can still populate them.
         path.write_text(head + markup(body) + '\n<template id="cms-source"' + source_class + '>' + old + '</template>\n</body></html>\n')

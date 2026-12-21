@@ -348,6 +348,8 @@ def build_mobile_dock(active_path: str) -> str:
 
 
 def derive_pillar_filter(label: str = "", filters: list = None, fallback_slug: str = "") -> str:
+    if fallback_slug == "chuyen-chung-minh":
+        return ""
     tokens = [str(x or "").lower() for x in (filters or [])]
     for t in tokens:
         if t in ("holaheart", "holagreen", "holaconnect"):
@@ -1234,7 +1236,7 @@ def render_news_cards(articles: list, filterable: bool = False, lang: str = "vi"
     cards = []
     for a in articles:
         pillar = derive_pillar_filter(a.get("category", ""), a.get("filters", []), a.get("categorySlug", ""))
-        tokens = [pillar] + [x for x in a.get("filters", []) if x != pillar]
+        tokens = ([pillar] if pillar else []) + [x for x in a.get("filters", []) if x != pillar]
         if a.get("categorySlug") and a["categorySlug"] not in tokens:
             tokens.append(a["categorySlug"])
         attr = (
@@ -1248,7 +1250,14 @@ def render_news_cards(articles: list, filterable: bool = False, lang: str = "vi"
         date_display = (a.get("dateDisplayEn") if is_en else None) or a["dateDisplay"]
         excerpt = (a.get("excerptEn") if is_en else None) or a["excerpt"]
         img_alt = (a.get("imageAltEn") if is_en else None) or a["imageAlt"]
-        read_lbl = "Read story" if is_en else "Đọc tường thuật"
+        community = a.get("categorySlug") == "chuyen-chung-minh"
+        author = esc(a.get("authorEn" if is_en else "author", ""))
+        location = esc(a.get("locationEn" if is_en else "location", ""))
+        if filterable:
+            attr += (f' data-story-kind="{"community" if community else "legacy"}"'
+                     f' data-story-author="{author}" data-story-location="{location}"')
+        byline = f'<div class="jr-byline"><strong>{author}</strong><span>{location}</span></div>' if community else ""
+        read_lbl = "Read story" if is_en else ("Đọc câu chuyện" if community else "Đọc tường thuật")
         loading = 'fetchpriority="high"' if filterable and not cards else 'loading="lazy"'
         cards.append(
             f"""<article class="editorial-card editorial-card--clean" data-stagger-item{attr}>
@@ -1263,6 +1272,7 @@ def render_news_cards(articles: list, filterable: bool = False, lang: str = "vi"
           </div>
           <h3 class="card-title"><a class="card-link" href="{href}">{esc(title)}</a></h3>
           <p class="card-text">{esc(excerpt)}</p>
+          {byline}
           <div class="event-card-foot">
             <span class="pillar-editorial-more">{read_lbl}</span>
             <span class="circle-go" aria-hidden="true">→</span>
@@ -1702,7 +1712,18 @@ def render_article_body(paragraphs: list) -> str:
             continue
 
         close_list()
-        if line.startswith("### "):
+        photo = re.fullmatch(r"!\[([^\[\]\r\n]{1,240})\]\(([^\s()]+)\)", line)
+        if photo and photo[1].strip() and len(photo[2]) <= 500 and ".." not in photo[2] and re.fullmatch(
+            r"/assets/images/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+\.(?:jpe?g|png|webp|avif)"
+            r"|/api/media/drive/[a-zA-Z0-9_-]{10,128}"
+            r"|/api/media/(?!(?:vid|aud)-|.*\.(?:mp4|webm|mov|mp3|m4a|ogg|wav|svg|html)$)[a-zA-Z0-9._-]{6,96}",
+            photo[2], re.I,
+        ):
+            caption = esc(photo[1].strip())
+            attrs = image_attrs(photo[2], "(min-width: 1080px) 1080px, 100vw")
+            out.append(f'<figure class="story-photo"><img {attrs} alt="{caption}" loading="lazy" decoding="async">'
+                       f'<figcaption>{caption}</figcaption></figure>')
+        elif line.startswith("### "):
             out.append(f"<h3>{format_inline_safe(esc(line[4:].strip()))}</h3>")
         elif line.startswith("## "):
             out.append(f"<h2>{format_inline_safe(esc(line[3:].strip()))}</h2>")
@@ -2567,6 +2588,7 @@ def story_publication_catalog(stories: list) -> dict:
                 "excerpt": story["excerptEn"],
                 "content": paragraphs,
                 "author": story["authorEn"],
+                "location": story.get("locationEn", ""),
                 "imageAlt": story["imageAltEn"],
                 "readTime": story.get("readTimeEn", ""),
                 "updatedAt": story.get("updatedAtEn", ""),
@@ -3161,6 +3183,8 @@ def build_site() -> list:
                 "ARTICLE_UPDATED": "",
                 "ARTICLE_READ_TIME": esc(article["readTime"]),
                 "ARTICLE_AUTHOR": esc(article["author"]),
+                "ARTICLE_LOCATION": esc(article.get("location", "")),
+                "ARTICLE_KIND": "community" if article.get("categorySlug") == "chuyen-chung-minh" else "legacy",
                 "ARTICLE_IMAGE_ATTRS": image_attrs(
                     article["image"], "(min-width: 1280px) 1240px, calc(100vw - 40px)"
                 ),
@@ -3230,6 +3254,8 @@ def build_site() -> list:
             "ARTICLE_UPDATED": "__SSR_ARTICLE_UPDATED__",
             "ARTICLE_READ_TIME": "__SSR_ARTICLE_READ_TIME__",
             "ARTICLE_AUTHOR": "__SSR_ARTICLE_AUTHOR__",
+            "ARTICLE_LOCATION": "__SSR_ARTICLE_LOCATION__",
+            "ARTICLE_KIND": "__SSR_ARTICLE_KIND__",
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
             "ARTICLE_IMAGE_ALT": "__SSR_ARTICLE_IMAGE_ALT__",
             "ARTICLE_VIDEO_HTML": "__SSR_ARTICLE_VIDEO_HTML__",
@@ -3747,6 +3773,8 @@ def build_site() -> list:
                 "ARTICLE_UPDATED": "",
                 "ARTICLE_READ_TIME": esc(article.get("readTimeEn") or "2 min read"),
                 "ARTICLE_AUTHOR": esc(en_author),
+                "ARTICLE_LOCATION": esc(article.get("locationEn", "")),
+                "ARTICLE_KIND": "community" if article.get("categorySlug") == "chuyen-chung-minh" else "legacy",
                 "ARTICLE_IMAGE_ATTRS": image_attrs(
                     article["image"], "(min-width: 1280px) 1240px, calc(100vw - 40px)"
                 ),
@@ -3813,6 +3841,8 @@ def build_site() -> list:
             "ARTICLE_UPDATED": "__SSR_ARTICLE_UPDATED__",
             "ARTICLE_READ_TIME": "__SSR_ARTICLE_READ_TIME__",
             "ARTICLE_AUTHOR": "__SSR_ARTICLE_AUTHOR__",
+            "ARTICLE_LOCATION": "__SSR_ARTICLE_LOCATION__",
+            "ARTICLE_KIND": "__SSR_ARTICLE_KIND__",
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
             "ARTICLE_IMAGE_ALT": "__SSR_ARTICLE_IMAGE_ALT__",
             "ARTICLE_VIDEO_HTML": "__SSR_ARTICLE_VIDEO_HTML__",
@@ -4654,7 +4684,7 @@ def main():
     urls = build_site()
     if RISE_UI:
         from scripts.rise_build import render
-        render(ROOT, DIST_DIR, CURRENT_BUILD_HASH)
+        render(ROOT, DIST_DIR, CURRENT_BUILD_HASH, render_article_body, image_attrs)
     print(f"Built {len(urls)} pages successfully into {DIST_DIR}")
 
     if args.check or args.strict_copy:

@@ -1,3 +1,16 @@
+# Hành trình · B2 và đăng bài trong quản trị
+
+Bố cục B2 đã duyệt. Chuyện chúng mình và Những buổi gặp cùng một trang, hai cột trên máy tính, liên kết nhảy mục trên điện thoại. Giữ đường dẫn và nhật ký sự kiện. Mỗi câu chuyện có bài đọc riêng, tác giả, ảnh xen lời kể và địa điểm nếu có. Không đưa dữ liệu minh họa vào website.
+
+- Mở rộng trình soạn bài hiện có để lưu nháp, xem trước, gửi duyệt, xuất bản và sửa. Giữ quyền đăng bài và quyền ảnh riêng.
+- Dùng danh sách bài đã xuất bản của D1, đồng bộ kết xuất tĩnh và Edge. Bản tiếng Anh chỉ hiển thị bài có bản dịch đã duyệt.
+- Hành trình kiểm tra trạng thái công khai mỗi lần mở. Bỏ bộ nhớ đệm HTML tại Edge cho danh sách và trang bài ở cả hai ngôn ngữ sau khi tái hiện trường hợp bài đã gỡ vẫn đọc được.
+- Dữ liệu địa điểm tùy chọn nằm trong nội dung bài. Không đổi cấu trúc bảng. Bài cũ giữ nguyên mảng đoạn văn.
+
+Đã kiểm tra cục bộ trên Classic và Rise, với D1 và KV riêng. Trên trình duyệt, đã thử tải nhiều ảnh, xem trước, lưu và mở lại bản nháp, trả bài kèm góp ý, gửi lại, duyệt đăng và gỡ. Đã đối chiếu bốn nhật ký ở cả hai ngôn ngữ và các khổ 320, 390, 768, 1440 px. Chưa kiểm tra điện thoại thật trong Zalo hoặc Messenger, chưa phát hành hay ghi dữ liệu thật.
+
+---
+
 # Bảy hoạt cảnh trên tiêu đề trang chủ
 
 Chủ dự án đã duyệt bảy cảnh và yêu cầu phát hành qua nhánh `main`. Hai người bạn cùng nhặt rác, cùng học, che ô, chơi bóng, giúp nhau qua chỗ khó và chơi đàn. Giữ nguyên vóc dáng trong mỗi cảnh. Dùng chung một lớp Canvas cho trang Việt và Anh. Mã chuyển động nén gzip khoảng 14 KB. Tạm dừng khi tiêu đề ra khỏi màn hình, người xem đổi thẻ hoặc bật giảm chuyển động. Không tải video hay thêm tệp vào bộ nhớ đệm ngoại tuyến ban đầu.

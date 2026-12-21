@@ -82,7 +82,7 @@ async function test(engine,profile){
   for(const path of paths){
    const entry=p.locator('main a.ev-entry[href="'+path+'"]')
    assert.equal(await entry.count(),1,path)
-   assert.equal(await p.locator('main .story-list a[href="'+path+'"]').count(),0,'no duplicate article')
+   assert.equal(await p.locator('main .jr-feed a[href="'+path+'"]').count(),0,'no duplicate article')
    await entry.press('Enter')
    await p.waitForURL(base+path)
    await p.waitForSelector('body[data-ready=true]')

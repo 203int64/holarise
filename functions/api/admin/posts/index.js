@@ -1,11 +1,10 @@
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
-import { isRestrictedMediaUrl } from "../../../_lib/media-access.js";
 import { notifyPostReviewEvent } from "../../../_lib/manager-notify.js";
-import { ensureManagerSchema, logAudit, roleHasPermission } from "../../../_lib/rbac.js";
+import { ensureManagerSchema, logAudit } from "../../../_lib/rbac.js";
 import { serializePostRow } from "../../../_lib/render.js";
-import { loadStoryTranslations, publishedStoryPaths, storyContentDate } from "../../../_lib/stories.js";
+import { loadStoryTranslations, postMediaIssue, publishedStoryPaths, storyContentDate } from "../../../_lib/stories.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
-import { cleanStr, validatePostInput } from "../../../_lib/validation.js";
+import { cleanStr, encodePostContent, validatePostInput } from "../../../_lib/validation.js";
 import { ensureYoutubeColumns } from "../../../_lib/youtube.js";
 
 export async function onRequestGet(context) {
@@ -43,7 +42,7 @@ export async function onRequestPost(context) {
   const parsed = await readJsonBody(context.request, 256 * 1024);
   if (!parsed.ok) return parsed.response;
 
-  const canPublish = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "posts.publish", auth.isSoleAdmin);
+  const canPublish = auth.isSoleAdmin || auth.permissions.includes("posts.publish");
   const rawBody = { ...parsed.data };
   if (!canPublish && !rawBody.status) {
     rawBody.status = "draft";
@@ -66,8 +65,9 @@ export async function onRequestPost(context) {
     if (!storyContentDate(v.date)) {
       return errorResponse(400, "VALIDATION_ERROR", "Vui lòng kiểm tra ngày đăng.", { date: "Ngày đăng không hợp lệ." });
     }
-    if (await isRestrictedMediaUrl(context.env, context.request, v.image)) {
-      return errorResponse(400, "VALIDATION_ERROR", "Chọn ảnh bìa đã được duyệt công khai.", { image: "Ảnh bìa chưa có quyền hiển thị công khai." });
+    const issue = await postMediaIssue(context, v);
+    if (issue) {
+      return errorResponse(400, "VALIDATION_ERROR", issue.image || issue.content, issue);
     }
   }
 
@@ -106,7 +106,7 @@ export async function onRequestPost(context) {
         v.image,
         v.image_alt,
         v.excerpt,
-        JSON.stringify(v.content),
+        encodePostContent(v),
         v.status,
         submittedBy,
         submittedById,
@@ -137,7 +137,7 @@ export async function onRequestPost(context) {
         v.image,
         v.image_alt,
         v.excerpt,
-        JSON.stringify(v.content),
+        encodePostContent(v),
         v.status,
         now,
         now

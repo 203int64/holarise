@@ -1,3 +1,5 @@
+import { isRestrictedMediaUrl } from "./media-access.js";
+import { COMMUNITY_STORY, parsePostPhoto } from "./validation.js";
 import {
   absUrl,
   buildArticleSchemas,
@@ -30,6 +32,24 @@ export async function loadStoryTranslations(env, request) {
   return catalog;
 }
 
+// Publication (including edits) must check anonymous access, independently of
+// the editor's rights. The media endpoints repeat their own check on each read.
+export async function postMediaIssue({ env, request }, post) {
+  if (await isRestrictedMediaUrl(env, request, post.image)) {
+    return { image: "Ảnh bìa chưa có quyền hiển thị công khai." };
+  }
+  const checked = new Set([post.image]);
+  for (const line of post.content) {
+    const photo = parsePostPhoto(line);
+    if (!photo || checked.has(photo.url)) continue;
+    if (await isRestrictedMediaUrl(env, request, photo.url)) {
+      return { content: "Có ảnh trong bài chưa được duyệt công khai. Hãy chọn ảnh khác." };
+    }
+    checked.add(photo.url);
+  }
+  return null;
+}
+
 export function findPublishedStory(db, slug) {
   return db.prepare("SELECT * FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
 }
@@ -57,6 +77,7 @@ export function localizedStory(row, catalog, lang = "vi") {
     return {
       ...article,
       ...editorial.en,
+      location: editorial.en.location || "",
       dateDisplay: date ? dateFormat.format(new Date(`${date}T00:00:00Z`)) : "",
       imageAlt: article.image === editorial.image ? editorial.en.imageAlt : editorial.en.title,
       updatedAt: editorial.en.updatedAt || "",
@@ -153,6 +174,9 @@ export function renderPublishedStory(shell, article, related, paths, lang = "vi"
     __SSR_ARTICLE_UPDATED__: updatedLabel,
     __SSR_ARTICLE_READ_TIME__: escHtml(article.readTime),
     __SSR_ARTICLE_AUTHOR__: escHtml(article.author),
+    __SSR_ARTICLE_LOCATION__: escHtml(article.location),
+    __SSR_ARTICLE_EXCERPT__: escHtml(article.excerpt),
+    __SSR_ARTICLE_KIND__: article.categorySlug === COMMUNITY_STORY ? "community" : "legacy",
     __SSR_ARTICLE_IMAGE_ATTRS__: imageAttrs(article.image, "(min-width: 1280px) 1240px, calc(100vw - 40px)"),
     __SSR_ARTICLE_IMAGE_ALT__: escHtml(article.imageAlt || article.title),
     __SSR_ARTICLE_VIDEO_HTML__: video ? `<div class="article-video-wrap">${video}</div>` : "",

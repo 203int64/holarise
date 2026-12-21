@@ -1,0 +1,24 @@
+<article class="jr-reader" data-story-kind="__SSR_ARTICLE_KIND__">
+  <div class="jr-tools">
+    <a href="{{BACK}}">← {{STORIES}}</a>
+    <button type="button" data-share-story hidden>{{SHARE}}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5m-12 4H3v8q0 1 2 1h14q2 0 2-1v-8h-2"/></svg>
+    </button>
+    <span role="status"></span>
+  </div>
+  <div class="jr-headline">
+    <time datetime="__SSR_ARTICLE_DATE__">__SSR_ARTICLE_DATE_DISPLAY__</time>
+    <h1>__SSR_ARTICLE_TITLE__</h1>
+    <div class="jr-byline"><strong>__SSR_ARTICLE_AUTHOR__</strong><span>__SSR_ARTICLE_LOCATION__</span></div>
+  </div>
+  <figure class="jr-cover">
+    <img __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__" fetchpriority="high" decoding="async">
+  </figure>
+  <div class="reading">
+    <p class="jr-lead">__SSR_ARTICLE_EXCERPT__</p>
+    __SSR_ARTICLE_VIDEO_HTML__
+    __SSR_ARTICLE_BODY__
+  </div>
+  <div class="jr-end"><a href="{{BACK}}">← {{STORIES}}</a></div>
+  <div class="jr-related"><h2>{{MORE}}</h2>{{RELATED}}</div>
+</article>

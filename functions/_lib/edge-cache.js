@@ -9,12 +9,10 @@ const EDGE_CACHEABLE_EXACT = new Set([
   "/",
   "/gioi-thieu/",
   "/lich-hoat-dong/",
-  "/hanh-trinh/",
   "/chinh-sach/",
   "/en/",
   "/en/about/",
   "/en/schedule/",
-  "/en/journey/",
   "/en/privacy/",
 ]);
 
@@ -26,14 +24,11 @@ export function isEdgeCacheableHtmlRequest(request, url) {
   if (url.searchParams.has("fresh") || url.searchParams.has("preview")) return false;
 
   const pathname = url.pathname.endsWith("/") ? url.pathname : `${url.pathname}/`;
-  const isJourneyDetail =
-    pathname.startsWith("/hanh-trinh/") || pathname.startsWith("/en/journey/");
-  if (!EDGE_CACHEABLE_EXACT.has(pathname) && !isJourneyDetail) {
-    return false;
-  }
+  // The journal reflects publication changes immediately and may contain private albums.
+  if (!EDGE_CACHEABLE_EXACT.has(pathname)) return false;
 
   const cookie = request.headers.get("Cookie") || "";
-  if (/(?:hr_member_session|hr_admin_session|holarise_session)=/i.test(cookie)) {
+  if (/(?:holarise_member_session|hr_member_session|hr_admin_session|holarise_session)=/i.test(cookie)) {
     return false;
   }
   return true;
@@ -64,7 +59,7 @@ export function storeEdgeHtmlCache(context, request, url, response) {
   if (!isEdgeCacheableHtmlRequest(request, url)) return;
   const ct = response.headers.get("Content-Type") || "";
   if (!ct.includes("text/html")) return;
-  if (response.headers.get("Set-Cookie")) return;
+  if (response.headers.get("Set-Cookie") || /\b(?:private|no-store)\b/i.test(response.headers.get("Cache-Control") || "")) return;
 
   try {
     const key = buildEdgeCacheKey(url, context.env);

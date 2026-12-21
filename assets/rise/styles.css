@@ -1327,17 +1327,13 @@ body [data-photo9]{display:block;max-height:180px;max-width:100%;object-fit:cove
 
 
 /* Public archive and the original editorial content */
-.public-copy,.story-list{width:min(88%,1150px);margin:clamp(52px,7vw,112px) auto}
-.public-copy h2,.story-list h2{font-size:clamp(28px,3.4vw,52px);line-height:1.15;letter-spacing:-.045em}
+.public-copy{width:min(88%,1150px);margin:clamp(52px,7vw,112px) auto}
+.public-copy h2{font-size:clamp(28px,3.4vw,52px);line-height:1.15;letter-spacing:-.045em}
 .public-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:30px;margin:32px 0}
 .public-grid>*{margin:0;padding:22px 0 0;border-top:1px solid #123e3633}
 .public-grid h3{font-size:21px;line-height:1.35}
-.public-grid p,.story-list p{font-size:17px;line-height:1.65;margin:12px 0;color:#425952}
-.public-grid cite,.story-list small{font-size:14px;font-weight:600;line-height:1.5;color:#186249}
-.archive .story-list{width:100%;margin:40px 0 64px}
-.story-list a{display:grid;grid-template-columns:35% 1fr;align-items:center;gap:5%;margin-bottom:28px}
-.story-list img{width:100%;aspect-ratio:1.55;object-fit:cover;border-radius:18px}
-.story-list h2{margin-top:10px;font-size:clamp(26px,2.4vw,38px)}
+.public-grid p{font-size:17px;line-height:1.65;margin:12px 0;color:#425952}
+.public-grid cite{font-size:14px;font-weight:600;line-height:1.5;color:#186249}
 /* Invitation */
 body .inner .paper{max-width:1120px;margin:auto;padding:clamp(24px,4vw,64px);background:#fffdf7;border:1px solid #e2ded0;box-shadow:0 18px 66px #4932140d;position:relative;border-radius:5px}
 .paper:before{content:"";position:absolute;inset:7px;pointer-events:none;border:1px solid #c5a16b55;border-radius:3px}
@@ -1359,7 +1355,6 @@ body .inv.paper .invitebody figure{border-radius:6px}
 .visit-line li:before{content:"";position:absolute;left:0;top:-4px;background:#b65934;width:7px;height:7px;border-radius:50%}
 .visit-line strong{font-size:18px}
 @media(max-width:760px){
- .story-list a{grid-template-columns:1fr;gap:16px}
  body.inside[data-id] .inner .paper .intro h1{font-size:clamp(29px,8vw,42px);margin-bottom:18px}
  body .inner .paper .facts{align-items:start;flex-direction:column;gap:10px;text-align:left;margin-bottom:18px}
  body .inner .paper .invitebody{display:flex;flex-direction:column-reverse;gap:16px}
@@ -1386,11 +1381,6 @@ body .paper .invitebody figure:after{content:"";position:absolute;inset:7px;bord
 body[data-page=reflection] form label[hidden]{display:none}
 body .inner .paper .invitebody p{margin:0 0 16px;line-height:1.6}
 body .inner .paper .facts a:after{content:"";display:inline-block;width:.52em;height:.52em;border-top:1.5px solid;border-right:1.5px solid;margin-left:.5em;transform:rotate(45deg)}
-body .inner .archive .story-list{padding:0;margin:0 0 48px;background:none;border:0}
-body .inner .archive .story-list img{height:auto;aspect-ratio:1.6}
-body .inner .archive .story-list h2{margin:10px 0;display:block}
-body .inner .archive .story-list h2:after{display:none}
-body .inner .archive .story-list p{margin:10px 0}
 
 .inner .manage-actions {
  display:flex; flex-wrap:wrap; gap:0 24px; margin-top:12px; align-items:center;

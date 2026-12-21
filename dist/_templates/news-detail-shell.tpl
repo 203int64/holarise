@@ -90,20 +90,44 @@
 </script>
   __SSR_STORY_HREFLANG__
   __SSR_EXTRA_JSON_LD__
-<link rel="stylesheet" href="/assets/rise/styles.css?v=e9d315f335">
-<script defer src="/assets/js/photo-gestures.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/config.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/programme.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/actions.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/bindings.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/surface.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/hola-hub.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/event-voices.js?v=e9d315f335"></script>
-<script defer src="/assets/rise/router.js?v=e9d315f335"></script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=95876bb5b2">
+<script defer src="/assets/js/photo-gestures.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/config.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/programme.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/actions.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/bindings.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/surface.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/hola-hub.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/event-voices.js?v=95876bb5b2"></script>
+<script defer src="/assets/rise/router.js?v=95876bb5b2"></script>
 </head>
 <body class="a inside" data-id="article" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part" alt="" src="/assets/images/logo-dark.svg" width="2246" height="412"></span></span></a>
 <nav><button data-info="about">Về HolaRise</button><details><summary>Chương trình</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Lịch hoạt động</button><a href="#story">Hành trình</a><a href="#partner">Hợp tác</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">English</a></nav><button id="hamb" aria-expanded="false" aria-label="Mở menu">=</button></header>
-<main class="inner "><div class="essay"><figure class="portrait"><img loading="lazy" __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__"><figcaption>__SSR_ARTICLE_AUTHOR__</figcaption></figure><div><div class="intro"><small>__SSR_ARTICLE_DATE_DISPLAY__ / __SSR_ARTICLE_CATEGORY__</small><h1>__SSR_ARTICLE_TITLE__</h1></div></div></div><div class="reading">__SSR_ARTICLE_VIDEO_HTML__ __SSR_ARTICLE_BODY__</div></main><footer class="site-footer">
+<main class="inner "><article class="jr-reader" data-story-kind="__SSR_ARTICLE_KIND__">
+  <div class="jr-tools">
+    <a href="/hanh-trinh/#cau-chuyen">← Chuyện chúng mình</a>
+    <button type="button" data-share-story hidden>Chia sẻ
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5m-12 4H3v8q0 1 2 1h14q2 0 2-1v-8h-2"/></svg>
+    </button>
+    <span role="status"></span>
+  </div>
+  <div class="jr-headline">
+    <time datetime="__SSR_ARTICLE_DATE__">__SSR_ARTICLE_DATE_DISPLAY__</time>
+    <h1>__SSR_ARTICLE_TITLE__</h1>
+    <div class="jr-byline"><strong>__SSR_ARTICLE_AUTHOR__</strong><span>__SSR_ARTICLE_LOCATION__</span></div>
+  </div>
+  <figure class="jr-cover">
+    <img __SSR_ARTICLE_IMAGE_ATTRS__ alt="__SSR_ARTICLE_IMAGE_ALT__" fetchpriority="high" decoding="async">
+  </figure>
+  <div class="reading">
+    <p class="jr-lead">__SSR_ARTICLE_EXCERPT__</p>
+    __SSR_ARTICLE_VIDEO_HTML__
+    __SSR_ARTICLE_BODY__
+  </div>
+  <div class="jr-end"><a href="/hanh-trinh/#cau-chuyen">← Chuyện chúng mình</a></div>
+  <div class="jr-related"><h2>Đọc tiếp</h2>__SSR_RELATED_NEWS__</div>
+</article>
+</main><footer class="site-footer">
     <div class="footer-layout">
       <div class="footer-identity">
         <a class="footer-logo" href="/">
@@ -213,7 +237,7 @@
   </div>
 
   <main id="main-content">
-    <div class="folio folio--article">
+    <div class="folio folio--article" data-story-kind="__SSR_ARTICLE_KIND__">
 <section class="page-hero">
   <div class="container">
     <a class="folio-back" href="/hanh-trinh/">← Hành trình</a>
@@ -226,7 +250,7 @@
       <span>·</span>
       <span>__SSR_ARTICLE_READ_TIME__</span>
       <span>·</span>
-      <span>__SSR_ARTICLE_AUTHOR__</span>
+      <span>__SSR_ARTICLE_AUTHOR__</span><span class="jr-place">__SSR_ARTICLE_LOCATION__</span>
     </p>
   </div>
 </section>
@@ -1034,15 +1058,15 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/motion.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/photo-gestures.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/main.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/join-pass.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/member.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/pwa.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/story-card.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/soft-nav.js?v=e9d315f335" defer></script>
-  <script src="/assets/js/telemetry.js?v=e9d315f335" defer></script>
+  <script src="/assets/js/motion.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/photo-gestures.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/main.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/join-pass.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/member.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/pwa.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/story-card.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/soft-nav.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/telemetry.js?v=95876bb5b2" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

@@ -6,7 +6,7 @@
 import driveWebAssets from "../../data/drive-web.js";
 import imageWidths from "../../data/image-widths.js";
 import { DRIVE_WEB_VARIANT_VERSION } from "./drive.js";
-import { isSafeExternalHttpsUrl, isSafeMediaUrl } from "./validation.js";
+import { COMMUNITY_STORY, isSafeExternalHttpsUrl, isSafeMediaUrl, parsePostPhoto } from "./validation.js";
 import { EVENT_PUBLIC_SLUGS } from "./event-route-config.js";
 
 export const SITE_URL = "https://holarise.org";
@@ -145,6 +145,7 @@ export function getTodayVnIso(now = new Date()) {
 }
 
 export function derivePillarFilter(label = "", filters = [], categorySlug = "") {
+  if (categorySlug === COMMUNITY_STORY) return "";
   const tokens = Array.isArray(filters) ? filters.map((x) => String(x || "").toLowerCase()) : [];
   for (const t of tokens) {
     if (t === "holaheart" || t === "holagreen" || t === "holaconnect") {
@@ -168,6 +169,8 @@ export function serializePostRow(row) {
   if (!row) return null;
   const filters = safeJsonParse(row.filters_json, []);
   const pillar = derivePillarFilter(row.category, filters, row.category_slug);
+  const blocks = safeJsonParse(row.content_json, []);
+  const metadata = blocks?.[0]?.type === "story-meta" ? blocks[0] : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -183,7 +186,8 @@ export function serializePostRow(row) {
     image: row.image,
     imageAlt: row.image_alt,
     excerpt: row.excerpt,
-    content: safeJsonParse(row.content_json, []),
+    location: typeof metadata?.location === "string" ? metadata.location : "",
+    content: Array.isArray(blocks) ? blocks.filter((block) => typeof block === "string") : [],
     youtubeUrl: row.youtube_url || "",
     status: row.status,
     submittedBy: row.submitted_by || "",
@@ -1201,9 +1205,11 @@ export function renderNewsCardsHtml(articles, filterable = false, lang = "vi") {
   return articles
     .map((a, index) => {
       const pillar = a.pillar || derivePillarFilter(a.category, a.filters, a.categorySlug);
-      const tokenSet = new Set([pillar, ...(a.filters || [])]);
-      if (a.categorySlug) tokenSet.add(a.categorySlug);
-      const attr = filterable ? ` data-news-card data-category="${escHtml(Array.from(tokenSet).join(" "))}"` : "";
+      const community = a.categorySlug === COMMUNITY_STORY;
+      const tokenSet = new Set([pillar, ...(a.filters || []), a.categorySlug].filter(Boolean));
+      const attr = filterable ? ` data-news-card data-category="${escHtml(Array.from(tokenSet).join(" "))}" data-story-kind="${community ? "community" : "legacy"}" data-story-author="${escHtml(a.author)}" data-story-location="${escHtml(a.location)}"` : "";
+      const byline = community ? `<div class="jr-byline"><strong>${escHtml(a.author)}</strong>${a.location ? `<span>${escHtml(a.location)}</span>` : ""}</div>` : "";
+      const action = isEn ? "Read story" : community ? "Đọc câu chuyện" : "Đọc tường thuật";
       const href = isEn ? `/en/journey/${escHtml(a.slug)}/` : `/hanh-trinh/${escHtml(a.slug)}/`;
       const loading = filterable && index === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
       return `<article class="editorial-card editorial-card--clean" data-stagger-item${attr}>
@@ -1218,8 +1224,9 @@ export function renderNewsCardsHtml(articles, filterable = false, lang = "vi") {
           </div>
           <h3 class="card-title"><a class="card-link" href="${href}">${escHtml(a.title)}</a></h3>
           <p class="card-text">${escHtml(a.excerpt)}</p>
+          ${byline}
           <div class="event-card-foot">
-            <span class="pillar-editorial-more">${isEn ? "Read story" : "Đọc tường thuật"}</span>
+            <span class="pillar-editorial-more">${action}</span>
             <span class="circle-go" aria-hidden="true">→</span>
           </div>
         </div>
@@ -1275,7 +1282,11 @@ export function renderSafeArticleBody(paragraphs) {
 
     closeList();
 
-    if (line.startsWith("### ")) {
+    const photo = parsePostPhoto(line);
+    if (photo) {
+      const caption = escHtml(photo.caption);
+      out.push(`<figure class="story-photo"><img ${imageAttrs(photo.url, "(min-width: 1080px) 1080px, 100vw")} alt="${caption}" loading="lazy" decoding="async"><figcaption>${caption}</figcaption></figure>`);
+    } else if (line.startsWith("### ")) {
       out.push(`<h3>${formatInlineSafe(escHtml(line.slice(4).trim()))}</h3>`);
     } else if (line.startsWith("## ")) {
       out.push(`<h2>${formatInlineSafe(escHtml(line.slice(3).trim()))}</h2>`);
@@ -1307,7 +1318,7 @@ export function buildArticleSchemas(article, lang = "vi") {
     datePublished: article.date,
     ...(article.updatedAt ? { dateModified: String(article.updatedAt).slice(0, 10) } : {}),
     inLanguage: isEn ? "en" : "vi-VN",
-    author: { "@type": "Organization", name: article.author },
+    author: { "@type": article.categorySlug === COMMUNITY_STORY && !/HolaRise/i.test(article.author) ? "Person" : "Organization", name: article.author },
     publisher: {
       "@type": "Organization",
       "@id": orgId,

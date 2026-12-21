@@ -213,6 +213,7 @@ function manage10(doc,k,s){
  if(k==='staff')link('Đăng nhập bằng Passkey','/admin/manage/')
  if(k==='media')link('Quản lý album và Photobooth','/media/manage/')
  if(s.staff){
+  if((k==='admin'||k==='posts')&&can('posts.draft'))link('Viết chuyện','/admin/manage/?tab=posts&new=story')
   if(k==='admin')link('Quản trị đầy đủ','/admin/manage/')
   if(k==='admin'&&can('settings.manage'))link('Chỉnh ảnh website','/admin/manage/?tab=settings&subtab=visuals')
   if(k==='admin'&&s.event&&can('events.write'))

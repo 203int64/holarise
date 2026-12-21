@@ -331,7 +331,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
     const text=data?.diary
     const name=text?.[en?'titleEn':'title']||title(event)
     const article=story&&main.querySelector('.reading')
-    const author=page==='article'&&main.querySelector('.essay .stamp span:last-child')?.textContent
+    const author=page==='article'&&main.querySelector('.jr-byline strong, .essay .stamp span:last-child')?.textContent
     const place=en&&data?.locationEn?data.locationEn:event.location
     const date=event.date.replace(/^.*?,\s*/,'')
     const key=event.albumId||data?.key||event.id

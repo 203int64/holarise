@@ -20860,3 +20860,13 @@ body:has(.pswp--open) .orbital-top-btn {
 @media (prefers-reduced-motion: reduce) {
   .hr-ripple { animation: none; }
 }
+
+/* Independent stories are not event guestbooks. */
+.folio--article[data-story-kind="community"] .guestbook-section,
+.folio--article .jr-place:empty { display:none }
+.folio--article .jr-place:not(:empty)::before { content:"· "; }
+.article-body .story-photo { margin:2em auto; }
+.article-body .story-photo img { display:block; width:100%; height:auto; border-radius:var(--radius-lg); }
+.article-body .story-photo figcaption { margin-top:10px; font-size:14px; line-height:1.5; text-align:center; }
+.jr-byline { display:flex; flex-wrap:wrap; gap:8px; font-size:14px; }
+.jr-byline span:not(:empty)::before { content:"· "; }

@@ -1766,3 +1766,69 @@ details.action-menu > .action-menu-list {
 @media (max-width: 900px) {
   #auth-signin-box > .vault-step-badge { display: none; }
 }
+
+/* Hành trình: edit a story and its photographs inside the existing drawer. */
+#post-form .uploader-box:has(.uploader-preview[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#post-form :is(.field,.uploader-controls,.editor-head,.md-preview,.post-photo-row > div) {
+  min-width: 0;
+}
+#post-form .editor-head, .post-photo-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#post-form .field-hint {
+  display: block;
+  margin-block: 6px 10px;
+  line-height: 1.55;
+}
+#post-photo-queue {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.post-photo-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.post-photo-row:has(img[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
+.post-photo-row img {
+  width: 72px;
+  height: 60px;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+.post-photo-row input + input { margin-top: 8px; }
+#post-preview-pane { overflow-wrap: anywhere; }
+#post-preview-pane h2:first-child { margin-top: 0; }
+#post-preview-pane figure { margin: 20px 0; }
+#post-preview-pane img {
+  display: block;
+  border-radius: var(--radius-sm);
+  max-width: 100%;
+  max-height: 420px;
+  margin: 0 auto 8px;
+}
+#post-preview-pane figcaption, .post-no-image {
+  color: var(--ink-secondary);
+  font-size: .85rem;
+  text-align: center;
+}
+.post-no-image { display: grid; place-items: center; }
+@media (max-width: 767px) {
+  #post-form :is(input,select,textarea) { font-size: 16px; }
+  #post-form .btn { min-height: 44px; }
+  #panel-posts .page-actions { flex-wrap: wrap; }
+  #panel-posts .page-actions .btn--primary { margin-left: 0; order: -1; }
+  #post-form .post-photo-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .post-photo-row > div { grid-column: 1 / -1; grid-row: 2; }
+  .post-photo-row button { grid-column: 2; grid-row: 1; }
+  #post-form .form-row-3 { grid-template-columns: minmax(0, 1fr); }
+}

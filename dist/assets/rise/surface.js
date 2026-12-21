@@ -227,11 +227,19 @@ function setup9(){
 }
 queueMicrotask(setup9)
 if(id==='edit')for(const slider of document.querySelectorAll('input'))slider.oninput=()=>q('.split img').style.filter='brightness('+q('#light').value+'%) contrast('+q('#contrast').value+'%)'
+for(const img of document.querySelectorAll('.jr-reader[data-story-kind=community] :is(.jr-cover,.story-photo) img')){
+ const tile=document.createElement('button')
+ tile.type='button'
+ tile.dataset.photo=''
+ tile.setAttribute('aria-label',(eng?'Enlarge photo · ':'Xem ảnh lớn · ')+img.alt)
+ img.replaceWith(tile)
+ tile.append(img)
+}
 let tiles=Array.from(document.querySelectorAll('button[data-photo]'))
 let current=0, resetPhoto
 openPhoto=function(a){
  resetPhoto?.()
- tiles=Array.from(a.closest('.photos').querySelectorAll('button[data-photo]'));current=tiles.indexOf(a)
+ tiles=Array.from(a.closest('.photos,.jr-reader').querySelectorAll('button[data-photo]'));current=tiles.indexOf(a)
  const im=a.querySelector('img')
  const wasOpen=dlg.open;show(im.alt,(current+1)+' / '+tiles.length,im.src)
  const view=dlg.querySelector('img')
@@ -314,7 +322,7 @@ if(one('.essay')){
  each('.essay~.rail img',(el,i)=>{const b=document.createElement('button');b.setAttribute('aria-label',txt('Xem bộ ảnh','View photos'));b.dataset.go=one('.essay .go').dataset.go;el.replaceWith(b);b.append(el)})
 }
 each('.moment summary .toggle',el=>put(el,'beforeend',icons['chevron-down']))
-each('.archive .mast .textlink',el=>put(el,'afterbegin',icons.camera))
+each('.jr-mast .textlink',el=>put(el,'afterbegin',icons.camera))
 each('.moment .stack img',el=>el.alt='')
 
 if(page==='inbox'){

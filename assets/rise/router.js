@@ -99,7 +99,7 @@
   try {
     const setupPage=window.setupRiseNavigation(key)
     const calendar=window.programme.load()
-    const fragments = ['home','about','article','partner','bio','policy','privacy','offline','not-found','staff','media'].includes(section) && key===body.dataset.id
+    const fragments = ['home','about','article','journey','partner','bio','policy','privacy','offline','not-found','staff','media'].includes(section) && key===body.dataset.id
       ? {} : await fetch('/assets/rise/'+(en?'en':'vi')+'.json?v='+version).then(r=>r.json())
     window.album4 = k => fragments[k]?.[1]?.replace(/\/assets\/rise\/img\/(\w+)\.\w+/g,'@$1@') || ''
     await calendar
@@ -139,8 +139,9 @@
       if (lang) document.querySelectorAll('.lang-switch,.drawer-en').forEach(a=>a.href=lang.href)
     }
     const page=base(selected)
-    const diary=['after','article','music','mother'].includes(page)
+    const diary=['after','article','music','mother'].includes(page)&&!main.querySelector('.jr-reader[data-story-kind=community]')
       ? await import('/assets/rise/event-diary.js?v='+version).catch(()=>null) : null
+    if(main.querySelector('[data-yt-facade]'))import('/assets/js/story-card.js?v='+version).catch(()=>{})
     restorePublicSections(page, main, en, diary)
     applyPhotoSettings(main, en)
     body.dataset.ready='true'
@@ -192,15 +193,17 @@ function restorePublicSections(page,main,en,diary){
    }
   }
  }
+ const lead=main.querySelector('.jr-lead')
+ if(lead&&lead.textContent.trim()===lead.nextElementSibling?.textContent.trim())lead.remove()
  if(diary||['home','about','after'].includes(page)){
   window.mountEventVoices({page,main,source,en,t,add,diary})
  }
  if(page==='journey'){
   const archive=main.querySelector('.archive')
-  const stories=document.createElement('section')
-  stories.className='story-list'
+  const feed=main.querySelector('.jr-feed')
+  if(!feed||!archive)return
   // Only use published story routes. An unmatched or restricted album keeps its own viewer.
-  const articles=new Set(Array.from(source.querySelectorAll('[data-news-card] a.card-link'),a=>new URL(a.getAttribute('href'),location.href).pathname))
+  const articles=new Set(Array.from(feed.querySelectorAll('[data-news-card] a.card-link'),a=>new URL(a.getAttribute('href'),location.href).pathname))
   const linked=new Set()
   for(const row of archive.querySelectorAll('details.moment[data-event]')){
    const album=live.session?.albums?.find(a=>a.id===row.dataset.event)
@@ -228,34 +231,59 @@ function restorePublicSections(page,main,en,diary){
    const stack=row.querySelector('.stack')
    if(stack.childElementCount)entry.append(stack)
    const label=row.querySelector('.moment-copy')
+   const date=label.querySelector('small'), place=label.querySelector('span')
    if(!pair){
     label.querySelector('strong').textContent=event.title
-    label.querySelector('small').textContent=event.date
-    label.querySelector('span').textContent=event.location
+    date.textContent=[event.pillar,event.date].filter(Boolean).join('  ·  ')
+    place.textContent=event.location
+   }else{
+    const [when,where]=date.textContent.split(/\s+·\s+/)
+    const pillar=place.textContent.split(/\s+·\s+/)[0]
+    date.textContent=[pillar,when].filter(Boolean).join('  ·  ')
+    place.textContent=where||''
    }
    entry.append(label)
-   const action=add(entry,'span',t('Xem sự kiện','View event'),'ev-open')
-   add(action,'span','→').ariaHidden='true'
    row.replaceWith(entry)
   }
-  for(const card of source.querySelectorAll('[data-news-card]')){
-   const original=card.querySelector('a.card-link')
-   const href=original?.getAttribute('href')
-   if(!href)continue
-   const url=new URL(href,location.href)
-   if(url.origin!==location.origin||!url.pathname.startsWith(en?'/en/journey/':'/hanh-trinh/'))continue
-   if(linked.has(url.pathname))continue
-   const link=add(stories,'a')
-   link.href=url.href
-   const image=card.querySelector('img')
-   if(image)link.append(image.cloneNode())
-   const copy=add(link,'div')
-   add(copy,'small',t('Bài viết','Story')+' · '+(card.querySelector('time')?.textContent||''))
-   add(copy,'h2',original.textContent)
-   add(copy,'p',card.querySelector('.card-text')?.textContent)
-   add(copy,'span',t('Đọc bài viết','Read story'),'textlink')
+  // Move the hydrated rows intact, including the lazy-loading album handlers.
+  archive.replaceChildren(...archive.querySelectorAll('details.moment,a.ev-entry'))
+  for(const link of feed.querySelectorAll('[data-news-card] a.card-link')){
+   if(linked.has(link.pathname))link.closest('[data-news-card]').remove()
   }
-  if(stories.childElementCount)archive?.querySelector('.mast')?.after(stories)
+  const feature=feed.querySelector('[data-story-kind=community]')
+  if(feature)feed.prepend(feature)
+  const tabs=main.querySelectorAll('.jr-links a')
+  const meetings=main.querySelector('.jr-column:last-child')
+  const jump=()=>{
+   const second=meetings.getBoundingClientRect().top<window.innerHeight*.38
+   tabs.forEach((tab,i)=>{
+    if(i===Number(second))tab.setAttribute('aria-current','location')
+    else tab.removeAttribute('aria-current')
+   })
+  }
+  if(tabs.length){
+   jump()
+   window.addEventListener('scroll',jump,{passive:true})
+   const target=Array.from(tabs).find(tab=>tab.hash===location.hash)
+   if(target)document.getElementById(target.hash.slice(1))?.scrollIntoView()
+  }
+ }
+ if(page==='article'&&main.querySelector('.jr-reader')){
+  const share=main.querySelector('[data-share-story]')
+  const url=location.origin+location.pathname
+  share.hidden=false
+  share.onclick=async()=>{
+   const status=share.nextElementSibling
+   try{
+    if(navigator.share)await navigator.share({title:main.querySelector('h1').textContent,url})
+    else{
+     await navigator.clipboard.writeText(url)
+     status.textContent=t('Đã sao chép liên kết','Link copied')
+    }
+   }catch(error){
+    if(error.name!=='AbortError')status.textContent=url
+   }
+  }
  }
  if(page==='invite'&&window.eventData&&!session9.draft){
   const ev=window.eventData, letter=main.querySelector('.inv'), body=letter.querySelector('.invitebody')

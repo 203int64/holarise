@@ -196,16 +196,6 @@ body .ev-home .testimonial-quote{color:var(--ink);line-height:1.6}
 }
 
 /* The whole archive entry leads to the diary. Other albums retain their disclosure. */
-body .archive a.ev-entry {
-  display:flex;gap:clamp(18px,3vw,40px);align-items:center;
-  padding:clamp(20px,2.4vw,32px);color:var(--ink);text-decoration:none
-}
-.ev-entry .stack{width:clamp(114px,13vw,160px);flex:none}
-.ev-entry .moment-copy{flex:1;min-width:0}
-.ev-entry .moment-copy small{display:block;text-wrap:pretty;letter-spacing:.02em;line-height:1.55}
-.ev-open{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600}
-.ev-open span{display:grid;place-items:center;border:1px solid var(--line);width:44px;height:44px;border-radius:50%;font-size:22px}
-.ev-entry:is(:hover,:focus-visible) .ev-open span{background:var(--ink);color:var(--bg)}
 .ev-entry:focus-visible{outline:3px solid var(--leaf);outline-offset:3px}
 body .inner:has(>.ev-detail){padding-top:clamp(95px,7.8vw,128px)}
 .ev-detail .ev-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 18px}
@@ -260,12 +250,6 @@ body .ev-viewer .ev-viewer-share{background:var(--bg);color:var(--ink);border-ra
 .ev-viewer .ev-frame{position:relative;overflow:hidden}
 .ev-viewer .ev-frame .ev-error:not(:empty){position:absolute;background:var(--darkroom);color:white}
 @media(max-width:740px){
-  body .archive a.ev-entry{flex-wrap:wrap;padding:18px 16px;gap:12px 18px}
-  .ev-entry .stack{width:25%;aspect-ratio:.92}
-  .ev-entry .ev-open{flex-basis:100%;justify-content:flex-end;font-size:14px}
-  .ev-entry .moment-copy strong{font-size:20px;line-height:1.25;margin-block:6px}
-  .ev-entry .moment-copy small{font-size:12px}
-  .ev-entry .moment-copy>span{font-size:13px}
   body .inner:has(>.ev-detail){padding-top:80px}
   .ev-detail .ev-toolbar{margin-bottom:12px}
   .ev-detail .ev-toolbar .ev-share{padding-inline:13px;font-size:14px}
