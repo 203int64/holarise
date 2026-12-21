@@ -21,4 +21,23 @@ body {font-family:"Be Vietnam Pro",sans-serif}
  .ws-nav-title-wrap {flex:1;overflow:hidden}
  .media-topbar-actions .btn {padding-inline:9px}
  .media-topbar-actions .mp-menu-panel {max-width:calc(100vw - 24px)}
+ .mobile-topbar-left {gap:4px}
+ .mobile-topbar-left strong {white-space:normal;overflow-wrap:anywhere;line-height:1.2;text-wrap:balance}
+ .mobile-topbar .icon-btn {min-width:44px;min-height:44px}
+ .mobile-bottom-nav .bottom-nav-item {padding-inline:0;min-width:0}
+ .bottom-nav-item > span:not(.bottom-badge) {white-space:normal;line-height:1.2}
+ .subtab-btn,#visuals-form [data-axis],.mp-menu-item,.media-brand,main .pill-btn,main .btn--sm,main [data-an-subtab],main .filter-bar input {min-height:44px}
+ main :is(input:not([type=checkbox],[type=radio]),textarea,select){font-size:16px}
+ .filter-bar:has([data-ev-filter]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+ .filter-bar .pill-group:has([data-ev-filter]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:none;margin-inline:0;padding:3px;gap:4px}
+ .filter-bar [data-ev-filter]{width:100%;justify-content:center;white-space:normal}
+ .filter-bar .filter-search{min-width:0}
+}
+@media(max-width:399px) {
+ .media-topbar-inner:has(#brand-home-link:not([hidden])) {display:grid;grid-template-columns:44px 1fr 1fr 44px}
+ .media-topbar-inner:has(#brand-home-link:not([hidden])) .media-topbar-actions {display:contents}
+ .media-topbar-inner .ops-return {grid-column:2/4;justify-self:center}
+ .media-topbar-inner:has(#brand-home-link:not([hidden])) #account-menu {grid-area:1/4}
+ .media-topbar-inner #btn-open-photobooth {grid-column:1/3}
+ .media-topbar-inner #btn-new-album {grid-column:3/5}
 }

@@ -332,7 +332,9 @@
     $("#media-shell").hidden = false;
 
     const roleLabel = user.department || ROLE_LABELS[user.role] || user.role;
-    $("#topbar-user-initials").textContent = getInitials(user.name);
+    const initials = getInitials(user.name);
+    $("#topbar-user-initials").textContent = initials;
+    $("#account-menu summary").setAttribute("aria-label", [initials, user.name || "Thành viên", "Tài khoản và cài đặt"].join(" · "));
     $("#topbar-user-name").textContent = user.name || "Thành viên";
     $("#menu-user-name").textContent = user.name || "Thành viên";
     $("#menu-user-role").textContent = `${roleLabel}${user.phone ? ` · ${user.phone}` : ""}`;
@@ -482,7 +484,7 @@
           ? `<img src="${esc(formatCoverThumb(a.coverUrl, 480))}" alt="${esc(a.title)}" loading="lazy" decoding="async">`
           : `<div class="album-card-cover--empty">Chưa có ảnh</div>`;
         const dateLabel = a.dateDisplay || a.eventDate || "Chưa ghi ngày";
-        return `<article class="album-card" data-open-album="${esc(a.id)}" tabindex="0" role="button" aria-label="Mở album ${esc(a.title)}">
+        return `<article class="album-card">
           <div class="album-card-cover">
             ${coverHtml}
             ${cornerPill}
@@ -491,7 +493,7 @@
             </button>`}
           </div>
           <div class="album-card-body">
-            <h3 class="album-card-title">${esc(a.title)}</h3>
+            <h3 class="album-card-title"><button type="button" class="album-open" data-open-album="${esc(a.id)}" aria-label="Mở album ${esc(a.title)}">${esc(a.title)}</button></h3>
             <div class="album-card-meta">${esc(dateLabel)} · ${a.photoCount} tư liệu</div>
           </div>
         </article>`;
@@ -2382,15 +2384,6 @@
       }
       const openCard = e.target.closest("[data-open-album]");
       if (openCard) {
-        openAlbumWorkspace(openCard.getAttribute("data-open-album"), true);
-      }
-    });
-
-    $("#albums-grid")?.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      const openCard = e.target.closest("[data-open-album]");
-      if (openCard && !e.target.closest("button")) {
-        e.preventDefault();
         openAlbumWorkspace(openCard.getAttribute("data-open-album"), true);
       }
     });

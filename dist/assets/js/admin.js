@@ -1227,7 +1227,11 @@
     });
     const tabTitle = TAB_TITLES[tab] || "HolaRise Manager";
     if ($("#mobile-page-title")) {
-      $("#mobile-page-title").textContent = tabTitle;
+      const shortTitles = {
+        events: "Sự kiện", tasks: "Công việc", registrations: "Đăng ký", inbox: "Hộp thoại",
+        reflections: "Lưu bút", members: "Thành viên", feedbacks: "Góp ý", analytics: "Phân tích", settings: "Cài đặt"
+      };
+      $("#mobile-page-title").textContent = shortTitles[tab] || tabTitle;
     }
     if ($("#desktop-page-title")) {
       $("#desktop-page-title").textContent = tabTitle;

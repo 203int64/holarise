@@ -177,14 +177,23 @@ body .ev-composer button.ev-primary{width:100%;height:auto;font-size:15px}
   .ev-hero .ev-facts{margin-top:16px;gap:7px}
   .ev-voices,.ev-guide{margin-top:24px;padding-top:20px}
   .ev-detail .ev-write{align-self:start}
-  .ev-heading .ev-social{margin-right:-55px}
+  .ev-heading>div{min-width:0}
   .ev-stack .ev-avatar{width:29px;height:29px}
   .ev-badge{left:9px;bottom:9px;font-size:12px;padding:7px 10px}
   body dialog.ev-composer{padding:18px}
   body :is(.ev-home,.ev-detail,.ev-invitation) :is(.ev-primary,.ev-outline){font-size:14px;min-height:47px;padding:9px 17px}
   .ev-back:first-child{margin-bottom:8px}
 }
-@media(max-width:360px){.ev-social{font-size:12px}.ev-heading .ev-social{margin-right:-38px}.ev-eyebrow{letter-spacing:.055em}}
+@media(max-width:360px){.ev-social{font-size:12px}.ev-eyebrow{letter-spacing:.055em}}
+
+/* Pinned quotes sit on the light page, outside the dark story panel. */
+body .ev-home .testimonial-quote{color:var(--ink);line-height:1.6}
+.ev-home .testimonial-author{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
+@media(max-width:760px){
+  .ev-facts>div:has(.ev-map){align-items:center}
+  .ev-facts>div:has(.ev-map) svg{margin-top:0}
+  .ev-facts a.ev-map{display:inline-flex;align-items:center;min-height:44px}
+}
 
 /* The whole archive entry leads to the diary. Other albums retain their disclosure. */
 body .archive a.ev-entry {

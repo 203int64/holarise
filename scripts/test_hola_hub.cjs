@@ -16,7 +16,7 @@ async function check(engine,profile){
   }
   await open('/')
   assert.equal(await p.locator('#heroimg').evaluate(el=>getComputedStyle(el).animationName),'cover-drift')
-  await p.waitForFunction(()=>document.querySelector('.slogan span').textContent==='đối thoại.')
+  await p.waitForFunction(()=>document.querySelector('.slogan span').textContent==='Một buổi đi bộ.')
   const launcher=p.locator('.ask-launch'),panel=p.locator('.ask-panel')
   const box=await launcher.boundingBox(),w=p.viewportSize().width
   await p.mouse.move(box.x+20,box.y+20)

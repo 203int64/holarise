@@ -207,7 +207,7 @@
         cameraToggleBtn.setAttribute("aria-pressed", "false");
         cameraToggleBtn.classList.remove("is-active");
       }
-      if (cameraLabelEl) cameraLabelEl.textContent = "Chụp Camera";
+      if (cameraLabelEl) cameraLabelEl.textContent = "Chụp ảnh";
     }
 
     async function startCamera() {
@@ -230,7 +230,7 @@
           cameraToggleBtn.setAttribute("aria-pressed", "true");
           cameraToggleBtn.classList.add("is-active");
         }
-        if (cameraLabelEl) cameraLabelEl.textContent = "Tắt Camera";
+        if (cameraLabelEl) cameraLabelEl.textContent = "Tắt máy ảnh";
       } catch {
         setAlert("Chưa cấp quyền Camera hoặc không tìm thấy máy ảnh.");
         stopCamera();

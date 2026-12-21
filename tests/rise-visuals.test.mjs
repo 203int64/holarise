@@ -39,3 +39,17 @@ test("The edge projection escapes descriptions and prioritizes a local cover ove
   assert.equal(attrs.src,photos.hero.url);
   assert.doesNotMatch(attrs.alt,/[<"]/);
 });
+
+test("English testimonial cards translate only the default role and preserve participant wording", async () => {
+  const { renderPublicTestimonialsHtml } = await import("../functions/_lib/render.js");
+  const entry = {
+    id: "demo", author_name: "An", content: "Chúng mình đi bộ & trò chuyện.",
+    author_role: "Thành viên tham dự"
+  };
+  const en = renderPublicTestimonialsHtml([entry], "en");
+  assert.match(en, /<span>Participant<\/span>/);
+  assert.match(en, /Chúng mình đi bộ &amp; trò chuyện\./);
+  assert.match(renderPublicTestimonialsHtml([entry]), /<span>Thành viên tham dự<\/span>/);
+  const custom = renderPublicTestimonialsHtml([{...entry, author_role: "Host <An>"}], "en");
+  assert.match(custom, /Host &lt;An&gt;/);
+});

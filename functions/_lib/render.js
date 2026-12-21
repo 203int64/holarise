@@ -1650,7 +1650,8 @@ export function renderPublicTestimonialsHtml(rows, lang = "vi") {
   const cards = list
     .map((r) => {
       const quote = r.pull_quote || r.content;
-      const meta = [r.author_role, r.author_org].filter(Boolean).join(" · ");
+      const role = isEn && r.author_role === "Thành viên tham dự" ? "Participant" : r.author_role;
+      const meta = [role, r.author_org].filter(Boolean).join(" · ");
       const photoHtml =
         r.photo_url && isSafeMediaUrl(r.photo_url)
           ? `<figure style="margin:0 0 14px;border-radius:10px;overflow:hidden;"><img src="${escHtml(r.photo_url)}" alt="${isEn ? "Memory from" : "Kỷ niệm từ"} ${escHtml(r.author_name)}" loading="lazy" style="width:100%;height:180px;object-fit:cover;display:block;"></figure>`

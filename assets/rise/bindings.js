@@ -155,7 +155,7 @@ async function gallery10(doc,k,album,section,clear=false){
  if(queue){
   const pic=photos[0],img=q('main .split img')
   if(!pic){
-   q('main .split').replaceChildren('Chưa có ảnh chờ duyệt.')
+   q('main .split').replaceChildren(k==='edit'?'Chưa có ảnh trong hàng chờ để chỉnh sửa.':'Chưa có ảnh chờ duyệt.')
    button10(q('main .split'),'Về kho ảnh',()=>go('vault'))
    return
   }
@@ -235,6 +235,20 @@ function manage10(doc,k,s){
 
 async function hydrate10(doc,k){
  const q=sel=>doc.querySelector(sel),en=doc.documentElement.lang==='en',t=(a,b)=>en?b:a
+ if(k==='article'){
+  const slug=location.pathname.split('/').filter(Boolean).pop()
+  const albums=window.rise.reflectionAlbums
+  if(albums&&Object.hasOwn(albums,slug)){
+   const target=new URL(window.riseLink(en?'en-reflection':'reflection'),location.origin)
+   target.searchParams.set('album',albums[slug])
+   const link=doc.createElement('a')
+   link.className='go'
+   link.href=target.pathname+target.search
+   link.textContent=t('Gửi cảm nhận','Share a reflection')
+   q('main .reading').append(link)
+  }
+  return
+ }
  if(k==='keepsake'){
   if(window.photo4&&window.event4&&!['mother','father','music','hill'].includes(window.event4)){
    const session=await read10('session'),album=selectAlbum10(session.albums,window.event4)
@@ -414,7 +428,11 @@ async function hydrate10(doc,k){
    if(!album||!s.bookings.some(x=>x.event_id===album.event_id&&x.status==='attended'))el.remove()
    else await gallery10(doc,k,album.id,el)
   }
-  if(!s.bookings.length)q('main .intro').append(t('Bạn chưa tham gia buổi gặp nào.','No previous gatherings.'))
+  if(!s.bookings.length){
+   const empty=doc.createElement('p')
+   empty.textContent=t('Tài khoản này chưa có buổi gặp nào được ghi nhận.','No gatherings have been recorded for this account yet.')
+   q('main .intro').append(empty)
+  }
  }
  if(k==='account'||k==='member'){
   q('main aside small')?.remove()
@@ -483,10 +501,6 @@ async function hydrate10(doc,k){
      }
     })
    }
-  }
-  if(k==='pending'){
-   q('main h2').textContent=accepted?t('Đã được duyệt','Accepted'):pending?t('Đang chờ phản hồi','Application pending'):t('Chưa được duyệt','Not approved')
-   q('main .band p').textContent=name
   }
   if(k==='card'&&accepted){
    q('.poster div').textContent=name
@@ -580,7 +594,12 @@ async function hydrate10(doc,k){
   }
   return el
  }))
- if(!items.length)list.textContent='Chưa có dữ liệu.'
+ if(!items.length)list.textContent={
+  rsvps:'Chưa có người giữ chỗ.',
+  members:'Không có đơn thành viên chờ xét.',
+  staffmail:'Không có yêu cầu nào cần xử lý.',
+  posts:'Chưa có cảm nhận ẩn danh.'
+ }[k]
 }
 
 // The approved poster itself is the download target. No social network requests.
@@ -589,6 +608,12 @@ function keepsake10(doc,en){
  if(!card)return
  card.tabIndex=0;card.setAttribute('role','button')
  card.title=en?'Save keepsake':'Lưu ảnh kỷ niệm'
+ const caption=card.querySelector(':scope > div')
+ if(caption){
+  caption.id='keepsake-caption'
+  card.id='keepsake-download'
+  card.setAttribute('aria-labelledby',card.id+' '+caption.id)
+ }
  card.setAttribute('aria-label',card.title)
  card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click()}}
  card.onclick=async()=>{

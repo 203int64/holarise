@@ -89,6 +89,11 @@ def render(root, dist, version):
             shortTitle=event.get("shortTitle", ""), shortTitleEn=event.get("shortTitleEn", ""))
     config = dict(routes=ROUTES, images=images, version=version, archives=archives,
                   modes={key: view[3] for key, view in views.items()})
+    config["reflectionAlbums"] = {
+        story["slug"]: story["reflectionAlbum"]
+        for story in json.loads((root / "data/news.json").read_text())
+        if story.get("reflectionAlbum")
+    }
     config["modes"].update({"article": "", "en-article": ""})
     (assets / "config.js").write_text("window.rise=" + json.dumps(config, ensure_ascii=False) + ";\n")
 

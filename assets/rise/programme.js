@@ -157,7 +157,15 @@
     if (target.dataset.programme) select(target.dataset.programme);
     else {
       e.stopPropagation();
-      if (target.dataset.filter) filter(target.dataset.filter);
+      if (target.dataset.filter) {
+        filter(target.dataset.filter);
+        // Replace this entry so Back restores the list without stepping through every filter.
+        const url = new URL(location.href);
+        if (window.filterKey === "all") url.searchParams.delete("filter");
+        else url.searchParams.set("filter", window.filterKey);
+        if (url.href !== location.href) history.replaceState(history.state, "", url);
+        for (const link of document.querySelectorAll("[data-locale]")) link.href = window.riseLink(link.dataset.locale);
+      }
     }
   }, true);
 
@@ -187,7 +195,18 @@
     if (page === "upcoming") return calendarList();
     if (page === "schedule" && failed) {
       set(".cal h2", local("Chưa tải được lịch", "Calendar unavailable"));
-      set(".cal p", local("Bạn vui lòng tải lại trang để xem lịch mới nhất.", "Reload the page for current dates."));
+      set(".cal p", local("Kiểm tra kết nối rồi thử lại.", "Check your connection and try again."));
+      // Reload the original URL, including the requested event and booking step.
+      const contact = one(".cal .empty .go");
+      if (contact) {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "go";
+        retry.textContent = local("Thử tải lại", "Try again");
+        retry.addEventListener("click", () => location.reload());
+        contact.className = "textlink";
+        contact.before(retry);
+      }
     }
     const ev = window.eventData;
     if (page === "inbox") {
