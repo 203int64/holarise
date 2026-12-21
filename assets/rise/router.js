@@ -174,28 +174,100 @@ function restorePublicSections(page,main,en,diary){
   return block
  }
  if(page==='about'){
-  for(const [selector,title] of [
-   ['.about-mv-item',t('Sứ mệnh và tầm nhìn','Mission and vision')],
-   ['.editorial-strip-item',t('Hệ giá trị','Our values')],
-   ['.editorial-index-row',t('Nguyên tắc hoạt động','Our principles')],
-   ['.sdg-editorial-item',t('Định hướng phát triển bền vững','Sustainable Development Goals')]
-  ]){
-   const rows=source.querySelectorAll(selector)
-   if(!rows.length)continue
-   const grid=add(section(title),'div','','public-grid')
-   for(const row of rows){
-    const item=add(grid,'article')
+  const mvRows=source.querySelectorAll('.about-mv-item')
+  if(mvRows.length){
+   const sec=add(main,'section','','about-ed about-mv-sec')
+   const head=add(sec,'div','','about-ed-head')
+   add(head,'small',t('Định hướng','Direction'))
+   add(head,'h2',t('Sứ mệnh và tầm nhìn','Mission and vision'))
+   const grid=add(sec,'div','','about-mv-grid')
+   for(const row of mvRows){
+    const item=add(grid,'article','','about-mv-card')
     const heading=row.querySelector('h3')
-    const label=row.querySelector('.value-num,.sdg-code,.editorial-index-tag')
-    if(heading && label)add(item,'small',label.textContent)
-    add(item,'h3',(heading||label)?.textContent)
-    add(item,'p',row.querySelector('p')?.textContent)
+    if(heading)add(item,'h3',heading.textContent)
+    const p=row.querySelector('p')
+    if(p)add(item,'p',p.textContent)
    }
   }
+  const valRows=source.querySelectorAll('.editorial-strip-item')
+  if(valRows.length){
+   const sec=add(main,'section','','about-ed about-values-sec')
+   const lead=add(sec,'div','','about-values-lead')
+   add(lead,'small',t('Cách chúng mình đồng hành','How we show up'))
+   add(lead,'h2',t('Hệ giá trị','Our values'))
+   add(lead,'p',t('Bốn điều được giữ xuyên suốt từ buổi gặp đầu tiên đến mọi hoạt động hôm nay.','Four habits we keep from the very first gathering to every event today.'))
+   const photo=add(lead,'figure','','about-values-photo')
+   const img=add(photo,'img')
+   img.src=window.asset('m3')||'/assets/rise/img/m3.webp'
+   img.alt=t('Những khoảnh khắc lắng nghe tại HolaRise','Moments of listening at HolaRise')
+   img.loading='lazy'
+   const list=add(sec,'div','','about-values-list')
+   for(const row of valRows){
+    const item=add(list,'article','','about-value-row')
+    const label=row.querySelector('.value-num')
+    if(label)add(item,'span',label.textContent,'about-value-num')
+    const body=add(item,'div','','about-value-body')
+    const heading=row.querySelector('h3')
+    if(heading)add(body,'h3',heading.textContent)
+    const p=row.querySelector('p')
+    if(p)add(body,'p',p.textContent)
+   }
+  }
+  const prinRows=source.querySelectorAll('.editorial-index-row')
+  if(prinRows.length){
+   const sec=add(main,'section','','about-ed about-principles-sec')
+   const head=add(sec,'div','','about-principles-head')
+   add(head,'small',t('Minh bạch và an toàn','Transparency and care'))
+   add(head,'h2',t('Nguyên tắc hoạt động','Our principles'))
+   const link=add(head,'a',t('Đọc đầy đủ quy tắc','Read full principles'),'textlink')
+   link.href=en?'/en/privacy/':'/chinh-sach/'
+   link.dataset.go=en?'en-privacy':'policy'
+   const list=add(sec,'div','','about-principles-list')
+   Array.from(prinRows).forEach((row,idx)=>{
+    const det=add(list,'details','','about-principle-item')
+    if(idx<2)det.open=true
+    const sum=add(det,'summary')
+    const label=row.querySelector('.editorial-index-tag')
+    const heading=row.querySelector('h3')
+    if(label)add(sum,'small',label.textContent)
+    add(sum,'strong',(heading||label)?.textContent)
+    const p=row.querySelector('p')
+    if(p)add(det,'p',p.textContent)
+   })
+  }
+  const sdgRows=source.querySelectorAll('.sdg-editorial-item')
+  if(sdgRows.length){
+   const sec=add(main,'section','','about-ed about-sdg-sec')
+   const head=add(sec,'div','','about-ed-head')
+   add(head,'small',t('Liên kết quốc tế','Global alignment'))
+   add(head,'h2',t('Định hướng phát triển bền vững','Sustainable Development Goals'))
+   const grid=add(sec,'div','','about-sdg-grid')
+   for(const row of sdgRows){
+    const item=add(grid,'article','','about-sdg-card')
+    const label=row.querySelector('.sdg-code')
+    const heading=row.querySelector('h3')
+    if(label)add(item,'span',label.textContent,'about-sdg-badge')
+    if(heading)add(item,'h3',heading.textContent)
+    const p=row.querySelector('p')
+    if(p)add(item,'p',p.textContent)
+   }
+  }
+  const closing=add(main,'section','','about-closing')
+  const closingCopy=add(closing,'div','','about-closing-copy')
+  add(closingCopy,'small',t('Cùng bắt đầu','Join the next circle'))
+  add(closingCopy,'h2',t('Hẹn gặp bạn ở buổi gần nhất tại Hòa Lạc.','See you at our next gathering in Hòa Lạc.'))
+  add(closingCopy,'p',t('Đi một mình luôn có người đón. Hoặc nếu bạn đại diện câu lạc bộ, nhà trường muốn đồng tổ chức, hãy nhắn cho chúng tôi.','Coming alone is always welcome. Or if your club or school would like to co-host, send us a note.'))
+  const closingActs=add(closing,'div','','about-closing-actions')
+  const a1=add(closingActs,'a',t('Xem lịch hoạt động','Browse events'),'go')
+  a1.href=en?'/en/schedule/':'/lich-hoat-dong/'
+  a1.dataset.go=en?'en-schedule':'schedule'
+  const a2=add(closingActs,'a',t('Đề xuất hợp tác','Partner with us'),'textlink')
+  a2.href=en?'/en/join/':'/tham-gia/'
+  a2.dataset.go=en?'en-partner':'partner'
  }
  const lead=main.querySelector('.jr-lead')
  if(lead&&lead.textContent.trim()===lead.nextElementSibling?.textContent.trim())lead.remove()
- if(diary||['home','about','after'].includes(page)){
+ if(diary||['home','after'].includes(page)){
   window.mountEventVoices({page,main,source,en,t,add,diary})
  }
  if(page==='journey'){
@@ -453,8 +525,9 @@ function restorePageMotion(main,en){
   }
  }
  const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
- onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead',words)
- onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .feedbackState,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),16,460))
+ onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1,.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead,.about-story-copy h2,.about-pillars-head h2,.about-ed-head h2,.about-values-lead h2,.about-principles-head h2,.about-closing h2',words)
+ onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .feedbackState,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag,.about-hero-actions,.about-story-copy p,.about-story-links,.about-pillar-row,.about-mv-card,.about-value-row,.about-principle-item,.about-sdg-card,.about-closing-copy p,.about-closing-actions',(e,i)=>rise(e,stagger(i%4),lite?10:20,lite?280:560))
+ onView('.about-story-media,.about-values-photo',(e,i)=>develop(e,i))
 
  onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
  onView('.today',e=>{rise(e);run(e,[{clipPath:'inset(0 80% 0 0)'},{clipPath:'inset(0)'}],620)})
