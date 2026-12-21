@@ -1,3 +1,13 @@
+# Ba mẫu ảnh chia sẻ nhật ký
+
+Chủ dự án đã chọn cả ba mẫu. Mỗi lần mở, mẫu B (Nhật ký) ghép hai tấm ảnh trên nền giấy. Mẫu A (Thước phim) xếp ba ảnh theo chiều dọc. Mẫu C (Điện ảnh) dùng một ảnh kín khung. Có thể thay từng ảnh, chọn khổ 9:16 hoặc 4:5, thêm một dòng kỷ niệm và bật hoặc tắt mã QR.
+
+Chỉ dùng ảnh công khai đã duyệt của đúng buổi gặp. Nếu thiếu ảnh, số khung tự giảm. Khi không có ảnh, người xem vẫn chia sẻ được liên kết. Trình duyệt tạo ảnh và giữ lời viết riêng trong hộp thoại. Không ghi dữ liệu lên máy chủ. Mã xuất ảnh và phông chữ được tải theo nhu cầu. Giữ nguyên đường dẫn và nội dung cảm nhận.
+
+Đã kiểm tra bản Việt và Anh của bốn nhật ký trên Chromium và WebKit ở ba chiều rộng 320, 390 và 1360 px. Đã thử cả trường hợp một ảnh, ảnh chưa duyệt và ảnh riêng. Sáu tệp JPEG của buổi Cuộc đời của Cha đều có mã QR trỏ về đúng bài. Classic và Rise cùng đạt kiểm tra nội dung nghiêm ngặt và 186/186 kiểm thử Node. Chưa gửi qua ứng dụng mạng xã hội trên điện thoại thật. Bản ba mẫu chưa phát hành.
+
+---
+
 # Nhật ký sự kiện và bưu thiếp
 
 Chủ dự án chọn A cho dải phim lớn và phương án 1 cho chia sẻ. Từ Hành trình, chạm vào một thẻ để đọc bài, xem ảnh và cảm nhận. Người đọc có thể phóng to ảnh, chọn khung khác rồi lưu bưu thiếp 9:16 hoặc 4:5. Lời người tham dự giữ nguyên ngôn ngữ gốc.

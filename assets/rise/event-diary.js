@@ -143,93 +143,6 @@ function publishedUrl(path){
   return /^\/(?:su-kien|en\/events|hanh-trinh|en\/journey)\/[a-z0-9-]+\/$/.test(path)
     ? 'https://holarise.org'+path : ''
 }
-function image(src){
-  const img=new Image()
-  img.src=src
-  return img.decode().then(()=>img)
-}
-function wrap(ctx,text,width,lines){
-  const result=['']
-  for(const word of text.split(/\s+/)){
-    let line=(result.at(-1)+' '+word).trim()
-    if(ctx.measureText(line).width>width&&result.at(-1)){
-      if(result.length===lines){result[lines-1]+='…';break}
-      result.push(word)
-    }else result[result.length-1]=line
-  }
-  return result
-}
-
-// Encode once and use the very same bytes for preview, download and OS sharing.
-async function postcard(photo,record,portrait,qr){
-  const [img,logo]=await Promise.all([image(photo.url),image('/assets/images/logo-dark.svg'),document.fonts.ready])
-  const canvas=document.createElement('canvas')
-  const w=canvas.width=1080,h=canvas.height=portrait?1920:1350
-  const ctx=canvas.getContext('2d')
-  const ink='#0a3936',paper='#f9f7f0',film='#071c19',orange='#ffa477'
-  const margin=65,header=portrait?215:132
-  const height=portrait?1010:722
-  const font=(size,weight=600)=>{ctx.font=weight+' '+size+'px "Be Vietnam Pro", sans-serif'}
-  const rect=(color,x,y,width,height)=>{ctx.fillStyle=color;ctx.fillRect(x,y,width,height)}
-  rect(paper,0,0,w,h)
-  ctx.drawImage(logo,margin,header-95,255,255*logo.naturalHeight/logo.naturalWidth)
-  ctx.textAlign='right'
-  ctx.fillStyle=ink
-  font(30)
-  ctx.fillText(record.date,w-margin,header-53,610)
-  ctx.textAlign='left'
-  rect(film,0,header,w,height+108)
-  for(let i=0;i<24;i++){
-    for(const y of [header+13,header+height+76]){
-      ctx.beginPath()
-      ctx.fillStyle=paper
-      ctx.roundRect(10+45*i,y,25,18,4)
-      ctx.fill()
-    }
-  }
-  const width=w-56
-  const scale=Math.max(width/img.naturalWidth,height/img.naturalHeight)
-  const sw=width/scale,sh=height/scale
-  ctx.save()
-  if(photo.filter)ctx.filter=photo.filter
-  ctx.drawImage(img,(img.naturalWidth-sw)/2,(img.naturalHeight-sh)/2,sw,sh,28,header+43,width,height)
-  ctx.restore()
-  ctx.font='bold 19px monospace';ctx.fillStyle=orange
-  ctx.fillText('▶ '+number(record.index+1)+'    HOLARISE',28,header+height+66)
-  const base=header+height+178
-  const footer=h-(portrait?195:52)
-  const column=w-2*margin-(qr?240:0)
-  rect(orange,margin,base-13,56,5)
-  ctx.fillStyle='#166448';font(31)
-  ctx.fillText(record.pillar,margin+76,base,column-76)
-  ctx.fillStyle=ink
-  // Keep two lines for the venue, with a clear margin around the diary link.
-  let lines,size=portrait?80:68
-  for(;;size-=4){
-    font(size,700)
-    const limit=Math.max(1,Math.floor((footer-base-76)/(1.18*size)))
-    lines=wrap(ctx,record.title,column,limit)
-    const shortLastLine=lines.length>1&&ctx.measureText(lines.at(-1)).width<column*.32
-    if(size<=44||(!lines.at(-1).endsWith('…')&&!(shortLastLine&&size>64)))break
-  }
-  lines.forEach((line,i)=>ctx.fillText(line,margin,base+size*(1.18+i*1.14),column))
-  font(29,500)
-  const place=wrap(ctx,record.location||'',700,2)
-  place.forEach((line,i)=>ctx.fillText(line,margin,footer-(place.length-1-i)*39,700))
-  const cx=w-margin-100
-  if(qr){
-    const step=Math.floor(202/qr.size)
-    const x=Math.round(cx-qr.size*step/2),y=footer-60-qr.size*step
-    qr.modules.forEach((row,r)=>row.forEach((dark,c)=>{
-      if(dark)rect(ink,x+c*step,y+r*step,step,step)
-    }))
-  }
-  ctx.textAlign='center';font(29,700);ctx.fillText('holarise.org',cx,footer)
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94))
-  if(!blob)throw Error()
-  return new File([blob],'HolaRise-'+record.slug+'-'+w+'x'+h+'.jpg',{type:blob.type})
-}
-
 export function sharing({parent,ui,photos,record,selected}){
   const {t,modal,button,item,add,notify}=ui
   const url=publishedUrl(record.path)
@@ -242,35 +155,122 @@ export function sharing({parent,ui,photos,record,selected}){
   const trigger=button(parent,'outline ev-share',t('Chia sẻ','Share'),()=>show(selected()))
   icon(trigger,'share')
   function show(start){
+    // Freeze the list for this session even if the public gallery finishes loading later.
+    const album=photos.slice()
     const dlg=modal(t('Chia sẻ nhật ký','Share this diary'),'ev-sharing')
     const form=item(dlg,'share-body')
     const art=item(form,'proof')
+    // Keep a single ordering while switching templates. Only the active
+    // frames go to the renderer, and replacing with a used photo swaps slots.
+    const order=album.map((_,i)=>(start+i)%album.length)
+    const designs=[
+      {key:'film',title:t('Thước phim','Filmstrip'),frames:3},
+      {key:'journal',title:t('Nhật ký','Journal'),frames:2},
+      {key:'cinema',title:t('Điện ảnh','Cinema'),frames:1}
+    ]
+    let design=designs[1],portrait=true,slot=0,revision=0,timer,file,objectUrl
     const preview=add(art,'img')
     preview.alt=record.title
     const error=item(art,'error')
     error.hidden=true
-    const tools=add(form,'div','','ev-share-tools')
-    const formats=item(tools,'formats')
-    const portraitBtn=button(formats,'format',t('Tin · 9:16','Story · 9:16'),()=>render(index,true))
-    const postBtn=button(formats,'format',t('Bài đăng · 4:5','Post · 4:5'),()=>render(index,false))
-    const picker=item(tools,'picker')
-    const previous=button(picker,'round','',()=>render(index-1,portrait),'prev')
+    const zoom=button(art,'zoom','',()=>{
+      if(!file)return
+      const large=modal(record.title,'ev-enlarged')
+      const image=add(large,'img')
+      image.src=objectUrl
+      image.alt=record.title
+      large.showModal()
+    })
+    icon(zoom,'expand')
+    zoom.ariaLabel=t('Xem ảnh lớn','Enlarge preview')
+    const tools=item(form,'share-tools')
+    const editor=item(tools,'editor')
+    const styles=item(editor,'styles')
+    styles.setAttribute('role','group')
+    styles.ariaLabel=t('Chọn mẫu','Choose a template')
+    function thumbnail(parent,index){
+      const img=add(parent,'img')
+      img.alt=''
+      if(parent.classList.contains('ev-option')&&index>=12)img.loading='lazy'
+      img.src=album[index].url
+      img.style.filter=album[index].filter||''
+      return img
+    }
+    for(const option of designs){
+      const choice=button(styles,'style','',()=>{
+        design=option
+        slot=0
+        render()
+      })
+      choice.dataset.style=option.key
+      const sample=item(choice,'sample','','span')
+      sample.ariaHidden='true'
+      for(const index of order.slice(0,option.frames))thumbnail(sample,index)
+      add(choice,'span',option.title)
+    }
+    const formats=item(editor,'formats')
+    const portraitBtn=button(formats,'format',t('Tin · 9:16','Story · 9:16'),()=>{portrait=true;render()})
+    const postBtn=button(formats,'format',t('Bài đăng · 4:5','Post · 4:5'),()=>{portrait=false;render()})
+    const label=item(editor,'frame-label',t('Chạm từng khung để đổi ảnh','Tap any frame to change its photo'))
+    const picker=item(editor,'picker')
+    const previous=button(picker,'round','',()=>replace(order[slot]-1),'prev')
     previous.ariaLabel=t('Ảnh trước','Previous photo')
+    const frames=item(picker,'frames')
     const counter=add(picker,'span')
-    const next=button(picker,'round','',()=>render(index+1,portrait),'next')
+    const next=button(picker,'round','',()=>replace(order[slot]+1),'next')
     next.ariaLabel=t('Ảnh sau','Next photo')
-    const save=button(tools,'primary ev-download',t('Lưu ảnh','Save image'),()=>{
+    const slots=order.slice(0,3).map((index,i)=>{
+      const frame=button(frames,'slot','',()=>choose(i))
+      thumbnail(frame,index)
+      return frame
+    })
+    picker.hidden=label.hidden=album.length<2
+    function replace(index){
+      const other=order.indexOf((index+order.length)%order.length)
+      ;[order[other],order[slot]]=[order[slot],order[other]]
+      render()
+    }
+    function choose(i){
+      slot=i
+      sync()
+      const gallery=modal(t('Chọn ảnh cho khung ','Photo for frame ')+(i+1),'ev-chooser')
+      const grid=item(gallery,'choices')
+      album.forEach((_,j)=>{
+        const option=button(grid,'option','',()=>{replace(j);gallery.close()})
+        option.ariaLabel=t('Ảnh ','Photo ')+(j+1)
+        option.setAttribute('aria-pressed',String(j===order[slot]))
+        thumbnail(option,j)
+        const position=order.slice(0,design.frames).indexOf(j)
+        if(position>=0)add(option,'b',String(position+1))
+      })
+      gallery.showModal()
+    }
+    const customize=item(editor,'customize')
+    const note=add(customize,'input','','ev-note')
+    note.type='text'
+    note.maxLength=48
+    note.autocomplete='off'
+    note.placeholder=t('Viết một dòng kỷ niệm','Write a short memory')
+    note.ariaLabel=note.placeholder
+    note.oninput=()=>render(220)
+    const qrLabel=add(customize,'label')
+    const qrCheck=add(qrLabel,'input')
+    qrCheck.type='checkbox'
+    qrCheck.checked=true
+    qrCheck.onchange=()=>render()
+    add(qrLabel,'span',t('Mã QR','QR code'))
+    const actions=item(tools,'export')
+    const save=button(actions,'primary ev-download',t('Lưu ảnh','Save image'),()=>{
       if(!file)return
       const a=add(dlg,'a')
       a.download=file.name;a.href=objectUrl;a.click();a.remove()
     })
     icon(save,'save')
-    const sendImage=button(tools,'primary ev-send-image',t('Chia sẻ ảnh','Share image'),async()=>{
+    const sendImage=button(actions,'primary ev-send-image',t('Chia sẻ ảnh','Share image'),async()=>{
       if(file)await send({files:[file]})
     })
     icon(sendImage,'share')
     save.before(sendImage)
-    const hint=item(tools,'share-hint',t('Lưu ảnh để đăng lên mạng xã hội. Bạn có thể dán thêm liên kết nhật ký vào bài đăng.','Save the photo for your post. You can paste the diary link into the caption.'),'p')
     const links=item(tools,'share-links')
     const copy=button(links,'outline ev-copy-link',t('Sao chép liên kết','Copy link'),async()=>{
       try{
@@ -285,12 +285,11 @@ export function sharing({parent,ui,photos,record,selected}){
     const sendLink=button(links,'outline ev-send-link',t('Chia sẻ liên kết','Share link'),()=>send({title:record.title,url}))
     icon(sendLink,'share')
     sendLink.hidden=typeof navigator.share!=='function'
-    const manual=add(tools,'input')
+    const manual=add(tools,'input','','ev-manual')
     manual.readOnly=true;manual.value=url;manual.hidden=true
     manual.ariaLabel=t('Liên kết nhật ký','Diary link')
     const status=add(tools,'output')
     status.setAttribute('aria-live','polite')
-    let revision=0,index=start,portrait=true,file,objectUrl
     async function send(payload){
       status.textContent=''
       try{await navigator.share(payload)}
@@ -298,30 +297,64 @@ export function sharing({parent,ui,photos,record,selected}){
         if(err.name!=='AbortError')notify(status,payload.files?t('Bạn có thể lưu ảnh để đăng thủ công.','Save the image to post it manually.'):t('Bạn có thể sao chép liên kết.','Copy the link instead.'))
       }
     }
-    async function render(i,tall){
+    function updateThumb(img,i){
+      const current=album[order[i]]
+      if(img.getAttribute('src')!==current.url)img.src=current.url
+      img.style.filter=current.filter||''
+    }
+    function sync(){
+      for(const btn of styles.children){
+        btn.setAttribute('aria-pressed',String(btn.dataset.style===design.key))
+        btn.querySelectorAll('img').forEach(updateThumb)
+      }
+      portraitBtn.setAttribute('aria-pressed',String(portrait))
+      postBtn.setAttribute('aria-pressed',String(!portrait))
+      counter.textContent=number(order[slot]+1)+' / '+number(order.length)
+      slots.forEach((frame,i)=>{
+        frame.hidden=i>=design.frames
+        frame.setAttribute('aria-pressed',String(i===slot))
+        frame.ariaLabel=t('Đổi ảnh khung ','Change photo in frame ')+(i+1)
+        frame.dataset.photoIndex=order[i]
+        updateThumb(frame.querySelector('img'),i)
+      })
+    }
+    function render(delay=0){
       const current=++revision
-      portrait=tall
-      index=(i+photos.length)%photos.length
+      clearTimeout(timer)
       status.textContent=''
-      portraitBtn.setAttribute('aria-pressed',String(tall))
-      postBtn.setAttribute('aria-pressed',String(!tall))
-      counter.textContent=number(index+1)+' / '+number(photos.length)
-      save.disabled=sendImage.disabled=true
+      sync()
+      file=null
+      zoom.disabled=save.disabled=sendImage.disabled=true
       error.hidden=true
       preview.hidden=false
       art.setAttribute('aria-busy','true')
-      file=null
+      timer=setTimeout(()=>generate(current),delay)
+    }
+    async function generate(current){
       try{
-        const qr=await diaryCode()
+        const [module,qr]=await Promise.all([
+          import('./postcards.js?v='+window.rise.version),
+          qrCheck.checked?diaryCode():null
+        ])
         if(current!==revision)return
-        const result=await postcard(photos[index],{...record,index},tall,qr)
+        if(qrCheck.checked&&!qr){
+          qrCheck.checked=false
+          notify(status,t('Không tạo được mã QR. Bạn có thể sao chép liên kết.','QR code unavailable. You can copy the link.'))
+        }
+        const picked=order.slice(0,design.frames).map(index=>album[index])
+        const result=await module.postcard(picked,record,portrait,design.key,note.value.trim(),qr)
         if(current!==revision)return
+        const url=URL.createObjectURL(result)
+        const nextPreview=new Image()
+        nextPreview.src=url
+        try{await nextPreview.decode()}catch(err){URL.revokeObjectURL(url);throw err}
+        if(current!==revision){URL.revokeObjectURL(url);return}
         if(objectUrl)URL.revokeObjectURL(objectUrl)
         file=result
-        if(qr)hint.textContent=t('Quét mã trên ảnh để đọc nhật ký. Bạn cũng có thể dán liên kết vào bài đăng.','Scan the code on the photo to read the diary, or paste the link into your post.')
-        objectUrl=URL.createObjectURL(result)
-        preview.src=objectUrl
-        save.disabled=false
+        objectUrl=url
+        preview.src=url
+        preview.alt=record.title+' · '+design.title
+        zoom.disabled=save.disabled=false
         try{sendImage.hidden=!navigator.share||!navigator.canShare?.({files:[file]})}
         catch{sendImage.hidden=true}
         sendImage.disabled=false
@@ -332,16 +365,16 @@ export function sharing({parent,ui,photos,record,selected}){
         notify(error,t('Chưa tạo được ảnh. Bạn có thể chọn ảnh khác hoặc chia sẻ liên kết.','Unable to create this card. Choose another photo or share the link.'))
       }finally{if(current===revision)art.removeAttribute('aria-busy')}
     }
-    sendImage.hidden=!photos.length||!navigator.share||!navigator.canShare
-    picker.hidden=photos.length<2
-    if(photos.length)render(start,true)
+    sendImage.hidden=!album.length||!navigator.share||!navigator.canShare
+    if(album.length)render()
     else {
-      art.hidden=save.hidden=formats.hidden=hint.hidden=true
+      art.hidden=editor.hidden=actions.hidden=true
       form.classList.add('links-only')
       tools.prepend(item(tools,'label',record.title))
     }
     dlg.addEventListener('close',()=>{
       revision++
+      clearTimeout(timer)
       if(objectUrl)URL.revokeObjectURL(objectUrl)
     },{once:true})
     dlg.showModal()

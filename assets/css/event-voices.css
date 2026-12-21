@@ -259,28 +259,6 @@ body .ev-viewer .ev-viewer-share{background:var(--bg);color:var(--ink);border-ra
 .ev-viewer .ev-counter{min-width:60px;text-align:center}
 .ev-viewer .ev-frame{position:relative;overflow:hidden}
 .ev-viewer .ev-frame .ev-error:not(:empty){position:absolute;background:var(--darkroom);color:white}
-body dialog.ev-sharing{width:min(94vw,760px);padding:24px;overflow:auto}
-.ev-sharing::backdrop{background:rgb(7 28 25/.72)}
-.ev-share-body{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:26px}
-.ev-share-body.links-only{grid-template-columns:1fr}
-.ev-proof{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;background:#e4eee7;border-radius:16px;height:min(64dvh,492px);padding:16px}
-.ev-proof[aria-busy=true] img{opacity:.45}
-.ev-proof img{display:block;width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 6px 10px #08261b25);border-radius:0}
-.ev-share-tools{display:grid;gap:12px;min-width:0}
-.ev-share-tools input{display:block;width:100%;padding:10px;font-size:16px;border:1px solid var(--line)}
-.ev-share-tools output{color:var(--leaf);font-size:14px;min-height:1.5em}
-.ev-picker{justify-content:center;font-size:14px;font-variant-numeric:tabular-nums}
-.ev-picker span{min-width:66px;text-align:center}
-.ev-formats{background:#e1ebe4;border-radius:32px;gap:0;padding:4px}
-body .ev-sharing .ev-formats button{flex:1;min-height:44px;font-size:14px;padding:6px;border-radius:30px}
-.ev-formats [aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 6px #0a39361a}
-body .ev-sharing .ev-share-hint{font:400 14px/1.6 var(--font-sans);color:var(--ev-soft);margin:0}
-body .ev-sharing .ev-share-tools .ev-primary,.ev-sharing .ev-share-links .ev-outline{width:100%;min-height:46px}
-.ev-sharing .ev-share-links{flex-direction:column}
-.ev-share-tools:has(.ev-send-image:not([hidden])) button.ev-download{background:none;color:var(--ink);border-color:#a9c1b6}
-.ev-share-tools:has(.ev-send-image:not([hidden])) button.ev-download:hover{background:#e7f1e8}
-.ev-proof .ev-error{text-align:center;padding:18px}
-body .ev-sharing .ev-share-tools button:disabled{opacity:.5;cursor:progress}
 @media(max-width:740px){
   body .archive a.ev-entry{flex-wrap:wrap;padding:18px 16px;gap:12px 18px}
   .ev-entry .stack{width:25%;aspect-ratio:.92}
@@ -304,16 +282,109 @@ body .ev-sharing .ev-share-tools button:disabled{opacity:.5;cursor:progress}
   .ev-detail>.ev-actions .ev-link{font-size:13px}
   .ev-detail>.ev-actions .ev-link:last-child{margin-left:auto}
   body .inner section.ev-journal{margin-block:30px}
-  body dialog.ev-sharing{padding:16px;border-radius:18px}
-  body .ev-sharing .ev-modal-title{font-size:21px}
-  .ev-sharing .ev-tools{margin-bottom:10px}
-  .ev-share-body{grid-template-columns:1fr;gap:12px}
-  .ev-proof{height:clamp(200px,35dvh,360px);padding:10px}
-  .ev-share-tools{gap:8px}
-  body .ev-sharing .ev-formats button{font-size:13px}
-  .ev-sharing .ev-share-links{flex-direction:row;flex-wrap:wrap;gap:6px}
-  body .ev-sharing .ev-share-links button{flex:1 1 120px;padding:7px;font-size:13px}
   .ev-viewer .ev-pager{gap:8px}
   body .ev-viewer .ev-viewer-share{padding-inline:10px}
   .ev-detail .ev-hero h1.ev-title{letter-spacing:-.05em}
+}
+
+/* Postcard studio. Reserve the same preview space for both export sizes. */
+body dialog.ev-sharing{width:min(95vw,900px);padding:24px;overflow:auto}
+.ev-sharing::backdrop,.ev-chooser::backdrop,.ev-enlarged::backdrop{background:rgb(7 28 25/.72)}
+.ev-share-body{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:28px}
+.ev-share-body.links-only{grid-template-columns:1fr}
+.ev-proof{
+  position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;
+  background:radial-gradient(ellipse at top left,#faf6e9,#d7e6dc 70%,#c6dbd0);
+  border:1px solid #07392e12;border-radius:16px;height:clamp(445px,68dvh,600px);padding:18px
+}
+.ev-proof[aria-busy=true] img{opacity:.67}
+.ev-proof img{display:block;width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 6px 10px #08261b32);border-radius:0}
+.ev-proof img:not([src]){visibility:hidden}
+body dialog.ev-sharing .ev-zoom{position:absolute;top:10px;right:10px;background:#072d28c9;color:white;border-radius:50%;width:44px;height:44px}
+.ev-proof .ev-error{text-align:center;padding:18px}
+.ev-share-tools,.ev-editor{display:grid;gap:15px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.ev-styles,.ev-formats,.ev-export,.ev-share-links,.ev-customize,.ev-frames{display:flex;align-items:center;gap:10px}
+body .ev-sharing .ev-style{
+  display:grid;justify-items:center;flex:1;gap:7px;min-width:0;background:#fffdf8;border:1px solid #d1d9cf;
+  border-radius:14px;padding:13px 0 10px;font-size:14px;color:#35584f
+}
+body .ev-sharing .ev-style[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:#e1efe6;color:var(--ink)}
+body .ev-sharing .ev-style:hover{border-color:var(--leaf)}
+.ev-sample{position:relative;width:46px;height:66px;background:#082e27;display:flex;flex-direction:column;gap:2px;padding:5px 3px 9px;box-shadow:0 2px 5px #05221d35}
+body dialog .ev-sample img,body dialog .ev-slot img,body dialog.ev-chooser .ev-choices img{object-fit:cover}
+.ev-sample img{flex:1;min-height:0;width:100%;height:100%;border-radius:0}
+[data-style=journal] .ev-sample{background:#eadbbf;padding:4px;gap:0}
+[data-style=journal] .ev-sample img{border:2px solid white;border-bottom-width:4px;transform:rotate(-6deg)}
+[data-style=journal] .ev-sample img+img{transform:rotate(6deg)}
+[data-style=journal] .ev-sample:after{position:absolute;content:"";width:20px;height:5px;background:#e09737ce;top:1px;left:10px;transform:rotate(-12deg)}
+[data-style=cinema] .ev-sample{padding:0}
+[data-style=cinema] .ev-sample:after{position:absolute;content:"";inset:0;background:linear-gradient(transparent 50%,#061b16e8)}
+.ev-formats{background:#e3ebe4;border-radius:32px;gap:0;padding:4px}
+body .ev-sharing .ev-formats button{flex:1;min-height:44px;font-size:14px;padding:6px;border-radius:30px}
+.ev-formats [aria-pressed=true]{background:#fffdf8;color:var(--ink);box-shadow:0 1px 6px #0a39361a}
+.ev-frame-label{font-size:14px;color:var(--ev-soft);margin-bottom:-7px}
+.ev-picker{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.ev-picker span{white-space:nowrap}
+body dialog.ev-sharing .ev-slot{width:54px;height:54px;padding:3px;border:2px solid transparent;border-radius:12px}
+.ev-slot img{width:100%;height:100%;border-radius:7px;pointer-events:none}
+.ev-sharing .ev-note::placeholder{color:#587267;opacity:1}
+.ev-slot[aria-pressed=true],.ev-slot:hover{border-color:var(--ink)!important}
+.ev-customize{justify-content:space-between}
+.ev-share-tools :is(.ev-note,.ev-manual){display:block;min-width:0;width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;line-height:1.4;color:var(--ink);font-size:16px;font-family:inherit;background:white}
+.ev-customize label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;cursor:pointer;white-space:nowrap}
+.ev-customize input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--ink)}
+.ev-export{padding-top:15px;border-top:1px solid var(--line)}
+body .ev-sharing .ev-share-tools .ev-export button{flex:1;padding-inline:8px;min-height:48px}
+body .ev-sharing .ev-export:has(.ev-send-image:not([hidden])) .ev-download{background:transparent;color:var(--ink);border-color:#a9c1b6}
+body .ev-sharing .ev-export:has(.ev-send-image:not([hidden])) .ev-download:hover{background:#e7f1e8}
+.ev-share-links{justify-content:center;gap:14px;margin-block:-7px}
+body .ev-sharing .ev-share-links button{border:0;padding:0;min-height:44px;font-size:14px;gap:6px}
+body .ev-sharing .ev-share-links button:hover{text-decoration:underline;background:none}
+.ev-share-tools output{color:var(--leaf);font-size:14px}
+.ev-share-tools output:empty{display:none}
+body .ev-sharing button:disabled{opacity:.5;cursor:progress}
+body dialog.ev-chooser{width:min(94vw,600px);padding:20px}
+.ev-choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+body .ev-chooser .ev-option{position:relative;padding:0;aspect-ratio:1;min-width:0;background:#e3ebe4;border-radius:9px}
+.ev-option img{position:absolute;inset:0;width:100%;height:100%;border-radius:9px}
+.ev-option b{position:absolute;bottom:6px;right:6px;background:var(--ink);border-radius:50%;color:white;width:24px;line-height:24px}
+.ev-option[aria-pressed=true]{outline:3px solid var(--leaf);outline-offset:1px;border-radius:9px}
+body dialog.ev-enlarged{width:min(97vw,800px);background:transparent;color:white;padding:0 5px;max-height:98dvh}
+.ev-enlarged .ev-modal-title{font-size:17px}
+body dialog.ev-enlarged img{height:80dvh;max-height:80dvh;width:100%;object-fit:contain}
+@media(max-width:740px){
+  body dialog.ev-sharing{padding:14px;border-radius:18px;max-height:96dvh}
+  body .ev-sharing .ev-modal-title,body .ev-chooser .ev-modal-title{font-size:20px}
+  .ev-sharing .ev-tools{margin-bottom:8px}
+  .ev-share-body{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ev-proof{height:clamp(171px,calc(96dvh - 489px),405px);padding:10px}
+  .ev-share-tools,.ev-editor{gap:8px}
+  .ev-styles,.ev-customize,.ev-frames{gap:5px}
+  body .ev-sharing .ev-style{font-size:13px;padding:7px 0 6px;gap:4px;border-radius:11px}
+  .ev-sample{width:32px;height:45px;padding:3px 2px 5px}
+  body .ev-sharing .ev-formats button{font-size:13px}
+  .ev-frame-label{margin-bottom:-5px;font-size:13px}
+  body dialog.ev-sharing .ev-slot{width:46px;height:46px;padding:2px}
+  .ev-export{padding-top:8px}
+  .ev-sharing .ev-share-links{gap:12px;margin:0}
+  body .ev-sharing .ev-share-links button{font-size:13px}
+  .ev-choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:370px){
+  body dialog.ev-sharing{padding:10px}
+  .ev-sharing .ev-frames{gap:0}
+  .ev-picker{font-size:12px;gap:2px}
+  .ev-sharing .ev-share-links svg{display:none}
+  body .ev-sharing .ev-style{font-size:12px}
+}
+
+@media(max-width:740px) and (max-height:700px){
+  .ev-sharing .ev-sample{display:none}
+  .ev-sharing .ev-share-tools,.ev-sharing .ev-editor{gap:5px}
+  .ev-sharing .ev-frame-label{display:none}
+  .ev-sharing .ev-proof{height:clamp(148px,calc(96dvh - 388px),280px)}
+  .ev-sharing .ev-export{padding-top:5px}
+  body .ev-sharing .ev-frames{gap:2px}
+  .ev-sharing .ev-tools{margin-bottom:4px}
+  .ev-sharing .ev-share-body{gap:6px}
 }
