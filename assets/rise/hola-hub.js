@@ -16,7 +16,13 @@ function dockHola(button,open){
  function restore(){
   if(!position||!Number.isFinite(position.yRatio))return
   const {gap,top,right,bottom}=bounds()
-  place(position.side==='right'?right:gap,top+position.yRatio*(bottom-top))
+  let y=top+position.yRatio*(bottom-top)
+  // Keep a dragged shortcut on the same side without covering calendar filters.
+  const filters=innerWidth<=760&&document.querySelector('main .filters')?.getBoundingClientRect()
+  if(filters?.height&&y+button.offsetHeight>filters.top-8&&y<filters.bottom+8){
+   y=filters.bottom+12<=bottom?filters.bottom+12:filters.top-button.offsetHeight-12
+  }
+  place(position.side==='right'?right:gap,y)
  }
  // Observe only the area under the dock. Keep its saved position while
  // a form or action scrolls past, without forcing layout on every scroll.
@@ -40,7 +46,9 @@ function dockHola(button,open){
    }
    button.style.visibility=occupied.size?'hidden':''
   },{rootMargin:margin.map(n=>Math.ceil(n+3)+'px').join(' ')})
-  document.querySelectorAll('main :is(form,.go,.textlink,.rows a,summary,.act,#programs .list,h2)').forEach(el=>zone.observe(el))
+  // Observe stable containers so later guestbook responses are covered too.
+  const targets='form,.go,.textlink,.rows a,summary,.act,#programs .list,h2,.meeting,.testimonial-card,.filters,.ev-status,.ev-list,.ev-wall,.ev-map,.ev-actions,.ev-heading,.ev-image,.ev-outline'
+  document.querySelectorAll('main :is('+targets+')').forEach(el=>zone.observe(el))
  }
  function snap(side,yRatio){
   position={side,yRatio:Math.min(1,Math.max(0,yRatio))}

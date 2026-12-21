@@ -114,7 +114,8 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
   function thumbnail(parent,photos,index,name,label='') {
     const photo=photos[index]
     const tile=button(parent,'image','',()=>view(photos,index,name))
-    tile.ariaLabel=t('Xem','View')+' · '+name+' · '+(index+1)+' / '+photos.length
+    const badge=photo.video?'Video':label
+    tile.ariaLabel=(badge?badge+' · ':'')+t('Xem','View')+' · '+name+' · '+(index+1)+' / '+photos.length
     const media=add(tile,photo.video?'video':'img')
     if(photo.video){media.preload='metadata';media.muted=true;media.playsInline=true}
     else {media.alt=name;media.loading='lazy';media.decoding='async';media.referrerPolicy='no-referrer'}
@@ -128,7 +129,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
     }
     media.src=photo.url
     if(photo.filter)media.style.filter=photo.filter
-    if(label||photo.video)art(item(tile,'badge',photo.video?'Video':label,'span'),'album')
+    if(badge)art(item(tile,'badge',badge,'span'),'album')
     return tile
   }
   function avatar(parent,p) {
@@ -230,7 +231,6 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
       for(const [key,btn] of controls){
         const n=Number(p.reactions?.[key]??(key==='heart'?p.heartCount:0))||0
         btn.lastChild.textContent=String(n)
-        btn.setAttribute('aria-label',labels[key]+' · '+n)
         btn.setAttribute('aria-pressed',String(p.myReaction===key))
       }
     }

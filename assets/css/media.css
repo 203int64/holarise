@@ -2585,3 +2585,28 @@ dialog.photo-adjust-dialog::backdrop {
 .next-gathering { padding-block: 1.5rem; overflow-wrap: anywhere; }
 .next-gathering h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
 .next-gathering a { color: var(--accent, #145a40); text-decoration: underline; }
+
+/* Separate the album and edit buttons while keeping the whole card tappable. */
+.album-card {position:relative}
+.album-open {
+  position:static; font:inherit; color:inherit; text-align:inherit;
+  background:none; border:0; padding:0; cursor:pointer;
+}
+.album-open::after {content:"";position:absolute;inset:0;border-radius:var(--radius-md)}
+.album-open:focus-visible::after {outline:3px solid var(--accent);outline-offset:-4px}
+.album-edit-btn {z-index:1}
+@media(max-width:820px){
+  .album-edit-btn,.account-pill {min-width:44px;min-height:44px}
+  .media-topbar-actions .btn,.media-topbar-actions summary {min-height:44px}
+  .photobooth-dialog .studio-topbar {
+    display:flex; flex-wrap:wrap; justify-content:space-between; height:auto; padding:6px 10px; gap:6px;
+  }
+  .photobooth-dialog .studio-topbar-left {min-width:max-content}
+  .photobooth-dialog .studio-topbar button {min-width:44px;min-height:44px;height:auto;padding:5px 8px}
+  .photobooth-dialog .studio-topbar-right {gap:6px;margin-left:auto}
+}
+@media(max-width:399px){
+  .photobooth-dialog .studio-topbar {display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+  .photobooth-dialog .studio-topbar-center {grid-row:2;grid-column:1 / -1;justify-content:stretch}
+  .photobooth-dialog .studio-topbar-center button {flex:1;justify-content:center}
+}

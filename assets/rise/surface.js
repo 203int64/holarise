@@ -429,7 +429,12 @@ document.querySelectorAll('form').forEach(f=>{
    const wrong=el.type==='tel'&&el.value&&!/^\+?\d{9,15}$/.test(el.value.replace(/[ .-]/g,''))
    if(!el.validity.valid||el.required&&!el.value.trim()||wrong){
     const m=document.createElement('span');m.id='err-'+[...document.querySelectorAll('input,select,textarea')].indexOf(el);m.className='issue'
-    m.textContent=el.type==='checkbox'?txt('Vui lòng xác nhận.','Please confirm.'):wrong&&el.value?txt('Kiểm tra số điện thoại.','Check the phone number.'):el.validity.typeMismatch?txt('Kiểm tra định dạng.','Check the format.'):txt('Vui lòng điền mục này.','Complete this field.')
+    if(el.type==='checkbox')m.textContent=txt('Vui lòng xác nhận.','Please confirm.')
+    else if(wrong)m.textContent=txt('Nhập số điện thoại có từ 9 đến 15 chữ số.','Enter a phone number with 9 to 15 digits.')
+    else if(el.type==='email')m.textContent=txt('Nhập địa chỉ email hợp lệ.','Enter a valid email address.')
+    else if(el.validity.typeMismatch)m.textContent=txt('Kiểm tra định dạng.','Check the format.')
+    else if(page==='reserve')m.textContent=el.type==='tel'?txt('Nhập số điện thoại hoặc Zalo.','Enter your phone or Zalo number.'):txt('Nhập tên bạn.','Enter your name.')
+    else m.textContent=txt('Vui lòng điền mục này.','Complete this field.')
     el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',m.id);el.closest('label')?.append(m);problem??=el
    }
   }

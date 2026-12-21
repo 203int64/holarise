@@ -598,6 +598,12 @@ function keepsake10(doc,en){
  if(!card)return
  card.tabIndex=0;card.setAttribute('role','button')
  card.title=en?'Save keepsake':'Lưu ảnh kỷ niệm'
+ const caption=card.querySelector(':scope > div')
+ if(caption){
+  caption.id='keepsake-caption'
+  card.id='keepsake-download'
+  card.setAttribute('aria-labelledby',card.id+' '+caption.id)
+ }
  card.setAttribute('aria-label',card.title)
  card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();card.click()}}
  card.onclick=async()=>{

@@ -195,7 +195,18 @@
     if (page === "upcoming") return calendarList();
     if (page === "schedule" && failed) {
       set(".cal h2", local("Chưa tải được lịch", "Calendar unavailable"));
-      set(".cal p", local("Bạn vui lòng tải lại trang để xem lịch mới nhất.", "Reload the page for current dates."));
+      set(".cal p", local("Kiểm tra kết nối rồi thử lại.", "Check your connection and try again."));
+      // Reload the original URL, including the requested event and booking step.
+      const contact = one(".cal .empty .go");
+      if (contact) {
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "go";
+        retry.textContent = local("Thử tải lại", "Try again");
+        retry.addEventListener("click", () => location.reload());
+        contact.className = "textlink";
+        contact.before(retry);
+      }
     }
     const ev = window.eventData;
     if (page === "inbox") {

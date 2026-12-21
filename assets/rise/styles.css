@@ -526,34 +526,34 @@ summary::-webkit-details-marker{display:none}
   --space-48: 48px;
   --space-64: 64px;
   --space-96: 96px;
-  --text-hero: 700 88px/100px var(--font-sans);
-  --text-h1: 700 64px/74px var(--font-sans);
-  --text-h2: 700 44px/54px var(--font-sans);
-  --text-h3: 600 30px/38px var(--font-sans);
-  --text-lead: 400 22px/34px var(--font-sans);
-  --text-body: 400 18px/30px var(--font-sans);
-  --text-nav: 500 16px/24px var(--font-sans);
-  --text-button: 600 16px/24px var(--font-sans);
-  --text-field: 400 16px/24px var(--font-sans);
-  --text-meta: 500 14px/22px var(--font-sans);
-  --text-caption: 400 12px/18px var(--font-sans);
+  --text-hero: 700 88px/1.1364 var(--font-sans);
+  --text-h1: 700 64px/1.1562 var(--font-sans);
+  --text-h2: 700 44px/1.2273 var(--font-sans);
+  --text-h3: 600 30px/1.2667 var(--font-sans);
+  --text-lead: 400 22px/1.5455 var(--font-sans);
+  --text-body: 400 18px/1.6667 var(--font-sans);
+  --text-nav: 500 16px/1.5 var(--font-sans);
+  --text-button: 600 16px/1.5 var(--font-sans);
+  --text-field: 400 16px/1.5 var(--font-sans);
+  --text-meta: 500 14px/1.5714 var(--font-sans);
+  --text-caption: 400 12px/1.5 var(--font-sans);
 }
 @media (min-width:761px) and (max-width:1100px) {
   :root { --columns: 8; --gutter:20px; --section:72px }
 }
 @media (max-width:760px) {
   :root { --columns:4; --gutter:16px; --margin:clamp(16px,6vw,28px); --section:56px; --control:48px; --radius-lg:16px;
-  --text-hero: 700 35px/40px var(--font-sans);
-  --text-h1: 700 38px/46px var(--font-sans);
-  --text-h2: 700 30px/38px var(--font-sans);
-  --text-h3: 600 22px/30px var(--font-sans);
-  --text-lead: 400 18px/28px var(--font-sans);
-  --text-body: 400 16px/26px var(--font-sans);
-  --text-nav: 500 30px/40px var(--font-sans);
-  --text-button: 600 15px/22px var(--font-sans);
-  --text-field: 400 16px/24px var(--font-sans);
-  --text-meta: 500 14px/22px var(--font-sans);
-  --text-caption: 400 12px/18px var(--font-sans);
+  --text-hero: 700 35px/1.1429 var(--font-sans);
+  --text-h1: 700 38px/1.2105 var(--font-sans);
+  --text-h2: 700 30px/1.2667 var(--font-sans);
+  --text-h3: 600 22px/1.3636 var(--font-sans);
+  --text-lead: 400 18px/1.5556 var(--font-sans);
+  --text-body: 400 16px/1.625 var(--font-sans);
+  --text-nav: 500 30px/1.3333 var(--font-sans);
+  --text-button: 600 15px/1.4667 var(--font-sans);
+  --text-field: 400 16px/1.5 var(--font-sans);
+  --text-meta: 500 14px/1.5714 var(--font-sans);
+  --text-caption: 400 12px/1.5 var(--font-sans);
   }
 }
 @media (prefers-reduced-motion:reduce) { :root { --fast:0ms } }
@@ -1062,34 +1062,34 @@ body #arrival{padding:72px 6% 50px}
   --space-48: 48px;
   --space-64: 64px;
   --space-96: 96px;
-  --text-hero: 700 88px/100px var(--font-sans);
-  --text-h1: 700 64px/74px var(--font-sans);
-  --text-h2: 700 44px/54px var(--font-sans);
-  --text-h3: 600 30px/38px var(--font-sans);
-  --text-lead: 400 22px/34px var(--font-sans);
-  --text-body: 400 18px/30px var(--font-sans);
-  --text-nav: 500 16px/24px var(--font-sans);
-  --text-button: 600 16px/24px var(--font-sans);
-  --text-field: 400 16px/24px var(--font-sans);
-  --text-meta: 500 14px/22px var(--font-sans);
-  --text-caption: 400 12px/18px var(--font-sans);
+  --text-hero: 700 88px/1.1364 var(--font-sans);
+  --text-h1: 700 64px/1.1562 var(--font-sans);
+  --text-h2: 700 44px/1.2273 var(--font-sans);
+  --text-h3: 600 30px/1.2667 var(--font-sans);
+  --text-lead: 400 22px/1.5455 var(--font-sans);
+  --text-body: 400 18px/1.6667 var(--font-sans);
+  --text-nav: 500 16px/1.5 var(--font-sans);
+  --text-button: 600 16px/1.5 var(--font-sans);
+  --text-field: 400 16px/1.5 var(--font-sans);
+  --text-meta: 500 14px/1.5714 var(--font-sans);
+  --text-caption: 400 12px/1.5 var(--font-sans);
 }
 @media (min-width:761px) and (max-width:1100px) {
   :root { --columns: 8; --gutter:20px; --section:72px }
 }
 @media (max-width:760px) {
   :root { --columns:4; --gutter:16px; --margin:clamp(16px,6vw,28px); --section:56px; --control:48px; --radius-lg:16px;
-  --text-hero: 700 35px/40px var(--font-sans);
-  --text-h1: 700 38px/46px var(--font-sans);
-  --text-h2: 700 30px/38px var(--font-sans);
-  --text-h3: 600 22px/30px var(--font-sans);
-  --text-lead: 400 18px/28px var(--font-sans);
-  --text-body: 400 16px/26px var(--font-sans);
-  --text-nav: 500 30px/40px var(--font-sans);
-  --text-button: 600 15px/22px var(--font-sans);
-  --text-field: 400 16px/24px var(--font-sans);
-  --text-meta: 500 14px/22px var(--font-sans);
-  --text-caption: 400 12px/18px var(--font-sans);
+  --text-hero: 700 35px/1.1429 var(--font-sans);
+  --text-h1: 700 38px/1.2105 var(--font-sans);
+  --text-h2: 700 30px/1.2667 var(--font-sans);
+  --text-h3: 600 22px/1.3636 var(--font-sans);
+  --text-lead: 400 18px/1.5556 var(--font-sans);
+  --text-body: 400 16px/1.625 var(--font-sans);
+  --text-nav: 500 30px/1.3333 var(--font-sans);
+  --text-button: 600 15px/1.4667 var(--font-sans);
+  --text-field: 400 16px/1.5 var(--font-sans);
+  --text-meta: 500 14px/1.5714 var(--font-sans);
+  --text-caption: 400 12px/1.5 var(--font-sans);
   }
 }
 @media (prefers-reduced-motion:reduce) { :root { --fast:0ms } }
@@ -1569,3 +1569,15 @@ body dialog.ask-panel button:disabled{opacity:.68;cursor:wait}
 @media (width > 760px){main img[data-framed]{object-position:var(--frame)!important}}
 @media (max-width:760px){main img[data-mframed]{object-position:var(--mframe)!important}}
 .a .hero .credit span{max-width:min(70vw,320px);white-space:normal;overflow-wrap:anywhere}
+
+/* Let larger text determine track widths and line boxes on narrow screens. */
+@media(max-width:760px){
+ main,footer,main :is(h1,h2,h3,p,em){overflow-wrap:anywhere}
+ main h2 em{white-space:normal;max-width:100%;text-wrap:balance}
+ .head>*,.spread>*,.spread4>*,.next-event>*,.split>*,.intro,.inner form,.inner label,.inner .copy,footer>*{min-width:0}
+ body .inner .intro small{line-height:1.5}
+ body .inner .formgrid .intro h1{hyphens:auto;text-wrap:balance}
+ body .inner .intro p.meeting{line-height:1.625}
+ body .inner .go,body .inner .textlink{max-width:100%;white-space:normal}
+ footer :is(a,button){min-height:44px}
+}
