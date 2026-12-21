@@ -1367,8 +1367,6 @@ export function buildEventsJsonLd(events, lang = "vi", { booking = null, archive
         name: title,
         startDate: times.startIso,
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        eventStatus: ws.closureReason === "cancelled" ? "https://schema.org/EventCancelled"
-          : ws.closureReason === "postponed" ? "https://schema.org/EventPostponed" : "https://schema.org/EventScheduled",
         description: finished ? eventArchiveSummary(ws, lang) : (isEn ? ws.summaryEn : ws.summary),
         location: {
           "@type": "Place",
@@ -1382,6 +1380,13 @@ export function buildEventsJsonLd(events, lang = "vi", { booking = null, archive
           url: SITE_URL,
         },
       };
+      if (ws.closureReason === "cancelled") {
+        schemaObj.eventStatus = "https://schema.org/EventCancelled";
+      } else if (ws.closureReason === "postponed") {
+        schemaObj.eventStatus = "https://schema.org/EventPostponed";
+      } else if (!finished) {
+        schemaObj.eventStatus = "https://schema.org/EventScheduled";
+      }
       if (eventImage) schemaObj.image = [eventImage];
       if (times.endIso) schemaObj.endDate = times.endIso;
       if (price !== null) schemaObj.isAccessibleForFree = price === 0;

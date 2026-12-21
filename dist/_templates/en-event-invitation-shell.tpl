@@ -70,7 +70,7 @@
     "height": 512
   },
   "image": "https://holarise.org/assets/images/holarise-binh-minh-og.jpg",
-  "description": "HolaRise is a non-profit youth community in Hoa Lac running HolaConnect, HolaHeart, and HolaGreen. View upcoming gatherings and reserve a seat.",
+  "description": "HolaRise is a non-profit youth community in Hoa Lac serving society with students and local clubs through HolaConnect, HolaHeart, and HolaGreen.",
   "email": "phungsu@holarise.org",
   "telephone": "077.777.1948",
   "areaServed": {
@@ -91,16 +91,16 @@
 }
 </script>
   __SSR_EXTRA_JSON_LD__
-<link rel="stylesheet" href="/assets/rise/styles.css?v=95876bb5b2">
-<script defer src="/assets/js/photo-gestures.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/config.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/programme.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/actions.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/bindings.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/surface.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/hola-hub.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/event-voices.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/router.js?v=95876bb5b2"></script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=9c163e81e9">
+<script defer src="/assets/js/photo-gestures.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/config.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/programme.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/actions.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/bindings.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/surface.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/hola-hub.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/event-voices.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/router.js?v=9c163e81e9"></script>
 </head>
 <body class="a inside" data-id="en-invite" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part" alt="" src="/assets/images/logo-dark.svg" width="2246" height="412"></span></span></a>
 <nav><button data-info="about">About us</button><details><summary>Programmes</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Events</button><a href="#story">Stories</a><a href="#partner">Partner with us</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">Vietnamese</a></nav><button id="hamb" aria-expanded="false" aria-label="Open menu">=</button></header>
@@ -508,7 +508,7 @@
         <h2>Contact</h2>
         <span>Hoa Lac, Hanoi</span>
         <a href="tel:0777771948">077.777.1948</a>
-        <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a>
+        <!--email_off--><a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a><!--/email_off-->
       </div>
       <div class="footer-tools">
         <span>© 2026 HolaRise</span>
@@ -688,7 +688,7 @@
       </div>
 
       <div class="auth-provider-stack">
-        <a class="auth-google-btn" href="/api/member/auth/google?returnTo=/en/join/" data-google-auth-link>
+        <a class="auth-google-btn" href="/api/member/auth/google?returnTo=/en/join/" rel="nofollow" data-google-auth-link>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"/>
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.16-4.06 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.1A12 12 0 0 0 12 24Z"/>
@@ -776,7 +776,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </button>
         </form>
-        <p class="hola-ask-foot">Need direct help from our team? <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a></p>
+        <p class="hola-ask-foot">Need direct help from our team? <!--email_off--><a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a><!--/email_off--></p>
       </div>
 
       <div id="hola-feedback-pane" role="tabpanel" aria-labelledby="hub-tab-feedback">
@@ -1138,15 +1138,15 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/motion.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/photo-gestures.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/main.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/join-pass.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/member.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/pwa.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/story-card.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/soft-nav.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/telemetry.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/motion.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/photo-gestures.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/main.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/join-pass.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/member.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/pwa.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/story-card.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/soft-nav.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/telemetry.js?v=9c163e81e9" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

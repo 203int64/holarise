@@ -86,10 +86,34 @@ function buildLegacyRedirectPath(pathname, search) {
   return null;
 }
 
+function buildTrailingSlashRedirect(pathname, search) {
+  if (!pathname || pathname === "/" || pathname.endsWith("/")) return null;
+  if (
+    pathname.startsWith("/api/") ||
+    pathname === "/_templates" ||
+    pathname.startsWith("/_templates/") ||
+    pathname.startsWith("/cdn-cgi/") ||
+    pathname.startsWith("/assets/") ||
+    pathname.startsWith("/tv/") ||
+    pathname === "/tv" ||
+    pathname === "/admin" ||
+    pathname === "/media" ||
+    pathname === "/404" ||
+    pathname === "/404.html"
+  ) {
+    return null;
+  }
+  const lastSegment = pathname.split("/").pop() || "";
+  if (lastSegment.includes(".")) return null;
+  return `${pathname}/${search}`;
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const host = url.hostname.toLowerCase();
+  const isReadMethod = context.request.method === "GET" || context.request.method === "HEAD";
   const legacyTarget = buildLegacyRedirectPath(url.pathname, url.search);
+  const slashTarget = !legacyTarget && isReadMethod ? buildTrailingSlashRedirect(url.pathname, url.search) : null;
   const canonicalHostRedirect = host === "www.holarise.org" || host === "holarise.pages.dev" ||
     (host === "holarise.org" && url.protocol === "http:");
   let verifyTarget = false;
@@ -116,9 +140,9 @@ export async function onRequest(context) {
     }
   }
 
-  if (canonicalHostRedirect || legacyTarget) {
+  if (canonicalHostRedirect || legacyTarget || slashTarget) {
     const origin = canonicalHostRedirect ? CANONICAL_ORIGIN : url.origin;
-    const path = legacyTarget || `${url.pathname}${url.search}`;
+    const path = legacyTarget || slashTarget || `${url.pathname}${url.search}`;
     return new Response(null, {
       status: 301,
       headers: {

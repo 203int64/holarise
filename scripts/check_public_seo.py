@@ -4,7 +4,8 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
-from urllib.error import URLError
+import re
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
@@ -107,6 +108,8 @@ def verify(base, canonical, preview):
             errors.append(f"wrong HTML language: {page.lang or '(missing)'}")
         if excludes_index(page.robots) or (not preview and excludes_index([robots_header])):
             errors.append("sitemap page is marked noindex")
+        if b"/cdn-cgi/l/email-protection" in body:
+            errors.append("HTML contains Cloudflare email-protection link (/cdn-cgi/l/email-protection)")
         if not robot_parser.can_fetch("Googlebot", url):
             errors.append("sitemap page is disallowed in robots.txt")
         if page.alternates != xml_alternates:
@@ -128,13 +131,50 @@ def verify(base, canonical, preview):
                     errors.append(f"homepage schedule CTA has no live fragment: {page.home_cta[0]}")
         return [f"{url} · {error}" for error in errors]
 
+    issues = []
     if canonical + "/sitemap.xml" not in (robot_parser.site_maps() or []):
-        issues = ["robots.txt does not advertise the canonical sitemap"]
-    else:
-        issues = []
+        issues.append("robots.txt does not advertise the canonical sitemap")
+    if not robot_parser.can_fetch("Googlebot", canonical + "/api/media/sample.jpg"):
+        issues.append("robots.txt blocks public media endpoint (/api/media/)")
     with ThreadPoolExecutor(max_workers=6) as executor:
         for errors in executor.map(inspect, entries.items()):
             issues.extend(errors)
+
+    # Verify /llms.txt only references live public URLs (prevents stale 404 entries)
+    try:
+        llms_body, _ = get(base + "/llms.txt")
+        llms_text = llms_body.decode("utf-8", errors="replace")
+        llms_urls = sorted({
+            u.rstrip(".,;)") for u in re.findall(re.escape(canonical) + r"[^\s)\],>]*", llms_text)
+        })
+        for l_url in llms_urls:
+            l_path = urlsplit(l_url).path or "/"
+            try:
+                get(base + l_path)
+            except HTTPError as err:
+                issues.append(f"/llms.txt references {l_url} · HTTP {err.code}")
+            except (URLError, TimeoutError) as err:
+                issues.append(f"/llms.txt references {l_url} · {err}")
+    except (HTTPError, URLError, TimeoutError) as err:
+        issues.append(f"/llms.txt check failed · {err}")
+
+    # On production, non-trailing-slash variants of canonical directory URLs must redirect (301/308), not return 200
+    if not preview:
+        non_slash_targets = [
+            urlsplit(u).path.rstrip("/")
+            for u in entries
+            if urlsplit(u).path not in ("/", "") and urlsplit(u).path.endswith("/")
+        ]
+        for ns_path in non_slash_targets:
+            try:
+                get(base + ns_path)
+                issues.append(f"{canonical + ns_path} · returned HTTP 200 without trailing slash (expected 301/308)")
+            except HTTPError as err:
+                if err.code not in (301, 308):
+                    issues.append(f"{canonical + ns_path} · returned HTTP {err.code} (expected 301/308)")
+            except (URLError, TimeoutError) as err:
+                issues.append(f"{canonical + ns_path} · {err}")
+
     return len(entries), issues
 
 

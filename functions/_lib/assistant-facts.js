@@ -3,7 +3,7 @@ export default {
   "philosophy": {
     "quote": "Có người đến để kể. Có người chỉ muốn ngồi nghe. Cả hai đều có chỗ trong vòng tròn.",
     "quoteAuthor": "Cộng đồng HolaRise",
-    "mission": "HolaRise tổ chức những buổi gặp và hoạt động cộng đồng phi lợi nhuận. Người trẻ cùng học hỏi, trân trọng gia đình, gìn giữ môi trường và góp sức cho xã hội.",
+    "mission": "HolaRise tổ chức những buổi gặp và hoạt động cộng đồng phi lợi nhuận. Người trẻ cùng học hỏi, trân trọng gia đình, gìn giữ môi trường và phụng sự xã hội.",
     "vision": "Từ Hòa Lạc, chúng tôi kết nối sinh viên và người trẻ với nhà trường, câu lạc bộ và các tổ chức. Qua thời gian, các bạn có thể tự dẫn dắt những hoạt động vì cộng đồng.",
     "motto": "Hola · Together We Rise, Together We Serve",
     "coreValues": [

@@ -65,7 +65,7 @@
   "philosophy": {
     "quote": "Có người đến để kể. Có người chỉ muốn ngồi nghe. Cả hai đều có chỗ trong vòng tròn.",
     "quoteAuthor": "Cộng đồng HolaRise",
-    "mission": "HolaRise tổ chức những buổi gặp và hoạt động cộng đồng phi lợi nhuận. Người trẻ cùng học hỏi, trân trọng gia đình, gìn giữ môi trường và góp sức cho xã hội.",
+    "mission": "HolaRise tổ chức những buổi gặp và hoạt động cộng đồng phi lợi nhuận. Người trẻ cùng học hỏi, trân trọng gia đình, gìn giữ môi trường và phụng sự xã hội.",
     "vision": "Từ Hòa Lạc, chúng tôi kết nối sinh viên và người trẻ với nhà trường, câu lạc bộ và các tổ chức. Qua thời gian, các bạn có thể tự dẫn dắt những hoạt động vì cộng đồng.",
     "motto": "Hola · Together We Rise, Together We Serve",
     "coreValues": [
@@ -188,8 +188,8 @@
   ],
   "seo": {
     "defaultTitle": "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
-    "defaultDescription": "HolaRise – Cộng đồng thanh niên phi lợi nhuận tại Hòa Lạc với ba chương trình HolaConnect, HolaHeart và HolaGreen. Xem lịch hoạt động và giữ chỗ.",
-    "keywords": "HolaRise, Cộng đồng Thanh niên Hoà Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện sinh viên Hòa Lạc, workshop Hòa Lạc, cộng đồng người trẻ phi lợi nhuận",
+    "defaultDescription": "HolaRise là cộng đồng thanh niên phi lợi nhuận tại Hòa Lạc, phụng sự xã hội cùng sinh viên và các câu lạc bộ qua HolaConnect, HolaHeart, HolaGreen.",
+    "keywords": "HolaRise, Cộng đồng Thanh niên Hoà Lạc, thanh niên Hòa Lạc, phụng sự xã hội, câu lạc bộ sinh viên Hòa Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện Hòa Lạc",
     "keywordsEn": "HolaRise, Hoa Lac youth community, Hanoi non-profit youth initiative, HolaHeart, HolaGreen, HolaConnect, UN SDGs Vietnam, Hoa Lac workshops, volunteer Hanoi",
     "googleSiteVerification": "",
     "bingSiteVerification": "",
@@ -334,7 +334,7 @@
       "subtitle": "A non-profit youth community rooted in Hoa Lac, bringing young people together through three programs: HolaConnect, HolaHeart, and HolaGreen."
     },
     "seo": {
-      "defaultDescription": "HolaRise is a non-profit youth community in Hoa Lac running HolaConnect, HolaHeart, and HolaGreen. View upcoming gatherings and reserve a seat."
+      "defaultDescription": "HolaRise is a non-profit youth community in Hoa Lac serving society with students and local clubs through HolaConnect, HolaHeart, and HolaGreen."
     }
   }
 }

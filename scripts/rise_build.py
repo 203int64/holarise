@@ -281,8 +281,12 @@ def render(root, dist, version, render_article_body, image_attrs):
         body += shell["partnerForm"][lang].replace('maxlength="150"', 'maxlength="150" list="local-organisations"')
         body += directories[lang]
         address = site["contact"]["email"]
-        contact = f'<a href="mailto:{address}">{address}</a>'
-        body = body.replace(contact, '<!--email_off-->' + contact + '<!--/email_off-->')
+        email_pattern = re.compile(
+            rf'(?<!<!--email_off-->)(<a\b[^>]*href="mailto:{re.escape(address)}"[^>]*>.*?</a>)(?!<!--/email_off-->)',
+            re.I | re.S,
+        )
+        body = email_pattern.sub(r"<!--email_off-->\1<!--/email_off-->", body)
+        old = email_pattern.sub(r"<!--email_off-->\1<!--/email_off-->", old)
         # Below-fold photos keep the approved composition without delaying the hero.
         body = re.sub(r'<img(?![^>]*(?:loading=|fetchpriority="high"|id="heroimg"|brand-part))', '<img loading="lazy"', body)
         if en:

@@ -2545,7 +2545,7 @@ def generate_llms_txt(site: dict, activities: dict, workshops: dict, news: list)
 - [Về HolaRise]({abs_url(b['siteUrl'], '/gioi-thieu/')}): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.
 - [Lịch hoạt động]({abs_url(b['siteUrl'], '/lich-hoat-dong/')}): Lịch các buổi đã chốt, lọc theo HolaConnect, HolaHeart, HolaGreen.
 - [Hành trình]({abs_url(b['siteUrl'], '/hanh-trinh/')}): Tường thuật sự kiện, lưu bút cảm nhận thành viên và triển lãm khoảnh khắc tại Hòa Lạc.
-- [Tham gia & Thẻ Thành Viên]({abs_url(b['siteUrl'], '/tham-gia/')}): Tạo Thẻ Thành Viên Hola (giữ chỗ 1 chạm, viết lưu bút) và cổng kết nối đối tác, nhà trường, CLB.
+- [Tham gia & Thẻ Thành Viên]({abs_url(b['siteUrl'], '/tham-gia/')}): Tạo Thẻ Thành Viên Hola (giữ chỗ 1 chạm, viết lưu bút) và cổng kết nối đối tác, nhà trường, câu lạc bộ.
 - [Chuẩn mực Minh bạch & An toàn]({abs_url(b['siteUrl'], '/chinh-sach/')}): Quy tắc cộng đồng và quyền riêng tư dữ liệu, hình ảnh.
 
 ## English Experience (`/en/*`)
@@ -2832,7 +2832,7 @@ def build_site() -> list:
         "gioi-thieu/index.html",
         "/gioi-thieu/",
         "Về HolaRise – Sứ mệnh & 3 Trụ cột",
-        "Câu chuyện khởi nguồn tại Hòa Lạc, ba trụ cột HolaConnect · HolaHeart · HolaGreen, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.",
+        "Câu chuyện cộng đồng thanh niên HolaRise khởi nguồn tại Hòa Lạc, tinh thần phụng sự xã hội, ba trụ cột hoạt động và 5 nguyên tắc minh bạch.",
         about_main,
         [org_ld, breadcrumb_schema(b["siteUrl"], [("Trang chủ", "/"), ("Về HolaRise", "/gioi-thieu/")])],
     )
@@ -4160,6 +4160,7 @@ def build_site() -> list:
 
     robots_txt = f"""User-agent: *
 Allow: /
+Allow: /api/media/
 Disallow: /admin/
 Disallow: /media/
 Disallow: /api/

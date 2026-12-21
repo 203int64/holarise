@@ -15,7 +15,7 @@
 - [Về HolaRise](https://holarise.org/gioi-thieu/): Câu chuyện khởi nguồn tại Hòa Lạc, 3 trụ cột, 4 chuẩn mực, 5 nguyên tắc minh bạch và các mục tiêu phát triển bền vững.
 - [Lịch hoạt động](https://holarise.org/lich-hoat-dong/): Lịch các buổi đã chốt, lọc theo HolaConnect, HolaHeart, HolaGreen.
 - [Hành trình](https://holarise.org/hanh-trinh/): Tường thuật sự kiện, lưu bút cảm nhận thành viên và triển lãm khoảnh khắc tại Hòa Lạc.
-- [Tham gia & Thẻ Thành Viên](https://holarise.org/tham-gia/): Tạo Thẻ Thành Viên Hola (giữ chỗ 1 chạm, viết lưu bút) và cổng kết nối đối tác, nhà trường, CLB.
+- [Tham gia & Thẻ Thành Viên](https://holarise.org/tham-gia/): Tạo Thẻ Thành Viên Hola (giữ chỗ 1 chạm, viết lưu bút) và cổng kết nối đối tác, nhà trường, câu lạc bộ.
 - [Chuẩn mực Minh bạch & An toàn](https://holarise.org/chinh-sach/): Quy tắc cộng đồng và quyền riêng tư dữ liệu, hình ảnh.
 
 ## English Experience (`/en/*`)

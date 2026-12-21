@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Lịch hoạt động | HolaRise</title>
   <meta name="description" content="Xem lịch các buổi gặp của HolaConnect, HolaHeart và HolaGreen tại Hòa Lạc. Mỗi thư mời có giờ, nơi gặp và cách giữ chỗ.">
-  <meta name="keywords" content="HolaRise, Cộng đồng Thanh niên Hoà Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện sinh viên Hòa Lạc, workshop Hòa Lạc, cộng đồng người trẻ phi lợi nhuận">
+  <meta name="keywords" content="HolaRise, Cộng đồng Thanh niên Hoà Lạc, thanh niên Hòa Lạc, phụng sự xã hội, câu lạc bộ sinh viên Hòa Lạc, HolaHeart, HolaGreen, HolaConnect, tình nguyện Hòa Lạc">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0A3936">
   <meta name="mobile-web-app-capable" content="yes">
@@ -74,7 +74,7 @@
     "height": 512
   },
   "image": "https://holarise.org/assets/images/holarise-binh-minh-og.jpg",
-  "description": "HolaRise – Cộng đồng thanh niên phi lợi nhuận tại Hòa Lạc với ba chương trình HolaConnect, HolaHeart và HolaGreen. Xem lịch hoạt động và giữ chỗ.",
+  "description": "HolaRise là cộng đồng thanh niên phi lợi nhuận tại Hòa Lạc, phụng sự xã hội cùng sinh viên và các câu lạc bộ qua HolaConnect, HolaHeart, HolaGreen.",
   "email": "phungsu@holarise.org",
   "telephone": "077.777.1948",
   "areaServed": {
@@ -117,16 +117,16 @@
   <!-- CMS:EVENTS_JSON_LD:START -->
 
   <!-- CMS:EVENTS_JSON_LD:END -->
-<link rel="stylesheet" href="/assets/rise/styles.css?v=95876bb5b2">
-<script defer src="/assets/js/photo-gestures.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/config.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/programme.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/actions.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/bindings.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/surface.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/hola-hub.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/event-voices.js?v=95876bb5b2"></script>
-<script defer src="/assets/rise/router.js?v=95876bb5b2"></script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=9c163e81e9">
+<script defer src="/assets/js/photo-gestures.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/config.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/programme.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/actions.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/bindings.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/surface.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/hola-hub.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/event-voices.js?v=9c163e81e9"></script>
+<script defer src="/assets/rise/router.js?v=9c163e81e9"></script>
 </head>
 <body class="a inside" data-id="schedule" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part" alt="" src="/assets/images/logo-dark.svg" width="2246" height="412"></span></span></a>
 <nav><button data-info="about">Về HolaRise</button><details><summary>Chương trình</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Lịch hoạt động</button><a href="#story">Hành trình</a><a href="#partner">Hợp tác</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">English</a></nav><button id="hamb" aria-expanded="false" aria-label="Mở menu">=</button></header>
@@ -415,7 +415,7 @@
         <h2>Liên hệ</h2>
         <span>Hòa Lạc, Hà Nội</span>
         <a href="tel:0777771948">077.777.1948</a>
-        <a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a>
+        <!--email_off--><a href="mailto:phungsu@holarise.org">phungsu@holarise.org</a><!--/email_off-->
       </div>
       <div class="footer-tools">
         <span>© 2026 HolaRise</span>
@@ -621,7 +621,7 @@
       </div>
 
       <div class="auth-provider-stack">
-        <a class="auth-google-btn" href="/api/member/auth/google" data-google-auth-link>
+        <a class="auth-google-btn" href="/api/member/auth/google" rel="nofollow" data-google-auth-link>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"/>
             <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.16-4.06 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.1A12 12 0 0 0 12 24Z"/>
@@ -1073,15 +1073,15 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/motion.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/photo-gestures.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/main.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/join-pass.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/member.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/pwa.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/story-card.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/soft-nav.js?v=95876bb5b2" defer></script>
-  <script src="/assets/js/telemetry.js?v=95876bb5b2" defer></script>
+  <script src="/assets/js/motion.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/photo-gestures.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/main.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/join-pass.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/member.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/pwa.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/story-card.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/soft-nav.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/telemetry.js?v=9c163e81e9" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [
