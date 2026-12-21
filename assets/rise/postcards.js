@@ -118,27 +118,26 @@ function headline(c,title,width,max,limit,cinema=false){
   return {lines,size,font}
 }
 
-function caption(c,{record,qr,note,brand},dark){
-  const h=c.canvas.height,center=qr?425:540,w=qr?735:960
+function caption(c,{record,qr,note,brand,footer},dark){
+  const center=qr?425:540,w=qr?735:960
   const ink=dark?cream:'#312d25'
   const {size,lines,font}=headline(c,record.title,w,132,2)
-  const baseline=h-218
+  const baseline=footer-218
   place(c,center,baseline,-.032,()=>{
     lines.forEach((line,i)=>text(c,line,0,(i-lines.length+1)*size*1.09,w,font(size),ink,'center'))
     const end=Math.min(w*.45,c.measureText(lines.at(-1)).width/2)
     place(c,end-205,24,0,()=>stroke(c,'M0 13 Q110 -9 225 3 Q197 5 165 10',dark?orange:'#d56230',7))
   })
   const sub=note||record.location
-  if(sub)text(c,sub,center,h-123,w,(note?'600 32px':'500 28px')+' "Be Vietnam Pro", sans-serif',ink,'center')
-  logo(c,brand,center-108,h-83,216)
-  code(c,qr,927,h-190)
+  if(sub)text(c,sub,center,footer-123,w,(note?'600 32px':'500 28px')+' "Be Vietnam Pro", sans-serif',ink,'center')
+  logo(c,brand,center-108,footer-83,216)
 }
 function strip(c,model){
-  const {photos,record}=model,h=c.canvas.height
+  const {photos,record,footer}=model
   paper(c,'#072f24')
   text(c,record.date,53,88,740,'600 39px "Be Vietnam Pro", sans-serif',cream)
   sun(c,953,92,36,'#ff9747')
-  const gap=19,top=140,bottom=h-405
+  const gap=19,top=140,bottom=footer-405
   const frame=(bottom-top-gap*(photos.length-1))/photos.length
   photos.forEach((p,i)=>{
     const y=Math.round(top+i*(frame+gap))
@@ -179,9 +178,9 @@ function stamp(c,y,date){
   })
 }
 function journal(c,model){
-  const {photos,record}=model,h=c.canvas.height
+  const {photos,record,footer}=model
   paper(c,'#f2e4cb')
-  const start=87,end=h-445,overlap=38
+  const start=87,end=footer-445,overlap=38
   const height=(end-start+overlap*(photos.length-1))/photos.length
   photos.forEach((p,i)=>{
     const y=start+height/2+i*(height-overlap)
@@ -202,7 +201,7 @@ function journal(c,model){
   caption(c,model,false)
 }
 
-function cinema(c,{photos,record,note,brand,qr}){
+function cinema(c,{photos,record,note,brand,qr,footer}){
   const h=c.canvas.height
   picture(c,photos[0],0,0,1080,h)
   const shade=c.createLinearGradient(0,0,0,h)
@@ -212,19 +211,18 @@ function cinema(c,{photos,record,note,brand,qr}){
   text(c,record.date,1015,119,600,'600 35px "Be Vietnam Pro", sans-serif',cream,'right')
   const w=qr?740:925
   const {lines,size,font}=headline(c,record.title,740,164,4,true)
-  const y=h-230-(lines.length-1)*size*1.11
+  const y=footer-230-(lines.length-1)*size*1.11
   c.save()
   c.shadowColor='#00191299';c.shadowBlur=18
   lines.forEach((line,i)=>text(c,line,60,y+i*size*1.11,w,font(size,i===lines.length-1),cream))
   c.restore()
-  place(c,910,h-425,-.12,()=>{
+  place(c,910,footer-425,-.12,()=>{
     stroke(c,'M-120 80Q-68 17 0 0 M-77 65Q-38 20 0 10','#ffaf56',5)
     c.fillStyle='#ffae46'
     c.fill(new Path2D('M0 -48L12 -13L46 -15L19 8L29 44L-2 23L-35 40L-22 6L-50 -18L-14 -14Z'))
   })
-  rect(c,'#f49c57',65,h-164,w-10,3)
-  if(note||record.location)text(c,note||record.location,65,h-95,w-10,'500 32px "Be Vietnam Pro", sans-serif',cream)
-  code(c,qr,927,h-198)
+  rect(c,'#f49c57',65,footer-164,w-10,3)
+  if(note||record.location)text(c,note||record.location,65,footer-95,w-10,'500 32px "Be Vietnam Pro", sans-serif',cream)
 }
 
 export async function postcard(photos,record,portrait,style,note,qr){
@@ -241,7 +239,12 @@ export async function postcard(photos,record,portrait,style,note,qr){
   try{
     ctx.imageSmoothingQuality='high'
     const draw=film?strip:cover?cinema:journal
-    draw(ctx,{photos:frames,record,note,brand,qr})
+    // Keep the QR and its quiet zone above the bottom 400 px of a Story.
+    // Move the footer too, so the stamp and star stay clear of the code.
+    const footer=canvas.height-(portrait&&qr?245:0)
+    draw(ctx,{photos:frames,record,note,brand,qr,footer})
+    const qrOffset=portrait?515:(cover?198:190)
+    code(ctx,qr,927,canvas.height-qrOffset)
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94))
     if(!blob)throw Error()
     return new File([blob],'HolaRise-'+record.slug+'-'+style+'-1080x'+canvas.height+'.jpg',{type:blob.type})

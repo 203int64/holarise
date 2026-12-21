@@ -15,6 +15,15 @@ async function check(engine,width){
   await p.route('**/*',r=>[base,'blob:'+base].some(prefix=>r.request().url().startsWith(prefix+'/'))&&r.request().method()==='GET'?r.continue():r.abort())
   await p.addInitScript(()=>{
    window.sent=[]
+   // Check the whole QR plate, including its quiet zone, before JPEG compression.
+   const fill=CanvasRenderingContext2D.prototype.fillRect
+   CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
+    if(this.canvas.width===1080&&this.canvas.height===1920&&this.fillStyle==='#fffdf6'&&w===h){
+     window.storyMargins.push(this.canvas.height-y-h)
+    }
+    return fill.call(this,x,y,w,h)
+   }
+   window.storyMargins=[]
    Object.defineProperties(navigator,{
     share:{configurable:true,value:async data=>{
      if(window.cancelSend)throw new DOMException('cancel','AbortError')
@@ -95,6 +104,11 @@ async function check(engine,width){
     assert.equal(await active(),'journal')
     assert.deepEqual(await frames(),[1,2])
     if(path===paths[0]){
+     async function checkStoryMargin(style){
+      const margins=await p.evaluate(()=>window.storyMargins.splice(0))
+      assert(margins.length>0&&margins.every(px=>px>=400),style+' Story QR margin: '+margins)
+     }
+     await checkStoryMargin('journal')
      const modalSize=()=>q('.ev-sharing').evaluate(el=>[el.offsetWidth,el.offsetHeight])
      const size=await modalSize()
      await q('.ev-slot').nth(1).click()
@@ -103,6 +117,7 @@ async function check(engine,width){
      assert.deepEqual(await frames(),[1,4])
      await q('[data-style=film]').click()
      await ready(1920)
+     await checkStoryMargin('film')
      assert.deepEqual(await frames(),[1,4,3])
      await q('.ev-slot').first().click()
      await q('.ev-option').nth(4).click()
@@ -110,6 +125,7 @@ async function check(engine,width){
      assert.deepEqual(await frames(),[4,1,3])
      await q('[data-style=cinema]').click()
      await ready(1920)
+     await checkStoryMargin('cinema')
      assert.deepEqual(await frames(),[4])
      assert.deepEqual(await modalSize(),size)
      await q('.ev-zoom').click()
