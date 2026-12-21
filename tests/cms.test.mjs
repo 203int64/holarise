@@ -1527,6 +1527,25 @@ test("CMS v2: Sole-admin 203int64 lock, /api/admin/overview, migration 0018 zalo
   assert.notEqual(pureRegs.items[0].id, "REG-BUG-1");
 });
 
+function assertDiaryHead(html, route, image) {
+  const head = html.split("</head>", 1)[0];
+  const origin = "https://holarise.org";
+  assert.ok(head.includes(`rel="canonical" href="${origin}${route}"`));
+  assert.ok(head.includes(`property="og:url" content="${origin}${route}"`));
+  assert.ok(head.includes(`property="og:image" content="${origin}${image}"`));
+  assert.ok(head.includes(`name="twitter:image" content="${origin}${image}"`));
+  assert.doesNotMatch(head, /property="og:image:(type|width|height)"|private-recipient/);
+}
+
+test("Home retains measured social image dimensions in both languages", () => {
+  for (const file of ["index.html", "en/index.html"]) {
+    const html = fs.readFileSync(path.join(ROOT, "dist", file), "utf8");
+    assert.match(html, /property="og:image:type" content="image\/jpeg"/);
+    assert.match(html, /property="og:image:width" content="1200"/);
+    assert.match(html, /property="og:image:height" content="630"/);
+  }
+});
+
 test("EN Post-Event Memory Stage: /en/schedule/ links finished events to /en/events/<slug>/, 1:1 VN<->EN switch, & EN feedback API", async () => {
   const { onRequestGet: ssrEnSchedule } = await import("../functions/en/schedule/index.js");
   const { onRequestGet: ssrEnEvent } = await import("../functions/en/events/[slug].js");
@@ -1691,6 +1710,18 @@ test("EN Post-Event Memory Stage: /en/schedule/ links finished events to /en/eve
   const insertGathering = db.prepare(`INSERT INTO events
     (id, date, date_display, time, title, title_en, summary_en, seat_capacity, created_at, updated_at)
     VALUES (?, ?, '', '09:00', ?, ?, 'A morning walk.', 1, ?, ?)`);
+  // A draft album suppresses auto-provisioning. Never borrow another gathering's public photos.
+  insertGathering.run("same-day", "2025-10-10", "Đi bộ", "Morning walk", now, now);
+  db.prepare(`INSERT INTO media_albums (id, slug, title, event_id, event_date, status, created_at, updated_at)
+    VALUES ('draft-walk', 'draft-walk', 'Walk', 'same-day', '2025-10-10', 'draft', ?, ?)`).run(now, now);
+  for (const [handler, route] of [[ssrEventInvite, "/su-kien/same-day/"], [ssrEnEvent, "/en/events/same-day/"]]) {
+    const response = await handler({ request: makeReq(route + "?gui=private-recipient"), params: { slug: "same-day" }, env });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assertDiaryHead(html, route, "/assets/images/activity-workshop.jpg");
+    assert.doesNotMatch(html, /trek-ok\.jpg|alb-trek-en/);
+  }
+
   for (const [id, day] of [["first-walk", "01"], ["second-walk", "02"]]) {
     insertGathering.run(id, `2099-06-${day}`, "Đi bộ", "Morning walk", now, now);
   }
@@ -1766,12 +1797,15 @@ test("Journey detail, archive links and sitemap use the same live publication an
 
   const vi = await ssrPostDetail({ request: makeReq(viPath(viOnly)), params: { slug: viOnly }, env });
   assert.equal(vi.status, 200);
-  assert.ok(!(await vi.text()).includes('hreflang="en"'));
+  const viHtml = await vi.text();
+  assertDiaryHead(viHtml, viPath(viOnly), "/assets/images/activity-workshop.jpg");
+  assert.ok(!viHtml.includes('hreflang="en"'));
   assert.equal((await english(viOnly)).status, 404);
 
   const en = await english(translated);
   assert.equal(en.status, 200);
   const enHtml = await en.text();
+  assertDiaryHead(enHtml, enPath(translated), "/assets/images/activity-workshop.jpg");
   assert.match(enHtml, /Acoustic Evenings &amp; Dialogue Series/);
   assert.ok(enHtml.includes(`hreflang="vi" href="https://holarise.org${viPath(translated)}"`));
   assert.ok((await (await archive()).text()).includes(`href="${enPath(translated)}"`));

@@ -99,8 +99,8 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
   ]);
   await autoProvisionFinishedEventAlbums(env);
 
-  // Locate album linked to this finished event (by event_id first, then matching event_date)
-  let album = await env.DB.prepare(
+  // Several gatherings can share a date. Only a linked album belongs to this diary.
+  const album = await env.DB.prepare(
     `SELECT id, slug, title, cover_url, event_id, COALESCE(visibility, 'public') AS visibility
      FROM media_albums
      WHERE status = 'published' AND event_id = ?
@@ -109,18 +109,6 @@ async function renderMemoryStageResponse({ request, env, matched, slug }) {
     .bind(matched.id)
     .first()
     .catch(() => null);
-
-  if (!album && matched.date) {
-    album = await env.DB.prepare(
-      `SELECT id, slug, title, cover_url, event_id, COALESCE(visibility, 'public') AS visibility
-       FROM media_albums
-       WHERE status = 'published' AND event_date = ?
-       ORDER BY created_at DESC LIMIT 1`
-    )
-      .bind(matched.date)
-      .first()
-      .catch(() => null);
-  }
 
   const albumId = album?.id || "";
   const isRestrictedAlbum = Boolean(album && String(album.visibility || "public") !== "public");

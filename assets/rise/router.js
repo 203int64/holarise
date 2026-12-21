@@ -123,7 +123,10 @@
       const lang=document.querySelector('#cms-source').content.querySelector('.lang-switch')
       if (lang) document.querySelectorAll('.lang-switch,.drawer-en').forEach(a=>a.href=lang.href)
     }
-    restorePublicSections(base(selected), main, en)
+    const page=base(selected)
+    const diary=['after','article','music','mother'].includes(page)
+      ? await import('/assets/rise/event-diary.js?v='+version).catch(()=>null) : null
+    restorePublicSections(page, main, en, diary)
     applyPhotoSettings(main, en)
     body.dataset.ready='true'
   } catch(error) {
@@ -138,7 +141,7 @@
 })()
 
 // Only project public content already rendered by the CMS. Never publish journal entries.
-function restorePublicSections(page,main,en){
+function restorePublicSections(page,main,en,diary){
  const source=document.querySelector('#cms-source').content
  const t=(vi,english)=>en?english:vi
  const add=(parent,tag,text,cls)=>{
@@ -173,19 +176,59 @@ function restorePublicSections(page,main,en){
    }
   }
  }
- if(['home','about','after'].includes(page)){
-  window.mountEventVoices({page,main,source,en,t,add})
+ if(diary||['home','about','after'].includes(page)){
+  window.mountEventVoices({page,main,source,en,t,add,diary})
  }
  if(page==='journey'){
   const archive=main.querySelector('.archive')
   const stories=document.createElement('section')
   stories.className='story-list'
+  // Only use published story routes. An unmatched or restricted album keeps its own viewer.
+  const articles=new Set(Array.from(source.querySelectorAll('[data-news-card] a.card-link'),a=>new URL(a.getAttribute('href'),location.href).pathname))
+  const linked=new Set()
+  for(const row of archive.querySelectorAll('details.moment[data-event]')){
+   const album=live.session?.albums?.find(a=>a.id===row.dataset.event)
+   if(album&&album.visibility!=='public')continue
+   const pair=Object.entries(window.rise.archives).find(([,a])=>a.key===row.dataset.event)
+   const id=pair?.[0]||album?.event_id
+   if(!id)continue
+   const event=window.programme.past.find(ev=>ev.id===id)
+   if(!pair&&album.id!==event?.albumId)continue
+   const article=pair?.[1][en?'hrefEn':'href']
+   const href=articles.has(article)?article:event?.href
+   if(!href||!/^\/(su-kien|en\/events|hanh-trinh|en\/journey)\/[a-z0-9-]+\/$/.test(href))continue
+   if(en!==href.startsWith('/en/'))continue
+   if(linked.has(href)){
+    const group=row.parentElement
+    row.remove()
+    if(!group.querySelector('.moment'))group.remove()
+    continue
+   }
+   linked.add(href)
+   const entry=document.createElement('a')
+   entry.className='moment ev-entry'
+   entry.href=href
+   entry.dataset.event=row.dataset.event
+   const stack=row.querySelector('.stack')
+   if(stack.childElementCount)entry.append(stack)
+   const label=row.querySelector('.moment-copy')
+   if(!pair){
+    label.querySelector('strong').textContent=event.title
+    label.querySelector('small').textContent=event.date
+    label.querySelector('span').textContent=event.location
+   }
+   entry.append(label)
+   const action=add(entry,'span',t('Xem sự kiện','View event'),'ev-open')
+   add(action,'span','→').ariaHidden='true'
+   row.replaceWith(entry)
+  }
   for(const card of source.querySelectorAll('[data-news-card]')){
    const original=card.querySelector('a.card-link')
    const href=original?.getAttribute('href')
    if(!href)continue
    const url=new URL(href,location.href)
    if(url.origin!==location.origin||!url.pathname.startsWith(en?'/en/journey/':'/hanh-trinh/'))continue
+   if(linked.has(url.pathname))continue
    const link=add(stories,'a')
    link.href=url.href
    const image=card.querySelector('img')

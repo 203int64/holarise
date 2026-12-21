@@ -5,11 +5,12 @@ const assert=require('node:assert/strict')
 for (const [engine,width] of [[chromium,1440],[webkit,390]]) {
  const browser=await (launch ? launch(engine) : engine.launch())
  try {
- const opts={viewport:{width,height:844},isMobile:width===390,hasTouch:width===390}
+ const opts={viewport:{width,height:844},isMobile:width===390,hasTouch:width===390,serviceWorkers:'block'}
  const p=await browser.newPage(opts),admin=await browser.newPage(opts),guest=await browser.newPage(opts)
  const addr='http://127.0.0.1:'+Number(process.env.REVIEW_PORT||8876)
  const errors=[]
  for(const page of [p,admin,guest]){
+ await page.route('**/*',r=>r.request().url().startsWith(addr+'/')?r.continue():r.abort())
  page.setDefaultTimeout(6000)
  page.on('pageerror',e=>errors.push(e.message))
  }
@@ -47,11 +48,37 @@ for (const [engine,width] of [[chromium,1440],[webkit,390]]) {
  assert((await visible()).includes(item.id))
  await guest.reload()
  await guest.waitForSelector('body[data-ready]')
- await guest.locator('details[data-event="'+album+'"] summary').click()
- await guest.locator('button[data-record="'+item.id+'"]').click()
- await guest.locator('dialog[open] img').first().evaluate(i=>i.decode())
+ const key='[data-event="'+album+'"]'
+ const photo='button[data-record="'+item.id+'"]'
+ const entry=guest.locator('main a.ev-entry'+key)
+ assert.equal(await entry.getAttribute('href'),'/su-kien/thu-da-qua/')
+ await entry.click()
+ await guest.waitForURL(addr+'/su-kien/thu-da-qua/')
+ await guest.locator('main .ev-film '+photo).click()
+ const viewer=guest.locator('dialog.ev-viewer[open]')
+ await viewer.locator('.photo-frame img').evaluate(i=>i.decode())
+ await viewer.locator('.ev-close').click()
+ await viewer.waitFor({state:'hidden'})
+ console.log(width,'approved, guest event viewer OK')
+
+ // Simulate only the signed-in album listing. Keep permissions and the approved image unchanged.
+ const session=url=>url.origin===addr&&url.pathname==='/api/community'&&url.searchParams.get('view')==='session'&&url.searchParams.has('albums')
+ for(const metadata of [{event_id:''},{visibility:'members_only'}]){
+  await p.route(session,async route=>{
+   const response=await route.fetch({maxRedirects:0})
+   const json=await response.json()
+   Object.assign(json.albums.find(a=>a.id===album),metadata)
+   await route.fulfill({response,json})
+  },{times:1})
+  await open(p,'/hanh-trinh/')
+  assert.equal(await p.locator('main a.ev-entry'+key).count(),0)
+  const row=p.locator('main details.moment'+key)
+  await row.locator('summary').click()
+  await row.locator(photo).click()
+  await p.locator('dialog[open] .photo-frame img').evaluate(i=>i.decode())
+ }
  assert.deepEqual(errors,[])
- console.log(width,'approved, guest lightbox OK')
+ console.log(width,'unlinked and restricted album fallback OK')
  }finally{await browser.close()}
 }
 })().catch(e=>{console.error(e);process.exitCode=1})

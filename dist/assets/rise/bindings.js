@@ -319,7 +319,17 @@ async function hydrate10(doc,k){
   await Promise.all(Array.from(doc.querySelectorAll('main [data-event]'),async section=>{
    if(!section.querySelector('.photos button'))return
    const album=selectAlbum10(s.albums,section.dataset.event)
-   if(album)await gallery10(doc,k,album.id,section)
+   if(!album)return
+   // The journey usually links straight to a diary. Load an old inline gallery only when opened.
+   if(k==='journey'&&!section.open){
+    const load=async()=>{
+     if(!section.open)return
+     section.removeEventListener('toggle',load)
+     try{await gallery10(doc,k,album.id,section)}
+     catch{section.addEventListener('toggle',load)}
+    }
+    section.addEventListener('toggle',load)
+   }else await gallery10(doc,k,album.id,section)
   }))
   return
  }

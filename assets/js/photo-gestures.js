@@ -82,5 +82,10 @@ window.bindPhotoGestures = function (image, step) {
   frame.addEventListener('touchcancel', reset)
   image.closest('dialog').addEventListener('close', reset)
   window.addEventListener('resize', reset)
+  // Some event galleries create a transient dialog for each visit.
+  const dialog = image.closest('dialog')
+  dialog.addEventListener('close', () => {
+    if (!dialog.isConnected) window.removeEventListener('resize', reset)
+  })
   return reset
 }

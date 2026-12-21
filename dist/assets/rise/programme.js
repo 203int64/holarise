@@ -24,7 +24,7 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const memories = /^(en-)?(home|about|invite|after)$/.test(new URLSearchParams(location.search).get("view") || document.body?.dataset?.id || "");
+      const memories = /^(en-)?(home|about|invite|after|journey|article|mother|music)$/.test(new URLSearchParams(location.search).get("view") || document.body?.dataset?.id || "");
       const response = await fetch("/api/programme?lang=" + local("vi", "en") + (memories ? "&memories=1" : ""), { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw new Error("calendar");
       const data = await response.json();

@@ -34,7 +34,7 @@ def compute_build_hash() -> str:
     """Deterministic SHA-256 short hash of site inputs for cache-busting and SW versioning."""
     h = hashlib.sha256()
     rise = RISE_UI
-    inputs = [ROOT / "scripts/rise_build.py"] if rise else []
+    inputs = [ROOT / "scripts/rise_build.py", ROOT / "functions/_lib/qr.js"] if rise else []
     for directory in (DATA_DIR, TEMPLATES_DIR, ASSETS_DIR):
         for p in sorted(directory.rglob("*")):
             if not rise and p.relative_to(directory).parts[0] == "rise":
@@ -84,6 +84,32 @@ def read_jpeg_dimensions(path: Path):
             break
         i += seg_len
     return None
+
+
+@lru_cache(maxsize=64)
+def og_image_details(image: str) -> str:
+    """Only describe the exact local image we can measure, never a future SSR cover."""
+    if not image.startswith("/assets/images/"):
+        return ""
+    path = urlparse(image).path
+    if ".." in Path(path).parts:
+        return ""
+    file = ROOT / path.lstrip("/")
+    if not file.is_file():
+        return ""
+    if file.suffix.lower() in {".jpg", ".jpeg"}:
+        mime, size = "image/jpeg", read_jpeg_dimensions(file)
+    elif file.suffix.lower() == ".png":
+        mime, size = "image/png", read_png_dimensions(file)
+    else:
+        return ""
+    if not size:
+        return ""
+    return (
+        f'\n  <meta property="og:image:type" content="{mime}">'
+        f'\n  <meta property="og:image:width" content="{size[0]}">'
+        f'\n  <meta property="og:image:height" content="{size[1]}">'
+    )
 
 
 def load_json(name: str):
@@ -2002,6 +2028,7 @@ def write_page(
             "OG_LOCALE": og_locale,
             "OG_SITE_NAME": esc(og_site_name),
             "OG_IMAGE_URL": esc(og_img_url),
+            "OG_IMAGE_DETAILS": og_image_details(og_image or b["ogImage"]),
             "OG_IMAGE_ALT": esc(title if og_image else default_og_alt),
             "BODY_CLASS": esc(body_class),
             "BRAND_FULL_NAME": esc(b["fullName"]),
@@ -4324,11 +4351,14 @@ def verify_dist() -> list:
             'rel="manifest"',
             'property="og:title"',
             'property="og:image"',
-            'property="og:image:width"',
-            'property="og:image:height"',
         ]:
             if required not in text:
                 errors.append(f"[{rel}] Missing SEO/PWA tag: {required}")
+
+        og_image = re.search(r'<meta property="og:image" content="https://holarise\.org(/[^"]+)">', text)
+        expected_details = og_image_details(og_image[1]) if og_image else ""
+        if expected_details and expected_details not in text:
+            errors.append(f"[{rel}] Missing or inaccurate Open Graph image metadata")
 
         if "https://holarise.org/" not in text:
             errors.append(f"[{rel}] Canonical or OG URL does not point to https://holarise.org/")

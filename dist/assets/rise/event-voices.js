@@ -1,7 +1,18 @@
 // Public event memories. Journals and anonymous notes are write-only here.
-window.mountEventVoices = function ({page, main, source, en, t, add}) {
+window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
   const past = window.programme.past
-  const event = window.eventData
+  const storyPath = page!=='after' && !['home','about'].includes(page)
+  const story = storyPath && Object.entries(window.rise.archives).find(([,data])=>data[en?'hrefEn':'href']===location.pathname)
+  if(storyPath && !story)return
+  const [storyId,meta]=story||[]
+  const published=past.find(ev=>ev.id===storyId)
+  const event = !story ? window.eventData : {
+    ...published, id:storyId, slug:published?.slug||location.pathname.split('/').at(-2),
+    title:main.querySelector('h1')?.textContent.trim(), href:location.pathname, state:'after',
+    date:meta[en?'dateEn':'date'], location:meta[en?'locationEn':'location'],
+    pillar:meta.pillar
+  }
+  const choices=story?[event,...past.filter(ev=>ev.id!==event.id)]:past
   const home = page === 'home' || page === 'about'
   const archive = ev => window.rise.archives?.[ev.id]
   const title = ev => archive(ev)?.[en ? 'shortTitleEn' : 'shortTitle'] || ev.title
@@ -73,7 +84,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
     dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     return dlg
   }
-  function view(photos,index,name) {
+  function view(photos,index,name,onClose,share) {
     const dlg=modal(name,'ev-viewer')
     const stage=item(dlg,'stage')
     const frame=item(stage,'frame')
@@ -84,16 +95,28 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
     const next=button(controls,'round','',()=>step(1),'next')
     next.ariaLabel=t('Ảnh sau','Next photo')
     prev.disabled=next.disabled=photos.length===1
+    if(share){
+      const send=button(controls,'viewer-share',t('Chia sẻ','Share'),()=>share(index),'arrow')
+      counter.after(send)
+    }
+    dlg.addEventListener('close',()=>onClose?.(index),{once:true})
+    frame.classList.add('photo-frame')
+    const image=add(frame,'img')
+    const reset=window.bindPhotoGestures?.(image,step)
+    const failure=item(frame,'error')
     function step(n) {
+      reset?.()
       index=(index+n+photos.length)%photos.length
       const photo=photos[index]
-      frame.replaceChildren()
-      const media=add(frame,photo.video?'video':'img')
-      if (photo.video) media.controls=true
+      frame.querySelector('video')?.remove()
+      image.hidden=!!photo.video
+      const media=photo.video?add(frame,'video'):image
+      if (photo.video)media.controls=true
       else media.alt=name+' · '+(index+1)
-      media.onerror=()=>{frame.textContent=t('Chưa tải được ảnh này.','Unable to load this photo.')}
+      failure.textContent=''
+      media.onerror=()=>{failure.textContent=t('Chưa tải được ảnh này.','Unable to load this photo.')}
+      media.style.filter=photo.filter||''
       media.src=photo.url
-      if (photo.filter) media.style.filter=photo.filter
       notify(counter,(index+1)+' / '+photos.length)
     }
     dlg.onkeydown=e=>{
@@ -103,8 +126,8 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
       }
     }
     let start
-    stage.ontouchstart=e=>{start=e.touches[0].clientX}
-    stage.ontouchend=e=>{
+    if(!reset)stage.ontouchstart=e=>{start=e.touches[0].clientX}
+    if(!reset)stage.ontouchend=e=>{
       const dx=e.changedTouches[0].clientX-start
       if(Math.abs(dx)>55 && e.target.tagName!=='VIDEO')step(dx<0?1:-1)
     }
@@ -151,12 +174,8 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
         a.target='_blank';a.rel='noopener noreferrer'
       }else add(row,'span',text)
     }
-    if(full)fact('date',[ev.date,ev.time].filter(Boolean).join(' · '))
     fact('pin',ev.location)
-    if(full){
-      if(ev.state!=='after')fact('ticket',ev.fee)
-      if(ev.host)fact('person',t('Người đón','Host')+' · '+ev.host)
-    }
+    if(full&&ev.host)fact('person',[t('Người đón','Host')+' · '+ev.host,ev.language].filter(Boolean).join(' · '))
   }
   function cover(ev){
     const url=srcOf(ev.image)
@@ -308,26 +327,66 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
   }
   function recap(){
     if(!event)return
+    const data=archive(event)
+    const text=data?.diary
+    const name=text?.[en?'titleEn':'title']||title(event)
+    const article=story&&main.querySelector('.reading')
+    const author=page==='article'&&main.querySelector('.essay .stamp span:last-child')?.textContent
+    const place=en&&data?.locationEn?data.locationEn:event.location
+    const date=event.date.replace(/^.*?,\s*/,'')
+    const key=event.albumId||data?.key||event.id
+    const withAlbum=target=>{
+      const url=new URL(local(target),location.origin)
+      url.searchParams.set('album',key)
+      return url.href
+    }
     main.replaceChildren()
     const shell=item(main,'detail')
-    const back=link(shell,'back',t('Sau buổi gặp','After the gathering'),local('home')+'#'+anchor)
+    const toolbar=item(shell,'toolbar')
+    const back=link(toolbar,'back',t('Hành trình','Stories'),local('journey'))
     art(back,'back')
     const hero=item(shell,'hero','','section')
     const copy=add(hero,'div')
-    item(copy,'eyebrow',event.pillar+' / '+event.label)
-    item(copy,'title',title(event),'h1')
-    details(copy,event,true)
-    if(event.summary)item(copy,'intro',event.summary,'p')
-    const actions=item(copy,'actions')
+    item(copy,'eyebrow',event.pillar+'　·　'+[date,event.time].filter(Boolean).join('　·　'))
+    item(copy,'title',name,'h1')
+    details(copy,{...event,location:place},true)
+    const ui={t,add,button,item,notify,modal}
+    const publicPhotos=(data?.photos||[]).map(url=>({url}))
+    let reel
+    const send=diary?.sharing({parent:toolbar,ui,photos:publicPhotos,selected:()=>reel?.selected()||0,
+      record:{title:name,pillar:event.pillar,date,location:place,slug:event.slug,path:event.href}})
+    if(diary){
+      // The fallback event poster may be a graphic rather than documentary photography.
+      // Only curated frames and explicitly public, approved photos are shareable.
+      reel=diary.filmstrip({parent:shell,photos:publicPhotos,name,ui,open:view,share:send})
+      if(event.albumId){
+        live.request('community?view=gallery&album='+encodeURIComponent(event.albumId)).then(({photos})=>{
+          for(const p of photos){
+            if(p.public===true&&p.approval_status==='approved')publicPhotos.push({id:p.id,url:photo10(p.id),filter:filter10(p.filters)})
+          }
+          reel.refresh()
+        }).catch(()=>{}) // Curated frames remain usable if the live album is offline.
+      }
+    }else album(event,hero,false)
+    const actions=item(shell,'actions')
+    const jump=button(actions,'outline','',()=>voices.scrollIntoView(),'heart')
+    add(jump,'span',t('Cảm nhận','Reflections'))
+    const contribute=link(actions,'link',t('Góp ảnh','Add photos'),withAlbum('upload'))
+    art(contribute,'photo')
+    if(data?.albumView)link(actions,'link',t('Xem bộ ảnh','Full album'),local(data.albumView))
+    link(actions,'link',t('Đề nghị gỡ ảnh','Request removal'),withAlbum('remove'))
+    const note=item(shell,'journal','','section')
+    item(note,'eyebrow',t('Nhật ký buổi gặp','Gathering journal'))
+    if(article){
+      if(author)item(note,'byline',author)
+      note.append(article)
+    }else{
+      const lines=text?.[en?'textEn':'text']||event.summary
+      for(const line of [].concat(lines||[]))item(note,'paragraph',line,'p')
+      if(!lines)note.remove()
+    }
     const voices=item(shell,'voices','','section')
     voices.id=anchor
-    const jump=button(actions,'primary','',()=>voices.scrollIntoView(),'heart')
-    add(jump,'span',t('Cảm nhận','Reflections'))
-    const key=event.albumId||archive(event)?.key||event.id
-    const upload=new URL(local('upload'),location.origin)
-    upload.searchParams.set('album',key)
-    link(actions,'link',t('Góp ảnh','Add photos'),upload.href)
-    album(event,hero,false)
     const head=item(voices,'heading')
     const intro=add(head,'div')
     item(intro,'subtitle',t('Cảm nhận','Reflections'),'h2')
@@ -380,7 +439,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
       return control
     }
     const choose=field(fields,t('Buổi gặp','Gathering'),'select')
-    for(const ev of past)choose.add(new Option(ev.title,ev.id,false,ev.id===selected.id))
+    for(const ev of choices)choose.add(new Option(ev.title,ev.id,false,ev.id===selected.id))
     const text=field(fields,t('Cảm nhận của bạn','Your reflection'),'textarea')
     text.rows=4;text.maxLength=1500
     const mode=field(fields,t('Chia sẻ với','Share with'),'select')
@@ -441,7 +500,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
     form.onsubmit=async e=>{
       e.preventDefault()
       if(fields.disabled||trap.value||!text.value.trim())return
-      const ev=past.find(ev=>ev.id===choose.value)
+      const ev=choices.find(ev=>ev.id===choose.value)
       if(!ev)return
       const kind=mode.value
       const value=text.value.trim()
@@ -496,5 +555,5 @@ window.mountEventVoices = function ({page, main, source, en, t, add}) {
     dlg.showModal()
   }
   if(home)feature()
-  else if(page==='after')recap()
+  else if(page==='after'||story)recap()
 }

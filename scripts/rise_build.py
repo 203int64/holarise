@@ -61,6 +61,8 @@ def render(root, dist, version):
     shell = json.loads((folder / "shell.json").read_text())
     assets = dist / "assets/rise"
     shutil.copytree(root / "assets/rise", assets, ignore=shutil.ignore_patterns("rise-*.ttf"))
+    # Reuse the event page encoder only when the visitor makes a postcard.
+    shutil.copyfile(root / "functions/_lib/qr.js", assets / "qr.js")
     with (assets / "styles.css").open("a") as bundle:
         for part in ("footer", "mobile-glass", "touch", "event-voices"):
             bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
@@ -79,6 +81,10 @@ def render(root, dist, version):
             raise ValueError(f"Missing public album photos for {page}")
         keys = list(dict.fromkeys(highlights + keys))
         archives[event["id"]] = dict(
+            href=event["href"], hrefEn=event.get("hrefEn", ""), albumView=page,
+            date=event["date"], dateEn=event.get("dateEn", ""), location=event.get("location", ""),
+            locationEn=event.get("locationEn", ""), pillar=event.get("type", event["title"].split(" · ")[-1]).split(" · ")[0],
+            diary=event.get("diary") or event.get("homeStory") or {},
             photos=[images[k] for k in keys], key=re.search(r'data-event="([^"]+)"', album)[1],
             shortTitle=event.get("shortTitle", ""), shortTitleEn=event.get("shortTitleEn", ""))
     config = dict(routes=ROUTES, images=images, version=version, archives=archives,

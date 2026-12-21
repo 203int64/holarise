@@ -1,0 +1,155 @@
+// Use scripts/preview_rise.py with REVIEW_DIARY=1 and REVIEW_VOICES=1.
+// Only local GETs. Capture share intent without touching the OS or the user's clipboard.
+const assert=require('node:assert/strict')
+const {chromium,webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
+const base='http://127.0.0.1:'+Number(process.env.REVIEW_PORT||8810)
+const archive=require('../data/workshops.json').pastTopics.filter(topic=>topic.albumView)
+async function check(engine,width){
+ const browser=await engine.launch()
+ try{
+  const p=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:width<500,isMobile:width<500,
+   reducedMotion:'reduce',serviceWorkers:'block'})
+  p.setDefaultTimeout(7000)
+  const errors=[]
+  p.on('pageerror',err=>errors.push(err.message))
+  await p.route('**/*',r=>[base,'blob:'+base].some(prefix=>r.request().url().startsWith(prefix+'/'))&&r.request().method()==='GET'?r.continue():r.abort())
+  await p.addInitScript(()=>{
+   window.sent=[]
+   Object.defineProperties(navigator,{
+    share:{configurable:true,value:async data=>{
+     if(window.cancelSend)throw new DOMException('cancel','AbortError')
+     const file=data.files?.[0]
+     window.sent.push(file?[file.type,file.name,file.size]:data)
+    }},
+    canShare:{value:({files})=>files?.[0] instanceof File},
+    clipboard:{value:{writeText:async url=>{if(window.blockCopy)throw Error();window.copied=url}}}
+   })
+  })
+  async function open(path){
+   await p.goto(base+path)
+   await p.waitForSelector('body[data-ready=true]')
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),path)
+  }
+  const q=s=>p.locator(s)
+  const ready=async height=>{
+   await p.waitForFunction(h=>{
+    const img=document.querySelector('.ev-proof img')
+    return img?.naturalWidth===1080&&img.naturalHeight===h&&document.querySelector('.ev-download:enabled')
+   },height)
+   assert(await q('.ev-sharing').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'sharing fits')
+  }
+  for(const en of [false,true]){
+   const paths=archive.map(a=>a[en?'hrefEn':'href'])
+   await open(en?'/en/journey/':'/hanh-trinh/')
+   const entries=await q('main a.ev-entry').evaluateAll(all=>all.map(node=>node.pathname))
+   for(const path of paths)assert.equal(entries.filter(url=>url===path).length,1,path+' linked once')
+   for(const path of paths){
+    await open(path+'?ref=sample-private#top')
+    await q('.ev-track').waitFor()
+    const url='https://holarise.org'+path
+    assert.equal(await q('link[rel=canonical]').getAttribute('href'),url)
+    assert.equal(await q('meta[property="og:url"]').getAttribute('content'),url)
+    assert((await q('.ev-journal').innerText()).length>90,path)
+    assert.equal(await q('.ev-voices .ev-subtitle').textContent(),en?'Reflections':'Cảm nhận')
+    if(path===paths[0]&&!en&&engine===chromium){
+     const track=q('.ev-track')
+     await track.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}))
+     const box=await track.boundingBox(),y=box.y+box.height/2
+     if(width<500){
+      // Wait for native momentum to settle before switching input devices.
+      await track.evaluate(el=>el.addEventListener('scrollend',()=>el.dataset.settled='1',{once:true}))
+      const input=await p.context().newCDPSession(p)
+      const touch=(type,x)=>input.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y,id:1}]:[]})
+      await touch('touchStart',270)
+      for(let x=250;x>=50;x-=20){await touch('touchMove',x);await p.waitForTimeout(25)}
+      await touch('touchEnd')
+      await input.detach()
+      await q('.ev-track[data-settled]').waitFor()
+     }else{
+      await p.mouse.move(620,y)
+      await p.mouse.down()
+      await p.mouse.move(130,y,{steps:12})
+      await p.mouse.up()
+     }
+     await p.waitForSelector('.ev-tile.current:not(:first-child)')
+     assert.equal(await q('dialog[open]').count(),0,'dragging should not launch the viewer')
+    }
+    await q('.ev-track').press('End')
+    await p.waitForSelector('.ev-tile.current:last-child')
+    assert(await q('.ev-track').evaluate(el=>getComputedStyle(el).backgroundImage.includes('data:image/svg')))
+    await q('.ev-track').press('Home')
+    if(engine===chromium&&!en&&path===paths[0]){
+     await p.emulateMedia({reducedMotion:'no-preference'})
+     await q('.ev-film-bar').evaluate(el=>{
+      const [prev,next]=el.querySelectorAll('button')
+      next.click();next.click();prev.click()
+     })
+     await p.emulateMedia({reducedMotion:'reduce'})
+    }else await q('.ev-film-bar button').last().click()
+    await q('.ev-tile.current:nth-child(2)').waitFor()
+    await q('.ev-share').click()
+    await ready(1920)
+    assert.match(await q('.ev-picker span').innerText(),/^02 /)
+    await q('.ev-format').last().click()
+    await ready(1350)
+    await q('.ev-send-image').click()
+    await q('.ev-send-link').click()
+    await q('.ev-copy-link').click()
+    const [photo,link,copy]=await p.evaluate(()=>[...window.sent,window.copied])
+    assert.equal(photo[0],'image/jpeg')
+    assert.match(photo[1],/1080x1350\.jpg$/)
+    assert(photo[2]>10000)
+    assert.deepEqual(link,{url,title:await q('.ev-hero h1').textContent()})
+    assert.equal(copy,url)
+    await q('.ev-sharing .ev-close').click()
+    if(path!==paths[0]||en)continue
+    await q('.ev-tile.current').click()
+    await q('.ev-viewer').press('ArrowRight')
+    await q('.ev-viewer-share').click()
+    await ready(1920)
+    assert.match(await q('.ev-picker span').innerText(),/^03 /)
+    await p.evaluate(()=>{
+     window.cancelSend=true
+     window.blockCopy=true
+     const [portrait,post]=document.querySelectorAll('.ev-format')
+     post.click();portrait.click();post.click()
+    })
+    await ready(1350)
+    await q('.ev-send-image').click()
+    assert.equal(await q('.ev-share-tools output').textContent(),'')
+    await q('.ev-copy-link').click()
+    assert.equal(await q('.ev-sharing input:visible').inputValue(),url)
+    await q('.ev-sharing .ev-close').click()
+    await q('.ev-viewer .ev-close').click()
+    await p.evaluate(()=>Object.defineProperty(navigator,'share',{value:undefined}))
+    await q('.ev-share').click()
+    await ready(1920)
+    assert.equal(await q('.ev-sharing .ev-send-link:visible,.ev-sharing .ev-send-image:visible').count(),0)
+    const [download]=await Promise.all([p.waitForEvent('download'),q('.ev-download').click()])
+    assert.match(download.suggestedFilename(),/1080x1920\.jpg$/)
+    assert.equal(await download.failure(),null)
+   }
+   console.log(engine.name(),width,en?'EN':'VI',paths.length,'diaries, photos, canonical links and postcard exports OK')
+  }
+  // The device may be signed in. An unapproved or restricted image must never reach the strip.
+  await p.route('**/api/programme?*',async r=>{
+   const response=await r.fetch(),json=await response.json()
+   json.past.find(ev=>ev.slug==='thu-da-qua').albumId='test-diary'
+   await r.fulfill({response,json})
+  })
+  const gallery='**/api/community?view=gallery&album=test-diary'
+  await p.route(gallery,r=>r.fulfill({json:{photos:[
+   {id:'private',public:false,approval_status:'approved'},{id:'pending',public:true,approval_status:'pending'}
+  ]}}))
+  await open('/su-kien/thu-da-qua/')
+  await q('.ev-share').click()
+  await q('.ev-sharing .ev-send-link').click()
+  assert.equal(await q('.ev-tile,.ev-download:visible').count(),0)
+  assert.equal(await p.evaluate(()=>window.sent[0].url),'https://holarise.org/su-kien/thu-da-qua/')
+  assert.deepEqual(errors,[])
+  console.log(engine.name(),width,'link-only fallback OK')
+ }finally{await browser.close()}
+}
+;(async()=>{
+ for(const [engine,width] of [[chromium,1360],[webkit,390],[chromium,320]])await check(engine,width)
+})().catch(err=>{console.error(err);process.exitCode=1})

@@ -113,7 +113,7 @@ function createMockKV() {
 }
 
 function createMockAssets() {
-  const memoryShell = `<!DOCTYPE html><html><head><title>__SSR_PAGE_TITLE__</title><meta property="og:image" content="__SSR_OG_IMAGE__"></head><body data-stage="memory" data-album="__SSR_MEMORY_ALBUM_ID__"><h1>__SSR_EVENT_TITLE__</h1><div id="gallery">__SSR_MEMORY_GALLERY_HTML__</div></body></html>`;
+  const memoryShell = `<!DOCTYPE html><html><head><title>__SSR_PAGE_TITLE__</title><meta property="og:image" content="__SSR_OG_IMAGE_URL__"></head><body data-stage="memory" data-album="__SSR_MEMORY_ALBUM_ID__"><h1>__SSR_EVENT_TITLE__</h1><div id="gallery">__SSR_MEMORY_GALLERY_HTML__</div></body></html>`;
   return {
     async fetch(req) {
       const p = new URL(req.url).pathname;
@@ -616,6 +616,14 @@ test("Event Command Center: rsvpClosed (409), stageOverride (memory/invite), add
   assert.ok(ssrMemHtml.includes('data-stage="memory"'), "stageOverride=memory must force Memory Stage on future event");
   assert.ok(ssrMemHtml.includes("Đăng nhập Thành viên để mở khóa ảnh"), "Private album must show unlock prompt to guest");
   assert.ok(!ssrMemHtml.includes("Ảnh sân khấu"), "Private photo caption must not render to guest");
+  const adminHtml = await (await ssrEventPage({
+    request: makeReq(`/su-kien/${slug}/`, { cookie: adminCookie }), params: { slug }, env,
+  })).text();
+  assert.match(adminHtml, /Ảnh sân khấu/);
+  const guestImage = ssrMemHtml.match(/property="og:image" content="([^"]+)"/)[1];
+  assert.match(guestImage, /^https:\/\/holarise\.org\/assets\/images\//);
+  assert.doesNotMatch(guestImage, /logo-mark\.png/);
+  assert.ok(adminHtml.includes(`property="og:image" content="${guestImage}"`));
 
   // 5. Force stageOverride = 'invite' on a past event keeps Invitation Stage
   await d1.prepare("UPDATE events SET date = '2020-01-01', kind = 'past' WHERE id = ?").bind(eventId).run();

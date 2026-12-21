@@ -12,7 +12,7 @@ async function checkPhoto(page, engine, open) {
       const touchPoints = xs.map((x, id) => ({ x, y, id }))
       if (cdp) return cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
       await page.evaluate(({ type, touchPoints }) => {
-        const target = document.querySelector('.photo-frame img')
+        const target = document.querySelector('dialog[open] .photo-frame img')
         const event = new Event(type.toLowerCase(), { bubbles: true, cancelable: true })
         const touches = touchPoints.map(p => ({ clientX: p.x, clientY: p.y }))
         Object.assign(event, { touches, changedTouches: touches.length ? touches : window.lastTouches })
@@ -35,15 +35,28 @@ async function checkPhoto(page, engine, open) {
     await gesture(360, [158, 232], [55, 335])
   }
   await open('/hanh-trinh/')
-  await page.locator('main .moment summary').first().tap()
-  const tile = page.locator('main button[data-photo]:visible').first()
+  const path = '/su-kien/cuoc-doi-cua-cha/'
+  const diary = process.env.REVIEW_DIARY === '1' ||
+    await page.evaluate(href => window.programme.past.some(ev => ev.href === href), path)
+  let tile
+  if (diary) {
+    await page.locator(`main a.ev-entry[href="${path}"]`).tap()
+    await page.waitForURL(base + path)
+    await page.waitForSelector('body[data-ready=true]')
+    tile = page.locator('main .ev-film .ev-tile:visible').first()
+  } else {
+    const album = page.locator('main details.moment[data-event="father"]')
+    await album.locator('summary').tap()
+    tile = album.locator('button[data-photo]:visible').first()
+  }
   await tile.tap()
-  const image = page.locator('dialog[open] .photo-frame img')
+  const viewer = page.locator(diary ? 'dialog.ev-viewer[open]' : 'dialog[open]')
+  const image = viewer.locator('.photo-frame img')
   await image.evaluate(el => el.decode())
   const box = await image.boundingBox()
   const y = box.y + box.height / 2
   const scroll = await page.evaluate(() => scrollY)
-  const counter = page.locator('dialog[open] p')
+  const counter = viewer.locator(diary ? '.ev-counter' : 'p')
   const first = await counter.textContent()
   const pinch = () => gesture(y, [158, 232], [55, 335])
   await pinch()
@@ -58,11 +71,14 @@ async function checkPhoto(page, engine, open) {
   assert.notEqual(await counter.textContent(), first, 'swipe at original scale')
   await image.evaluate(el => el.decode())
   await pinch()
-  await page.locator('dialog[open] > button').first().tap()
+  await viewer.locator(diary ? '.ev-close' : ':scope > button').first().tap()
   await image.waitFor({ state: 'hidden' })
   assert.equal(await page.evaluate(() => scrollY), scroll)
   await tile.tap()
+  await image.evaluate(el => el.decode())
   assert.equal((await image.boundingBox()).width, box.width, 'fresh zoom after reopen')
+  assert.equal(await counter.textContent(), first, 'reopen the original photo')
+  console.log(engine.name(), diary ? 'event diary' : 'album', 'pinch, pan and swipe OK')
 }
 
 async function check(engine, device) {

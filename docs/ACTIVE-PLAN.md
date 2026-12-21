@@ -1,3 +1,15 @@
+# Nhật ký sự kiện và bưu thiếp
+
+Chủ dự án chọn A cho dải phim lớn và phương án 1 cho chia sẻ. Từ Hành trình, chạm vào một thẻ để đọc bài, xem ảnh và cảm nhận. Người đọc có thể phóng to ảnh, chọn khung khác rồi lưu bưu thiếp 9:16 hoặc 4:5. Lời người tham dự giữ nguyên ngôn ngữ gốc.
+
+- Học cách gắn ảnh với sự kiện từ [Luma](https://help.luma.com/p/luma-ios-app) và cách đưa một hoạt động lên ảnh từ [Strava](https://support.strava.com/en-us/articles/15401840-sharing-your-strava-activities). Dùng [Web Share](https://github.com/w3c/web-share) qua [trình duyệt](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share). Chuẩn bị tệp trước khi chạm nút gửi. Có thể lưu ảnh và sao chép liên kết nếu thiết bị không hỗ trợ.
+- Rise dùng lại bài tường thuật ở địa chỉ cũ, thư viện ảnh đã chọn và bài đã duyệt. Thẻ sự kiện mới lấy từ lịch công khai và bộ ảnh đã liên kết. Bộ ảnh riêng hoặc chưa gắn với sự kiện vẫn dùng trình xem cũ. Không ghép ảnh theo ngày. Không đưa ảnh cảm nhận, thông tin thành viên hoặc tham số cá nhân lên bưu thiếp. Dùng lại bộ tạo QR của trang sự kiện. Không thay đổi lược đồ D1.
+- Bản Classic và Rise đạt kiểm tra nội dung nghiêm ngặt và 185/185 kiểm thử Node mỗi bản. Thư mục dist trùng với dist-rise. Bản thử dùng `REVIEW_DIARY=1 REVIEW_VOICES=1` với `scripts/preview_rise.py`. Các cảm nhận ghi Mẫu chỉ có trong cơ sở dữ liệu tạm.
+- Đã chạy các kiểm thử trình duyệt `test_event_diary.cjs`, `test_touch.cjs`, `test_page_motion.cjs`, `test_event_voices.cjs`, `test_rise_gallery.cjs` và `test_rise_bilingual.cjs`. Đã giải mã đúng liên kết từ 16 ảnh JPEG ở hai khổ cho bốn nhật ký tiếng Việt và tiếng Anh bằng Core Image. Đã mô phỏng luồng chia sẻ trên trình duyệt. Chưa thử gửi qua ứng dụng mạng xã hội trên điện thoại thật.
+- Chưa phát hành. Có thể quay về phiên bản trước bằng cách hoàn tác thay đổi mã nguồn và dựng lại Rise. Không cần khôi phục dữ liệu.
+
+---
+
 # Sau buổi gặp · phát hành cùng Hỏi Hola
 
 Chủ dự án đã duyệt đưa phần Cảm nhận và hộp thoại Hỏi Hola lên `main` cùng đợt. Giữ thư mời đang dùng. Trang chủ và Giới thiệu hiển thị ảnh, bài thành viên đã duyệt và bài biên tập đã ghim. Liên kết đến từng buổi gặp mở danh sách đầy đủ các cảm nhận công khai.

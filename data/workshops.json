@@ -11,6 +11,18 @@
       "id": "holaheart-cuoc-doi-cua-cha-2026-11-29",
       "albumView": "fatherset",
       "albumHighlights": ["f7", "f11", "f8"],
+      "diary": {
+        "title": "Cuộc đời của Cha",
+        "titleEn": "A father’s life",
+        "text": [
+          "Tối Chủ nhật ở Mây Lang Thang, chúng mình ngồi lại để kể chuyện về cha. Trong những câu chuyện ấy có cả những điều rất nhỏ, những việc cha vẫn làm mỗi ngày mà ít khi nói ra.",
+          "Có những lời cảm ơn thật khó nói thành tiếng. Một phần của buổi gặp được dành để mỗi người viết xuống điều mình muốn gửi tới cha."
+        ],
+        "textEn": [
+          "On Sunday evening at Mây Lang Thang, we sat together to talk about our fathers. Some stories were about the little things they did every day without a word.",
+          "Some words of thanks are hard to say aloud. We set aside time for each person to write down what they wanted to tell their father."
+        ]
+      },
       "type": "HolaHeart · Lắng nghe & Gia đình",
       "typeEn": "HolaHeart · Listening & Family",
       "languageLabelEn": "Vietnamese Gathering",

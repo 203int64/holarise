@@ -73,6 +73,13 @@ if os.getenv('REVIEW_VOICES') == '1':
      VALUES (?,?,?,'','',?,?)""",(f'sample-{i}',f'DEMO-{i}',name+' · Mẫu',stamp,stamp))
   db.execute("""INSERT INTO activity_reflections(id,activity_slug,member_id,content,status,created_at,updated_at)
      VALUES (?,'cuoc-doi-cua-cha',?,?,?,?,?)""",(f'sample-{i}',f'sample-{i}',content,'approved' if i<4 else 'pending',stamp,stamp))
+if os.getenv('REVIEW_DIARY') == '1':
+ # Match the public archive routes without contacting any live service.
+ import json
+ for topic in json.loads(Path("data/workshops.json").read_text())['pastTopics']:
+  if topic.get('albumView'):
+   db.execute("""UPDATE events SET status='published',title_en=?,summary_en=? WHERE id=?""",
+              (topic.get("titleEn",""),topic.get("summaryEn",""),topic["id"]))
 db.commit()
 target=next(state.rglob('?'*64+'.sqlite'))
 with sqlite3.connect(target) as local:
