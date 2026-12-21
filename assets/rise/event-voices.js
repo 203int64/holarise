@@ -176,7 +176,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
       }else add(row,'span',text)
     }
     fact('pin',ev.location)
-    if(full&&ev.host)fact('person',[t('Người đón','Host')+' · '+ev.host,ev.language].filter(Boolean).join(' · '))
+    if(full&&ev.host){const langTag=(en||!/^tiếng việt$/i.test(String(ev.language||'').trim()))?ev.language:'';fact('person',[t('Người đón','Host')+' · '+ev.host,langTag].filter(Boolean).join(' · '))}
   }
   function cover(ev){
     const url=srcOf(ev.image)

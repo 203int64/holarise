@@ -76,10 +76,32 @@
   font-size: .96rem;
 }
 .gathering-invite .invite-poster-figure { margin: 0; }
-.gathering-invite .invite-poster-btn { border-radius: 1.25rem; }
-.gathering-invite .invite-poster-btn img { aspect-ratio: auto 16 / 9; }
-.invite-theme-root .invite-meta-links, .invite-theme-root .invite-rsvp-actions { gap: .5rem 1.25rem; }
+.gathering-invite .invite-poster-btn { border-radius: 1.25rem; overflow: hidden; background: var(--g-paper); }
+.gathering-invite .invite-poster-btn img { display: block; width: 100%; height: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: center; }
+.invite-theme-root .invite-meta-links, .invite-theme-root .invite-rsvp-actions { gap: .6rem 1rem; align-items: center; }
 .invite-theme-root .invite-text-btn { color: var(--g-ink); min-height: 44px; text-underline-offset: .3em; }
+.invite-theme-root .invite-text-btn[data-open-invite-share] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--g-rule);
+  background: rgba(10, 57, 54, 0.04);
+  color: var(--g-ink);
+  font-weight: 600;
+  font-size: .92rem;
+  text-decoration: none;
+  transition: background-color var(--dur-fast, 140ms) var(--ease-out, ease), border-color var(--dur-fast, 140ms) ease, transform var(--dur-fast, 140ms) var(--ease-out, ease);
+}
+.invite-theme-root .invite-text-btn[data-open-invite-share]:hover {
+  background: var(--g-mint);
+  border-color: transparent;
+}
+.invite-theme-root .invite-text-btn[data-open-invite-share]:active {
+  transform: scale(0.97);
+}
 .invite-theme-root .btn--primary[data-register-event],
 .memory-stage-root .apple-hero-actions > :is(.apple-btn--white, [hidden] + a) {
   background: var(--g-peach);
@@ -155,15 +177,20 @@
   font-variant-numeric: tabular-nums;
 }
 .memory-stage-root .apple-hero-actions > :is(.apple-btn--glass, .apple-btn-icon) {
-  background: rgb(3 40 38 / 60%);
-  border: 1px solid rgb(249 247 240 / 48%);
+  background: rgb(249 247 240 / 14%);
+  border: 1px solid rgb(249 247 240 / 34%);
   color: var(--g-paper);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  transition: background-color var(--dur-fast, 140ms) ease, border-color var(--dur-fast, 140ms) ease, transform var(--dur-fast, 140ms) var(--ease-out, ease);
 }
 .memory-stage-root .apple-hero-actions > :is(.apple-btn--glass, .apple-btn-icon):hover {
-  background: var(--g-ink);
+  background: rgb(249 247 240 / 24%);
+  border-color: rgb(249 247 240 / 60%);
   color: var(--g-paper);
+}
+.memory-stage-root .apple-hero-actions > :is(.apple-btn--glass, .apple-btn-icon):active {
+  transform: scale(0.96);
 }
 .memory-stage-root .apple-hero-actions > :focus-visible { outline: 3px solid var(--g-paper); outline-offset: 4px; }
 .memory-stage-root .apple-sec-head { align-items: center; }

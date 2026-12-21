@@ -25,22 +25,17 @@ export async function mount(hero, signal) {
   if (!valid()) return;
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
   if (!ctx) return;
-  // Both builds use the same localized labels. Rise keeps the source in its CMS template.
+  // Hero animation plays automatically without cluttering the cover with pause/next buttons.
   const existing = hero.querySelector('.hero-controls');
-  const controls = existing || document.querySelector('#cms-source')?.content.querySelector('.hero-controls')?.cloneNode(true);
-  if (!controls) return;
-  const pause = controls.querySelector('[data-pause]'), next = controls.querySelector('[data-next]');
+  if (existing) existing.hidden = true;
   active.add(hero);
-  controls.hidden=true;
-  controls.classList.remove('paused');
-  pause.setAttribute('aria-label',pause.dataset.pause);
   const layer = document.createElement('div');
   layer.className = 'hero-friends';
   layer.setAttribute('aria-hidden','true');
   layer.append(canvas);
-  if (!existing) hero.append(controls);
   hero.append(layer);
   const english = document.documentElement.lang === 'en';
+  const lite = document.documentElement.dataset.motion === 'lite';
   const {stories,ticker,cameraFor} = createAnimation(ctx,english);
   const key = 'holarise-hero-next';
   let scene = 0, time = 0, visible = false, paused = false, ready = false;
@@ -54,7 +49,7 @@ export async function mount(hero, signal) {
     time += dt;
     if (time >= stories[scene][0]) select(scene+1);
     else draw();
-  });
+  }, lite ? 30 : 60);
 
   function draw() {
     if (!bounds) return;
@@ -134,8 +129,10 @@ export async function mount(hero, signal) {
       bounds=[x-15,y-40,w+30,h+51];
     }
     const [x,y,w,h] = bounds;
-    // Keep small faces crisp on phones, and cap raster work on large Retina screens.
-    const density = Math.min(devicePixelRatio||1, unit<.55?3:2, Math.sqrt(1000000/(w*h))/unit);
+    // Keep small faces crisp on phones, and cap raster work on Retina & low-end screens.
+    const maxDpr = lite ? 1.5 : (unit<.55?3:2);
+    const maxPixels = lite ? 400000 : 1000000;
+    const density = Math.min(devicePixelRatio||1, maxDpr, Math.sqrt(maxPixels/(w*h))/unit);
     const width = Math.ceil(w*unit*density), height = Math.ceil(h*unit*density);
     if (canvas.width!==width) canvas.width=width;
     if (canvas.height!==height) canvas.height=height;
@@ -154,21 +151,13 @@ export async function mount(hero, signal) {
   }
   function sync() {
     if (disposed) return;
-    controls.hidden = layer.hidden = reduced.matches;
+    layer.hidden = reduced.matches;
     if (visible && !reduced.matches && !document.hidden && !ready) {
       ready = true;
       select(scene);
     }
     run(ready && visible && !reduced.matches && !document.hidden && !paused);
   }
-  function toggle() {
-    paused = !paused;
-    controls.classList.toggle('paused',paused);
-    pause.setAttribute('aria-label',paused?pause.dataset.play:pause.dataset.pause);
-    if (paused && time<.24) { time=.24; draw(); }
-    sync();
-  }
-  const advance = () => { if (ready) select(scene+1); };
   const preferenceChanged = () => {
     sync();
     if (!reduced.matches) layout();
@@ -187,15 +176,9 @@ export async function mount(hero, signal) {
     document.removeEventListener('visibilitychange',sync);
     document.fonts?.removeEventListener('loadingdone',layout);
     reduced.removeEventListener('change',preferenceChanged);
-    pause.removeEventListener('click',toggle);
-    next.removeEventListener('click',advance);
     layer.remove();
-    if (!existing) controls.remove();
-    else controls.hidden=true;
   }
   signal?.addEventListener('abort',dispose,{once:true});
-  pause.addEventListener('click',toggle);
-  next.addEventListener('click',advance);
   reduced.addEventListener('change',preferenceChanged);
   document.addEventListener('visibilitychange',sync);
   document.fonts?.addEventListener('loadingdone',layout);

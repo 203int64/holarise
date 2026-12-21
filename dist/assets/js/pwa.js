@@ -41,8 +41,19 @@
     }
   }
 
+  var INSTALLED_KEY = "holarise_pwa_installed";
+  var installedByRelatedApps = false;
+
+  function isAlreadyInstalled() {
+    if (isStandaloneMode() || installedByRelatedApps) return true;
+    try {
+      if (window.localStorage && window.localStorage.getItem(INSTALLED_KEY) === "1") return true;
+    } catch (_e) {}
+    return false;
+  }
+
   function canOfferInstall() {
-    if (isStandaloneMode()) return false;
+    if (isAlreadyInstalled()) return false;
     return supportsWebInstall || Boolean(deferredInstallPrompt) || isInAppBrowser || isIos;
   }
 
@@ -79,8 +90,16 @@
     }
   }
 
-  /* 1. Standalone detection sync */
+  /* 1. Standalone & installed-app detection sync */
   syncStandaloneClass();
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(function (apps) {
+      if (Array.isArray(apps) && apps.length > 0) {
+        installedByRelatedApps = true;
+        syncInstallButtons();
+      }
+    }).catch(function () {});
+  }
   if (standaloneMq) {
     if (typeof standaloneMq.addEventListener === "function") {
       standaloneMq.addEventListener("change", syncStandaloneClass);
@@ -100,6 +119,9 @@
 
   window.addEventListener("appinstalled", function () {
     deferredInstallPrompt = undefined;
+    try {
+      if (window.localStorage) window.localStorage.setItem(INSTALLED_KEY, "1");
+    } catch (_e) {}
     setStatus(t("Ứng dụng " + appName + " đã được cài đặt về thiết bị.", appName + " has been installed on your device."));
     syncInstallButtons();
   });

@@ -4,6 +4,9 @@
 
   var prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var desktopMq = window.matchMedia("(min-width: 1024px)");
+  var isLiteMotion = function () {
+    return document.documentElement && document.documentElement.dataset.motion === "lite";
+  };
 
   /* 1. Native CSS Scroll Progress fallback ONLY when animation-timeline: scroll() is unsupported */
   var progressBar = document.getElementById("scroll-progress");
@@ -128,7 +131,7 @@
     storyTabs.forEach(function (tab, idx) {
       tab.addEventListener("click", function () {
         setStoryStep(idx, false);
-      });
+      }, { signal: signal });
       tab.addEventListener("keydown", function (e) {
         var nextIdx = null;
         if (e.key === "ArrowRight") nextIdx = (idx + 1) % storyTabs.length;
@@ -140,7 +143,7 @@
           setStoryStep(nextIdx, false);
           storyTabs[nextIdx].focus();
         }
-      });
+      }, { signal: signal });
     });
 
     /* Touch swipe left/right on storyStage (never blocks vertical page scroll) */
@@ -153,7 +156,7 @@
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
       },
-      { passive: true }
+      { passive: true, signal: signal }
     );
     storyStage.addEventListener(
       "touchend",
@@ -169,7 +172,7 @@
           }
         }
       },
-      { passive: true }
+      { passive: true, signal: signal }
     );
 
     /* Horizontal two-finger trackpad swipe support */
@@ -189,7 +192,7 @@
           }
         }
       },
-      { passive: true }
+      { passive: true, signal: signal }
     );
   }
 
@@ -250,7 +253,7 @@
           updateGalleryProgress();
         });
       },
-      { passive: true }
+      { passive: true, signal: signal }
     );
     updateGalleryProgress(0);
 
@@ -262,18 +265,18 @@
       var maxScroll = Math.max(0, hWrap.scrollWidth - hWrap.clientWidth);
       var targetLeft = nextIdx >= totalGalleryCards - 1 ? maxScroll : Math.min(maxScroll, nextIdx * step);
       updateGalleryProgress(nextIdx);
-      hWrap.scrollTo({ left: targetLeft, behavior: prefersReduced ? "auto" : "smooth" });
+      hWrap.scrollTo({ left: targetLeft, behavior: prefersReduced || isLiteMotion() ? "auto" : "smooth" });
     };
 
     if (hPrevBtn) {
       hPrevBtn.addEventListener("click", function () {
         stepGallery(-1);
-      });
+      }, { signal: signal });
     }
     if (hNextBtn) {
       hNextBtn.addEventListener("click", function () {
         stepGallery(1);
-      });
+      }, { signal: signal });
     }
   }
 
@@ -313,14 +316,46 @@
     orbitalBtn.addEventListener(
       "click",
       function () {
-        if (window.HolaSmoothScroll && window.HolaSmoothScroll.scrollTo && !prefersReduced) {
-          window.HolaSmoothScroll.scrollTo(0);
-        } else {
-          window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
-        }
+        window.scrollTo({ top: 0, behavior: prefersReduced || isLiteMotion() ? "auto" : "smooth" });
       },
       { signal: signal }
     );
+  }
+
+  /* 2D. 1-Shot Compositor Editorial Reveal (skipped on lite & reduced-motion; never delays above-fold LCP) */
+  if (!prefersReduced && !isLiteMotion() && "IntersectionObserver" in window) {
+    var revealNodes = Array.prototype.slice.call(
+      document.querySelectorAll(".front-story, .front-programs, .front-archive, .front-partner, .past-journey-card")
+    );
+    var vh = window.innerHeight || 800;
+    var pendingReveal = [];
+    revealNodes.forEach(function (el) {
+      var rect = el.getBoundingClientRect();
+      if (rect.top > vh * 0.95) {
+        el.classList.add("hr-reveal");
+        pendingReveal.push(el);
+      }
+    });
+    if (pendingReveal.length) {
+      var revealObs = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add("is-in");
+            revealObs.unobserve(entry.target);
+          });
+        },
+        { rootMargin: "0px 0px -6% 0px", threshold: 0.05 }
+      );
+      pendingReveal.forEach(function (el) {
+        revealObs.observe(el);
+      });
+      if (signal) {
+        signal.addEventListener("abort", function () {
+          revealObs.disconnect();
+        }, { once: true });
+      }
+    }
   }
 
   } // end mountPageMotion
@@ -328,6 +363,7 @@
   window.__holaMotion = {
     mount: mountPageMotion,
     unmount: unmountPageMotion,
+    isLite: isLiteMotion,
   };
 
   mountPageMotion();

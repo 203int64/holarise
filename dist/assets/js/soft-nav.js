@@ -28,9 +28,11 @@
   var navSeq = 0;
   var loadingBar = null;
   var loadingBarTimer = null;
-  var gsapLoadPromise = null;
   var prefersReduced =
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var isLiteMotion = function () {
+    return document.documentElement && document.documentElement.dataset.motion === "lite";
+  };
   var supportsSpeculation =
     typeof HTMLScriptElement !== "undefined" &&
     typeof HTMLScriptElement.supports === "function" &&
@@ -182,36 +184,6 @@
     }, 160);
   }
 
-  function loadScriptOnce(src) {
-    return new Promise(function (resolve, reject) {
-      var s = document.createElement("script");
-      s.src = src;
-      s.defer = true;
-      s.onload = resolve;
-      s.onerror = reject;
-      document.body.appendChild(s);
-    });
-  }
-
-  function ensureGsapIfNeeded(nextDoc) {
-    if (typeof window.gsap !== "undefined" && typeof window.ScrollTrigger !== "undefined") {
-      return Promise.resolve();
-    }
-    var gsapTag = nextDoc.querySelector('script[src*="/assets/vendor/gsap.min.js"]');
-    var stTag = nextDoc.querySelector('script[src*="/assets/vendor/ScrollTrigger.min.js"]');
-    if (!gsapTag || !stTag) return Promise.resolve();
-    if (!gsapLoadPromise) {
-      gsapLoadPromise = loadScriptOnce(gsapTag.getAttribute("src"))
-        .then(function () {
-          return loadScriptOnce(stTag.getAttribute("src"));
-        })
-        .catch(function () {
-          gsapLoadPromise = null;
-        });
-    }
-    return gsapLoadPromise;
-  }
-
   function syncShellChrome(nextDoc, targetUrl) {
     if (nextDoc.title) document.title = nextDoc.title;
     if (nextDoc.body) document.body.className = nextDoc.body.className;
@@ -284,6 +256,9 @@
       curMain.innerHTML = nextMain.innerHTML;
       curMain.className = nextMain.className;
       syncShellChrome(nextDoc, targetUrl);
+      if (window.__holaMain && typeof window.__holaMain.syncHeader === "function") {
+        window.__holaMain.syncHeader();
+      }
     };
 
     var afterSwap = function () {
@@ -326,7 +301,7 @@
       );
     };
 
-    if (!prefersReduced && typeof document.startViewTransition === "function") {
+    if (!prefersReduced && !isLiteMotion() && typeof document.startViewTransition === "function") {
       var vt = null;
       try {
         vt = document.startViewTransition(applyDom);
@@ -357,11 +332,8 @@
         if (seq !== navSeq) return;
         var parser = new DOMParser();
         var nextDoc = parser.parseFromString(html, "text/html");
-        return ensureGsapIfNeeded(nextDoc).then(function () {
-          if (seq !== navSeq) return;
-          finishLoadingBar();
-          performSwap(nextDoc, url, opts);
-        });
+        finishLoadingBar();
+        performSwap(nextDoc, url, opts);
       })
       .catch(function () {
         if (seq !== navSeq) return;

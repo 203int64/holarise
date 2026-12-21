@@ -92,16 +92,17 @@
 }
 </script>
   __SSR_EXTRA_JSON_LD__
-<link rel="stylesheet" href="/assets/rise/styles.css?v=9c163e81e9">
-<script defer src="/assets/js/photo-gestures.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/config.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/programme.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/actions.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/bindings.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/surface.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/hola-hub.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/event-voices.js?v=9c163e81e9"></script>
-<script defer src="/assets/rise/router.js?v=9c163e81e9"></script>
+<script>(function(){var d=document.documentElement,n=window.navigator||{},c=n.connection||{},m=window.matchMedia;if((m&&m("(display-mode: standalone)").matches)||n.standalone===true)d.classList.add("is-standalone");var lowMem=typeof n.deviceMemory==="number"&&n.deviceMemory<=4;var coarse=m&&m("(pointer: coarse)").matches;var lowCpu=typeof n.hardwareConcurrency==="number"&&(n.hardwareConcurrency<=2||(coarse&&n.hardwareConcurrency<=4));var saveData=Boolean(c.saveData||/2g/i.test(c.effectiveType||""));if(lowMem||lowCpu||saveData)d.dataset.motion="lite";})();</script>
+<link rel="stylesheet" href="/assets/rise/styles.css?v=8576d7dc69">
+<script defer src="/assets/js/photo-gestures.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/config.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/programme.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/actions.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/bindings.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/surface.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/hola-hub.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/event-voices.js?v=8576d7dc69"></script>
+<script defer src="/assets/rise/router.js?v=8576d7dc69"></script>
 </head>
 <body class="a inside" data-id="invite" data-tt="empty"><header data-wf-block="1"><a href="#top" class="brand" aria-label="HolaRise"><span class="brand-morph-stage"><span class="brand-glyph-canvas"><img aria-hidden="true" class="brand-part" alt="" src="/assets/images/logo-dark.svg" width="2246" height="412"></span></span></a>
 <nav><button data-info="about">Về HolaRise</button><details><summary>Chương trình</summary><div><a href="#connect">HolaConnect</a><a href="#heart">HolaHeart</a><a href="#green">HolaGreen</a></div></details><button data-info="agenda">Lịch hoạt động</button><a href="#story">Hành trình</a><a href="#partner">Hợp tác</a><a class="drawer-en" href="https://holarise.org/en/" lang="en" rel="noopener" target="_blank">English</a></nav><button id="hamb" aria-expanded="false" aria-label="Mở menu">=</button></header>
@@ -267,7 +268,7 @@
         <p class="invite-arrival-note">Đi một mình, bạn sẽ có người đón. Bạn có thể chỉ ngồi nghe. Nếu cần ghép xe, hãy ghi chú khi giữ chỗ. <span data-rsvp-calendar-note__SSR_CALENDAR_HIDDEN__>Giữ chỗ xong, bạn có thể lưu lịch.</span> <span data-rsvp-group-note__SSR_GROUP_HIDDEN__>Vào nhóm Zalo của buổi gặp để nhận chỉ đường.</span></p>
         <div class="invite-meta-links invite-meta-cta-row">
           <!-- CMS:EVENT_HERO_RSVP_BTN:START --><button class="btn btn--primary btn--sm" type="button" data-magnetic data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/su-kien/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__">Giữ chỗ tham dự</button><!-- CMS:EVENT_HERO_RSVP_BTN:END -->
-          <button class="invite-text-btn" type="button" data-open-invite-share>Mời bạn bè</button>
+          <button class="invite-text-btn" type="button" data-open-invite-share><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Mời bạn bè</span></button>
         </div>
       </div>
     </div>
@@ -325,7 +326,7 @@
 
       <div class="invite-rsvp-actions">
         <button class="btn btn--primary" type="button" id="ws-open-rsvp-btn" data-open-on-hash="giu-cho" data-register-event="__SSR_EVENT_TITLE__" data-event-id="__SSR_EVENT_ID__" data-event-slug="__SSR_EVENT_SLUG__" data-event-date="__SSR_EVENT_DATE_DISPLAY__" data-event-time="__SSR_INVITE_TIME_LABEL__" data-event-location="__SSR_EVENT_LOCATION__" data-venue-url="" data-event-fee="__SSR_EVENT_FEE__" data-event-seats="__SSR_EVENT_SEATS__" data-event-type="__SSR_EVENT_KICKER__" data-event-href="/su-kien/__SSR_EVENT_SLUG__/" data-event-image="__SSR_EVENT_IMAGE__" data-zalo-group="__SSR_EVENT_ZALO_GROUP__" data-ics-start="__SSR_INVITE_ICS_START__" data-ics-end="__SSR_INVITE_ICS_END__">Xác nhận tham dự</button>
-        <button class="invite-text-btn" type="button" data-open-invite-share>Mời bạn bè</button>
+        <button class="invite-text-btn" type="button" data-open-invite-share><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Mời bạn bè</span></button>
       </div><!-- CMS:EVENT_RSVP_BLOCK:END -->
 
       <!-- CMS:EVENT_COMPANIONS:START -->__SSR_EVENT_COMPANIONS_HTML__<!-- CMS:EVENT_COMPANIONS:END -->
@@ -912,7 +913,7 @@
   <!-- Subtle Heartbeat Quick-Assistant & Feedback Trigger -->
   <button class="feedback-pulse-fab" id="feedback-pulse-fab" type="button" data-open-feedback-modal="ask" aria-label="Hỏi Hola hoặc gửi góp ý" title="Hỏi Hola & Góp ý">
     <span class="feedback-pulse-core" aria-hidden="true">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
     </span>
     <span class="feedback-pulse-tip" aria-hidden="true">Hỏi nhanh · Góp ý</span>
   </button>
@@ -1168,15 +1169,15 @@
 
   <span class="sr-only" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/motion.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/photo-gestures.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/main.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/join-pass.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/member.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/pwa.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/story-card.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/soft-nav.js?v=9c163e81e9" defer></script>
-  <script src="/assets/js/telemetry.js?v=9c163e81e9" defer></script>
+  <script src="/assets/js/motion.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/photo-gestures.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/main.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/join-pass.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/member.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/pwa.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/story-card.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/soft-nav.js?v=8576d7dc69" defer></script>
+  <script src="/assets/js/telemetry.js?v=8576d7dc69" defer></script>
   <script type="speculationrules">
   {
     "prefetch": [

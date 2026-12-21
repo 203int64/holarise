@@ -349,9 +349,10 @@ function restorePublicSections(page,main,en,diary){
 
 function restorePageMotion(main,en){
  const reduced=matchMedia('(prefers-reduced-motion:reduce)')
+ const lite=document.documentElement.dataset.motion==='lite'
  const hero=main.querySelector('.hero'),word=hero?.querySelector('.slogan span')
  if(word){
-  const phrases=en?['A game of shuttlecock.','A walk under the pines.','An acoustic evening.']:['Một vòng đá cầu.','Một buổi đi bộ.','Một đêm nhạc mộc.']
+  const phrases=en?['connect.','listen.','give back.']:['kết nối.','đối thoại.','góp sức.']
   const loadFriends=()=>{
    if(reduced.matches)return
    reduced.removeEventListener('change',loadFriends)
@@ -370,10 +371,9 @@ function restorePageMotion(main,en){
    if(paused)return
    timer=setInterval(()=>{
     word.textContent=phrases[++i%phrases.length]
-    transition=word.animate([{transform:'translateY(.7em)',opacity:0},
-     {transform:'translateY(-.06em)',opacity:1,offset:.7},
-     {transform:'translateY(0)',opacity:1}],{duration:580,easing:'ease-out'})
-   },2700)
+    transition=word.animate([{transform:'translate3d(0,.45em,0)',opacity:0},
+     {transform:'translate3d(0,0,0)',opacity:1}],{duration:lite?240:420,easing:'cubic-bezier(.2,.8,.2,1)'})
+   },2800)
   }
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;cycle()}).observe(hero)
   document.addEventListener('visibilitychange',cycle)
@@ -420,9 +420,13 @@ function restorePageMotion(main,en){
  }
  function develop(el,i=0){
   const lag=stagger(i%3)
-  run(el,[{clipPath:'inset(68% 9% 14% 9% round 42px)',opacity:0},{opacity:1,offset:.46},{opacity:1,clipPath:'inset(0 0 0 0 round 0px)'}],890,lag,'cubic-bezier(.25,.78,.18,1)')
+  if(lite){
+   run(el,[{opacity:0},{opacity:1}],260,lag,'ease-out')
+   return
+  }
+  run(el,[{opacity:0,transform:'translate3d(0,16px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],560,lag,'cubic-bezier(.2,.8,.2,1)')
   const img=el.matches('img')?el:el.querySelector('img')
-  run(img,[{scale:'1.12'},{scale:'1'}],1120,lag)
+  run(img,[{transform:'scale(1.045)'},{transform:'scale(1)'}],680,lag,'cubic-bezier(.2,.8,.2,1)')
  }
  function sketch(svg,delay=0){
   if(!svg||reduced.matches||svg.getAnimations({subtree:true}).some(a=>live.has(a)))return
@@ -491,7 +495,7 @@ function restorePageMotion(main,en){
   function sync(){
    for(const {animations} of tracks)for(const a of animations)a.cancel()
    tracks=[]
-   if(!phone.matches || reduced.matches || document.hidden)return
+   if(lite || !phone.matches || reduced.matches || document.hidden)return
    for(const row of rows){
     const svg=row.querySelector('svg.art')
     if(!svg)continue

@@ -139,6 +139,19 @@ if(footer && 'IntersectionObserver' in window){
  })
  observer.observe(footer)
 }
+// Hide footer PWA install button when app is already installed.
+const installBtn=document.querySelector('footer [data-info="install"]')
+if(installBtn){
+ const hideInstall=()=>{installBtn.hidden=true}
+ const standalone=Boolean((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true)
+ let savedInstalled=false
+ try{savedInstalled=localStorage.getItem('holarise_pwa_installed')==='1'}catch{}
+ if(standalone||savedInstalled)hideInstall()
+ else if(navigator.getInstalledRelatedApps){
+  navigator.getInstalledRelatedApps().then(apps=>{if(Array.isArray(apps)&&apps.length)hideInstall()}).catch(()=>{})
+ }
+ window.addEventListener('appinstalled',()=>{try{localStorage.setItem('holarise_pwa_installed','1')}catch{};hideInstall()})
+}
 
 document.querySelectorAll('.wall button').forEach(b=>b.onclick=()=>{show(b.firstChild.alt,'',b.firstChild.src);open8(b,false)})
 const all=(s,root=document)=>Array.from(root.querySelectorAll(s))

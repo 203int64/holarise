@@ -7,7 +7,7 @@
   z-index: 1;
 }
 .hero-friends canvas { position: absolute; display: block; max-width: none }
-.hero-controls[hidden], .hero-friends[hidden] { display: none }
+.hero-controls, .hero-friends[hidden] { display: none !important }
 .hero-controls {
   --edge: var(--front-gutter, var(--g));
   display: flex;

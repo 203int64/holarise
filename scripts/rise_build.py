@@ -255,7 +255,8 @@ def render(root, dist, version, render_article_body, image_attrs):
         source_class = f' class="{page_type[1]}"' if page_type else ""
         old = old.rsplit("</body>", 1)[0]
         head = re.sub(r'<link\b[^>]*(?:stylesheet|preload|fonts\.google)[^>]*>|<style\b.*?</style>|<script(?! type="application/ld\+json").*?</script>', "", head, flags=re.S | re.I)
-        files = f'<link rel="stylesheet" href="/assets/rise/styles.css?v={version}">\n'
+        lite_boot = '<script>(function(){var d=document.documentElement,n=window.navigator||{},c=n.connection||{},m=window.matchMedia;if((m&&m("(display-mode: standalone)").matches)||n.standalone===true)d.classList.add("is-standalone");var lowMem=typeof n.deviceMemory==="number"&&n.deviceMemory<=4;var coarse=m&&m("(pointer: coarse)").matches;var lowCpu=typeof n.hardwareConcurrency==="number"&&(n.hardwareConcurrency<=2||(coarse&&n.hardwareConcurrency<=4));var saveData=Boolean(c.saveData||/2g/i.test(c.effectiveType||""));if(lowMem||lowCpu||saveData)d.dataset.motion="lite";})();</script>\n'
+        files = lite_boot + f'<link rel="stylesheet" href="/assets/rise/styles.css?v={version}">\n'
         if key in ("home", "en-home"):
             hero = re.search(r'<img id="heroimg"[^>]* src="([^"]+)"', content)
             if hero:

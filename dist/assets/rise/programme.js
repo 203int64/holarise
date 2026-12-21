@@ -227,8 +227,10 @@
       }
     }
     if (!ev || (page === "invite" && preview())) return;
-    const language = ev.language || local("Tiếng Việt", "Vietnamese");
-    const facts = [when(ev), ev.location, ev.fee, ev.host, language];
+    const rawLang = ev.language || local("Tiếng Việt", "Vietnamese");
+    const showLang = english || !/^tiếng việt$/i.test(String(rawLang).trim());
+    const language = showLang ? rawLang : "";
+    const facts = [when(ev), ev.location, ev.fee, ev.host, language].filter(Boolean);
     const meeting = parts(...facts);
     if (["invite", "sold", "postponed", "cancelled", "reserve", "confirmed", "ticket", "after"].includes(page)) {
       set(".intro small", parts(ev.pillar, page === "reserve" ? local("Giữ chỗ", "Reserve") : ""));

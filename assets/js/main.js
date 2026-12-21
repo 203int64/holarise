@@ -99,15 +99,45 @@
 
   if (header) {
     var scrollRafPending = false;
+    var cachedDarkPanels = [];
+    var headerMid = 36;
+    var lastOnDark = null;
+    var lastScrolled = null;
+    var refreshHeaderPanels = function () {
+      cachedDarkPanels = Array.prototype.slice.call(
+        document.querySelectorAll(".front-cover, .front-programs, .apple-hero")
+      );
+      headerMid = (header.offsetHeight || 72) / 2;
+    };
     var onScroll = function () {
-      var mid = header.offsetHeight / 2;
-      var panels = document.querySelectorAll(".front-cover, .front-programs, .apple-hero");
-      header.classList.toggle("on-dark", Array.prototype.some.call(panels, function (panel) {
+      var onDark = false;
+      for (var i = 0; i < cachedDarkPanels.length; i++) {
+        var panel = cachedDarkPanels[i];
+        if (!panel.isConnected) continue;
         var box = panel.getBoundingClientRect();
-        return box.top <= mid && box.bottom > mid;
-      }));
-      if (window.scrollY > 48) header.classList.add("is-scrolled");
-      else if (window.scrollY < 16) header.classList.remove("is-scrolled");
+        if (box.top <= headerMid && box.bottom > headerMid) {
+          onDark = true;
+          break;
+        }
+      }
+      if (onDark !== lastOnDark) {
+        header.classList.toggle("on-dark", onDark);
+        lastOnDark = onDark;
+      }
+      var y = window.scrollY || 0;
+      if (y > 48 && lastScrolled !== true) {
+        header.classList.add("is-scrolled");
+        lastScrolled = true;
+      } else if (y < 16 && lastScrolled !== false) {
+        header.classList.remove("is-scrolled");
+        lastScrolled = false;
+      }
+    };
+    var syncHeaderState = function () {
+      lastOnDark = null;
+      lastScrolled = null;
+      refreshHeaderPanels();
+      onScroll();
     };
     window.addEventListener(
       "scroll",
@@ -121,8 +151,8 @@
       },
       { passive: true }
     );
-    window.addEventListener("resize", onScroll, { passive: true });
-    onScroll();
+    window.addEventListener("resize", syncHeaderState, { passive: true });
+    syncHeaderState();
   }
 
   /* 1B. Mobile Default Collapsed Accordions (Zero Dead role="button" Traps on Desktop!) */
@@ -428,12 +458,16 @@
     initFilterGroups();
     initArchiveDrawers();
     bindCoverCredit();
+    if (typeof syncHeaderState === "function") syncHeaderState();
   }
 
   window.__holaMain = {
     mountPage: mountPageMain,
     unmountPage: unmountPageMain,
     syncDockActive: syncDockActive,
+    syncHeader: function () {
+      if (typeof syncHeaderState === "function") syncHeaderState();
+    },
   };
 
   mountPageMain();

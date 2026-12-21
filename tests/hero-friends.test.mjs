@@ -13,13 +13,9 @@ test('homepage scenes are a small optional module outside the offline precache',
  assert.doesNotMatch(asset,/\.mp4|data:image|\bfetch\(/);
  assert.doesNotMatch(read('dist/sw.js'),/hero-friends/);
  assert.doesNotMatch(read('dist/gioi-thieu/index.html'),/class="hero-controls"/);
- for(const [locale,pause,next] of [['','Tạm dừng hoạt cảnh','Hoạt cảnh tiếp theo'],['en/','Pause animation','Next animation']]){
+ for(const locale of ['','en/']){
   const html = read('dist/'+locale+'index.html');
-  const controls = html.match(/<div class="hero-controls"[^>]*hidden>[\s\S]*?<\/div>/)?.[0];
-  assert.ok(controls);
-  assert.ok(controls.includes('aria-label="'+pause+'"'));
-  assert.ok(controls.includes('aria-label="'+next+'"'));
-  assert.equal(controls.match(/<button type="button"/g).length,2);
+  assert.doesNotMatch(html,/class="hero-controls"/);
   assert.doesNotMatch(html,/<script[^>]*hero-friends/);
  }
 });

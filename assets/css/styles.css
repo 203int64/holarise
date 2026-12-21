@@ -61,7 +61,12 @@
   --radius-md: 10px;
   --radius-lg: 10px;
   --radius-xl: 10px;
-  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-expo: var(--ease-out);
   --spring-snappy: linear(
     0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
     1.077, 1.149 24.3%, 1.163, 1.154 29.9%, 1.051 39.6%, 0.991,
@@ -71,16 +76,54 @@
     0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%,
     0.849 31.5%, 0.937 38.1%, 0.991 45.7%, 1.015 55%, 1.001 85.6%, 1
   );
-  --transition: 0.28s var(--ease-expo);
+  --transition: var(--dur-base) var(--ease-out);
 }
 
-/* Calm Page-Enter Reveal (snappy 120ms; 80ms in standalone app shell) */
+/* Calm, unified page-enter & View Transitions (compositor-only, header stays rock-solid) */
 @media (prefers-reduced-motion: no-preference) {
-  main#main-content {
-    animation: ms-page-enter 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  .site-header {
+    view-transition-name: site-header;
   }
-  html.is-standalone main#main-content {
-    animation-duration: 0.08s;
+  main#main-content {
+    view-transition-name: page-main;
+  }
+  html:not([data-motion="lite"]) main#main-content {
+    animation: ms-page-enter 0.2s var(--ease-out) both;
+  }
+  html.is-standalone:not([data-motion="lite"]) main#main-content {
+    animation-duration: 0.12s;
+  }
+  ::view-transition-old(site-header),
+  ::view-transition-new(site-header) {
+    animation: none;
+  }
+  ::view-transition-old(page-main) {
+    animation: vt-fade-out 0.16s var(--ease-in-out) both;
+  }
+  ::view-transition-new(page-main) {
+    animation: vt-fade-in 0.22s var(--ease-out) both;
+  }
+}
+
+@keyframes vt-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes vt-fade-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* 1-shot compositor editorial reveal (calm ECC deceleration; off on lite & reduced-motion) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="lite"]) .hr-reveal {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    transition: opacity 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  html:not([data-motion="lite"]) .hr-reveal.is-in {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -1050,12 +1093,11 @@ html.has-motion .scrub-word {
   top: 0;
   z-index: 120;
   height: var(--header-height);
-  background: rgba(252, 251, 248, 0.84);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(252, 251, 248, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
-  transition: background-color 0.34s var(--ease-expo), border-color 0.34s var(--ease-expo),
-    box-shadow 0.34s var(--ease-expo), backdrop-filter 0.34s var(--ease-expo);
+  transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
 }
 
 .site-header.is-scrolled {
@@ -1881,7 +1923,6 @@ a.quick-pill:hover {
   position: relative;
   aspect-ratio: 16 / 8.4;
   background: var(--obsidian);
-  will-change: width, border-radius;
 }
 
 .cinema-frame img {
@@ -1890,7 +1931,6 @@ a.quick-pill:hover {
   object-fit: cover;
   object-position: center 35%;
   transform: translateY(-7%) scale(1.06);
-  will-change: transform;
 }
 
 .cinema-caption-bar {
@@ -4006,13 +4046,14 @@ dialog.club-dialog:modal {
 
 dialog.club-dialog::backdrop {
   background-color: rgba(11, 17, 15, 0);
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   overflow: hidden;
   overscroll-behavior: contain;
-  transition-property: background-color, backdrop-filter, display, overlay;
-  transition-duration: 0.32s;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  transition-property: opacity, display, overlay;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
   transition-behavior: allow-discrete;
 }
 
@@ -4027,20 +4068,17 @@ dialog.club-dialog[open]:where(:not([data-closing])) {
     transform: translateY(0) scale(1);
 
     @starting-style {
-      transform: translateY(20px) scale(0.95);
+      transform: translateY(14px) scale(0.97);
     }
   }
 }
 
 dialog.club-dialog[open]:where(:not([data-closing]))::backdrop {
   background-color: rgba(11, 17, 15, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  opacity: 1;
 
   @starting-style {
-    background-color: rgba(11, 17, 15, 0);
-    backdrop-filter: blur(0px);
-    -webkit-backdrop-filter: blur(0px);
+    opacity: 0;
   }
 }
 
@@ -18386,20 +18424,26 @@ dialog.contribute-dialog::backdrop {
  * ========================================================================== */
 
 
+@keyframes hola-heartbeat {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.16); }
+  22% { transform: scale(0.98); }
+  32% { transform: scale(1.10); }
+  46% { transform: scale(1); }
+}
+
 .feedback-pulse-fab {
   position: fixed;
-  left: 12px;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 14px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 105;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 999px;
-  background: rgba(24, 67, 45, 0.88);
-  color: #f6f4ee;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(10, 57, 54, 0.90);
+  color: #ffa477;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -18407,9 +18451,15 @@ dialog.contribute-dialog::backdrop {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-
-  transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+  box-shadow: 0 3px 12px rgba(4, 38, 35, 0.24);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-pulse-fab .feedback-pulse-core {
+    animation: hola-heartbeat 2.2s ease-in-out infinite;
+  }
 }
 
 .feedback-pulse-fab.is-dragging {
@@ -20859,6 +20909,43 @@ body:has(.pswp--open) .orbital-top-btn {
 }
 @media (prefers-reduced-motion: reduce) {
   .hr-ripple { animation: none; }
+}
+
+/* ==========================================================================
+   Adaptive Low-End Device Tier (html[data-motion="lite"])
+   Keeps UI crisp, responsive & compositor-only on budget phones / Zalo WebView
+   ========================================================================== */
+html[data-motion="lite"] {
+  --dur-fast: 110ms;
+  --dur-base: 150ms;
+  --dur-slow: 200ms;
+}
+
+html[data-motion="lite"] * {
+  will-change: auto !important;
+}
+
+html[data-motion="lite"] .site-header,
+html[data-motion="lite"] .site-header::before,
+html[data-motion="lite"] .mobile-dock,
+html[data-motion="lite"] .glass-badge,
+html[data-motion="lite"] .hero-voice-card,
+html[data-motion="lite"] dialog.club-dialog::backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-motion="lite"] .site-header:not(.has-drawer) {
+  background: rgba(249, 247, 240, 0.96);
+}
+
+html[data-motion="lite"] dialog.club-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(11, 17, 15, 0.68);
+}
+
+html[data-motion="lite"] .hr-ripple,
+html[data-motion="lite"] .hr-cursor-pill {
+  display: none !important;
 }
 
 /* Independent stories are not event guestbooks. */
