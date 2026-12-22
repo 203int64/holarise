@@ -87,7 +87,9 @@ mobile.addEventListener('change',()=>{
 })
 document.addEventListener('click',e=>{let link=e.target.closest('a[href]');if(e.defaultPrevented)return;if(link&&link.hash&&link.getAttribute('href').startsWith('#')){e.preventDefault();menu(false);q(link.hash)?.scrollIntoView()}if(!drop.contains(e.target))drop.open=false;if(!credit.contains(e.target))credit.open=false;if(e.target.closest('nav a,nav button,.brand'))menu(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Tab'&&h.classList.contains('open')){if(e.target===hamb&&!e.shiftKey){e.preventDefault();q('.brand').focus()}else if(e.target===q('.brand')&&e.shiftKey){e.preventDefault();hamb.focus()}}if(e.key==='Escape'){if(drop.open)drop.open=false;else if(h.matches('.open')){menu(false);hamb.focus({preventScroll:true})}credit.open=false}})
-credit.onpointerenter=e=>{if(e.pointerType==='mouse')credit.open=true};credit.onpointerleave=e=>{if(e.pointerType==='mouse')credit.open=false}
+const heroCreditArea=credit.closest('.hero')||credit
+heroCreditArea.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')credit.open=true})
+heroCreditArea.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')credit.open=false})
 function show(title,copy,photo){q('dialog h3').textContent=title;q('dialog p').textContent=copy;let img=q('dialog img');img.hidden=!photo;img.style.display=photo?'block':'none';if(photo)img.src=photo;dlg.showModal()}
 q('dialog button').onclick=()=>dlg.close()
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()}

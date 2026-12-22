@@ -1,3 +1,4 @@
+import { getSessionUser, canEditSitePhotos } from "./_lib/security.js";
 import { projectPhotos, readPhotos } from "./_lib/rise-visuals.js";
 /**
  * Global Pages Functions middleware:
@@ -249,12 +250,22 @@ export async function onRequest(context) {
     (response.status === 404 && isTrackablePublicPath(url.pathname) && !isScannerNoisePath(url.pathname))
   );
   if ((isPublicHtml || visualTemplate) && context.env?.DB) {
-    const [seoCfg, photos] = await Promise.all([
+    const [seoCfg, photos, editor] = await Promise.all([
       isPublicHtml ? loadAnalyticsSeoConfig(context.env.DB, context.env).catch(() => null) : null,
       readPhotos(context.env.DB),
+      getSessionUser(context.env.DB, context.request)
+        .then(user => canEditSitePhotos(user, context.env)).catch(() => false),
     ]);
     const hasPhotos = Object.keys(photos).length > 0;
     const headTags = [];
+    if (editor) {
+      finalResponse.headers.set("Cache-Control", "private, no-store");
+      finalResponse.headers.set("Vary", "Cookie");
+    }
+    if (editor || hasPhotos) {
+      const revision = encodeURIComponent(context.env.CF_PAGES_COMMIT_SHA || "local");
+      headTags.push(`<script type="module" src="/assets/js/photo-page.js?v=${revision}"${editor ? " data-photo-editor" : ""}></script>`);
+    }
     if (seoCfg?.google_site_verification) {
       headTags.push(`<meta name="google-site-verification" content="${escAttr(seoCfg.google_site_verification)}">`);
     }
@@ -269,7 +280,7 @@ export async function onRequest(context) {
     if (hasPhotos || headTags.length > 0 || cfBeacon) {
       if (typeof HTMLRewriter !== "undefined") {
         let rewriter = new HTMLRewriter();
-        if (hasPhotos) rewriter = projectPhotos(rewriter, photos, url.pathname.startsWith("/en/"));
+        if (hasPhotos) rewriter = projectPhotos(rewriter, photos, url.pathname.startsWith("/en/"), url.pathname);
         if (headTags.length > 0) {
           rewriter = rewriter.on("head", {
             element(el) {
@@ -297,7 +308,7 @@ export async function onRequest(context) {
         finalResponse = new Response(html, {
           status: finalResponse.status,
           statusText: finalResponse.statusText,
-          headers,
+          headers: finalResponse.headers,
         });
       }
     }

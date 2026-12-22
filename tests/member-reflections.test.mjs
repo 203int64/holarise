@@ -44,6 +44,7 @@ import {
 import {
   onRequestGet as adminVisualsGet,
   onRequestPut as adminVisualsPut,
+  onRequestPatch as adminVisualsPatch,
 } from "../functions/api/admin/visuals.js";
 
 const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
@@ -1242,4 +1243,48 @@ test("Member phone flow: auto-save on first RSVP + profile phone update & duplic
   const rsvpDupData = await rsvpDupRes.json();
   assert.equal(rsvpDupData.ok, true);
   assert.equal(rsvpDupData.savedMemberPhone, "");
+});
+
+test("Direct photo changes require an active owner at the exact mailbox, an origin, and current public media", async () => {
+  const DB = createFullMockD1();
+  const env = { DB, SOLE_ADMIN_PREFIX:"owner" };
+  const user = await authBootstrap({env,request:makeReq("/api/auth/bootstrap", {
+    method:"POST",body:{email:"owner@gmail.com", name:"Owner", password:"Test-only-password-37"}
+  })});
+  const cookie = extractCookie(user,"holarise_session");
+  const patch = (body, options={}) => adminVisualsPatch({env,request:makeReq("/api/admin/visuals",{
+    method:"PATCH",body,cookie,...options
+  })});
+  const key = "spot-journal-1";
+  const next = {url:"/api/media/img-approved.jpg",alt:"Ảnh đã duyệt",altEn:"Approved"};
+  const edit = {key,previous:null,next};
+  assert.equal((await patch(edit,{cookie:""})).status,401);
+  assert.equal((await patch(edit,{origin:"https://other.example"})).status,403);
+  DB.rawDb.exec("UPDATE admin_users SET email='owner@example.org'");
+  assert.equal((await patch(edit)).status,403);
+  DB.rawDb.exec("UPDATE admin_users SET email='owner@gmail.com',role='editor'");
+  assert.equal((await patch(edit)).status,403);
+  DB.rawDb.exec("UPDATE admin_users SET role='super_admin',is_active=0");
+  assert.equal((await patch(edit)).status,401);
+  DB.rawDb.exec("UPDATE admin_users SET is_active=1");
+  for (const invalid of [{key:"constructor"},{previous:undefined},{next:{}},{next:{url:"//other.example/x.jpg"}}]) {
+    assert.equal((await patch({...edit,...invalid})).status,400);
+  }
+  DB.rawDb.exec("INSERT INTO media_albums (id,slug,title,visibility,created_at,updated_at) VALUES ('private-test','private-test','Private','private',datetime('now'),datetime('now'))");
+  DB.rawDb.exec("INSERT INTO media_photos (id,album_id,url,created_at,updated_at) VALUES ('restricted','private-test','/api/media/hidden.jpg',datetime('now'),datetime('now'))");
+  assert.equal((await patch({...edit,next:{url:"/api/media/hidden.jpg"}})).status,400);
+  DB.rawDb.exec("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES ('site_visuals_json','{\"flag\":true}',datetime('now'))");
+  const snapshot = async () => (await adminVisualsGet({env,request:makeReq("/api/admin/visuals",{cookie})})).json();
+  const bulkSave = ({visuals,revision}) => adminVisualsPut({env,request:makeReq("/api/admin/visuals",{
+    method:"PUT",cookie,body:{rise:visuals.rise,revision}
+  })});
+  const original = await snapshot();
+  assert.equal((await patch(edit)).status,200);
+  assert.equal((await bulkSave(original)).status,409);
+  assert.equal((await patch(edit)).status,409);
+  assert.equal((await patch({...edit,key:"hero"})).status,200);
+  assert.equal((await patch({key,previous:next,next:null})).status,200);
+  const row = DB.rawDb.prepare("SELECT value FROM settings WHERE key='site_visuals_json'").get();
+  assert.deepEqual(JSON.parse(row.value),{flag:true,rise:{hero:next}});
+  assert.equal((await bulkSave(await snapshot())).status,200);
 });

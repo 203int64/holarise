@@ -4770,6 +4770,7 @@
 
     if (vRes.status === "fulfilled") {
       state.visuals = vRes.value.visuals || {};
+      state.visualRevision = vRes.value.revision;
       renderVisualsEditor();
     }
     if (vRes.status !== "fulfilled") showAlert($("#visuals-alert"), "Chưa tải được ảnh. Bạn thử tải lại trang nhé.");
@@ -6358,7 +6359,7 @@
         showAlert(alertEl, "Bạn chờ ảnh tải lên xong rồi lưu nhé.");
         return;
       }
-      const payload = window.riseVisualSlots ? { rise: { ...state.visuals.rise } } : { pillars: {} };
+      const payload = window.riseVisualSlots ? { rise: { ...state.visuals.rise }, revision: state.visualRevision } : { pillars: {} };
       VISUAL_SLOTS.forEach((slot) => {
         const card = document.querySelector(`[data-visual-slot="${slot.key}"]`);
         if (!card) return;
@@ -6390,6 +6391,7 @@
       try {
         const res = await api("/api/admin/visuals", { method: "PUT", body: payload });
         state.visuals = res.visuals || {};
+        state.visualRevision = res.revision;
         renderVisualsEditor();
         showAlert(alertEl, "Đã lưu ảnh. Trang công khai có thể mất khoảng một phút để cập nhật.", true);
       } catch (err) {

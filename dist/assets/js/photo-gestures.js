@@ -89,3 +89,58 @@ window.bindPhotoGestures = function (image, step) {
   })
   return reset
 }
+
+// Keep captions in the photo. A separate touch target leaves one-tap zoom intact.
+if (typeof document !== 'undefined') {
+  const frames = '.jr-cover, .article-cover, .invite-poster-figure, figure.trail, figure.asidephoto, figcaption'
+  let active
+  function toggle(button) {
+    if (active) active.setAttribute('aria-expanded', 'false')
+    active = active === button ? null : button
+    if (active) active.setAttribute('aria-expanded', 'true')
+  }
+  function enhance(node) {
+    const frame = node.matches('figcaption') ? node.parentElement : node
+    if (!frame?.closest('main') || frame.matches('.photo-captioned') || frame.closest('dialog, .ops')) return
+    const image = frame.querySelector('img')
+    if (!image) return
+    let caption = frame.querySelector(':scope > figcaption')
+    if (!caption && image.alt && !frame.querySelector("img + img")) {
+      caption = document.createElement('figcaption')
+      caption.textContent = image.alt
+      frame.append(caption)
+    }
+    if (!caption?.textContent.trim() || caption.querySelector('a, button')) return
+    frame.classList.add('photo-captioned')
+    if (!frame.querySelector('button, a') && !frame.closest('a,button')) frame.tabIndex = 0
+    const info = document.createElement('button')
+    info.type = 'button'
+    info.className = 'photo-info'
+    info.textContent = 'i'
+    info.setAttribute('aria-label', document.documentElement.lang === 'en' ? 'Photo caption' : 'Chú thích ảnh')
+    info.setAttribute('aria-expanded', 'false')
+    frame.insertBefore(info, caption)
+  }
+  function scan(node) {
+    if (node.nodeType !== 1) return
+    if (node.matches(frames)) enhance(node)
+    node.querySelectorAll(frames).forEach(enhance)
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    scan(document.body)
+    new MutationObserver(records => {
+      for (const record of records) record.addedNodes.forEach(scan)
+    }).observe(document.body, { childList:true, subtree:true })
+  }, {once:true})
+  document.addEventListener('click', event => {
+    const button = event.target.closest('.photo-info')
+    if (button) {
+      event.preventDefault()
+      event.stopPropagation()
+      toggle(button)
+    } else if (active) toggle(null)
+  }, true)
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && active) toggle(null)
+  })
+}

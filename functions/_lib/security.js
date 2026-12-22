@@ -275,6 +275,12 @@ export function isSoleAdminAccount(user, env) {
   return Boolean(localPart) && localPart === getSoleAdminPrefix(env);
 }
 
+// Inline changes publish immediately. Check the exact owner mailbox on the server.
+export function canEditSitePhotos(user, env) {
+  return isSoleAdminAccount(user, env) &&
+    user.email.trim().toLowerCase() === getSoleAdminPrefix(env) + "@gmail.com";
+}
+
 function matchesAllowedRole(canonicalRole, allowedRoles) {
   if (!Array.isArray(allowedRoles) || allowedRoles.length === 0) return false;
   const normalizedAllowed = new Set();

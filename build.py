@@ -35,6 +35,7 @@ def compute_build_hash() -> str:
     h = hashlib.sha256()
     rise = RISE_UI
     inputs = [ROOT / "scripts/rise_build.py", ROOT / "functions/_lib/qr.js"] if rise else []
+    inputs.append(ROOT / "functions/_lib/photo-keys.js")
     for directory in (DATA_DIR, TEMPLATES_DIR, ASSETS_DIR):
         for p in sorted(directory.rglob("*")):
             if not rise and p.relative_to(directory).parts[0] == "rise":
@@ -2209,7 +2210,7 @@ self.addEventListener("install", (event) => {{
     caches.open(CORE_CACHE).then((cache) =>
       Promise.all(
         PRECACHE_URLS.map((url) =>
-          fetch(new Request(url, {{ cache: "reload" }})).then((res) => {{
+          fetch(new Request(url, {{ cache: "reload", credentials: "omit" }})).then((res) => {{
             if (!res.ok) {{
               throw new Error("Precache failed for " + url + " (" + res.status + ")");
             }}
@@ -2268,7 +2269,8 @@ self.addEventListener("fetch", (event) => {{
         try {{
           const cached = await caches.match(cleanPath).catch(() => null);
           const networkRes = await fetchWithTimeout(request, cached ? NETWORK_TIMEOUT_MS : 15000);
-          if (networkRes && networkRes.ok && networkRes.type === "basic") {{
+          if (networkRes && networkRes.ok && networkRes.type === "basic" &&
+              !/private|no-store/i.test(networkRes.headers.get("Cache-Control") || "")) {{
             const clone = networkRes.clone();
             event.waitUntil(caches.open(CORE_CACHE).then((cache) => cache.put(cleanPath, clone)));
           }}
@@ -2681,6 +2683,7 @@ def build_site() -> list:
         shutil.rmtree(DIST_DIR)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ASSETS_DIR, DIST_DIR / "assets", ignore=shutil.ignore_patterns("rise"))
+    shutil.copyfile(ROOT / "functions/_lib/photo-keys.js", DIST_DIR / "assets/js/photo-keys.js")
     # A single versioned stylesheet keeps soft navigation and offline pages in sync.
     css_dir = DIST_DIR / "assets" / "css"
     with (css_dir / "styles.css").open("a", encoding="utf-8") as bundle:

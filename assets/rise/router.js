@@ -696,6 +696,7 @@ function applyPhotoSettings(main, en) {
     const field = en ? 'altEn' : 'alt'
     const alt = local?.[field] || (!local?.url && shared?.[field])
     if (url && src !== url) {
+      img.dataset.originalPhoto = asset
       img.removeAttribute('srcset')
       img.src = url
     }
