@@ -41,6 +41,10 @@ async function check(engine, width) {
         return window.firstLinks.map(a => [a.pathname, a.innerText, a.offsetTop, a.offsetHeight])
       })
       assert(before.length >= 4)
+      const pins = await page.locator('.jr-events .journey-track > .moment').evaluateAll(rows =>
+        rows.map(row => [getComputedStyle(row).overflowX, getComputedStyle(row, '::after').width]))
+      assert(pins.length >= 5 && pins.every(([overflow, width]) => overflow === 'visible' && width === '12px'),
+        'every initial pin is visible in the gutter, including events without a photo')
       assert.equal(await page.locator('.jr-events .jr-find').count(),4)
       resume()
       await page.waitForSelector('body[data-ready=true] .jr-sun')

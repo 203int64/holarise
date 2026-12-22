@@ -14,7 +14,7 @@ body[data-page=journey] header.sc:not(.open,.on-dark) {background:color-mix(in s
 .journey-track.past-list:before,.journey-track .past-journey-node { display:none }
 /* Draw the timeline in the first HTML frame, even when motion never loads. */
 .jr-events .journey-track > .moment {
-  position:relative;--pin:50%;--rail-x:calc(var(--axis) - var(--gutter));
+  position:relative;overflow:visible;--pin:50%;--rail-x:calc(var(--axis) - var(--gutter));
 }
 @media(max-width:760px) {
   .jr-events .journey-track > .moment {--pin:calc(var(--trail-space) + 10px)}
@@ -140,7 +140,7 @@ body .inner .jr .journey-track .moment:not(:has(.stack img)) strong {font-size:c
 }
 
 /* The photo action sits over the event cover, outside the diary link. */
-body .inner .jr .journey-track .moment.jr-print{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible}
+body .inner .jr .journey-track .moment.jr-print{display:grid;grid-template-columns:minmax(0,1fr)}
 .jr-print> :is(.ev-entry,details,.jr-find){grid-area:1/1}
 body .inner .jr .journey-track .jr-print>details.moment{padding:0;border:0}
 body .inner .jr .jr-print .jr-find{
