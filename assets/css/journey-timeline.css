@@ -1,0 +1,121 @@
+/* Calendar and inline album summaries share a rail. Keep their hit areas still. */
+body .journey-track {
+  --gutter:clamp(48px,5vw,78px);
+  --axis:16px;
+  --trail-ink:var(--leaf,var(--accent,#126149));
+  --trail-paper:var(--bg,#f9f7f0);
+  --trail-space:clamp(30px,3.4vw,60px);
+  position:relative;
+  isolation:isolate;
+  padding-left:var(--gutter);
+}
+.folio .journey-track.past-list { padding-left:var(--gutter); }
+body[data-page=journey] header.sc:not(.open,.on-dark) {background:color-mix(in srgb,var(--bg) 94%,transparent)}
+.journey-track.past-list:before,.journey-track .past-journey-node { display:none }
+.journey-track .jr-rail {
+  position:absolute;left:var(--axis);top:0;width:2px;
+  background:var(--line);pointer-events:none;z-index:1;
+}
+.jr-rail .jr-progress { position:absolute;inset:0;transform-origin:top;background:var(--trail-ink) }
+.jr-rail .jr-pin {
+  position:absolute;top:0;left:-5px;width:12px;height:12px;border-radius:50%;
+  background:var(--trail-paper);box-shadow:0 0 0 2px var(--trail-ink),0 0 0 6px var(--trail-paper);
+}
+.jr-rail .jr-pin.passed { background:var(--trail-ink) }
+.jr-rail .jr-sun {
+  position:absolute;top:-17px;left:-16px;width:34px;height:34px;max-width:none;
+  color:var(--ink);border-radius:50%;background:var(--trail-paper);
+}
+.jr-sun circle { fill:var(--peach,#ffa477) }
+body .inner .jr .journey-track .moment {
+  border:0;background:none;margin:0;padding:var(--trail-space) 0;border-radius:0;display:block;
+}
+body .inner .jr .journey-track .moment:first-child { padding-top:12px }
+body .inner .jr .journey-track .moment:not(:has(+.moment)) { padding-bottom:0 }
+body .inner .jr .journey-track .moment+.moment { border-top:1px solid var(--line) }
+body .inner .jr .journey-track a.ev-entry,
+body .inner .jr .journey-track .moment summary,
+.folio .journey-track .past-journey-card {
+  display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.22fr);
+  align-items:center;gap:0 clamp(28px,5vw,80px);
+}
+body .inner .jr .journey-track .moment .stack,
+.folio .journey-track .past-journey-media {
+  grid-area:1/2/2/3;margin:0;width:100%;aspect-ratio:1.62;overflow:hidden;
+  border-radius:var(--radius-lg,18px);background:var(--mist,var(--surface));
+}
+body .inner .jr .journey-track .moment .stack img:first-child,
+.folio .journey-track .past-journey-media img {
+  display:block;object-fit:cover;width:100%;height:100%;transform:none;transition:none;
+}
+body .inner .jr .journey-track .moment-copy {
+  display:block;min-width:0;grid-column:1;
+}
+body .inner .jr .journey-track .moment-copy small {
+  display:block;font-size:clamp(14px,1.12vw,17px);font-weight:600;letter-spacing:0;
+  color:var(--trail-ink);text-transform:none;line-height:1.55;
+}
+.jr-separator {color:#d86b39;margin-inline:.47em;font-weight:700}
+body .inner .jr .journey-track .moment-copy strong {
+  display:block;font-size:clamp(30px,3.4vw,56px);line-height:1.15;letter-spacing:-.055em;
+  text-wrap:balance;margin:14px 0;
+}
+body .inner .jr .journey-track .moment-copy>span {font-size:clamp(15px,1.25vw,19px)}
+body .inner .jr .journey-track .moment-copy>span:not(.jr-open,:empty) {display:block}
+body .inner .jr .journey-track .moment-copy .jr-open,
+body .inner .jr .journey-track .moment .toggle {
+  display:inline-flex;align-items:center;gap:12px;margin-top:22px;
+  color:var(--ink);font-size:15px;font-weight:600;line-height:1.45;
+}
+.jr-open:after {content:'→';font-size:1.35em;line-height:1}
+body .inner .jr .journey-track .moment .toggle {grid-column:1;align-self:start;margin:16px 0 0}
+body .inner .jr .journey-track .moment summary .stack {grid-row:1/3}
+body .inner .jr .journey-track summary .moment-copy {align-self:end}
+body .inner .jr .journey-track .moment summary:is(:hover,:focus-visible) .toggle,
+body .inner .jr .journey-track .moment[open] .toggle {color:var(--bg);background:var(--ink)}
+body .inner .jr .journey-track .moment:not(:has(.stack img)) .moment-copy {grid-column:1/-1}
+body .inner .jr .journey-track .moment:not(:has(.stack img)) strong {font-size:clamp(26px,2.6vw,42px);margin:8px 0}
+@media(min-width:761px){
+  body .inner .jr .journey-track .ev-entry:not(:has(.stack img)) .moment-copy {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;
+  }
+  .journey-track .ev-entry:not(:has(.stack img)) .moment-copy>:not(.jr-open){grid-column:1}
+  body .inner .jr .journey-track .ev-entry:not(:has(.stack img)) .jr-open {
+    grid-area:1/2/4/3;align-self:center;margin:0;
+  }
+}
+@media(max-width:760px){
+  body .journey-track {--gutter:38px;--axis:11px;--trail-space:29px}
+  body .inner .jr .journey-track a.ev-entry,
+  body .inner .jr .journey-track .moment summary,
+  .folio .journey-track .past-journey-card {grid-template-columns:minmax(0,1fr);gap:0}
+  body .inner .jr .journey-track .moment .stack,
+  body .inner .jr .journey-track .moment summary .stack,
+  .folio .journey-track .past-journey-media {grid-area:auto;order:2;margin-top:16px;aspect-ratio:1.48;border-radius:14px}
+  body .inner .jr .journey-track .moment-copy small {font-size:13px}
+  body .inner .jr .journey-track .moment .moment-copy strong {font-size:clamp(24px,6.9vw,36px);margin:8px 0}
+  body .inner .jr .journey-track .moment-copy>span {font-size:14px}
+  body .inner .jr .journey-track .moment-copy .jr-open {margin-top:12px;font-size:14px}
+  body .inner .jr .journey-track .moment .toggle {order:3}
+}
+@media(prefers-reduced-motion:no-preference) {
+  /* Defaults show all content before hydration, on module failure and in print. */
+  .journey-track :is(.moment-copy,.past-journey-body) {
+    opacity:calc(1 - var(--jr-wait,0)*.78);
+    transform:translateY(calc(var(--jr-wait,0)*22px));
+  }
+  .journey-track :is(.stack,.past-journey-media) {
+    clip-path:inset(calc(var(--jr-wait,0)*12%) calc(var(--jr-wait,0)*36%) calc(var(--jr-wait,0)*12%) 0 round 14px);
+  }
+  .journey-track :is(.stack,.past-journey-media) img {scale:calc(1 + var(--jr-wait,0)*.16)}
+  .journey-track :focus-visible :is(.moment-copy,.past-journey-body,.stack,.past-journey-media) {--jr-wait:0!important}
+  @media(hover:hover) {
+    .jr-open:after {transition:transform .24s ease-out}
+    .ev-entry:hover .jr-open:after {transform:translateX(5px)}
+  }
+}
+@media(prefers-reduced-motion:reduce),print {
+  .jr-rail .jr-progress,.jr-rail .jr-sun {display:none}
+  .jr-rail .jr-pin {opacity:1!important}
+  .jr-rail .jr-pin.passed {background:var(--trail-paper)}
+}

@@ -1,12 +1,11 @@
 import { canActorViewAlbum, ensureDeepControlSchema, resolveActorContext } from "../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../_lib/media-approval-schema.js";
 import {
-  renderNewsCardsHtml,
   renderPublicAlbumsHtml,
   replaceMarker,
   safeJsonParse,
 } from "../../_lib/render.js";
-import { filterStoryArchiveLinks, listPublishedStories, loadStoryTranslations, storyUnavailable } from "../../_lib/stories.js";
+import { listPublishedStories, loadStoryTranslations, renderJourneyIndex, storyUnavailable } from "../../_lib/stories.js";
 
 export async function onRequestGet({ request, env }) {
   const staticAssetReq = new Request(new URL("/en/journey/index.html", request.url), { method: "GET" });
@@ -49,8 +48,9 @@ export async function onRequestGet({ request, env }) {
   }
   if (!posts) return storyUnavailable("en");
 
-  let html = filterStoryArchiveLinks(await assetRes.text(), posts);
-  html = replaceMarker(html, "NEWS_LIST", renderNewsCardsHtml(posts, true, "en"));
+  let html = await renderJourneyIndex(await assetRes.text(), env.DB, posts, "en",
+    albumsRes?.results, photosRes?.results).catch(() => null);
+  if (!html) return storyUnavailable("en");
 
   let renderedRestricted = false;
   if (albumsRes && photosRes) {

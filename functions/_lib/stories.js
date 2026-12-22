@@ -5,9 +5,13 @@ import {
   buildArticleSchemas,
   escHtml,
   imageAttrs,
+  publicCalendarSql,
   renderNewsCardsHtml,
+  renderPastWorkshopsHtml,
   renderSafeArticleBody,
+  replaceMarker,
   serializePostRow,
+  splitEventsByDate,
 } from "./render.js";
 import {
   extractYoutubeVideoId,
@@ -71,6 +75,7 @@ export function localizedStory(row, catalog, lang = "vi") {
   if (typeof row?.slug !== "string" || !STORY_SLUG.test(row.slug)) return null;
   const article = serializePostRow(row);
   const editorial = Object.hasOwn(catalog, row.slug) ? catalog[row.slug] : null;
+  if (editorial?.eventDiary) article.eventDiary = true;
   if (lang === "en") {
     if (!editorial?.en) return null;
     const date = storyContentDate(article.date);
@@ -122,6 +127,29 @@ export function filterStoryArchiveLinks(html, stories) {
     /<!-- CMS:STORY_LINK:([a-z0-9-]+):START -->([\s\S]*?)<!-- CMS:STORY_LINK:\1:END -->/g,
     (marker, slug) => visibleSlugs.has(slug) ? marker : ""
   );
+}
+
+export async function renderJourneyIndex(html, db, posts, lang = "vi", albums = [], approvedPhotos = []) {
+  html = filterStoryArchiveLinks(html, posts);
+  // Rise already gets the public calendar from /api/programme. Its legacy
+  // links tell the archive which diary URLs are still published.
+  const rise = html.includes('class="jr-events"');
+  if (!rise) {
+    const { results } = await db.prepare(publicCalendarSql).all();
+    const { past } = splitEventsByDate(results);
+    // An invitation's image can be a generic database default, not a photo of the gathering.
+    const publicEvents = new Map(albums.filter(a => a.visibility === "public" && a.event_id)
+      .map(a => [a.id, a.event_id]));
+    const covers = new Map();
+    for (const photo of approvedPhotos) {
+      const eventId = publicEvents.get(photo.album_id);
+      if (eventId && !covers.has(eventId)) covers.set(eventId, photo.url);
+    }
+    const timeline = past.sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .map(event => ({ ...event, image: covers.get(event.id) || "" }));
+    html = replaceMarker(html, "JOURNEY_PAST", renderPastWorkshopsHtml(timeline, lang, { useFallback: false }));
+  }
+  return replaceMarker(html, "NEWS_LIST", posts.length ? renderNewsCardsHtml(posts, true, lang) : "");
 }
 
 export function storyUnavailable(lang = "vi") {

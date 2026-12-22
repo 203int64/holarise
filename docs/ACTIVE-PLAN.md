@@ -11,9 +11,20 @@ Chủ dự án chọn báo ngay tin nhắn và đơn mới, nhắc việc còn c
 
 ---
 
-# Hành trình · B2 và đăng bài trong quản trị
+# Hành trình · Dòng thời gian và Chuyện chúng mình
 
-Bố cục B2 đã duyệt. Chuyện chúng mình và Những buổi gặp cùng một trang, hai cột trên máy tính, liên kết nhảy mục trên điện thoại. Giữ đường dẫn và nhật ký sự kiện. Mỗi câu chuyện có bài đọc riêng, tác giả, ảnh xen lời kể và địa điểm nếu có. Không đưa dữ liệu minh họa vào website.
+Chủ dự án chọn phương án B thay cho hai cột B2. Trên cả điện thoại và máy tính, Hành trình mở đầu bằng sự kiện đã qua. Chuyện chúng mình dành cho bài viết quảng bá bên dưới. Khi chưa có bài, ẩn cả mục và liên kết nhảy tới đó. Giữ đường dẫn, nhật ký và album cũ. Không đưa bài mẫu lên website.
+
+- Chủ dự án chọn chuyển động A cho phần sự kiện. Ngày gần nhất ở trên. Từng ảnh mở theo vị trí cuộn, mặt trời đi dọc đường nối các mốc. Khi vuốt ngược, cả hai về đúng vị trí trước đó. Giữ cuộn tự nhiên, phóng to và điều hướng bàn phím. Khi bật giảm chuyển động, nội dung hiện sẵn.
+- Rise lấy sự kiện từ lịch công khai và nhật ký đã đăng. Ảnh ưu tiên không làm thay đổi thứ tự. Classic ghép ảnh đã duyệt với sự kiện theo mã liên kết album công khai tại máy chủ. Sự kiện chưa có ảnh vẫn có ngày, tên và địa điểm. Không cần nhập lại sự kiện hoặc tạo album.
+- Chỉ tách các bài đã liên kết với nhật ký theo đường dẫn trong dữ liệu hoạt động. Giữ các bài độc lập đã đăng từ trình soạn cũ. Không tự chuyển bài tường thuật thành bài quảng bá để lấp chỗ trống.
+- Đã đối chiếu cách [Luma](https://help.luma.com/p/luma-ios-app) tách sự kiện đã qua, [Ghost](https://ghost.org/help/tags/) nhóm bài và [WordPress Gutenberg](https://github.com/WordPress/gutenberg/blob/trunk/packages/block-library/src/query-no-results/index.php) xử lý danh sách trống. Dùng lại lịch, chuyên mục và album hiện có, không thêm nhãn bắt buộc hay công cụ quản trị.
+
+**Nghiệm thu trên máy** · Trên nhánh riêng của Hành trình, Classic và Rise qua kiểm tra nội dung nghiêm ngặt và 206 kiểm thử Node mỗi bản. Trên Rise, Chromium và WebKit hiển thị đúng thứ tự hai mục ở 13 chiều rộng từ 320 đến 1920 px với 0, 1 và 3 bài thử trong cả hai ngôn ngữ. Đã đo chuyển động giữa các mốc, khi giữ tay, cuộn ngược, bật giảm chuyển động và chặn tải mô-đun. Đã thử quyền album, điều hướng bàn phím, mở bài và quay lại. Chưa thử Zalo hoặc Messenger trên điện thoại thật. Chưa phát hành.
+
+Chạy `scripts/test_journey_timeline.cjs` và `scripts/test_event_diary.cjs` trên bản thử Rise cô lập với `REVIEW_DIARY=1 REVIEW_VOICES=1` trước khi chạy `scripts/test_rise_gallery.cjs`. Bài kiểm tra thư viện duyệt ảnh mẫu cho chính sự kiện mà bài kiểm tra nhật ký cần để trống.
+
+**Phần quản trị và nhật ký kế thừa từ B2**
 
 - Mở rộng trình soạn bài hiện có để lưu nháp, xem trước, gửi duyệt, xuất bản và sửa. Giữ quyền đăng bài và quyền ảnh riêng.
 - Dùng danh sách bài đã xuất bản của D1, đồng bộ kết xuất tĩnh và Edge. Bản tiếng Anh chỉ hiển thị bài có bản dịch đã duyệt.

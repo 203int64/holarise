@@ -52,6 +52,33 @@ async function check(engine,width){
    await open(en?'/en/journey/':'/hanh-trinh/')
    const entries=await q('main a.ev-entry').evaluateAll(all=>all.map(node=>node.pathname))
    for(const path of paths)assert.equal(entries.filter(url=>url===path).length,1,path+' linked once')
+   const missingPhoto=(en?'/en/events/':'/su-kien/')+'thu-da-qua/'
+   const card=q('main a.ev-entry[href="'+missingPhoto+'"]')
+   assert.equal(await card.locator('time').getAttribute('datetime'),'2025-01-02')
+   assert.equal(await card.locator('img').count(),0,'no borrowed cover for an event without photos')
+   assert.equal(await q('.jr-feature').count(),1)
+   assert.equal(await q('.jr-stories').isVisible(),false,'event diaries are not editorial posts')
+   assert.equal(await q('.jr-links').isVisible(),false,'no jump to an empty section')
+   const journey=en?'/en/journey/':'/hanh-trinh/'
+   const {renderNewsCardsHtml}=await import('../functions/_lib/render.js')
+   const story=renderNewsCardsHtml([{
+    slug:'sample-story',title:en?'Test story':'Bài kiểm thử',categorySlug:'chuyen-chung-minh',
+    category:en?'Our stories':'Chuyện chúng mình',author:'Test',image:'/assets/images/logo-mark.png',
+    date:'2026-01-01',dateDisplay:'01/01/2026',excerpt:en?'Test content':'Nội dung kiểm thử'
+   }],true,en?'en':'vi')
+   await p.route(base+journey,async route=>{
+    const response=await route.fetch()
+    const end='<!-- CMS:NEWS_LIST:END -->'
+    await route.fulfill({response,body:(await response.text()).replace(end,story+end)})
+   },{times:1})
+   await open(journey)
+   const eventsBox=await q('.jr-meetings').boundingBox(),postsBox=await q('.jr-stories').boundingBox()
+   assert(postsBox.y>=eventsBox.y+eventsBox.height,'stories follow all events on both layouts')
+   assert.equal(await q('.jr-feed a').count(),1)
+   assert.equal(await q('.jr-feed a').getAttribute('href'),journey+'sample-story/')
+   await q('.jr-links a').last().click()
+   await p.waitForFunction(()=>document.querySelector('.jr-stories').getBoundingClientRect().top<innerHeight)
+   assert.deepEqual(await q('main a.ev-entry').evaluateAll(all=>all.map(node=>node.pathname)),entries)
    for(const path of paths){
     await open(path+'?ref=sample-private#top')
     await q('.ev-track').waitFor()

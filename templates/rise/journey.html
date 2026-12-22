@@ -8,25 +8,22 @@
     </h1>
     {{UPLOAD}}
   </div>
-  <div class="jr-links">
-    <a href="#{{STORY_ID}}" aria-current="location">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7C9 4 6 4 2 5v14q6-2 10 1 4-3 10-1V5c-4-1-7-1-10 2Z M12 7v13"/></svg>
-      {{STORIES}}
-    </a>
-    <a href="#{{ALBUM_ID}}">
+  <div class="jr-links" role="navigation" aria-label="{{TITLE}}">
+    <a href="#{{ALBUM_ID}}" aria-current="location">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"/></svg>
       {{MEETINGS}}
     </a>
+    <a href="#{{STORY_ID}}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7C9 4 6 4 2 5v14q6-2 10 1 4-3 10-1V5c-4-1-7-1-10 2Z M12 7v13"/></svg>
+      {{STORIES}}
+    </a>
   </div>
-  <div class="jr-spread">
-    <div class="jr-column" id="{{STORY_ID}}">
-      <h2>{{STORIES}}</h2>
-      <div class="jr-feed">{{FEED}}</div>
-      <p class="jr-empty">{{EMPTY}}</p>
-    </div>
-    <div class="jr-column" id="{{ALBUM_ID}}">
-      <h2>{{MEETINGS}}</h2>
-      {{ARCHIVE}}
-    </div>
+  <div class="jr-column jr-meetings" id="{{ALBUM_ID}}">
+    <h2>{{MEETINGS}}</h2>
+    <div class="jr-events">{{ARCHIVE}}</div>
+  </div>
+  <div class="jr-column jr-stories" id="{{STORY_ID}}">
+    <h2>{{STORIES}}</h2>
+    <div class="jr-feed">{{FEED}}</div>
   </div>
 </div>

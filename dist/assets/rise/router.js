@@ -270,76 +270,7 @@ function restorePublicSections(page,main,en,diary){
  if(diary||['home','after'].includes(page)){
   window.mountEventVoices({page,main,source,en,t,add,diary})
  }
- if(page==='journey'){
-  const archive=main.querySelector('.archive')
-  const feed=main.querySelector('.jr-feed')
-  if(!feed||!archive)return
-  // Only use published story routes. An unmatched or restricted album keeps its own viewer.
-  const articles=new Set(Array.from(feed.querySelectorAll('[data-news-card] a.card-link'),a=>new URL(a.getAttribute('href'),location.href).pathname))
-  const linked=new Set()
-  for(const row of archive.querySelectorAll('details.moment[data-event]')){
-   const album=live.session?.albums?.find(a=>a.id===row.dataset.event)
-   if(album&&album.visibility!=='public')continue
-   const pair=Object.entries(window.rise.archives).find(([,a])=>a.key===row.dataset.event)
-   const id=pair?.[0]||album?.event_id
-   if(!id)continue
-   const event=window.programme.past.find(ev=>ev.id===id)
-   if(!pair&&album.id!==event?.albumId)continue
-   const article=pair?.[1][en?'hrefEn':'href']
-   const href=articles.has(article)?article:event?.href
-   if(!href||!/^\/(su-kien|en\/events|hanh-trinh|en\/journey)\/[a-z0-9-]+\/$/.test(href))continue
-   if(en!==href.startsWith('/en/'))continue
-   if(linked.has(href)){
-    const group=row.parentElement
-    row.remove()
-    if(!group.querySelector('.moment'))group.remove()
-    continue
-   }
-   linked.add(href)
-   const entry=document.createElement('a')
-   entry.className='moment ev-entry'
-   entry.href=href
-   entry.dataset.event=row.dataset.event
-   const stack=row.querySelector('.stack')
-   if(stack.childElementCount)entry.append(stack)
-   const label=row.querySelector('.moment-copy')
-   const date=label.querySelector('small'), place=label.querySelector('span')
-   if(!pair){
-    label.querySelector('strong').textContent=event.title
-    date.textContent=[event.pillar,event.date].filter(Boolean).join('  ·  ')
-    place.textContent=event.location
-   }else{
-    const [when,where]=date.textContent.split(/\s+·\s+/)
-    const pillar=place.textContent.split(/\s+·\s+/)[0]
-    date.textContent=[pillar,when].filter(Boolean).join('  ·  ')
-    place.textContent=where||''
-   }
-   entry.append(label)
-   row.replaceWith(entry)
-  }
-  // Move the hydrated rows intact, including the lazy-loading album handlers.
-  archive.replaceChildren(...archive.querySelectorAll('details.moment,a.ev-entry'))
-  for(const link of feed.querySelectorAll('[data-news-card] a.card-link')){
-   if(linked.has(link.pathname))link.closest('[data-news-card]').remove()
-  }
-  const feature=feed.querySelector('[data-story-kind=community]')
-  if(feature)feed.prepend(feature)
-  const tabs=main.querySelectorAll('.jr-links a')
-  const meetings=main.querySelector('.jr-column:last-child')
-  const jump=()=>{
-   const second=meetings.getBoundingClientRect().top<window.innerHeight*.38
-   tabs.forEach((tab,i)=>{
-    if(i===Number(second))tab.setAttribute('aria-current','location')
-    else tab.removeAttribute('aria-current')
-   })
-  }
-  if(tabs.length){
-   jump()
-   window.addEventListener('scroll',jump,{passive:true})
-   const target=Array.from(tabs).find(tab=>tab.hash===location.hash)
-   if(target)document.getElementById(target.hash.slice(1))?.scrollIntoView()
-  }
- }
+ if(page==='journey')mountJourney(main,source,en,add,t)
  if(page==='article'&&main.querySelector('.jr-reader')){
   const share=main.querySelector('[data-share-story]')
   const url=location.origin+location.pathname
@@ -417,6 +348,130 @@ function restorePublicSections(page,main,en,diary){
  if(main.classList.contains('ops'))return
  if('IntersectionObserver' in window && Element.prototype.animate)restorePageMotion(main,en)
  window.mountHolaHub({add,t,en})
+}
+
+// The calendar owns the list. Curated albums and published reports enrich a
+// gathering, but neither is a prerequisite for appearing here.
+function mountJourney(main,source,en,add,t){
+ const archive=main.querySelector('.jr-events .archive')
+ const feed=main.querySelector('.jr-feed')
+ if(!feed||!archive)return
+ const reports=new Set()
+ for(const link of feed.querySelectorAll('[data-diary-link]')){
+  reports.add(link.pathname)
+  link.remove()
+ }
+ const rows=new Map(Array.from(archive.querySelectorAll('details.moment[data-event]'),row=>[row.dataset.event,row]))
+ const albums=new Map((window.live.session?.albums||[]).map(a=>[a.id,a]))
+ const covers=new Map(Array.from(source.querySelectorAll('[data-album-id]'),el=>[el.dataset.albumId,el.querySelector('.archive-thumb img')]))
+ const entries=[], linked=new Set(), dates=new Map()
+ const curatedKeys=new Set()
+ for(const album of Object.values(window.rise.archives)){
+  curatedKeys.add(album.key)
+  const day=album.date?.match(/(\d{2})\/(\d{2})\/(\d{4})$/)
+  if(day)dates.set(album.key,[day[3],day[2],day[1]].join('-'))
+ }
+ function appendEvent(id,event,curated){
+  const article=curated?.[en?'hrefEn':'href']
+  const href=reports.has(article)?article:event?.href
+  if(!href||!/^\/(su-kien|en\/events|hanh-trinh|en\/journey)\/[a-z0-9-]+\/$/.test(href))return
+  if(en!==href.startsWith('/en/')||linked.has(href))return
+  const album=albums.get(event?.albumId)
+  const key=curated?.key||(album?.visibility==='public'&&album.event_id===id?album.id:null)
+  const row=rows.get(key)
+  const entry=document.createElement('a')
+  entry.className='moment ev-entry'
+  entry.href=href
+  entry.dataset.event=key||id
+  const stack=row?.querySelector('.stack')
+  if(/^\d{4}-\d{2}-\d{2}$/.test(event?.dateIso))dates.set(entry.dataset.event,event.dateIso)
+  const iso=dates.get(entry.dataset.event)
+  function setMeta(meta,when,pillar){
+   meta.replaceChildren()
+   if(iso){
+    const stamp=add(meta,'time',en?when:iso.split('-').reverse().join('.'))
+    stamp.dateTime=iso
+   }else if(when)meta.append(when)
+   if(pillar){
+    if(meta.textContent)add(meta,'b','·','jr-separator').setAttribute('aria-hidden','true')
+    meta.append(pillar)
+   }
+  }
+  if(curated&&stack?.querySelector('img')){
+   const label=row.querySelector('.moment-copy')
+   const date=label.querySelector('small'),place=label.querySelector('span')
+   const [when,where]=date.textContent.split(/\s+·\s+/)
+   const pillar=place.textContent.split(/\s+·\s+/)[0]
+   setMeta(date,when,pillar)
+   place.textContent=where||''
+   const cover=Array.from(stack.querySelectorAll('img')).find(img=>img.getAttribute('src')===curated.photos[0])
+   stack.replaceChildren(cover||stack.querySelector('img'))
+   entry.append(stack,label)
+  }else if(event){
+   // Only use an approved photo from this event's public album. The poster
+   // may be an illustration or a photograph from an unrelated gathering.
+   const photo=key&&album?.visibility==='public'&&album.event_id===id&&covers.get(album.id)
+   if(photo){
+    const image=photo.cloneNode()
+    image.alt=''
+    image.sizes='(min-width: 851px) 50vw, 90vw'
+    add(entry,'span','','stack').append(image)
+   }
+   const label=add(entry,'span','','moment-copy')
+   setMeta(add(label,'small'),event.date,event.pillar)
+   add(label,'strong',event.title)
+   add(label,'span',event.location)
+  }else return
+  linked.add(href)
+  rows.delete(key)
+  const label=entry.querySelector('.moment-copy')
+  add(label,'span',t('Xem lại buổi gặp','View event'),'jr-open')
+  entries.push(entry)
+ }
+ const past=new Map(window.programme.past.map(ev=>[ev.id,ev]))
+ for(const [id,event] of past)appendEvent(id,event,window.rise.archives[id])
+ // Historic series may only exist as a published diary. Never resurrect a draft.
+ for(const [id,curated] of Object.entries(window.rise.archives)){
+  if(!past.has(id))appendEvent(id,null,curated)
+ }
+ // Keep past series with their original inline viewer. Accessible albums
+ // without a public event are photos, not evidence of a past gathering.
+ const albumsOnly=[]
+ for(const [key,row] of rows)(curatedKeys.has(key)?entries:albumsOnly).push(row)
+ // Undated series follow the dated events. Promote the first cover's loading priority only.
+ entries.sort((a,b)=>(dates.get(b.dataset.event)||'').localeCompare(dates.get(a.dataset.event)||''))
+ const lead=entries.find(entry=>entry.querySelector('.stack img'))
+ if(lead){
+  lead.classList.add('jr-feature')
+  lead.querySelector('.stack img').loading='eager'
+ }
+ archive.replaceChildren(...entries)
+ archive.classList.add('journey-track')
+ if(entries.length)import('/assets/js/journey-timeline.js?v='+window.rise.version)
+  .then(({mount})=>mount(archive))
+  .catch(()=>{}) // Navigation and the complete archive work without motion.
+ if(albumsOnly.length){
+  const gallery=add(main.querySelector('.jr-meetings'),'div','','jr-column')
+  add(gallery,'h2',t('Ảnh cộng đồng','Community photos'))
+  add(gallery,'div','','archive jr-more').append(...albumsOnly)
+ }
+
+ const stories=main.querySelector('.jr-stories')
+ const tabs=main.querySelectorAll('.jr-links a')
+ const hasStories=!!feed.querySelector('[data-news-card]')
+ if(hasStories){
+  const jump=()=>{
+   const second=stories.getBoundingClientRect().top<window.innerHeight*.38
+   tabs.forEach((tab,i)=>{
+    if(i===Number(second))tab.setAttribute('aria-current','location')
+    else tab.removeAttribute('aria-current')
+   })
+  }
+  jump()
+  window.addEventListener('scroll',jump,{passive:true})
+ }
+ const target=Array.from(tabs).find(tab=>tab.hash===location.hash)
+ if(target)(hasStories?document.getElementById(target.hash.slice(1)):main.querySelector('.jr-meetings'))?.scrollIntoView()
 }
 
 function restorePageMotion(main,en){
@@ -609,6 +664,7 @@ function restorePageMotion(main,en){
  onView('main .poster,.inner .post4',e=>run(e,[{opacity:0,transform:'perspective(950px) rotateY(-24deg) rotateZ(-5deg) translateY(55px) scale(.86)'},{opacity:1,transform:'none'}],820))
  onView('main .thread path,main .shuttle path[stroke-dasharray]',p=>draw(p,940,170))
  onView('main .moment', (el,i)=>{
+  if(el.closest('.journey-track'))return
   // Keep the summary target stationary under a finger.
   all('.stack img',el).forEach((img,j)=>run(img,[{rotate:(j===0?13:-10)+'deg',translate:'0 12%',opacity:0},{rotate:'0deg',translate:'0 0',opacity:1}],670,stagger(i%3)+j*67))
  })
