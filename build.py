@@ -1694,6 +1694,13 @@ def format_inline_safe(escaped_line: str) -> str:
     return _BOLD_RE.sub(r"<strong>\1</strong>", with_links)
 
 
+def classic_story_body(article: dict, suffix: str = "") -> str:
+    body = render_article_body(article["content" + suffix])
+    if article.get("categorySlug") == "chuyen-chung-minh":
+        return f'<p class="jr-lead">{esc(article["excerpt" + suffix])}</p>\n{body}'
+    return body
+
+
 def render_article_body(paragraphs: list) -> str:
     """Mirror functions/_lib/render.js renderSafeArticleBody() for static article builds."""
     out = []
@@ -2039,6 +2046,10 @@ def write_page(
         )
     extra_head_html = "".join(extra_head_parts)
 
+    if is_en_page:
+        from scripts.rise_build import english_place_names
+        json_ld_html = english_place_names(json_ld_html, json_ld=True)
+
     rendered = render_template(
         base_tpl,
         {
@@ -2089,6 +2100,8 @@ def write_page(
         },
     )
 
+    if is_en_page:
+        rendered = english_place_names(rendered)
     out_path = DIST_DIR / out_rel_path
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(rendered, encoding="utf-8")
@@ -3179,7 +3192,7 @@ def build_site() -> list:
     news_detail_tpl = load_template("news_detail.html")
     for article in news:
         related = [a for a in news if a["slug"] != article["slug"]][:2]
-        paragraphs = render_article_body(article["content"])
+        paragraphs = classic_story_body(article)
         slug_path = f"/hanh-trinh/{article['slug']}/"
         detail_main = render_template(
             news_detail_tpl,
@@ -3269,7 +3282,7 @@ def build_site() -> list:
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
             "ARTICLE_IMAGE_ALT": "__SSR_ARTICLE_IMAGE_ALT__",
             "ARTICLE_VIDEO_HTML": "__SSR_ARTICLE_VIDEO_HTML__",
-            "ARTICLE_PARAGRAPHS": "__SSR_ARTICLE_BODY__",
+            "ARTICLE_PARAGRAPHS": "__SSR_COMMUNITY_LEAD__\n      __SSR_ARTICLE_BODY__",
             "RELATED_NEWS_HTML": "__SSR_RELATED_NEWS__",
         },
     )
@@ -3767,7 +3780,7 @@ def build_site() -> list:
     en_news_detail_tpl = load_template("en_journey_detail.html")
     for article in english_news:
         related = [a for a in english_news if a["slug"] != article["slug"]][:2]
-        en_paragraphs = render_article_body(article["contentEn"])
+        en_paragraphs = classic_story_body(article, "En")
         slug_path = f"/en/journey/{article['slug']}/"
         en_title = article["titleEn"]
         en_cat = article["categoryEn"]
@@ -3857,7 +3870,7 @@ def build_site() -> list:
             "ARTICLE_IMAGE_ATTRS": "__SSR_ARTICLE_IMAGE_ATTRS__",
             "ARTICLE_IMAGE_ALT": "__SSR_ARTICLE_IMAGE_ALT__",
             "ARTICLE_VIDEO_HTML": "__SSR_ARTICLE_VIDEO_HTML__",
-            "ARTICLE_PARAGRAPHS": "__SSR_ARTICLE_BODY__",
+            "ARTICLE_PARAGRAPHS": "__SSR_COMMUNITY_LEAD__\n      __SSR_ARTICLE_BODY__",
             "RELATED_NEWS_HTML": "__SSR_RELATED_NEWS__",
         },
     )

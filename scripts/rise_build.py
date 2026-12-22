@@ -17,6 +17,15 @@ ROUTES = {
 SCRIPTS = ["config", "programme", "actions", "bindings", "surface", "hola-hub", "event-voices", "router"]
 
 
+def english_place_names(text, *, json_ld=False):
+    """Preserve local spelling in English HTML and structured data."""
+    for place in ("Hòa Lạc", "Tân Xã", "Núi Luốt", "Thạch Thất", "Thuý Lai", "Hà Nội", "Xuân Mai", "Mây Lang Thang"):
+        if place in text:
+            escaped = json.dumps(place)[1:-1] if json_ld else place.encode("ascii", "xmlcharrefreplace").decode()
+            text = text.replace(place, escaped)
+    return text
+
+
 def offline_assets(version):
     return ["/offline/", "/site.webmanifest", f"/assets/js/photo-gestures.js?v={version}",
             *[f"/assets/rise/{name}?v={version}" for name in ["styles.css", *[s+".js" for s in SCRIPTS]]],
@@ -335,9 +344,7 @@ def render(root, dist, version, render_article_body, image_attrs):
         body = re.sub(r'<img(?![^>]*(?:loading=|fetchpriority="high"|id="heroimg"|brand-part))', '<img loading="lazy"', body)
         if en:
             body = body.replace("Tiếng Việt", "Vietnamese")
-            # Keep official place names intact in the English typography.
-            for place in ("Hòa Lạc", "Tân Xã", "Núi Luốt", "Thạch Thất", "Hà Nội", "Xuân Mai", "Mây Lang Thang"):
-                body = body.replace(place, place.encode("ascii", "xmlcharrefreplace").decode())
+            body = english_place_names(body)
         # Relocate the one NEWS_LIST marker pair into the visible page. No duplicate
         # request or static copy of the list remains after an editor unpublishes a story.
         if key in ("journey", "en-journey"):

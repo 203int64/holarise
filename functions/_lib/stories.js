@@ -280,6 +280,8 @@ export function renderPublishedStory(shell, article, related, paths, lang = "vi"
     __SSR_ARTICLE_IMAGE_ATTRS__: imageAttrs(article.image, "(min-width: 1280px) 1240px, calc(100vw - 40px)"),
     __SSR_ARTICLE_IMAGE_ALT__: escHtml(article.imageAlt || article.title),
     __SSR_ARTICLE_VIDEO_HTML__: video ? `<div class="article-video-wrap">${video}</div>` : "",
+    __SSR_COMMUNITY_LEAD__: article.categorySlug === COMMUNITY_STORY
+      ? `<p class="jr-lead">${escHtml(article.excerpt)}</p>` : "",
     __SSR_ARTICLE_BODY__: renderSafeArticleBody(article.content),
     __SSR_RELATED_NEWS__: renderNewsCardsHtml(related, false, lang),
   };

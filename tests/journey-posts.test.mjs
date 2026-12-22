@@ -180,3 +180,17 @@ test("Public cards and story pages escape fields, with no private review notes o
     assert.doesNotMatch(html, /<thử>|writer@example|internal-only|story-meta|__SSR_/);
   }
 });
+
+test("Both languages show the community lead once, before the story body", async () => {
+  const post = validatePostInput({ ...story, image: cover, excerpt: "Intro <test> & text" }).value;
+  const article = localizedStory({ ...post, content_json: encodePostContent(post) }, {});
+  const paths = { vi: "/hanh-trinh/example/", en: "/en/journey/example/" };
+  for (const lang of ["vi", "en"]) {
+    const prefix = lang === "en" ? "en-" : "";
+    const shell = readFileSync(new URL(`../dist/_templates/${prefix}news-detail-shell.tpl`, import.meta.url), "utf8");
+    const html = (await renderPublishedStory(shell, article, [], paths, lang).text()).split("<template")[0];
+    assert.equal((html.match(/<p class="jr-lead">Intro &lt;test&gt; &amp; text<\/p>/g) || []).length, 1);
+    assert.match(html, /class="jr-lead"[\s\S]*Đoạn đầu/);
+    assert.doesNotMatch(html.split("<main")[1], /__SSR_COMMUNITY_LEAD__|Intro <test>/);
+  }
+});
