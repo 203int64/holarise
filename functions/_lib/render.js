@@ -1149,12 +1149,13 @@ const PAST_FALLBACK_IMAGES = [
   "/assets/images/editorial-holaconnect.jpg",
 ];
 
-export function renderPastWorkshopsHtml(pastList, lang = "vi") {
+export function renderPastWorkshopsHtml(pastList, lang = "vi", { useFallback = true } = {}) {
   if (!pastList || pastList.length === 0) return "";
   const isEn = lang === "en";
   return pastList
     .map((item, idx) => {
-      const photo = item.image || PAST_FALLBACK_IMAGES[idx % PAST_FALLBACK_IMAGES.length];
+      const photo = isSafeMediaUrl(item.image) ? item.image
+        : useFallback ? PAST_FALLBACK_IMAGES[idx % PAST_FALLBACK_IMAGES.length] : "";
       const title = isEn ? item.titleEn || "Gathering in Vietnamese" : item.title;
       const alt = item.imageAlt || title;
       const href = (isEn ? resolvePublicEventHrefEn(item) : "") || resolveEventHref(item);
@@ -1179,9 +1180,9 @@ export function renderPastWorkshopsHtml(pastList, lang = "vi") {
         : "";
       return `${tagOpen}
         <span class="past-journey-node" aria-hidden="true"></span>
-        <div class="past-journey-media">
-          <img ${imageAttrs(photo, "(max-width: 640px) 84px, 168px")} alt="${escHtml(alt)}" width="240" height="160" loading="lazy" decoding="async">
-        </div>
+        ${photo ? `<div class="past-journey-media">
+          <img ${imageAttrs(photo, useFallback ? "(max-width: 640px) 84px, 168px" : "(max-width: 760px) 88vw, 48vw")} alt="${escHtml(alt)}" width="240" height="160" loading="lazy" decoding="async">
+        </div>` : ""}
         <div class="past-journey-body">
           <div class="past-journey-top">
             <span class="past-journey-date">${escHtml(dateText)}</span>
@@ -1204,13 +1205,16 @@ export function renderNewsCardsHtml(articles, filterable = false, lang = "vi") {
   }
   return articles
     .map((a, index) => {
+      const href = isEn ? `/en/journey/${escHtml(a.slug)}/` : `/hanh-trinh/${escHtml(a.slug)}/`;
+      if (filterable && a.eventDiary) {
+        return `<a hidden data-diary-link href="${href}">${escHtml(a.title)}</a>`;
+      }
       const pillar = a.pillar || derivePillarFilter(a.category, a.filters, a.categorySlug);
       const community = a.categorySlug === COMMUNITY_STORY;
       const tokenSet = new Set([pillar, ...(a.filters || []), a.categorySlug].filter(Boolean));
       const attr = filterable ? ` data-news-card data-category="${escHtml(Array.from(tokenSet).join(" "))}" data-story-kind="${community ? "community" : "legacy"}" data-story-author="${escHtml(a.author)}" data-story-location="${escHtml(a.location)}"` : "";
       const byline = community ? `<div class="jr-byline"><strong>${escHtml(a.author)}</strong>${a.location ? `<span>${escHtml(a.location)}</span>` : ""}</div>` : "";
       const action = isEn ? "Read story" : community ? "Đọc câu chuyện" : "Đọc tường thuật";
-      const href = isEn ? `/en/journey/${escHtml(a.slug)}/` : `/hanh-trinh/${escHtml(a.slug)}/`;
       const loading = filterable && index === 0 ? 'fetchpriority="high"' : 'loading="lazy"';
       return `<article class="editorial-card editorial-card--clean" data-stagger-item${attr}>
         <div class="plate-media" data-curtain>

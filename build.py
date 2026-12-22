@@ -1246,6 +1246,9 @@ def render_news_cards(articles: list, filterable: bool = False, lang: str = "vi"
         )
         href = f'/en/journey/{esc(a["slug"])}/' if is_en else f'/hanh-trinh/{esc(a["slug"])}/'
         title = (a.get("titleEn") if is_en else None) or a["title"]
+        if filterable and a.get("eventDiary"):
+            cards.append(f'<a hidden data-diary-link href="{href}">{esc(title)}</a>')
+            continue
         category = (a.get("categoryEn") if is_en else None) or a["category"]
         date_display = (a.get("dateDisplayEn") if is_en else None) or a["dateDisplay"]
         excerpt = (a.get("excerptEn") if is_en else None) or a["excerpt"]
@@ -1625,12 +1628,16 @@ PAST_FALLBACK_IMAGES = (
 )
 
 
-def render_past_workshops(past_list: list, lang: str = "vi") -> str:
+def render_past_workshops(past_list: list, lang: str = "vi", *, timeline: bool = False) -> str:
     is_en = lang == "en"
     rows = []
     for idx, item in enumerate(past_list):
-        photo = item.get("image") or PAST_FALLBACK_IMAGES[idx % len(PAST_FALLBACK_IMAGES)]
+        photo = item.get("image") or ("" if timeline else PAST_FALLBACK_IMAGES[idx % len(PAST_FALLBACK_IMAGES)])
         alt = (item.get("imageAltEn") if is_en else None) or item.get("imageAlt") or item["title"]
+        sizes = "(max-width: 760px) 88vw, 48vw" if timeline else "(max-width: 640px) 84px, 168px"
+        media = f"""<div class="past-journey-media">
+          <img {image_attrs(photo, sizes)} alt="{esc(alt)}" width="240" height="160" loading="lazy" decoding="async">
+        </div>""" if photo else ""
         raw_title = (item.get("titleEn") if is_en else None) or item["title"]
         title = esc(raw_title)
         raw_href = (item.get("hrefEn") if is_en else None) or item.get("href", "")
@@ -1656,9 +1663,7 @@ def render_past_workshops(past_list: list, lang: str = "vi") -> str:
         rows.append(
             f"""{tag_open}
         <span class="past-journey-node" aria-hidden="true"></span>
-        <div class="past-journey-media">
-          <img {image_attrs(photo, "(max-width: 640px) 84px, 168px")} alt="{esc(alt)}" width="240" height="160" loading="lazy" decoding="async">
-        </div>
+        {media}
         <div class="past-journey-body">
           <div class="past-journey-top">
             <span class="past-journey-date">{esc(date_val)}</span>
@@ -2617,6 +2622,7 @@ def build_site() -> list:
     generate_assistant_facts(site)
     activities = load_json("activities.json")
     workshops = load_json("workshops.json")
+    diary_paths = {topic.get("href") for topic in workshops["pastTopics"] if topic.get("albumView")}
     now_vn = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7)))
     archived_events = []
     upcoming_events = []
@@ -2652,6 +2658,9 @@ def build_site() -> list:
     heart_photo_wall = load_json("musicspace-photo-wall.json")
     news = load_json("news.json")
     story_catalog = story_publication_catalog(news)
+    for story in news:
+        if f'/hanh-trinh/{story["slug"]}/' in diary_paths:
+            story["eventDiary"] = story_catalog[story["slug"]]["eventDiary"] = True
     english_news = [story for story in news if "en" in story_catalog[story["slug"]]]
     english_story_slugs = {story["slug"] for story in english_news}
 
@@ -2662,7 +2671,7 @@ def build_site() -> list:
     # A single versioned stylesheet keeps soft navigation and offline pages in sync.
     css_dir = DIST_DIR / "assets" / "css"
     with (css_dir / "styles.css").open("a", encoding="utf-8") as bundle:
-        for part in ("front", "hero-friends", "editorial", "gatherings", "portal", "footer", "mobile-glass"):
+        for part in ("front", "hero-friends", "editorial", "gatherings", "portal", "footer", "mobile-glass", "journey-timeline"):
             source = css_dir / f"{part}.css"
             bundle.write(f"\n/* {part} */\n" + source.read_text(encoding="utf-8"))
             source.unlink()
@@ -3131,6 +3140,7 @@ def build_site() -> list:
     news_list_main = render_template(
         load_template("news_list.html"),
         {
+            "JOURNEY_PAST_HTML": "" if RISE_UI else render_past_workshops(workshops["pastTopics"], timeline=True),
             "NEWS_LIST_HTML": render_news_cards(news, filterable=True),
             "GALLERY_HTML": render_archive_drawer(
                 activities["gallery"],
@@ -3714,6 +3724,7 @@ def build_site() -> list:
     en_journey_main = render_template(
         load_template("en_journey_list.html"),
         {
+            "JOURNEY_PAST_HTML": "" if RISE_UI else render_past_workshops(workshops["pastTopics"], lang="en", timeline=True),
             "NEWS_LIST_HTML": render_news_cards(english_news, filterable=True, lang="en"),
             "GALLERY_HTML": render_archive_drawer(
                 activities["gallery"],

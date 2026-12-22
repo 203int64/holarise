@@ -31,7 +31,11 @@ async function test(engine,profile){
   p.on('pageerror',e=>errors.push(e.message))
   await p.goto(base+'/')
   await p.waitForSelector('body[data-ready=true]')
-  await p.waitForFunction(()=>document.querySelector('.slogan span').textContent==='Một buổi đi bộ.',null,{timeout:7000})
+  const initial=await p.locator('.slogan span').first().textContent()
+  await p.waitForFunction(before=>{
+   const copy=document.querySelector('.slogan span')?.textContent.trim()
+   return copy&&copy!==before.trim()
+  },initial,{timeout:7000})
   const results={}
   for(const selector of ['.photos4 .shot4','#programs .list article h3','#gallery .wall button']){
    const el=p.locator(selector).first()

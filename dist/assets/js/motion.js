@@ -49,6 +49,12 @@
     unmountPageMotion();
     pageMotionAc = typeof AbortController !== "undefined" ? new AbortController() : null;
     var signal = pageMotionAc ? pageMotionAc.signal : undefined;
+    var timeline = document.querySelector(".journey-events .journey-track");
+    if (timeline && signal) {
+      import("/assets/js/journey-timeline.js" + motionVersion)
+        .then(function (module) { module.mount(timeline, signal); })
+        .catch(function () { /* Keep the static list if the module is unavailable. */ });
+    }
     var cover = document.querySelector(".front-cover");
     if (cover && signal) {
       var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -325,7 +331,7 @@
   /* 2D. 1-Shot Compositor Editorial Reveal (skipped on lite & reduced-motion; never delays above-fold LCP) */
   if (!prefersReduced && !isLiteMotion() && "IntersectionObserver" in window) {
     var revealNodes = Array.prototype.slice.call(
-      document.querySelectorAll(".front-story, .front-programs, .front-archive, .front-partner, .past-journey-card")
+      document.querySelectorAll(".front-story, .front-programs, .front-archive, .front-partner, .past-journey-card:not(.journey-track *)")
     );
     var vh = window.innerHeight || 800;
     var pendingReveal = [];

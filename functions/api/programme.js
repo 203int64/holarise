@@ -97,7 +97,7 @@ async function memoryIndex(db) {
   ]);
   const byEvent = new Map(albums.map(row => [row.event_id, row.id]));
   const slugs = new Set([...member, ...community].map(row => row.activity_slug));
-  return ev => ({ albumId: byEvent.get(ev.id) || "", hasReflections: slugs.has(ev.slug) });
+  return ev => ({ dateIso: ev.date, albumId: byEvent.get(ev.id) || "", hasReflections: slugs.has(ev.slug) });
 }
 
 export async function onRequestGet({ request, env }) {

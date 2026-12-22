@@ -50,11 +50,9 @@ def journal_template(folder, name, en, **fields):
     fields.update(
         TITLE="Journey" if en else "Hành trình",
         STORIES="Our stories" if en else "Chuyện chúng mình",
-        MEETINGS="Gatherings" if en else "Những buổi gặp",
+        MEETINGS="Past events" if en else "Sự kiện đã qua",
         STORY_ID="stories" if en else "cau-chuyen",
         ALBUM_ID="photo-archive" if en else "thu-vien-anh",
-        EMPTY=("Our next community story will appear here." if en else
-               "Chúng mình đang chuẩn bị bài viết đầu tiên."),
         BACK="/en/journey/#stories" if en else "/hanh-trinh/#cau-chuyen",
         MORE="More stories" if en else "Đọc tiếp",
         SHARE="Share" if en else "Chia sẻ",
@@ -81,7 +79,7 @@ def render(root, dist, version, render_article_body, image_attrs):
     # Reuse the event page encoder only when the visitor makes a postcard.
     shutil.copyfile(root / "functions/_lib/qr.js", assets / "qr.js")
     with (assets / "styles.css").open("a") as bundle:
-        for part in ("hero-friends", "footer", "mobile-glass", "touch", "event-voices", "journal"):
+        for part in ("hero-friends", "footer", "mobile-glass", "touch", "event-voices", "journal", "journey-timeline"):
             bundle.write("\n" + (root / f"assets/css/{part}.css").read_text())
     images = {p.stem: f"/assets/rise/img/{p.name}" for p in sorted((assets / "img").iterdir())}
     images["logo"] = "/assets/images/logo-dark.svg"

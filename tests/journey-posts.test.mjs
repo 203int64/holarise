@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { encodePostContent, validatePostInput, parsePostPhoto } from "../functions/_lib/validation.js";
 import { serializePostRow, renderNewsCardsHtml, renderSafeArticleBody } from "../functions/_lib/render.js";
-import { localizedStory, publishedStoryPaths, postMediaIssue, renderPublishedStory } from "../functions/_lib/stories.js";
+import { localizedStory, publishedStoryPaths, postMediaIssue, renderJourneyIndex, renderPublishedStory } from "../functions/_lib/stories.js";
+import { readFileSync } from "node:fs";
 
 const story = {
   title: "Bài viết thử nghiệm", category: "Chuyện chúng mình", author: "Người viết",
@@ -11,6 +12,70 @@ const story = {
   content: "Đoạn đầu.\n![Cảnh <thử> & ảnh](/api/media/img-sample.webp)\nĐoạn cuối.",
 };
 const cover = "/assets/images/test.jpg";
+
+test("Both journey indexes put past events before posts and omit the empty feed prompt", () => {
+  for (const [route, events, posts] of [
+    ["hanh-trinh", "Sự kiện đã qua", "Chuyện chúng mình"],
+    ["en/journey", "Past events", "Our stories"],
+  ]) {
+    const html = readFileSync(new URL(`../dist/${route}/index.html`, import.meta.url), "utf8");
+    const page = html.split('<template id="cms-source"')[0];
+    const headings = [...page.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map(m => m[1]);
+    assert.ok(headings.includes(events) && headings.indexOf(events) < headings.indexOf(posts));
+    assert.doesNotMatch(page, /jr-empty|đang chuẩn bị bài viết đầu tiên|Our next community story/);
+    assert.equal(page.split("<!-- CMS:NEWS_LIST:START -->").length, 2);
+  }
+});
+
+test("Only mapped diaries leave the post grid, including on the translated journey", async () => {
+  const row = { title: "Test <report>", category_slug: "holaheart", image: cover, date: "2026-12-01" };
+  const catalog = {
+    recap: { eventDiary: true, en: { title: "Test <recap>" } },
+    editorial: { en: { title: "Independent post" } },
+    story: { en: { title: "A story" } },
+  };
+  for (const lang of ["vi", "en"]) {
+    const posts = Object.keys(catalog).map(slug => localizedStory({
+      ...row, slug, ...(slug === "story" ? { category_slug: "chuyen-chung-minh" } : {}),
+    }, catalog, lang));
+    const shell = '<div class="jr-events"></div><!-- CMS:NEWS_LIST:START -->stale<!-- CMS:NEWS_LIST:END -->';
+    const html = await renderJourneyIndex(shell, null, posts, lang);
+    assert.match(html, /hidden data-diary-link href="[^"]+\/recap\/"/);
+    assert.doesNotMatch(html, /stale|<report>|<recap>/);
+    assert.equal((html.match(/data-news-card/g) || []).length, 2);
+    assert.match(html, /class="card-link" href="[^"]+\/editorial\/"/);
+    assert.match(html, /class="card-link" href="[^"]+\/story\/"/);
+    assert.doesNotMatch(await renderJourneyIndex(shell, null, [], lang), /data-news-card|data-diary-link|stale/);
+  }
+});
+
+test("Classic shows a past event without an album and never substitutes another event's photo", async () => {
+  const past = { id: "no-album", date: "2020-05-01", title: "No album", status: "published", image: "/assets/images/activity-workshop.jpg" };
+  const results = [past, { ...past, id: "cancelled", closure_reason: "cancelled" },
+    { ...past, id: "future", date: "2098-04-02" }];
+  const db = { prepare: () => ({ all: async () => ({ results }) }) };
+  const html = await renderJourneyIndex("<!-- CMS:JOURNEY_PAST:START --><!-- CMS:JOURNEY_PAST:END -->", db, []);
+  assert.match(html, /href="\/su-kien\/no-album\/"/);
+  assert.doesNotMatch(html, /<img|cancelled|future/);
+});
+
+test("The timeline follows event dates and uses only matching public album photos in both languages", async () => {
+  const results = [
+    { id: "older", date: "2020-03-01", sort_order: 1, title: "Older" },
+    { id: "newer", date: "2020-04-01", sort_order: 2, title: "Newer" },
+  ];
+  const db = { prepare: () => ({ all: async () => ({ results }) }) };
+  const albums = [{ id: "a", event_id: "newer", visibility: "members_only" },
+    { id: "b", event_id: "older", visibility: "public" }];
+  const photos = [{ album_id: "a", url: "/assets/images/private.jpg" },
+    { album_id: "b", url: "/assets/images/public.jpg" }];
+  for (const lang of ["vi", "en"]) {
+    const page = await renderJourneyIndex("<!-- CMS:JOURNEY_PAST:START --><!-- CMS:JOURNEY_PAST:END -->",
+      db, [], lang, albums, photos);
+    assert.doesNotMatch(page, /private\.jpg/);
+    assert.match(page, /newer\/[\s\S]*older\/[\s\S]*public\.jpg/);
+  }
+});
 
 test("Community stories start as drafts independent of the event pillars, with a cover required to publish", () => {
   const draft = validatePostInput(story).value;
