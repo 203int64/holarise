@@ -786,6 +786,66 @@ html.is-standalone .media-topbar {
   border-color: var(--accent);
 }
 
+.photo-tile-quick {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  pointer-events: none;
+}
+
+.photo-tile:hover .photo-tile-quick,
+.photo-tile:focus-within .photo-tile-quick {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.photos-grid.is-select-mode .photo-tile-quick {
+  display: none;
+}
+
+.tile-qbtn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(11, 17, 15, 0.78);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+
+.tile-qbtn:hover {
+  background: rgba(11, 17, 15, 0.94);
+}
+
+.tile-qbtn--approve {
+  background: rgba(20, 90, 64, 0.92);
+  border-color: rgba(167, 243, 208, 0.35);
+}
+
+.tile-qbtn--approve:hover {
+  background: #145a40;
+}
+
+.tile-qbtn--danger {
+  margin-left: auto;
+  color: #fca5a5;
+}
+
 .media-empty-box {
   grid-column: 1 / -1;
   background: var(--bg);
@@ -1136,6 +1196,63 @@ a.lb-action-btn {
 .lb-action-btn--danger {
   color: #fca5a5;
   border-color: rgba(252, 165, 165, 0.35);
+}
+
+.lb-more-menu {
+  position: relative;
+}
+
+.lb-more-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+}
+
+.lb-more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lb-more-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(17, 24, 21, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 20;
+}
+
+.lb-more-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #f3f4f6;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lb-more-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lb-more-item.is-active {
+  color: #fcd34d;
+}
+
+.lb-more-item--danger {
+  color: #fca5a5;
 }
 
 /* --------------------------------------------------------------------------

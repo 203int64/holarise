@@ -488,7 +488,16 @@
     return cachedMediaStorage;
   }
 
-  async function compressImageToJpeg(file, maxWidth = 1280, quality = 0.84, maxBytes = Infinity) {
+  async function compressImageToJpeg(file, maxWidth = 2048, quality = 0.92, maxBytes = Infinity) {
+    if (window.HolaImageSharp?.prepareUploadImage) {
+      return window.HolaImageSharp.prepareUploadImage(file, {
+        maxEdge: maxWidth,
+        quality,
+        maxBytes,
+        preferWebp: true,
+      });
+    }
+
     const bitmap = await new Promise((resolve, reject) => {
       const img = new Image();
       const objUrl = URL.createObjectURL(file);
@@ -505,15 +514,18 @@
 
     let width = bitmap.naturalWidth || bitmap.width;
     let height = bitmap.naturalHeight || bitmap.height;
-    if (width > maxWidth) {
-      height = Math.round((height * maxWidth) / width);
-      width = maxWidth;
+    if (width > maxWidth || height > maxWidth) {
+      const ratio = Math.min(maxWidth / width, maxWidth / height);
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
     }
 
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(bitmap, 0, 0, width, height);
@@ -525,7 +537,7 @@
       mime = "image/jpeg";
       blob = await encode(mime, quality);
     }
-    for (const lowerQuality of [0.72, 0.60]) {
+    for (const lowerQuality of [0.86, 0.80, 0.74]) {
       if (!blob || blob.size <= maxBytes) break;
       blob = await encode(mime, lowerQuality);
     }
@@ -548,34 +560,42 @@
     return "";
   }
 
-  async function uploadImageAsset({ file, category = "khac", forceBlob = false, maxWidth = 1280 }) {
+  async function uploadImageAsset({ file, category = "khac", forceBlob = false, maxWidth = 2048 }) {
     const storageInfo = await getMediaStorageInfo();
     const form = new FormData();
     form.append("category", category);
     const subfolder = detectUploadSubfolder(category);
     if (subfolder) form.append("subfolder", subfolder);
-    const maxBytes = category === "giao-dien" ? 320 * 1024 : 1.45 * 1024 * 1024;
+    const maxBytes = 1.45 * 1024 * 1024;
 
     if (storageInfo.driveConfigured) {
-      form.append("file", file, file.name || (forceBlob ? "cropped.jpg" : "upload.jpg"));
-      try {
-        const { blob: webBlob, ext } = await compressImageToJpeg(file, maxWidth, 0.84, maxBytes);
-        if (webBlob && webBlob.size > 0 && webBlob.size <= maxBytes) {
-          form.append("webFile", webBlob, `web.${ext || "webp"}`);
-          form.append("preferWebUrl", "1");
+      form.append("file", file, file.name || (forceBlob ? "cropped.webp" : "upload.jpg"));
+      if (forceBlob && file.size > 0 && file.size <= maxBytes) {
+        // Single-pass: cropped file is already sharply rendered and within KV limit; never re-compress
+        form.append("webFile", file, file.name || "cropped.webp");
+        form.append("preferWebUrl", "1");
+      } else {
+        try {
+          const { blob: webBlob, ext } = await compressImageToJpeg(file, maxWidth, 0.92, maxBytes);
+          if (webBlob && webBlob.size > 0 && webBlob.size <= maxBytes) {
+            form.append("webFile", webBlob, `web.${ext || "webp"}`);
+            form.append("preferWebUrl", "1");
+          }
+        } catch {
+          // Best-effort: Drive thumbnail proxy will still resize on the fly
         }
-      } catch (err) {
-        if (category === "giao-dien") throw err;
-        // Best-effort: Drive thumbnail proxy will still resize on the fly
       }
-    } else if (forceBlob && category !== "giao-dien") {
-      form.append("file", file, file.name || "cropped.jpg");
+    } else if (forceBlob && file.size > 0 && file.size <= maxBytes) {
+      form.append("file", file, file.name || "cropped.webp");
     } else {
-      const { blob, ext } = await compressImageToJpeg(file, maxWidth, 0.84, maxBytes);
-      form.append("file", blob, `upload.${ext || "jpg"}`);
+      const { blob, ext } = await compressImageToJpeg(file, maxWidth, 0.92, maxBytes);
+      form.append("file", blob, `upload.${ext || "webp"}`);
     }
     return api("/api/admin/media", { method: "POST", body: form });
   }
+
+  // Keep session-local original File per target input so manual cropping cuts from the uncompressed source (0 double-compression)
+  const rawUploadFiles = new Map();
 
   function initImageUploaders() {
     $$("input[type='file'][data-upload-target]").forEach((fileInput) => {
@@ -597,8 +617,9 @@
         if (!file || fileInput.disabled) return;
         const postSession = targetId === "post-image" ? postEditor : null;
         if (postSession && !hasPermission("media.upload")) return;
+        if (targetId) rawUploadFiles.set(targetId, file);
         fileInput.disabled = true;
-        if (metaEl) metaEl.textContent = "Đang tải ảnh lên...";
+        if (metaEl) metaEl.textContent = "Đang tải lên (nét 2K)...";
         try {
           const data = await uploadImageAsset({ file, category });
           if (postSession && postSession !== postEditor) return;
@@ -608,10 +629,10 @@
           if (metaEl) {
             metaEl.textContent =
               data.storage === "google_drive"
-                ? `Đã lưu ảnh gốc lên Google Drive (${formatKb(data.size)} · không nén)`
-                : `Đã tải lên: ${formatKb(file.size)} → ${formatKb(data.size)}`;
+                ? `Đã lưu ảnh gốc Drive (${formatKb(data.size)}) · Nét 2K`
+                : `Đã tải lên (${formatKb(data.size)}) · Nét 2K`;
           }
-          toast("Đã tải ảnh lên thành công.", "success");
+          toast("Đã tải ảnh lên sắc nét.", "success");
         } catch (err) {
           if (postSession && postSession !== postEditor) return;
           if (metaEl) metaEl.textContent = `Lỗi tải ảnh: ${err.message}`;
@@ -663,9 +684,12 @@
     });
   }
 
-  /* Optional Native <canvas> Cropper */
+  /* Optional Native <canvas> Cropper (1-Pass Sharp Export from Original File) */
   const cropState = {
     img: null,
+    rawFile: null,
+    objectUrl: "",
+    onSkipUpload: null,
     ratio: 16 / 9,
     rotation: 0,
     zoom: 1,
@@ -680,6 +704,13 @@
     category: "giao-dien",
   };
 
+  function cleanupCropObjectUrl() {
+    if (cropState.objectUrl) {
+      URL.revokeObjectURL(cropState.objectUrl);
+      cropState.objectUrl = "";
+    }
+  }
+
   function drawCropCanvas() {
     const canvas = $("#crop-canvas");
     if (!canvas || !cropState.img) return;
@@ -689,50 +720,67 @@
     const natW = swapped ? img.naturalHeight : img.naturalWidth;
     const natH = swapped ? img.naturalWidth : img.naturalHeight;
     const ratio = cropState.ratio > 0 ? cropState.ratio : natW / Math.max(1, natH);
-    const outW = 960;
-    const outH = Math.round(outW / ratio);
-    canvas.width = outW;
-    canvas.height = outH;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const logicalW = 960;
+    const logicalH = Math.max(1, Math.round(logicalW / ratio));
+    canvas.width = Math.round(logicalW * dpr);
+    canvas.height = Math.round(logicalH * dpr);
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = "#111";
-    ctx.fillRect(0, 0, outW, outH);
+    ctx.fillRect(0, 0, logicalW, logicalH);
 
-    const coverScale = Math.max(outW / natW, outH / natH) * cropState.zoom;
+    const coverScale = Math.max(logicalW / natW, logicalH / natH) * cropState.zoom;
     const drawW = img.naturalWidth * coverScale;
     const drawH = img.naturalHeight * coverScale;
 
     ctx.save();
-    ctx.translate(outW / 2 + cropState.offsetX, outH / 2 + cropState.offsetY);
+    ctx.translate(logicalW / 2 + cropState.offsetX, logicalH / 2 + cropState.offsetY);
     ctx.rotate(rotRad);
     ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
 
     ctx.save();
-    ctx.strokeStyle = "rgba(255,255,255,0.24)";
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
     ctx.lineWidth = 1;
     for (let i = 1; i <= 2; i++) {
       ctx.beginPath();
-      ctx.moveTo((outW / 3) * i, 0);
-      ctx.lineTo((outW / 3) * i, outH);
+      ctx.moveTo((logicalW / 3) * i, 0);
+      ctx.lineTo((logicalW / 3) * i, logicalH);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(0, (outH / 3) * i);
-      ctx.lineTo(outW, (outH / 3) * i);
+      ctx.moveTo(0, (logicalH / 3) * i);
+      ctx.lineTo(logicalW, (logicalH / 3) * i);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  function openCropper({ src, targetInput, previewImg, metaEl, category = "giao-dien", defaultRatio = 16 / 9 }) {
+  function openCropper({
+    src = "",
+    rawFile = null,
+    onSkipUpload = null,
+    targetInput,
+    previewImg,
+    metaEl,
+    category = "giao-dien",
+    defaultRatio = 16 / 9,
+  }) {
     const dialog = $("#image-crop-dialog");
-    if (!dialog || !src) return;
+    if (!dialog || (!src && !rawFile)) return;
     showAlert($("#crop-alert"), "");
+    cleanupCropObjectUrl();
+    const loadSrc = rawFile ? (cropState.objectUrl = URL.createObjectURL(rawFile)) : src;
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (!rawFile) img.crossOrigin = "anonymous";
     img.onload = () => {
       cropState.img = img;
+      cropState.rawFile = rawFile || null;
+      cropState.onSkipUpload = typeof onSkipUpload === "function" ? onSkipUpload : null;
       cropState.rotation = 0;
       cropState.zoom = 1;
       cropState.offsetX = 0;
@@ -743,6 +791,8 @@
       cropState.metaEl = metaEl;
       cropState.category = category;
       if ($("#crop-zoom")) $("#crop-zoom").value = "1";
+      const skipBtn = $("#crop-skip-btn");
+      if (skipBtn) skipBtn.hidden = !cropState.onSkipUpload;
       $$("[data-crop-ratio]").forEach((b) => {
         const match = Math.abs(Number(b.dataset.cropRatio) - cropState.ratio) < 0.05;
         b.classList.toggle("btn--primary", match);
@@ -751,12 +801,17 @@
       drawCropCanvas();
       dialog.showModal();
     };
-    img.onerror = () => toast("Không thể mở ảnh này để căn khung (ảnh ngoài chưa bật CORS).", "error");
-    img.src = src;
+    img.onerror = () => {
+      cleanupCropObjectUrl();
+      toast("Không thể mở ảnh này để căn khung (ảnh ngoài chưa bật CORS).", "error");
+    };
+    img.src = loadSrc;
   }
 
   function initCropperControls() {
     const canvas = $("#crop-canvas");
+    $("#image-crop-dialog")?.addEventListener("close", cleanupCropObjectUrl);
+
     $$("[data-crop-ratio]").forEach((btn) => {
       btn.addEventListener("click", () => {
         cropState.ratio = Number(btn.dataset.cropRatio) || 0;
@@ -786,13 +841,17 @@
       canvas.addEventListener("pointerdown", (e) => {
         canvas.setPointerCapture(e.pointerId);
         cropState.dragging = true;
-        cropState.startX = e.clientX - cropState.offsetX;
-        cropState.startY = e.clientY - cropState.offsetY;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = 960 / Math.max(1, rect.width);
+        cropState.startX = e.clientX * scaleX - cropState.offsetX;
+        cropState.startY = e.clientY * scaleX - cropState.offsetY;
       });
       canvas.addEventListener("pointermove", (e) => {
         if (!cropState.dragging) return;
-        cropState.offsetX = e.clientX - cropState.startX;
-        cropState.offsetY = e.clientY - cropState.startY;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = 960 / Math.max(1, rect.width);
+        cropState.offsetX = e.clientX * scaleX - cropState.startX;
+        cropState.offsetY = e.clientY * scaleX - cropState.startY;
         drawCropCanvas();
       });
       const endDrag = () => {
@@ -802,12 +861,18 @@
       canvas.addEventListener("pointercancel", endDrag);
     }
 
+    $("#crop-skip-btn")?.addEventListener("click", async () => {
+      const skipFn = cropState.onSkipUpload;
+      $("#image-crop-dialog")?.close();
+      if (skipFn) await skipFn();
+    });
+
     $("#crop-confirm-btn")?.addEventListener("click", async () => {
       const btn = $("#crop-confirm-btn");
       const alertEl = $("#crop-alert");
       if (!canvas || !cropState.img) return;
       btn.disabled = true;
-      btn.textContent = "Đang cắt & tải lên...";
+      btn.textContent = "Đang cắt sắc nét & tải lên...";
       showAlert(alertEl, "");
       try {
         const img = cropState.img;
@@ -815,29 +880,59 @@
         const natW = swapped ? img.naturalHeight : img.naturalWidth;
         const natH = swapped ? img.naturalWidth : img.naturalHeight;
         const ratio = cropState.ratio > 0 ? cropState.ratio : natW / Math.max(1, natH);
-        const exportW = Math.min(1280, Math.max(canvas.width, 1080));
-        const exportH = Math.round(exportW / ratio);
-        const scaleFactor = exportW / canvas.width;
+        const logicalW = 960;
+        const logicalH = Math.max(1, Math.round(logicalW / ratio));
 
-        const outCanvas = document.createElement("canvas");
-        outCanvas.width = exportW;
-        outCanvas.height = exportH;
-        const ctx = outCanvas.getContext("2d");
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, exportW, exportH);
-        const coverScale = Math.max(exportW / natW, exportH / natH) * cropState.zoom;
+        // Compute true source-pixel crop dimensions without upscaling smaller sources
+        const baseCoverScale = Math.max(logicalW / natW, logicalH / natH) * cropState.zoom;
+        const nativeCropW = Math.round(logicalW / baseCoverScale);
+        const nativeCropH = Math.round(logicalH / baseCoverScale);
+        const maxEdge = 2048;
+        const finalScale = Math.min(1, maxEdge / Math.max(nativeCropW, nativeCropH, 1));
+        const exportW = Math.max(1, Math.round(nativeCropW * finalScale));
+        const exportH = Math.max(1, Math.round(nativeCropH * finalScale));
+
+        // Render crop at native resolution (capped at 4096px) then downscale sharply via Pica mks2013
+        const workScale = Math.min(1, 4096 / Math.max(nativeCropW, nativeCropH, 1));
+        const workW = Math.max(exportW, Math.round(nativeCropW * workScale));
+        const workH = Math.max(exportH, Math.round(nativeCropH * workScale));
+        const workFactor = workW / logicalW;
+
+        const workCanvas = document.createElement("canvas");
+        workCanvas.width = workW;
+        workCanvas.height = workH;
+        const wctx = workCanvas.getContext("2d");
+        wctx.imageSmoothingEnabled = true;
+        wctx.imageSmoothingQuality = "high";
+        wctx.fillStyle = "#FFFFFF";
+        wctx.fillRect(0, 0, workW, workH);
+        const coverScale = Math.max(workW / natW, workH / natH) * cropState.zoom;
         const drawW = img.naturalWidth * coverScale;
         const drawH = img.naturalHeight * coverScale;
-        ctx.save();
-        ctx.translate(exportW / 2 + cropState.offsetX * scaleFactor, exportH / 2 + cropState.offsetY * scaleFactor);
-        ctx.rotate((cropState.rotation * Math.PI) / 180);
-        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-        ctx.restore();
+        wctx.save();
+        wctx.translate(workW / 2 + cropState.offsetX * workFactor, workH / 2 + cropState.offsetY * workFactor);
+        wctx.rotate((cropState.rotation * Math.PI) / 180);
+        wctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        wctx.restore();
 
-        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, "image/jpeg", 0.92));
-        if (!blob) throw new Error("Không thể xuất ảnh đã cắt.");
+        const sharpCanvas = window.HolaImageSharp?.resizeCanvasSharp
+          ? await window.HolaImageSharp.resizeCanvasSharp(workCanvas, exportW, exportH, { fillBg: "#ffffff", sharpen: true })
+          : workCanvas;
 
-        const file = new File([blob], "cropped.jpg", { type: "image/jpeg" });
+        const encoded = window.HolaImageSharp?.encodeSharpBlob
+          ? await window.HolaImageSharp.encodeSharpBlob(sharpCanvas, {
+              preferWebp: true,
+              quality: 0.92,
+              maxBytes: 1.45 * 1024 * 1024,
+            })
+          : {
+              blob: await new Promise((resolve) => sharpCanvas.toBlob(resolve, "image/webp", 0.92)),
+              mime: "image/webp",
+              ext: "webp",
+            };
+        if (!encoded?.blob) throw new Error("Không thể xuất ảnh đã cắt.");
+
+        const file = new File([encoded.blob], `cropped.${encoded.ext}`, { type: encoded.mime });
         const data = await uploadImageAsset({ file, category: cropState.category, forceBlob: true });
         if (cropState.targetInput) cropState.targetInput.value = data.url;
         if (cropState.previewImg) cropState.previewImg.src = data.url;
@@ -845,15 +940,15 @@
         const reset = cropState.targetInput?.closest("[data-visual-slot]")?.querySelector("[data-visual-reset]");
         if (reset) reset.hidden = false;
         if (cropState.metaEl) {
-          cropState.metaEl.textContent = `Đã cắt khung (${exportW}×${exportH}px · ${formatKb(blob.size)}) và tải lên thành công.`;
+          cropState.metaEl.textContent = `Đã cắt sắc nét (${exportW}×${exportH}px · ${formatKb(encoded.blob.size)}) và tải lên.`;
         }
-        toast("Đã cắt khung & tải ảnh lên!", "success");
+        toast("Đã cắt khung sắc nét & tải ảnh lên!", "success");
         $("#image-crop-dialog")?.close();
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "Cắt & Tải ảnh lên";
+        btn.textContent = "Cắt & Lưu";
       }
     });
   }
@@ -6055,7 +6150,8 @@
       const metaEl = document.getElementById(`vis-meta-${slot}`);
       const urlEl = document.getElementById(`vis-url-${slot}`);
       const prevEl = document.getElementById(`vis-prev-${slot}`);
-      if (metaEl) metaEl.textContent = "Đang tải ảnh lên...";
+      if (urlEl?.id) rawUploadFiles.set(urlEl.id, file);
+      if (metaEl) metaEl.textContent = "Đang tải lên (nét 2K)...";
       input.disabled = true;
       try {
         const up = await uploadImageAsset({ file, category: "giao-dien" });
@@ -6064,9 +6160,9 @@
         const resetBtn = document.querySelector(`button[data-visual-reset="${slot}"]`);
         if (resetBtn) resetBtn.hidden = false;
         if (metaEl) {
-          metaEl.textContent = `Đã tải lên (${formatKb(up.size)}). Bấm “Lưu hình ảnh giao diện” để áp dụng.`;
+          metaEl.textContent = `Đã tải lên (${formatKb(up.size)}). Bấm Lưu để áp dụng.`;
         }
-        toast("Đã tải ảnh lên — nhớ bấm Lưu để xuất bản!", "success");
+        toast("Đã tải ảnh lên sắc nét.", "success");
       } catch (err) {
         if (metaEl) metaEl.textContent = `Lỗi: ${err.message}`;
         toast(err.message, "error");
@@ -7176,13 +7272,15 @@
         const targetInput = document.getElementById(btn.dataset.openCrop);
         const previewImg = document.getElementById(btn.dataset.cropPreview);
         const metaEl = document.getElementById(btn.dataset.cropMeta);
+        const cachedRaw = targetInput?.id ? rawUploadFiles.get(targetInput.id) || null : null;
         const src = (targetInput && targetInput.value.trim()) || (previewImg && previewImg.src) || "";
-        if (!src) {
-          toast("Vui lòng chọn hoặc dán đường dẫn ảnh trước khi cắt khung.", "error");
+        if (!src && !cachedRaw) {
+          toast("Chọn ảnh trước khi cắt.", "error");
           return;
         }
         openCropper({
           src,
+          rawFile: cachedRaw,
           targetInput,
           previewImg,
           metaEl,

@@ -133,6 +133,12 @@
     { id: "polaroid", label: "Polaroid" },
   ];
 
+  const TEXT_COLORS = [
+    { id: "white", label: "Trắng", fill: "rgba(255, 255, 255, 0.96)", shadow: "rgba(0, 0, 0, 0.55)", scrim: "dark" },
+    { id: "dark", label: "Đen", fill: "rgba(15, 23, 20, 0.92)", shadow: "rgba(255, 255, 255, 0.45)", scrim: "light" },
+    { id: "gold", label: "Vàng", fill: "rgba(246, 217, 146, 0.96)", shadow: "rgba(0, 0, 0, 0.62)", scrim: "dark" },
+  ];
+
   const MIN_CROP = 0.08;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -162,12 +168,14 @@
       halation: 0,
       grain: 0,
       vignette: 0,
-      showLogo: false,
+      showLogo: true,
+      textColor: "white",
+      upscale2x: false,
       slogan: "",
       compare: false,
       comparePos: 0.5,
       holdOrig: false,
-      tab: "color",
+      tab: "crop",
     };
   }
 
@@ -857,47 +865,79 @@
     return cachedLogoPromise;
   }
 
-  function drawBrandOverlay(ctx, w, h, { showLogo, slogan, logoImg, lightSurface = false }) {
+  function getTextColorDef(id, lightSurface = false) {
+    if (lightSurface && (!id || id === "white")) {
+      return TEXT_COLORS[1];
+    }
+    return TEXT_COLORS.find((c) => c.id === id) || TEXT_COLORS[0];
+  }
+
+  function drawBrandOverlay(ctx, w, h, { showLogo, slogan, logoImg, textColor = "white", lightSurface = false }) {
     const cleanSlogan = String(slogan || "").trim();
     if (!showLogo && !cleanSlogan) return;
     const shortEdge = Math.min(w, h);
     const padX = Math.round(w * 0.032);
     const padY = Math.round(h * 0.028);
+    const colorDef = getTextColorDef(textColor, lightSurface);
 
     if (!lightSurface) {
       const scrimH = Math.round(Math.max(h * 0.14, shortEdge * 0.13));
       const grad = ctx.createLinearGradient(0, h - scrimH, 0, h);
-      grad.addColorStop(0, "rgba(11, 17, 15, 0)");
-      grad.addColorStop(1, "rgba(11, 17, 15, 0.58)");
+      if (colorDef.scrim === "light") {
+        grad.addColorStop(0, "rgba(255, 255, 255, 0)");
+        grad.addColorStop(1, "rgba(255, 255, 255, 0.42)");
+      } else {
+        grad.addColorStop(0, "rgba(11, 17, 15, 0)");
+        grad.addColorStop(1, "rgba(11, 17, 15, 0.56)");
+      }
       ctx.fillStyle = grad;
       ctx.fillRect(0, h - scrimH, w, scrimH);
     }
 
-    let logoW = 0;
-    if (showLogo && logoImg && logoImg.naturalWidth > 0) {
-      const targetH = Math.max(18, Math.round(shortEdge * 0.046));
-      const targetW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
-      ctx.save();
-      if (!lightSurface) {
-        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-        ctx.shadowBlur = Math.max(4, Math.round(targetH * 0.2));
+    let brandBlockW = 0;
+    if (showLogo) {
+      const targetH = Math.max(18, Math.round(shortEdge * 0.044));
+      let logoW = 0;
+      if (logoImg && logoImg.naturalWidth > 0) {
+        logoW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
+        ctx.save();
+        if (!lightSurface) {
+          ctx.shadowColor = colorDef.shadow;
+          ctx.shadowBlur = Math.max(4, Math.round(targetH * 0.2));
+        }
+        ctx.drawImage(logoImg, padX, h - padY - targetH, logoW, targetH);
+        ctx.restore();
       }
-      ctx.drawImage(logoImg, padX, h - padY - targetH, targetW, targetH);
+      const gap = logoW ? Math.max(6, Math.round(targetH * 0.28)) : 0;
+      const nameSize = Math.max(13, Math.round(targetH * 0.62));
+      ctx.save();
+      ctx.font = `700 ${nameSize}px "Be Vietnam Pro", system-ui, -apple-system, sans-serif`;
+      ctx.fillStyle = colorDef.fill;
+      if (!lightSurface) {
+        ctx.shadowColor = colorDef.shadow;
+        ctx.shadowBlur = Math.max(4, Math.round(nameSize * 0.35));
+      }
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      const nameX = padX + logoW + gap;
+      const nameY = h - padY - Math.round(targetH * 0.48);
+      ctx.fillText("HolaRise", nameX, nameY);
+      const nameMetrics = ctx.measureText("HolaRise");
       ctx.restore();
-      logoW = targetW;
+      brandBlockW = logoW + gap + Math.ceil(nameMetrics.width);
     }
 
     if (cleanSlogan) {
       const fontSize = Math.max(12, Math.round(shortEdge * 0.024));
       ctx.save();
       ctx.font = `600 ${fontSize}px "Be Vietnam Pro", system-ui, -apple-system, sans-serif`;
-      ctx.fillStyle = lightSurface ? "rgba(16, 25, 21, 0.82)" : "rgba(255, 255, 255, 0.94)";
+      ctx.fillStyle = colorDef.fill;
       if (!lightSurface) {
-        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+        ctx.shadowColor = colorDef.shadow;
         ctx.shadowBlur = Math.max(4, Math.round(fontSize * 0.35));
       }
       ctx.textBaseline = "bottom";
-      const maxTextW = Math.max(100, w - padX * 2 - (logoW ? logoW + Math.round(w * 0.03) : 0));
+      const maxTextW = Math.max(100, w - padX * 2 - (brandBlockW ? brandBlockW + Math.round(w * 0.03) : 0));
       ctx.textAlign = showLogo ? "right" : "left";
       const textX = showLogo ? w - padX : padX;
       ctx.fillText(cleanSlogan, textX, h - padY - Math.round(fontSize * 0.1), maxTextW);
@@ -905,10 +945,10 @@
     }
   }
 
-  function wrapWithEditorialFrame(photoCanvas, frameId, { showLogo, slogan, logoImg }) {
+  function wrapWithEditorialFrame(photoCanvas, frameId, { showLogo, slogan, logoImg, textColor = "white" }) {
     if (!frameId || frameId === "none") {
       drawBrandOverlay(photoCanvas.getContext("2d"), photoCanvas.width, photoCanvas.height, {
-        showLogo, slogan, logoImg, lightSurface: false,
+        showLogo, slogan, logoImg, textColor, lightSurface: false,
       });
       return photoCanvas;
     }
@@ -941,12 +981,12 @@
 
     if (frameId === "polaroid" || frameId === "gallery") {
       drawBrandOverlay(fctx, framed.width, framed.height, {
-        showLogo, slogan, logoImg, lightSurface: true,
+        showLogo, slogan, logoImg, textColor, lightSurface: true,
       });
     } else {
       fctx.save();
       fctx.translate(padSide, padTop);
-      drawBrandOverlay(fctx, pw, ph, { showLogo, slogan, logoImg, lightSurface: false });
+      drawBrandOverlay(fctx, pw, ph, { showLogo, slogan, logoImg, textColor, lightSurface: false });
       fctx.restore();
     }
     return framed;
@@ -1052,8 +1092,16 @@
       const o = getOrientedSize(img, st.rotate90);
       const rawW = Math.max(1, Math.round(o.w * st.crop.w));
       const rawH = Math.max(1, Math.round(o.h * st.crop.h));
-      const glTag = getWebGLGrader() ? "GPU AgX" : "2D";
-      dimBadgeEl.textContent = `${rawW} × ${rawH} · ${glTag}`;
+      if (st.upscale2x) {
+        const upW = Math.round(rawW * 2);
+        const upH = Math.round(rawH * 2);
+        const cap = Math.min(1, 2560 / Math.max(upW, upH));
+        const finalW = Math.max(rawW, Math.round(upW * cap));
+        const finalH = Math.max(rawH, Math.round(upH * cap));
+        dimBadgeEl.textContent = `${finalW} × ${finalH} · Nét 2×`;
+      } else {
+        dimBadgeEl.textContent = `${rawW} × ${rawH}`;
+      }
       dimBadgeEl.hidden = false;
     }
 
@@ -1121,6 +1169,9 @@
         ctx.clearRect(0, 0, pw, ph);
         drawTransformedSource(ctx, img, st, pw, ph);
         applyColorGrading(canvas, ctx, params);
+        if (st.upscale2x && window.HolaImageSharp?.sharpenCanvasFast) {
+          window.HolaImageSharp.sharpenCanvasFast(canvas, 0.42);
+        }
         if (st.showLogo || st.slogan) {
           ctx.save();
           const cx = Math.round(st.crop.x * pw);
@@ -1131,7 +1182,7 @@
           ctx.rect(cx, cy, cw, ch);
           ctx.clip();
           ctx.translate(cx, cy);
-          drawBrandOverlay(ctx, cw, ch, { showLogo: st.showLogo, slogan: st.slogan, logoImg });
+          drawBrandOverlay(ctx, cw, ch, { showLogo: st.showLogo, slogan: st.slogan, logoImg, textColor: st.textColor });
           ctx.restore();
         }
       } else {
@@ -1169,9 +1220,12 @@
           }
 
           applyColorGrading(photoCanvas, pctx, params);
+          if (st.upscale2x && window.HolaImageSharp?.sharpenCanvasFast) {
+            window.HolaImageSharp.sharpenCanvasFast(photoCanvas, 0.42);
+          }
 
           if (st.compare) {
-            drawBrandOverlay(pctx, outW, outH, { showLogo: st.showLogo, slogan: st.slogan, logoImg });
+            drawBrandOverlay(pctx, outW, outH, { showLogo: st.showLogo, slogan: st.slogan, logoImg, textColor: st.textColor });
             canvas.width = outW;
             canvas.height = outH;
             const ctx = canvas.getContext("2d");
@@ -1185,7 +1239,7 @@
             ctx.restore();
           } else {
             const finalCanvas = wrapWithEditorialFrame(photoCanvas, st.frame, {
-              showLogo: st.showLogo, slogan: st.slogan, logoImg,
+              showLogo: st.showLogo, slogan: st.slogan, logoImg, textColor: st.textColor,
             });
             canvas.width = finalCanvas.width;
             canvas.height = finalCanvas.height;
@@ -1238,7 +1292,7 @@
         autoBtn.classList.toggle("is-active", st.autoActive);
       }
       if (autoLabelEl) {
-        autoLabelEl.textContent = st.autoActive ? "Đã tự động đẹp" : "Tự động đẹp";
+        autoLabelEl.textContent = st.autoActive ? "Đã tự động" : "Tự động";
       }
       if (autoNoteEl) {
         autoNoteEl.textContent = st.autoSummary || "";
@@ -1254,7 +1308,7 @@
       if (cmpBtn) {
         cmpBtn.setAttribute("aria-pressed", String(st.compare));
         cmpBtn.classList.toggle("is-active", st.compare);
-        cmpBtn.textContent = st.compare ? "Tắt chia đôi" : "Chia đôi";
+        cmpBtn.textContent = st.compare ? "Tắt so sánh" : "So sánh";
       }
 
       dialogEl.querySelectorAll("[data-studio-tab]").forEach((btn) => {
@@ -1271,6 +1325,11 @@
       dialogEl.querySelectorAll("[data-studio-frame]").forEach((btn) => {
         btn.classList.toggle("is-active", btn.getAttribute("data-studio-frame") === st.frame);
       });
+      dialogEl.querySelectorAll("[data-studio-text-color]").forEach((btn) => {
+        const active = btn.getAttribute("data-studio-text-color") === st.textColor;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
       dialogEl.querySelectorAll("[data-studio-preset]").forEach((btn) => {
         btn.classList.toggle("is-active", btn.getAttribute("data-studio-preset") === st.preset);
       });
@@ -1278,6 +1337,11 @@
       if (flipHBtn) flipHBtn.setAttribute("aria-pressed", String(st.flipH));
       const flipVBtn = $("#studio-flip-v");
       if (flipVBtn) flipVBtn.setAttribute("aria-pressed", String(st.flipV));
+      const upBtn = $("#studio-upscale-2x");
+      if (upBtn) {
+        upBtn.setAttribute("aria-pressed", String(Boolean(st.upscale2x)));
+        upBtn.classList.toggle("is-active", Boolean(st.upscale2x));
+      }
     }
 
     function buildDynamicStrips() {
@@ -1298,7 +1362,6 @@
             `<canvas class="studio-preset-thumb" width="156" height="104" aria-hidden="true"></canvas>` +
             `<span class="studio-preset-meta">` +
             `<span class="studio-preset-name">${p.label}</span>` +
-            `<span class="studio-preset-tag">${p.tag}</span>` +
             `</span></button>`
         ).join("");
       }
@@ -1532,6 +1595,13 @@
           scheduleRender();
           return;
         }
+        const colorBtn = e.target.closest("[data-studio-text-color]");
+        if (colorBtn) {
+          st.textColor = colorBtn.getAttribute("data-studio-text-color") || "white";
+          syncControlsFromState();
+          scheduleRender();
+          return;
+        }
         const presetBtn = e.target.closest("[data-studio-preset]");
         if (presetBtn) {
           st.preset = presetBtn.getAttribute("data-studio-preset") || "none";
@@ -1589,6 +1659,12 @@
 
       $("#studio-open-ai")?.addEventListener("click", () => {
         if (typeof onOpenAi === "function") onOpenAi();
+      });
+
+      $("#studio-upscale-2x")?.addEventListener("click", () => {
+        st.upscale2x = !st.upscale2x;
+        syncControlsFromState();
+        scheduleRender();
       });
 
       const form = $("#photo-adjust-form");
@@ -1651,37 +1727,64 @@
         const outW = Math.max(1, Math.round(cropW * scale));
         const outH = Math.max(1, Math.round(cropH * scale));
 
-        const fullW = Math.max(1, Math.round(oriented.w * scale));
-        const fullH = Math.max(1, Math.round(oriented.h * scale));
+        // Render cropped region at native resolution (capped safely at 4096px), then downscale sharply via Pica mks2013
+        const workScale = maxEdge > 0 ? Math.min(1, 4096 / Math.max(cropW, cropH)) : 1;
+        const fullW = Math.max(1, Math.round(oriented.w * workScale));
+        const fullH = Math.max(1, Math.round(oriented.h * workScale));
+        const workCropW = Math.max(outW, Math.round(cropW * workScale));
+        const workCropH = Math.max(outH, Math.round(cropH * workScale));
+
         const tmp = document.createElement("canvas");
         tmp.width = fullW;
         tmp.height = fullH;
         drawTransformedSource(tmp.getContext("2d"), img, st, fullW, fullH);
 
-        const photoCanvas = document.createElement("canvas");
-        photoCanvas.width = outW;
-        photoCanvas.height = outH;
-        const pctx = photoCanvas.getContext("2d");
+        const rawCropCanvas = document.createElement("canvas");
+        rawCropCanvas.width = workCropW;
+        rawCropCanvas.height = workCropH;
+        const rctxCrop = rawCropCanvas.getContext("2d");
+        rctxCrop.imageSmoothingEnabled = true;
+        rctxCrop.imageSmoothingQuality = "high";
         const sx = Math.round(st.crop.x * fullW);
         const sy = Math.round(st.crop.y * fullH);
-        pctx.drawImage(tmp, sx, sy, outW, outH, 0, 0, outW, outH);
+        rctxCrop.drawImage(tmp, sx, sy, workCropW, workCropH, 0, 0, workCropW, workCropH);
+
+        let photoCanvas = (workCropW > outW || workCropH > outH) && window.HolaImageSharp?.resizeCanvasSharp
+          ? await window.HolaImageSharp.resizeCanvasSharp(rawCropCanvas, outW, outH, { sharpen: true })
+          : rawCropCanvas;
+        let pctx = photoCanvas.getContext("2d");
 
         applyColorGrading(photoCanvas, pctx, computeEffectiveParams(st));
+        if (st.upscale2x && window.HolaImageSharp?.upscaleAndSharpenCanvas) {
+          photoCanvas = await window.HolaImageSharp.upscaleAndSharpenCanvas(photoCanvas, {
+            scale: 2,
+            maxEdge: maxEdge > 0 ? maxEdge : 4096,
+            unsharpAmount: 95,
+            unsharpRadius: 0.65,
+            unsharpThreshold: 2,
+          });
+        }
         const logo = st.showLogo ? logoImg || (await loadLogoImage()) : null;
         let finalCanvas = wrapWithEditorialFrame(photoCanvas, st.frame, {
-          showLogo: st.showLogo, slogan: st.slogan, logoImg: logo,
+          showLogo: st.showLogo, slogan: st.slogan, logoImg: logo, textColor: st.textColor,
         });
 
         if (maxEdge > 0 && Math.max(finalCanvas.width, finalCanvas.height) > maxEdge) {
           const fScale = maxEdge / Math.max(finalCanvas.width, finalCanvas.height);
-          const resized = document.createElement("canvas");
-          resized.width = Math.max(1, Math.round(finalCanvas.width * fScale));
-          resized.height = Math.max(1, Math.round(finalCanvas.height * fScale));
-          const rctx = resized.getContext("2d");
-          rctx.imageSmoothingEnabled = true;
-          rctx.imageSmoothingQuality = "high";
-          rctx.drawImage(finalCanvas, 0, 0, resized.width, resized.height);
-          finalCanvas = resized;
+          const targetFW = Math.max(1, Math.round(finalCanvas.width * fScale));
+          const targetFH = Math.max(1, Math.round(finalCanvas.height * fScale));
+          if (window.HolaImageSharp?.resizeCanvasSharp) {
+            finalCanvas = await window.HolaImageSharp.resizeCanvasSharp(finalCanvas, targetFW, targetFH, { sharpen: true });
+          } else {
+            const resized = document.createElement("canvas");
+            resized.width = targetFW;
+            resized.height = targetFH;
+            const rctx = resized.getContext("2d");
+            rctx.imageSmoothingEnabled = true;
+            rctx.imageSmoothingQuality = "high";
+            rctx.drawImage(finalCanvas, 0, 0, resized.width, resized.height);
+            finalCanvas = resized;
+          }
         }
 
         const maxBytes = maxEdge > 0 ? 4.5 * 1024 * 1024 : 32 * 1024 * 1024;

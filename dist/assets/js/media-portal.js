@@ -236,7 +236,15 @@
     return photo?.displayUrl || photo?.url || "";
   }
 
-  function compressImageFile(file, maxDim = 2048, quality = 0.92) {
+  async function compressImageFile(file, maxDim = 2048, quality = 0.92, maxBytes = 1.45 * 1024 * 1024) {
+    if (window.HolaImageSharp?.prepareUploadImage) {
+      return window.HolaImageSharp.prepareUploadImage(file, {
+        maxEdge: maxDim,
+        quality,
+        maxBytes,
+        preferWebp: true,
+      });
+    }
     return new Promise((resolve, reject) => {
       const objectUrl = URL.createObjectURL(file);
       const img = new Image();
@@ -257,6 +265,7 @@
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext("2d");
+          ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, width, height);
@@ -606,6 +615,13 @@
       selectBtn.classList.toggle("btn--outline", !state.selectMode);
     }
 
+    const approveAllBtn = $("#btn-approve-all-pending");
+    if (approveAllBtn) {
+      approveAllBtn.hidden = !isApproverRole() || pending === 0;
+      approveAllBtn.disabled = state.batchBusy;
+      approveAllBtn.textContent = `Duyệt tất cả (${pending})`;
+    }
+
     const modCopy = $("#ws-moderation-copy");
     if (modCopy) {
       modCopy.innerHTML = isNgvRole()
@@ -677,12 +693,32 @@
           ? `<video src="${esc(mediaSrc)}#t=0.1" muted playsinline preload="metadata"></video>`
           : `<img src="${esc(mediaSrc)}"${gridSrcSet} alt="${esc(p.alt || p.caption || a.title)}" loading="lazy" decoding="async" onerror="this.parentElement&&this.parentElement.classList.add('is-broken')">`;
 
+        const quickActions = [];
+        if (isApproverRole()) {
+          quickActions.push(
+            status === "approved"
+              ? `<button class="tile-qbtn" type="button" data-quick-toggle="${esc(p.id)}" title="Chuyển về nội bộ">Ẩn</button>`
+              : `<button class="tile-qbtn tile-qbtn--approve" type="button" data-quick-toggle="${esc(p.id)}" title="Bật hiển thị công khai">✓ Công khai</button>`
+          );
+        }
+        if (!isVideo && canManageMedia()) {
+          quickActions.push(
+            `<button class="tile-qbtn" type="button" data-quick-adjust="${esc(p.id)}" title="Mở Phòng tối chỉnh ảnh">Chỉnh</button>`
+          );
+        }
+        if (canManageMedia()) {
+          quickActions.push(
+            `<button class="tile-qbtn tile-qbtn--danger" type="button" data-quick-delete="${esc(p.id)}" aria-label="Xóa ảnh" title="Xóa ảnh">✕</button>`
+          );
+        }
+
         return `<article class="photo-tile ${isSelected ? "is-selected" : ""}" data-photo-id="${esc(p.id)}">
           ${mediaMarkup}
           ${markers.length ? `<div class="photo-tile-markers">${markers.join("")}</div>` : ""}
           <button class="photo-tile-check" type="button" data-check-photo="${esc(p.id)}" aria-label="${isSelected ? "Bỏ chọn ảnh" : "Chọn ảnh"}" aria-pressed="${isSelected ? "true" : "false"}">
             ${isSelected ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ""}
           </button>
+          ${quickActions.length ? `<div class="photo-tile-quick">${quickActions.join("")}</div>` : ""}
         </article>`;
       })
       .join("");
@@ -1027,6 +1063,7 @@
       return await loadCanvasImage(originalUrl);
     } catch (error) {
       if (!isDriveImageUrl(photo.url)) throw error;
+      toast("Không tải được bản gốc từ Drive — đang mở bản xem trước 1280px.", "info");
       return loadCanvasImage(`${photo.url.split("?")[0]}?w=1280`);
     }
   }
@@ -1060,7 +1097,13 @@
     return photoStudio;
   }
 
-  function renderAiSourceDataUrl(img, maxDimension = 896, quality = 0.84) {
+  async function renderAiSourceDataUrl(img, maxDimension = 2048, quality = 0.92) {
+    if (window.HolaImageSharp?.renderAiSourceDataUrl) {
+      return window.HolaImageSharp.renderAiSourceDataUrl(img, {
+        maxEdge: maxDimension,
+        maxBytes: 2.75 * 1024 * 1024,
+      });
+    }
     const natW = img.naturalWidth || img.width || 1;
     const natH = img.naturalHeight || img.height || 1;
     const scale = Math.min(1, maxDimension / Math.max(natW, natH));
@@ -1502,7 +1545,7 @@
 
     try {
       if (!aiRetouchState.sourceDataUrl) {
-        aiRetouchState.sourceDataUrl = renderAiSourceDataUrl(await loadPhotoSource(photo), 896, 0.84);
+        aiRetouchState.sourceDataUrl = await renderAiSourceDataUrl(await loadPhotoSource(photo), 2048, 0.92);
       }
       if (origImg) origImg.src = aiRetouchState.sourceDataUrl;
       let completed = 0;
@@ -2629,10 +2672,77 @@
       runBatchDelete(targets);
     });
 
-    // Photos Grid Clicks (Check circle -> toggle select; Tile -> Lightbox or select)
-    $("#ws-photos-grid")?.addEventListener("click", (e) => {
+    $("#btn-approve-all-pending")?.addEventListener("click", async () => {
+      if (!isApproverRole() || state.batchBusy) return;
+      const targets = state.photos.filter((p) => (p.approvalStatus || "approved") !== "approved");
+      if (!targets.length) return;
+      if (!window.confirm(`Bật hiển thị công khai toàn bộ ${targets.length} ảnh nội bộ trong album này?`)) return;
+      await runBatchApprove(targets);
+    });
+
+    // Photos Grid Clicks (Quick actions / Check circle / Tile -> Lightbox or select)
+    $("#ws-photos-grid")?.addEventListener("click", async (e) => {
       if (e.target.closest("[data-trigger-upload]")) {
         fileInput?.click();
+        return;
+      }
+      const toggleBtn = e.target.closest("[data-quick-toggle]");
+      if (toggleBtn) {
+        e.stopPropagation();
+        const id = toggleBtn.getAttribute("data-quick-toggle");
+        const photo = state.photos.find((p) => p.id === id);
+        if (!photo || toggleBtn.disabled) return;
+        const wasApproved = (photo.approvalStatus || "approved") === "approved";
+        toggleBtn.disabled = true;
+        try {
+          if (wasApproved) {
+            const res = await apiFetch(`/api/admin/photos/${encodeURIComponent(photo.id)}/approve`, {
+              method: "POST",
+              json: { action: "pending" },
+            });
+            const idx = state.photos.findIndex((p) => p.id === photo.id);
+            if (idx !== -1) state.photos[idx] = res.item;
+            toast("Đã chuyển về nội bộ.", "info");
+          } else {
+            await approveSinglePhoto(photo);
+            toast("Đã bật hiển thị công khai!", "success");
+          }
+          renderWorkspaceHeader();
+          renderPhotosGrid();
+          loadAlbums(true).catch(() => {});
+        } catch (err) {
+          toggleBtn.disabled = false;
+          toast(err.message || "Không thể cập nhật trạng thái ảnh.", "error");
+        }
+        return;
+      }
+      const adjustBtn = e.target.closest("[data-quick-adjust]");
+      if (adjustBtn) {
+        e.stopPropagation();
+        const photo = state.photos.find((p) => p.id === adjustBtn.getAttribute("data-quick-adjust"));
+        if (photo) openPhotoAdjust(photo);
+        return;
+      }
+      const delBtn = e.target.closest("[data-quick-delete]");
+      if (delBtn) {
+        e.stopPropagation();
+        const photo = state.photos.find((p) => p.id === delBtn.getAttribute("data-quick-delete"));
+        if (!photo || delBtn.disabled) return;
+        if (!window.confirm("Xóa ảnh này khỏi Album và kho lưu trữ?")) return;
+        delBtn.disabled = true;
+        try {
+          await apiFetch(`/api/admin/photos/${encodeURIComponent(photo.id)}`, { method: "DELETE" });
+          state.photos = state.photos.filter((p) => p.id !== photo.id);
+          state.selectedIds.delete(photo.id);
+          renderWorkspaceHeader();
+          renderPhotosGrid();
+          updateBatchBar();
+          loadAlbums(true).catch(() => {});
+          toast("Đã xóa ảnh.", "success");
+        } catch (err) {
+          delBtn.disabled = false;
+          toast(err.message || "Không thể xóa ảnh.", "error");
+        }
         return;
       }
       const checkBtn = e.target.closest("[data-check-photo]");
@@ -2651,9 +2761,22 @@
       }
     });
 
+    // Close lightbox overflow menu on action or navigation
+    $("#lb-more-menu")?.addEventListener("click", (e) => {
+      if (e.target.closest(".lb-more-item")) {
+        $("#lb-more-menu").open = false;
+      }
+    });
+
     // Lightbox Controls
-    $("#lb-prev")?.addEventListener("click", () => stepLightbox(-1));
-    $("#lb-next")?.addEventListener("click", () => stepLightbox(1));
+    $("#lb-prev")?.addEventListener("click", () => {
+      if ($("#lb-more-menu")) $("#lb-more-menu").open = false;
+      stepLightbox(-1);
+    });
+    $("#lb-next")?.addEventListener("click", () => {
+      if ($("#lb-more-menu")) $("#lb-more-menu").open = false;
+      stepLightbox(1);
+    });
 
     $("#lb-btn-approve")?.addEventListener("click", async () => {
       const photo = state.photos.find((p) => p.id === state.lightboxPhotoId);
@@ -2670,7 +2793,7 @@
         renderPhotosGrid();
         loadAlbums(true).catch(() => {});
 
-        if (state.photoFilter === "pending") {
+        if (state.photoFilter === "pending" || state.photoFilter === "contributions") {
           const remaining = getFilteredPhotos();
           if (remaining.length > 0) {
             state.lightboxPhotoId = remaining[Math.min(curIdx, remaining.length - 1)].id;
@@ -2878,22 +3001,31 @@
 
     document.addEventListener("keydown", (e) => {
       if (
-        $("#lightbox-dialog")?.open &&
-        !$("#ai-retouch-dialog")?.open &&
-        !$("#photo-dialog")?.open &&
-        !$("#photo-adjust-dialog")?.open &&
-        (e.key === "r" || e.key === "R") &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey
+        !$("#lightbox-dialog")?.open ||
+        $("#ai-retouch-dialog")?.open ||
+        $("#photo-dialog")?.open ||
+        $("#photo-adjust-dialog")?.open ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
       ) {
-        const tag = (document.activeElement?.tagName || "").toLowerCase();
-        if (tag === "input" || tag === "textarea" || tag === "select") return;
-        const btn = $("#lb-btn-ai-retouch");
-        if (btn && !btn.hidden && !btn.disabled) {
-          e.preventDefault();
-          btn.click();
-        }
+        return;
+      }
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      const key = e.key.toLowerCase();
+      const map = {
+        r: "#lb-btn-ai-retouch",
+        e: "#lb-btn-adjust",
+        a: "#lb-btn-approve",
+        h: "#lb-btn-unapprove",
+      };
+      const selector = map[key];
+      if (!selector) return;
+      const btn = $(selector);
+      if (btn && !btn.hidden && !btn.disabled) {
+        e.preventDefault();
+        btn.click();
       }
     });
 
