@@ -113,19 +113,21 @@ html[data-motion="lite"] .site-header.on-dark.is-scrolled:not(.has-drawer)::befo
   .main-nav, .header-actions .member-chip {display:none}
   .site-header .nav-toggle {
     display:grid; place-items:center; width:44px; height:44px; cursor:pointer;
-    background:transparent; color:inherit; border:0; padding:0; border-radius:50%;
-    transition:background-color .25s, transform .25s var(--ease-expo);
+    background:transparent; color:inherit; border:1px solid transparent; padding:0; border-radius:50%;
+    box-sizing:border-box; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    transition:background-color .2s ease, border-color .2s ease;
   }
   :is(.is-home, .is-memory-stage) .site-header .nav-toggle {
-    background:transparent; border:0;
+    background:transparent; border-color:transparent;
   }
-  .nav-toggle-bars {display:grid; gap:5px}
+  .nav-toggle-bars {display:grid; gap:6px; pointer-events:none}
   .nav-toggle-bars span {
-    display:block; width:18px; height:1.5px; background:currentColor;
-    transition:transform .35s var(--ease-expo);
+    display:block; width:18px; height:2px; border-radius:1px; background:currentColor;
+    transform:translate3d(0,0,0);
+    transition:transform .24s var(--ease-out, cubic-bezier(.22,1,.36,1));
   }
-  [aria-expanded=true] .nav-toggle-bars span:first-child {transform:translateY(3.25px) rotate(45deg)}
-  [aria-expanded=true] .nav-toggle-bars span:last-child {transform:translateY(-3.25px) rotate(-45deg)}
+  [aria-expanded=true] .nav-toggle-bars span:first-child {transform:translate3d(0,4px,0) rotate(45deg)}
+  [aria-expanded=true] .nav-toggle-bars span:last-child {transform:translate3d(0,-4px,0) rotate(-45deg)}
   .mobile-drawer {
     display:flex; position:fixed; inset:0; z-index:119; background:var(--ink); color:var(--bg);
     opacity:0; visibility:hidden; pointer-events:none;
@@ -150,7 +152,7 @@ html[data-motion="lite"] .site-header.on-dark.is-scrolled:not(.has-drawer)::befo
     color:var(--bg); background:var(--ink); box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   .site-header.has-drawer .brand-part {content:url("/assets/images/logo-light.svg")}
-  .site-header.has-drawer .nav-toggle {background:#ffffff26; border:1px solid #ffffff80}
+  .site-header.has-drawer .nav-toggle {background:#ffffff26; border-color:#ffffff80}
 }
 @media(prefers-reduced-motion:reduce) {
   .site-header, .mobile-drawer, .site-header .program-nav::details-content {transition:none}

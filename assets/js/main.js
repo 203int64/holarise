@@ -296,7 +296,10 @@
       mobileDrawer.classList.toggle("is-open", open);
       mobileDrawer.setAttribute("aria-hidden", String(!open));
       mobileDrawer.inert = !open;
+      var sbWidth = open ? Math.max(0, window.innerWidth - document.documentElement.clientWidth) : 0;
       document.body.style.overflow = open ? "hidden" : "";
+      document.body.style.paddingRight = sbWidth ? sbWidth + "px" : "";
+      header.style.paddingRight = sbWidth ? sbWidth + "px" : "";
       if (window.HolaSmoothScroll) window.HolaSmoothScroll.setLocked(open);
       document.querySelectorAll("#main-content, .site-footer, [data-mobile-dock], .skip-link").forEach(function (el) {
         el.inert = open;
