@@ -36,8 +36,7 @@ async function checkPhoto(page, engine, open) {
   }
   await open('/hanh-trinh/')
   const path = '/su-kien/cuoc-doi-cua-cha/'
-  const diary = process.env.REVIEW_DIARY === '1' ||
-    await page.evaluate(href => window.programme.past.some(ev => ev.href === href), path)
+  const diary = await page.locator(`main a.ev-entry[href="${path}"]`).count() > 0
   let tile
   if (diary) {
     await page.locator(`main a.ev-entry[href="${path}"]`).tap()

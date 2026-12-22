@@ -316,13 +316,33 @@ async function hydrate10(doc,k){
  if(q('[data-event-select]'))bindAlbum10(doc,k,s)
  if(feed.includes(k)){
   if(k==='journey'){
-   const template=q('main .moment[data-event]')
-   const known=new Set([...doc.querySelectorAll('main .moment[data-event]')].map(el=>el.dataset.event))
-   const additional=s.albums.filter(a=>a.hasPhotos&&!known.has(albumKey10(a)))
+   const template=q('#jr-storage')?.content.querySelector('details.moment')
+   const known=new Set()
+   for(const row of doc.querySelectorAll('.journey-track > .jr-print')){
+    const album=s.albums.find(a=>a.id===row.dataset.album)
+    if(album&&(album.visibility!=='public'||album.event_id!==row.dataset.gathering)){
+     // The session may reflect a change of access since the HTML response.
+     delete row.dataset.album
+     if(!Object.hasOwn(window.rise.archives,row.dataset.gathering)){
+      const link=row.querySelector('.ev-entry')
+      link.querySelector('.stack')?.remove()
+      link.classList.add('moment')
+      link.dataset.event=row.dataset.gathering
+      row.replaceWith(link)
+      continue
+     }
+    }
+    known.add(row.dataset.event)
+    if(row.dataset.album)known.add(row.dataset.album)
+   }
+   const additional=s.albums.filter(a=>a.hasPhotos&&!known.has(a.id)&&!known.has(albumKey10(a)))
    if(template&&additional.length){
     const group=doc.createElement('div'),heading=doc.createElement('h2')
     heading.textContent=t('Ảnh cộng đồng','Community photos')
-    group.append(heading)
+    group.className='jr-column'
+    const grid=doc.createElement('div')
+    grid.className='archive jr-more'
+    group.append(heading,grid)
     for(const album of additional){
      const row=template.cloneNode(true)
      row.dataset.event=album.id
@@ -343,12 +363,12 @@ async function hydrate10(doc,k){
       try{await gallery10(doc,k,album.id,row,true)}
       catch{delete row.dataset.loaded;grid.textContent=t('Mở lại bộ ảnh để thử lại.','Reopen the album to retry.')}
      })
-     group.append(row)
+     grid.append(row)
     }
-    q('main .archive').append(group)
+    q('main .jr-meetings').append(group)
    }
   }
-  await Promise.all(Array.from(doc.querySelectorAll('main [data-event]'),async section=>{
+  await Promise.all(Array.from(doc.querySelectorAll(k==='journey'?'main details[data-event]':'main [data-event]'),async section=>{
    if(!section.querySelector('.photos button'))return
    const album=selectAlbum10(s.albums,section.dataset.event)
    if(!album)return

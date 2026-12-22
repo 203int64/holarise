@@ -6,19 +6,51 @@ const base = 'http://127.0.0.1:' + Number(process.env.REVIEW_PORT || 8810)
 async function check(engine, width) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({
+    const opts = {
       viewport:{width,height:width < 600 ? 844 : 900}, isMobile:width < 600,
       hasTouch:width < 600, reducedMotion:'no-preference', serviceWorkers:'block',
-    })
-    page.setDefaultTimeout(6000)
+    }
     const errors = []
-    page.on('pageerror', err => errors.push(err.message))
-    await page.route('**/*', route => route.request().url().startsWith(base + '/') &&
-      route.request().method() === 'GET' ? route.continue() : route.abort())
+    const freshPage = async () => {
+      const page = await browser.newPage(opts)
+      page.setDefaultTimeout(8000)
+      page.on('pageerror', err => errors.push(err.message))
+      await page.route('**/*', route => route.request().url().startsWith(base + '/') &&
+        route.request().method() === 'GET' ? route.continue() : route.abort())
+      return page
+    }
     for (const path of ['/hanh-trinh/', '/en/journey/']) {
-      await page.goto(base + path)
+      const page = await freshPage()
+      // Hold hydration until after the first real paint. Check identity, text
+      // and layout, so a transient legacy list cannot pass the final-state test.
+      let resume
+      const paused = new Promise(resolve => { resume = resolve })
+      await page.route('**/assets/rise/router.js*', async route => {
+        await paused
+        await route.continue()
+      }, {times:1})
+      await page.goto(base + path, {waitUntil:'commit'})
+      const first = page.locator('.jr-events .journey-track .ev-entry').first()
+      await first.waitFor()
+      // WebKit can defer document.fonts.ready until all deferred scripts run.
+      await page.waitForFunction(() => document.querySelector('.jr-print .stack img')?.naturalWidth > 0 &&
+        document.fonts.status === 'loaded')
+      assert.equal(await page.locator('body[data-ready=true]').count(),0)
+      const before = await page.evaluate(() => {
+        window.firstLinks = [...document.querySelectorAll('.jr-events .ev-entry')]
+        return window.firstLinks.map(a => [a.pathname, a.innerText, a.offsetTop, a.offsetHeight])
+      })
+      assert(before.length >= 4)
+      assert.equal(await page.locator('.jr-events .jr-find').count(),4)
+      resume()
       await page.waitForSelector('body[data-ready=true] .jr-sun')
+      assert.deepEqual(await page.evaluate(() =>
+        [...document.querySelectorAll('.jr-events .ev-entry')].map((a,i) =>
+          [a === window.firstLinks[i] && a.pathname, a.innerText, a.offsetTop, a.offsetHeight])), before)
       await page.evaluate(() => document.fonts.ready)
+      assert(await page.locator('.journey-track .moment-copy, .journey-track .stack').evaluateAll(nodes =>
+        nodes.every(n => n.getBoundingClientRect().top >= innerHeight ||
+          Number(n.style.getPropertyValue('--jr-wait')) === 0)), 'never hide content after the first paint')
       const rows = page.locator('.journey-track > .moment')
       assert.equal(await page.locator('.jr-pin').count(), await rows.count())
       const dates = await page.locator('.journey-track time').evaluateAll(all => all.map(t => t.dateTime))
@@ -54,12 +86,17 @@ async function check(engine, width) {
       await page.emulateMedia({reducedMotion:'no-preference'})
       await page.waitForSelector('.jr-sun')
       assert.deepEqual(await stateAt(mid.y), mid)
-      await page.route('**/assets/js/journey-timeline.js*', route => route.abort(), {times:1})
-      await page.reload()
-      await page.waitForSelector('body[data-ready=true] .journey-track')
-      assert.equal(await page.locator('.jr-rail').count(), 0)
-      assert.equal(await target.evaluate(node => getComputedStyle(node.querySelector('img')).opacity), '1')
-      assert.equal(await rows.first().evaluate(node => getComputedStyle(node.querySelector('.moment-copy')).opacity), '1')
+      await page.close()
+      // Use an empty module cache and block both the preload and the import.
+      const fallback = await freshPage()
+      await fallback.route('**/assets/js/journey-timeline.js*', route => route.abort())
+      await fallback.goto(base + path)
+      await fallback.waitForSelector('body[data-ready=true] .journey-track')
+      assert.equal(await fallback.locator('.jr-rail').count(), 0)
+      const track = fallback.locator('.journey-track')
+      assert.equal(await track.locator('.stack img').nth(2).evaluate(node => getComputedStyle(node).opacity), '1')
+      assert.equal(await track.locator('.moment-copy').first().evaluate(node => getComputedStyle(node).opacity), '1')
+      await fallback.close()
     }
     assert.deepEqual(errors, [])
     console.log(engine.name(), width, 'VI + EN timeline, reversal, reduced motion and module fallback OK')

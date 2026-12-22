@@ -42,11 +42,13 @@ export function mount(list, signal) {
   list.append(rail)
 
   let start, length, frame = 0
+  // Never fade out text or clip photos already visible when the module arrives.
+  const firstScreen = list.classList.contains('archive') ? window.innerHeight - list.getBoundingClientRect().top : 0
   const waits = new WeakMap()
   const clamp = x => Math.max(0, Math.min(1, x))
   function reveal(node, top, bottom, range, sibling) {
     if (!node) return
-    const p = clamp((bottom - top) / range)
+    const p = top < firstScreen ? 1 : clamp((bottom - top) / range)
     if (waits.get(node) === p) return
     waits.set(node, p)
     const wait = (1 - p * p * (3 - 2 * p)).toFixed(4)

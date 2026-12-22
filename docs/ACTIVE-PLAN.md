@@ -16,7 +16,7 @@ Chủ dự án chọn báo ngay tin nhắn và đơn mới, nhắc việc còn c
 Chủ dự án chọn phương án B thay cho hai cột B2. Trên cả điện thoại và máy tính, Hành trình mở đầu bằng sự kiện đã qua. Chuyện chúng mình dành cho bài viết quảng bá bên dưới. Khi chưa có bài, ẩn cả mục và liên kết nhảy tới đó. Giữ đường dẫn, nhật ký và album cũ. Không đưa bài mẫu lên website.
 
 - Chủ dự án chọn chuyển động A cho phần sự kiện. Ngày gần nhất ở trên. Từng ảnh mở theo vị trí cuộn, mặt trời đi dọc đường nối các mốc. Khi vuốt ngược, cả hai về đúng vị trí trước đó. Giữ cuộn tự nhiên, phóng to và điều hướng bàn phím. Khi bật giảm chuyển động, nội dung hiện sẵn.
-- Rise lấy sự kiện từ lịch công khai và nhật ký đã đăng. Ảnh ưu tiên không làm thay đổi thứ tự. Classic ghép ảnh đã duyệt với sự kiện theo mã liên kết album công khai tại máy chủ. Sự kiện chưa có ảnh vẫn có ngày, tên và địa điểm. Không cần nhập lại sự kiện hoặc tạo album.
+- Rise dựng sẵn dòng thời gian trong HTML từ lịch công khai và nhật ký đã đăng. Trình duyệt gắn chuyển động và nút chọn ảnh vào các mốc hiện có. Không dựng lại danh sách khi tải xong album. Ảnh ưu tiên không làm thay đổi thứ tự. Classic ghép ảnh đã duyệt với sự kiện theo mã liên kết album công khai tại máy chủ. Sự kiện chưa có ảnh vẫn có ngày, tên và địa điểm. Không cần nhập lại sự kiện hoặc tạo album.
 - Chỉ tách các bài đã liên kết với nhật ký theo đường dẫn trong dữ liệu hoạt động. Giữ các bài độc lập đã đăng từ trình soạn cũ. Không tự chuyển bài tường thuật thành bài quảng bá để lấp chỗ trống.
 - Đã đối chiếu cách [Luma](https://help.luma.com/p/luma-ios-app) tách sự kiện đã qua, [Ghost](https://ghost.org/help/tags/) nhóm bài và [WordPress Gutenberg](https://github.com/WordPress/gutenberg/blob/trunk/packages/block-library/src/query-no-results/index.php) xử lý danh sách trống. Dùng lại lịch, chuyên mục và album hiện có, không thêm nhãn bắt buộc hay công cụ quản trị.
 
@@ -52,7 +52,7 @@ Chủ dự án chọn phương án A. Trên giao diện Rise, **Tìm ảnh của
 - Chỉ dùng ảnh tuyển chọn công khai hoặc ảnh đã duyệt công khai của đúng buổi gặp. Giữ trình xem cũ cho album riêng hoặc chưa liên kết. Buổi chưa có ảnh vẫn có thể chia sẻ liên kết. Bài quảng bá ở dưới các sự kiện đã qua.
 - Tạo JPEG trong trình duyệt. Ảnh thường lấy từ bản hiển thị công khai, không truy cập tệp gốc riêng tư. Không lưu lời viết, danh tính hay ảnh xuất lên máy chủ. Người xem tự chọn lưu, chia sẻ hoặc sao chép tên Instagram của HolaRise. Hiệu ứng hiện ảnh tuân theo cài đặt giảm chuyển động.
 - Kiểm tra cục bộ bằng `scripts/preview_rise.py` với `REVIEW_DIARY=1 REVIEW_VOICES=1`. Chạy `test_event_diary.cjs`, `test_journey_timeline.cjs` và `test_page_motion.cjs`. Dùng một cơ sở dữ liệu mẫu riêng cho `test_rise_gallery.cjs` vì bài thử đó tải và duyệt ảnh.
-- Classic và Rise qua kiểm tra nội dung nghiêm ngặt và 219/219 kiểm thử Node mỗi bản. Bốn nhật ký Việt và Anh đã qua kiểm tra trên Chromium và WebKit. Đã kiểm tra QR của 12 tệp JPEG từ hai sự kiện, bao gồm ảnh tin che 400 px cuối. Chưa xác nhận đăng tin trong ứng dụng mạng xã hội trên điện thoại thật. Bản máy ảnh lấy liền chưa phát hành.
+- Classic và Rise qua kiểm tra nội dung nghiêm ngặt và 220/220 kiểm thử Node mỗi bản. Khi giữ lại JavaScript, trang đã có sẵn ảnh, các mốc và đường dẫn. Khi cho chạy tiếp, các thẻ giữ nguyên vị trí trên WebKit 390 px và Chromium 1440 px ở cả hai ngôn ngữ. Bốn nhật ký Việt và Anh đã qua kiểm tra trên Chromium và WebKit. Đã kiểm tra QR của 12 tệp JPEG từ hai sự kiện, bao gồm ảnh tin che 400 px cuối. Chưa xác nhận đăng tin trong ứng dụng mạng xã hội trên điện thoại thật.
 
 ---
 

@@ -49,6 +49,43 @@ test("Only mapped diaries leave the post grid, including on the translated journ
   }
 });
 
+test("Rise serves ordered event links and public covers in the initial HTML, with no draft diary link", async () => {
+  const event = { date: "2020-04-01", title: "Mới <b>", title_en: "New <b>", summary_en: "New event",
+    location: "A & B", status: "published" };
+  const results = [
+    { ...event, id: "older", date: "2019-04-01" },
+    { ...event, id: "newer" },
+    { ...event, id: "vi-only", title_en: "" },
+    { ...event, id: "future", date: "2099-01-01" },
+    { ...event, id: "cancelled", closure_reason: "cancelled" },
+  ];
+  const db = { prepare: () => ({ all: async () => ({ results }) }) };
+  const albums = [{ id: "public", event_id: "newer", visibility: "public" },
+    { id: "private", event_id: "older", visibility: "members_only" }];
+  const photos = [{ album_id: "private", url: "/assets/images/private.jpg" },
+    { album_id: "public", url: "javascript:bad()" },
+    { album_id: "public", url: cover }];
+  for (const lang of ["vi", "en"]) {
+    const en = lang === "en";
+    const prefix = en ? "/en/events/" : "/su-kien/";
+    const draft = (en ? "/en/journey/" : "/hanh-trinh/") + "draft/";
+    const shell = '<div class="jr-events"><!-- CMS:RISE_TIMELINE:START -->' +
+      '<!-- RISE-CARD:series:old:2019-05-03 --><div class="moment jr-print">' +
+      '<a class="ev-entry" href="' + draft + '">Draft</a></div><!-- /RISE-CARD -->' +
+      '<!-- CMS:RISE_TIMELINE:END --></div><template id="jr-storage">' +
+      '<details class="moment" data-event="old"><summary>Series</summary></details></template>';
+    const page = (await renderJourneyIndex(shell, db, [], lang, albums, photos)).split("<template")[0];
+    assert.doesNotMatch(page, /draft|private\.jpg|javascript:|<b>|cancelled|future|RISE-CARD/);
+    assert.match(page, /newer\/[\s\S]*test\.jpg[\s\S]*<details[\s\S]*older\//);
+    assert.ok(page.includes('href="' + prefix + 'newer/"'));
+    assert.equal(page.includes('vi-only/'), !en);
+    assert.ok(page.includes((en ? "New" : "Mới") + " &lt;b&gt;"));
+    assert.ok(page.includes("A &amp; B"));
+    assert.equal((page.match(/class="jr-find"/g) || []).length, 1);
+    assert.match(page, /loading="eager" fetchpriority="high"/);
+  }
+});
+
 test("Classic shows a past event without an album and never substitutes another event's photo", async () => {
   const past = { id: "no-album", date: "2020-05-01", title: "No album", status: "published", image: "/assets/images/activity-workshop.jpg" };
   const results = [past, { ...past, id: "cancelled", closure_reason: "cancelled" },

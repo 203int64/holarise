@@ -1,5 +1,5 @@
 import { isRestrictedMediaUrl } from "./media-access.js";
-import { COMMUNITY_STORY, parsePostPhoto } from "./validation.js";
+import { COMMUNITY_STORY, isSafeMediaUrl, parsePostPhoto } from "./validation.js";
 import {
   absUrl,
   buildArticleSchemas,
@@ -8,6 +8,8 @@ import {
   publicCalendarSql,
   renderNewsCardsHtml,
   renderPastWorkshopsHtml,
+  resolveEventHref,
+  resolvePublicEventHrefEn,
   renderSafeArticleBody,
   replaceMarker,
   serializePostRow,
@@ -129,25 +131,95 @@ export function filterStoryArchiveLinks(html, stories) {
   );
 }
 
+// Curated cards are built once in both languages. Only trusted build markers
+// are parsed here, before any article or user-uploaded content is inserted.
+function riseTimeline(html, past, posts, lang, albums, covers) {
+  const en = lang === "en";
+  const published = new Set(posts.filter(p => p.eventDiary).map(p => p.slug));
+  const rows = [];
+  const byId = new Map(past.map(ev => [ev.id, ev]));
+  const hrefFor = ev => {
+    const href = en ? resolvePublicEventHrefEn(ev) : resolveEventHref(ev);
+    return (en ? /^\/en\/events\/[a-z0-9-]+\/$/ : /^\/su-kien\/[a-z0-9-]+\/$/).test(href) ? href : "";
+  };
+  const source = html.split('<template id="jr-storage">')[1]?.split("</template>")[0] || "";
+  const inline = new Map([...source.matchAll(/<details class="moment" data-event="([\w-]+)"[^>]*>[\s\S]*?<\/details>/g)]
+    .map(match => [match[1], match[0]]));
+  for (const [, id, key, date, card] of html.matchAll(/<!-- RISE-CARD:([\w-]+):([\w-]+):([\d-]*) -->([\s\S]*?)<!-- \/RISE-CARD -->/g)) {
+    const event = byId.get(id);
+    byId.delete(id);
+    const report = card.match(/href="\/(?:hanh-trinh|en\/journey)\/([a-z0-9-]+)\/"/)?.[1];
+    const href = event && hrefFor(event);
+    const album = albums.get(id);
+    let body = card;
+    if (!(report && published.has(report))) {
+      if (href) {
+        body = card.replace(/href="[^"]*"/, () => `href="${escHtml(href)}"`);
+      } else {
+        // Unpublished diaries must never reappear as links. The approved
+        // public photo series retains its original inline viewer.
+        if (!inline.has(key)) continue;
+        body = card.replace(/<a class="ev-entry"[\s\S]*?<\/a>/, () => inline.get(key));
+      }
+    }
+    if (event?.date && date && event.date !== date) {
+      body = body.replace(/<time [^>]+>[^<]*<\/time>/, () => dateTag(event.date, en));
+    }
+    if (album && href) body = body.replace('class="moment jr-print"', () =>
+      `class="moment jr-print" data-album="${escHtml(album)}"`);
+    rows.push([event?.date || date, body]);
+  }
+  const pillars = { holaconnect: "HolaConnect", holaheart: "HolaHeart", holagreen: "HolaGreen" };
+  for (const ev of byId.values()) {
+    const href = hrefFor(ev);
+    if (!href) continue;
+    const album = albums.get(ev.id);
+    const cover = album && covers.get(ev.id);
+    const key = escHtml(cover ? album : ev.id);
+    const title = escHtml(en ? ev.titleEn : ev.title);
+    const pillar = Object.hasOwn(pillars, ev.pillar) ? pillars[ev.pillar] : "HolaRise";
+    const photo = cover ? `<span class="stack"><img ${imageAttrs(cover, "(min-width: 851px) 50vw, 90vw")} loading="lazy" alt=""></span>` : "";
+    const find = en ? "Find your photo" : "Tìm ảnh của bạn";
+    const link = `<a class="${cover ? "" : "moment "}ev-entry" data-event="${key}" href="${escHtml(href)}">${photo}<span class="moment-copy"><small>${dateTag(ev.date, en)}<b class="jr-separator" aria-hidden="true">·</b>${pillar}</small><strong>${title}</strong><span>${escHtml(ev.location)}</span><span class="jr-open">${en ? "View event" : "Xem lại buổi gặp"}</span></span></a>`;
+    rows.push([ev.date, cover
+      ? `<div class="moment jr-print" data-event="${key}" data-album="${key}" data-gathering="${escHtml(ev.id)}">${link}<button class="jr-find" type="button" aria-haspopup="dialog" aria-label="${find} · ${title}">${find}</button></div>`
+      : link]);
+  }
+  const markup = rows.sort(([a], [b]) => String(b).localeCompare(String(a))).map(([, body]) => body).join("");
+  const timeline = markup.replace('class="moment jr-print"', 'class="moment jr-print jr-feature"')
+    .replace('loading="lazy"', 'loading="eager" fetchpriority="high"');
+  return replaceMarker(html, "RISE_TIMELINE", timeline);
+}
+
+function dateTag(iso, en) {
+  const date = storyContentDate(iso);
+  if (!date) return "";
+  return `<time datetime="${date}">${en ? dateFormat.format(new Date(date)) : date.split("-").reverse().join(".")}</time>`;
+}
+
 export async function renderJourneyIndex(html, db, posts, lang = "vi", albums = [], approvedPhotos = []) {
   html = filterStoryArchiveLinks(html, posts);
-  // Rise already gets the public calendar from /api/programme. Its legacy
-  // links tell the archive which diary URLs are still published.
   const rise = html.includes('class="jr-events"');
-  if (!rise) {
+  if (!rise || html.includes("<!-- CMS:RISE_TIMELINE:START -->")) {
     const { results } = await db.prepare(publicCalendarSql).all();
     const { past } = splitEventsByDate(results);
-    // An invitation's image can be a generic database default, not a photo of the gathering.
-    const publicEvents = new Map(albums.filter(a => a.visibility === "public" && a.event_id)
-      .map(a => [a.id, a.event_id]));
+    // Select the same public album as /api/programme, never a poster or a private image.
+    const selected = new Map(albums.filter(a => a.visibility === "public" && a.event_id)
+      .sort((a, b) => b.sort_order - a.sort_order || b.id.localeCompare(a.id))
+      .map(a => [a.event_id, a.id]));
+    const byAlbum = new Map([...selected].map(([event, album]) => [album, event]));
     const covers = new Map();
     for (const photo of approvedPhotos) {
-      const eventId = publicEvents.get(photo.album_id);
-      if (eventId && !covers.has(eventId)) covers.set(eventId, photo.url);
+      const id = byAlbum.get(photo.album_id);
+      if (id && !covers.has(id) && isSafeMediaUrl(photo.url)) covers.set(id, photo.url);
     }
-    const timeline = past.sort((a, b) => String(b.date).localeCompare(String(a.date)))
-      .map(event => ({ ...event, image: covers.get(event.id) || "" }));
-    html = replaceMarker(html, "JOURNEY_PAST", renderPastWorkshopsHtml(timeline, lang, { useFallback: false }));
+    if (rise) {
+      html = riseTimeline(html, past, posts, lang, selected, covers);
+    } else {
+      const timeline = past.sort((a, b) => String(b.date).localeCompare(String(a.date)))
+        .map(event => ({ ...event, image: covers.get(event.id) || "" }));
+      html = replaceMarker(html, "JOURNEY_PAST", renderPastWorkshopsHtml(timeline, lang, { useFallback: false }));
+    }
   }
   return replaceMarker(html, "NEWS_LIST", posts.length ? renderNewsCardsHtml(posts, true, lang) : "");
 }

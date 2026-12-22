@@ -268,7 +268,9 @@ dlg.addEventListener('keydown',e=>{
  e.stopPropagation()
  openPhoto(tiles[(current+(e.key==='ArrowLeft'?-1:1)+tiles.length)%tiles.length])
 })
-if(tiles.length){
+// Session albums can arrive after the server-rendered event links.
+const deferredAlbums=q('#jr-storage')
+if(tiles.length||deferredAlbums){
  dlg.classList.add('photo-view')
  const photo=dlg.querySelector('img')
  const frame=document.createElement('div')
@@ -287,7 +289,7 @@ if(tiles.length){
  paging.append(btn)
  }
  dlg.append(paging)
- if(q('[data-event] .photos')){
+ if(deferredAlbums||q('[data-event] .photos')){
  const pick=document.createElement('button');pick.className='go';pick.textContent=eng?'Make a keepsake':'Tạo ảnh kỷ niệm'
  pick.onclick=()=>{const tile=tiles[current],moment=tile.closest('[data-event]');if(!moment)return
  window.photo4=tile.querySelector('img').src;window.event4=moment.dataset.event;window.context=window.event4;go(eng?'en-keepsake':'keepsake')}

@@ -3,6 +3,7 @@ import html
 import json
 import re
 import shutil
+from pathlib import Path
 
 ROUTES = {
     "home": "/", "about": "/gioi-thieu/", "schedule": "/lich-hoat-dong/",
@@ -58,6 +59,45 @@ def journal_template(folder, name, en, **fields):
         SHARE="Share" if en else "Chia sẻ",
     )
     return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: fields[m[1]], (folder / name).read_text())
+
+
+def journey_timeline(archive, archives, en):
+    """Ship actual timeline cards. Only the legacy inline album controls are inert."""
+    source = dict(re.findall(r'<details class="moment" data-event="([^"]+)"[^>]*>([\s\S]*?)</details>', archive))
+    cards = []
+    for event_id, meta in archives.items():
+        key = meta["key"]
+        if not all(re.fullmatch(r"[a-zA-Z0-9_-]+", value) for value in (event_id, key)):
+            raise ValueError("Invalid archive key")
+        row = source[key]
+        copy = re.search(r'<span class="moment-copy"><small>(.*?)</small><strong>(.*?)</strong><span>(.*?)</span>', row, re.S)
+        when, _, where = re.split(r"(\s+·\s+)", copy[1], maxsplit=1)
+        pillar = re.split(r"\s+·\s+", copy[3], maxsplit=1)[0]
+        day = re.fullmatch(r"(\d{2})\.(\d{2})\.(\d{4})", when)
+        iso = "-".join(reversed(day.groups())) if day else ""
+        stamp = f'<time datetime="{iso}">{when}</time>' if iso else when
+        href = html.escape(meta["hrefEn" if en else "href"])
+        title = html.escape(html.unescape(copy[2]))
+        find = "Find your photo" if en else "Tìm ảnh của bạn"
+        view = "View event" if en else "Xem lại buổi gặp"
+        cover_key = Path(meta["photos"][0]).stem
+        cover = next((i for i in re.findall(r'<img [^>]+>', row.split("</summary>")[0])
+                      if f'src="@{cover_key}@"' in i), None)
+        cover = cover or re.search(r'<img [^>]+>', row)[0]
+        card = (
+            f'<!-- RISE-CARD:{event_id}:{key}:{iso} -->'
+            f'<div class="moment jr-print" data-event="{key}" data-gathering="{event_id}">'
+            f'<a class="ev-entry" data-event="{key}" href="{href}">'
+            f'<span class="stack">{cover}</span><span class="moment-copy">'
+            f'<small>{stamp}<b class="jr-separator" aria-hidden="true">·</b>{pillar}</small>'
+            f'<strong>{title}</strong><span>{where}</span><span class="jr-open">{view}</span></span></a>'
+            f'<button class="jr-find" type="button" aria-haspopup="dialog" aria-label="{find} · {title}">{find}</button>'
+            '</div><!-- /RISE-CARD -->'
+        )
+        cards.append((iso, card))
+    ordered = "".join(card for _, card in sorted(cards, key=lambda pair: pair[0], reverse=True))
+    return ('<div class="archive journey-track"><!-- CMS:RISE_TIMELINE:START -->' + ordered +
+            '<!-- CMS:RISE_TIMELINE:END --></div><template id="jr-storage">' + archive + '</template>')
 
 
 def render(root, dist, version, render_article_body, image_attrs):
@@ -157,7 +197,8 @@ def render(root, dist, version, render_article_body, image_attrs):
         if not mast:
             raise ValueError("Missing archive upload link")
         views[key][2] = journal_template(folder, "journey.html", lang == "en",
-                                         ARCHIVE=archive.replace(mast[0], ""), UPLOAD=mast[1],
+                                         ARCHIVE=journey_timeline(archive.replace(mast[0], ""), archives, lang=="en"),
+                                         UPLOAD=mast[1],
                                          FEED="<!-- JOURNAL_FEED -->")
         entries = {}
         for key, (_, title, content, mode) in views.items():
@@ -257,6 +298,8 @@ def render(root, dist, version, render_article_body, image_attrs):
         head = re.sub(r'<link\b[^>]*(?:stylesheet|preload|fonts\.google)[^>]*>|<style\b.*?</style>|<script(?! type="application/ld\+json").*?</script>', "", head, flags=re.S | re.I)
         lite_boot = '<script>(function(){var d=document.documentElement,n=window.navigator||{},c=n.connection||{},m=window.matchMedia;if((m&&m("(display-mode: standalone)").matches)||n.standalone===true)d.classList.add("is-standalone");var lowMem=typeof n.deviceMemory==="number"&&n.deviceMemory<=4;var coarse=m&&m("(pointer: coarse)").matches;var lowCpu=typeof n.hardwareConcurrency==="number"&&(n.hardwareConcurrency<=2||(coarse&&n.hardwareConcurrency<=4));var saveData=Boolean(c.saveData||/2g/i.test(c.effectiveType||""));if(lowMem||lowCpu||saveData)d.dataset.motion="lite";})();</script>\n'
         files = lite_boot + f'<link rel="stylesheet" href="/assets/rise/styles.css?v={version}">\n'
+        if key in ("journey", "en-journey"):
+            files += f'<link rel="modulepreload" href="/assets/js/journey-timeline.js?v={version}">\n'
         if key in ("home", "en-home"):
             hero = re.search(r'<img id="heroimg"[^>]* src="([^"]+)"', content)
             if hero:

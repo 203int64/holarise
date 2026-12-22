@@ -55,7 +55,7 @@ body .inner .jr .archive h2{display:none}
 body .inner .jr .archive .moment{padding:0 0 18px;margin:0 0 18px;background:none;border:0;border-radius:0;border-bottom:1px solid var(--line)}
 body .inner .jr .archive :is(a.ev-entry,.moment summary){display:grid;grid-template-columns:31% minmax(0,1fr);gap:clamp(14px,1.5vw,24px);align-items:center}
 body .inner .jr .archive .moment summary{padding:0}
-body .inner .jr .archive .moment:last-child{margin:0;padding:0;border-bottom:0}
+body .inner .jr .archive:not(.journey-track) .moment:last-child{margin:0;padding:0;border-bottom:0}
 body .inner .jr .archive .moment .stack{width:100%;aspect-ratio:1.2;margin:0;overflow:hidden;border-radius:12px}
 .jr :is(summary,.ev-entry):not(:has(.stack img)) .moment-copy{grid-column:1/-1}
 body .inner .jr .archive .moment-copy :is(small,span){font-size:clamp(12px,1vw,15px);color:var(--ink-secondary);line-height:1.55;letter-spacing:0;font-weight:400;text-transform:none}

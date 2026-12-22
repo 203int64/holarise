@@ -12,13 +12,32 @@ body .journey-track {
 .folio .journey-track.past-list { padding-left:var(--gutter); }
 body[data-page=journey] header.sc:not(.open,.on-dark) {background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .journey-track.past-list:before,.journey-track .past-journey-node { display:none }
+/* Draw the timeline in the first HTML frame, even when motion never loads. */
+.jr-events .journey-track > .moment {
+  position:relative;--pin:50%;--rail-x:calc(var(--axis) - var(--gutter));
+}
+@media(max-width:760px) {
+  .jr-events .journey-track > .moment {--pin:calc(var(--trail-space) + 10px)}
+  .jr-events .journey-track > .moment:first-child {--pin:22px}
+}
+.jr-events .journey-track:not(:has(>.jr-rail)) > .moment:before {
+  content:"";position:absolute;left:var(--rail-x);top:0;bottom:-1px;width:2px;
+  background:var(--line);pointer-events:none;
+}
+.jr-events .journey-track > .moment:first-child:before {top:var(--pin)}
+.jr-events .journey-track > .moment:last-child:before {bottom:calc(100% - var(--pin))}
+.jr-events .journey-track:not(:has(>.jr-rail)) > .moment:after {
+  content:"";position:absolute;left:calc(var(--rail-x) - 5px);top:calc(var(--pin) - 6px);
+  pointer-events:none;
+}
 .journey-track .jr-rail {
   position:absolute;left:var(--axis);top:0;width:2px;
   background:var(--line);pointer-events:none;z-index:1;
 }
 .jr-rail .jr-progress { position:absolute;inset:0;transform-origin:top;background:var(--trail-ink) }
-.jr-rail .jr-pin {
-  position:absolute;top:0;left:-5px;width:12px;height:12px;border-radius:50%;
+.jr-rail .jr-pin {position:absolute;top:0;left:-5px}
+.jr-rail .jr-pin,.jr-events .journey-track:not(:has(>.jr-rail)) > .moment:after {
+  width:12px;height:12px;border-radius:50%;
   background:var(--trail-paper);box-shadow:0 0 0 2px var(--trail-ink),0 0 0 6px var(--trail-paper);
 }
 .jr-rail .jr-pin.passed { background:var(--trail-ink) }

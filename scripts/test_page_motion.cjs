@@ -76,7 +76,7 @@ async function test(engine,profile){
   await p.goto(base+'/hanh-trinh/')
   await p.waitForSelector('body[data-ready=true]')
   const event='/su-kien/cuoc-doi-cua-cha/'
-  const published=process.env.REVIEW_DIARY==='1'||await p.evaluate(href=>window.programme.past.some(ev=>ev.href===href),event)
+  const published=await p.locator('main a.ev-entry[href="'+event+'"]').count()>0
   const row=p.locator('main details.moment').first()
   if(await row.count())await checkAccordion(p,row)
   else assert(published,'unlinked albums must still open in place')
