@@ -1,5 +1,5 @@
 /**
- * Google Apps Script Bridge (Google Sheets + Admin Email + Auto-Confirm User Email).
+ * Google Apps Script Bridge (Google Sheets + Auto-Confirm User Email).
  * Runs asynchronously via context.waitUntil() after registration is durably saved in D1.
  */
 
@@ -76,7 +76,8 @@ export async function syncRegistrationToGas(db, registration, fetchImpl = fetch)
       fetchImpl,
       payload: {
         action: "registration",
-        notifyEmail: settings.notify_email || "phungsu@holarise.org",
+        // Only Resend alerts admins. Syncing or re-syncing a sheet must never alert them again.
+        notifyEmail: "",
         clubName: settings.club_name || "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
         registration: {
           id: registration.id,

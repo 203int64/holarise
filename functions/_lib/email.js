@@ -727,11 +727,12 @@ async function sendViaCloudflareBinding(emailBinding, { from, replyTo, to, subje
   };
 }
 
-async function sendViaResendApi(apiKey, { from, replyTo, to, subject, html, text }, fetchImpl = fetch) {
+async function sendViaResendApi(apiKey, { from, replyTo, to, subject, html, text, idempotencyKey }, fetchImpl = fetch) {
   const res = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       "Content-Type": "application/json",
       Accept: "application/json",
     },
@@ -768,7 +769,7 @@ async function sendViaResendApi(apiKey, { from, replyTo, to, subject, html, text
  */
 export async function sendTransactionalEmail(
   env,
-  { to, subject, html, text, preferCloudflare = false, fetchImpl = fetch }
+  { to, subject, html, text, preferCloudflare = false, fetchImpl = fetch, idempotencyKey = "" }
 ) {
   const recipient = sanitizeHeaderValue(to, 180).toLowerCase();
   if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
@@ -784,6 +785,7 @@ export async function sendTransactionalEmail(
     subject: sanitizeHeaderValue(subject, 200),
     html: String(html || ""),
     text: String(text || ""),
+    idempotencyKey,
   };
 
   const explicit = String(env?.EMAIL_PROVIDER || "auto").trim().toLowerCase();

@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../_lib/admin-alerts.js";
 import { sendContributionThankYouEmail } from "../../_lib/email.js";
 import {
   READER_ID_COOKIE_NAME,
@@ -269,6 +270,7 @@ export async function onRequestPost(context) {
       )
       .run();
 
+    await queueAdminAlert(context, "reflection", id);
     const created = await env.DB.prepare(
       `SELECT r.*,
               m.name AS author_name,

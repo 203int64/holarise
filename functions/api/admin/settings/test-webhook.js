@@ -16,7 +16,7 @@ export async function onRequestPost(context) {
     secret: settings.gas_webhook_secret || "",
     payload: {
       action: "ping",
-      notifyEmail: settings.notify_email || auth.user.email,
+      notifyEmail: "",
       clubName: settings.club_name || "HolaRise – Cộng đồng Thanh niên Hoà Lạc",
       tester: auth.user.email,
       sentAt: new Date().toISOString(),
@@ -29,6 +29,6 @@ export async function onRequestPost(context) {
 
   return jsonResponse({
     ok: true,
-    message: "Kết nối Google Sheets & Gmail thành công! Vui lòng kiểm tra hộp thư nhận thông báo.",
+    message: "Đã kết nối Google Sheets.",
   });
 }

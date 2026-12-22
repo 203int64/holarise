@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../../../../_lib/admin-alerts.js";
 import { resolveActorContext } from "../../../../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../../../../_lib/media-approval-schema.js";
 import {
@@ -169,6 +170,9 @@ export async function onRequestPost(context) {
   }
 
   await context.env.DB.batch(stmts);
+
+  const pending = inserted.find(p => p.approval_status === "pending");
+  if (pending) await queueAdminAlert(context, "photo", albumId, pending.id);
 
   return jsonResponse(
     {

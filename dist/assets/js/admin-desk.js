@@ -47,6 +47,9 @@
   var locBtn = document.getElementById("admin-inbox-loc-btn");
   var pendingBar = document.getElementById("admin-inbox-pending");
 
+  // Capture the email link before the admin router normalizes its URL.
+  var linkedThread = new URLSearchParams(location.hash.slice(1)).get("thread");
+
   var state = {
     filter: "all",
     threads: [],
@@ -490,7 +493,14 @@
           badgeEl.hidden = unread <= 0;
           badgeEl.textContent = String(unread);
         }
-        if (selectThreadId) {
+        if (linkedThread && !selectThreadId) {
+          // Only select a conversation already returned by the authorized inbox.
+          if (state.threads.some(function (thread) { return thread.id === linkedThread; })) {
+            state.activeThreadId = linkedThread;
+            if (inboxGrid) inboxGrid.classList.add("is-thread-open");
+          }
+          linkedThread = "";
+        } else if (selectThreadId) {
           state.activeThreadId = selectThreadId;
         } else if (!state.activeThreadId && state.threads.length) {
           state.activeThreadId = state.threads[0].id;

@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../../../_lib/admin-alerts.js";
 import { sendContributionThankYouEmail } from "../../../../_lib/email.js";
 import {
   buildEventFolderName,
@@ -318,6 +319,7 @@ export async function onRequestPost(context) {
     env.DB.prepare("UPDATE media_albums SET updated_at = ? WHERE id = ?").bind(now, album.id),
   ]);
 
+  await queueAdminAlert(context, "photo", albumId, photoId);
   const created = await env.DB.prepare("SELECT * FROM media_photos WHERE id = ?").bind(photoId).first();
 
   if (auth.member?.email) {

@@ -1,3 +1,4 @@
+import { adminRecipient, queueAdminAlert } from "../../../_lib/admin-alerts.js";
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
 import { notifyPostReviewEvent } from "../../../_lib/manager-notify.js";
 import { ensureManagerSchema, logAudit } from "../../../_lib/rbac.js";
@@ -154,12 +155,15 @@ export async function onRequestPost(context) {
   });
 
   if (v.status === "pending_review") {
+    const inbox = context.env.RESEND_API_KEY ? await adminRecipient(context.env.DB).catch(() => "") : "";
+    await queueAdminAlert(context, "post", id, id + "/" + now);
     const reviewers = await context.env.DB.prepare(
       "SELECT email, name FROM admin_users WHERE is_active = 1 AND role IN ('content_editor', 'editor', 'super_admin') LIMIT 5"
     )
       .all()
       .catch(() => ({ results: [] }));
     for (const rv of reviewers.results || []) {
+      if (rv.email.trim().toLowerCase() === inbox) continue;
       await notifyPostReviewEvent(context.env, {
         recipientEmail: rv.email,
         recipientName: rv.name,

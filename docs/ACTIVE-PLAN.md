@@ -1,3 +1,16 @@
+# Email quản trị qua Resend · Phương án B
+
+Chủ dự án chọn báo ngay tin nhắn và đơn mới, nhắc việc còn chờ bằng một thư lúc 8 giờ sáng theo giờ Việt Nam. Nếu không còn việc thì không gửi. Đọc tin chưa tính là trả lời. Phản hồi của người đón hoặc quản trị viên kết thúc lượt chờ. Một câu hỏi mới sau đó được báo lại.
+
+- Hộp thư nhận nằm trong [Cài đặt quản trị](https://holarise.org/admin/manage/?tab=settings&subtab=integrations). Thư dẫn về các mục có sẵn trong trang quản trị. Không chép nội dung trò chuyện, lời nhắn, nhật ký, tên hoặc liên hệ của khách vào thư báo. Luồng gửi cho người tham gia vẫn tách riêng.
+- Báo tin nhắn, đơn giữ chỗ, đề xuất hợp tác, đơn thành viên, liên hệ, hỗ trợ tài khoản, yêu cầu gỡ ảnh, góp ý và nội dung chờ duyệt. Bản sáng tính thêm công việc quá hạn hoặc chờ duyệt. Loại đơn sự kiện đã kết thúc, hủy hoặc hoãn. Bỏ qua tin nội bộ, việc đã xong và các mục vừa báo trong 15 phút hoặc đang gửi lại.
+- Gộp tin cùng cuộc trò chuyện và ảnh cùng album trong 15 phút. Trong mỗi khung 10 phút, báo ngay 5 mục đầu, gộp phần còn lại thành một thư. Đọc lại trạng thái trước mỗi lần gửi. Việc đồng bộ lại Google Sheets không gửi thêm email cho quản trị viên.
+- Tham khảo cách [Slack](https://slack.com/help/articles/360003868571-manage-your-slack-email-subscriptions) gom thư và [Zendesk](https://support.zendesk.com/hc/en-us/articles/4408832701850-About-automations-and-how-they-work) kiểm tra việc chưa xong. Giữ một địa chỉ nhận chung và dùng [Idempotency-Key của Resend](https://github.com/resend/resend-openapi/blob/main/resend.yaml) qua hàm gửi sẵn có. Thời điểm gửi do [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) điều phối. Không cần mở máy, nhập thêm dữ liệu hay cho khách đăng nhập.
+
+**Đã kiểm tra cục bộ** · Classic và Rise, kiểm thử Node, D1 mô phỏng với thư giả, đóng gói Pages Functions và Worker. Edge ở 390 và 1280 px đã mở đúng hội thoại từ email với phiên quản trị giả. Chủ dự án đã duyệt phát hành lên production và gửi một thư thử cho quản trị viên. Xem [vận hành và khôi phục](../workers/admin-alerts/README.md).
+
+---
+
 # Hành trình · B2 và đăng bài trong quản trị
 
 Bố cục B2 đã duyệt. Chuyện chúng mình và Những buổi gặp cùng một trang, hai cột trên máy tính, liên kết nhảy mục trên điện thoại. Giữ đường dẫn và nhật ký sự kiện. Mỗi câu chuyện có bài đọc riêng, tác giả, ảnh xen lời kể và địa điểm nếu có. Không đưa dữ liệu minh họa vào website.

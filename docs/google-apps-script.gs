@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * HolaRise — Google Sheets & Gmail Auto-Notification Bridge (0đ/tháng)
+ * HolaRise — Google Sheets và xác nhận cho người đăng ký
  * ============================================================================
  * HƯỚNG DẪN CÀI ĐẶT NHANH (2 PHÚT — CHỈ LÀM 1 LẦN):
  * 1. Tạo 1 Google Sheet mới (ví dụ: "HolaRise - Danh sách Đăng ký").
@@ -11,7 +11,7 @@
  *    - Thực thi với tư cách (Execute as): Tôi (Me)
  *    - Người có quyền truy cập (Who has access): Bất kỳ ai (Anyone)
  *    -> Bấm Triển khai -> Cấp quyền truy cập Google Sheets & Gmail cho chính bạn -> Sao chép URL Web App (dạng https://script.google.com/macros/s/.../exec).
- * 5. Vào https://holarise.org/admin -> Tab "Đội ngũ & Cài đặt" -> Dán URL Web App + WEBHOOK_SECRET -> Lưu -> Bấm "Gửi thử kiểm tra".
+ * 5. Vào https://holarise.org/admin -> Cài đặt quản trị -> Dán URL Web App + WEBHOOK_SECRET -> Lưu -> Bấm "Kiểm tra Google Sheets".
  * ============================================================================
  */
 
@@ -35,22 +35,9 @@ function doPost(e) {
     }
 
     var clubName = payload.clubName || "Cộng đồng Thanh niên Hoà Lạc - HolaRise";
-    var notifyEmail = String(payload.notifyEmail || "").trim();
-
+    // Resend handles admin notifications independently of spreadsheet sync.
     if (payload.action === "ping") {
       ensureSheet_();
-      if (notifyEmail) {
-        MailApp.sendEmail({
-          to: notifyEmail,
-          subject: "[HolaRise CMS] Kiểm tra kết nối Google Sheets & Email thành công",
-          body:
-            "Xin chào Ban Điều Phối,\n\n" +
-            "Kết nối giữa HolaRise CMS (" + CLUB_SITE + ") và Google Sheets / Gmail đã hoạt động bình thường.\n" +
-            "Người kiểm tra: " + (payload.tester || "Admin") + "\n" +
-            "Thời gian: " + formatVietnamTime_(new Date()) + "\n",
-          name: clubName,
-        });
-      }
       return jsonOut({ ok: true, action: "ping" });
     }
 
@@ -75,30 +62,7 @@ function doPost(e) {
         "Mới",
       ]);
 
-      // 2. Gửi Email thông báo tức thì cho Ban Điều Phối
-      if (notifyEmail) {
-        var phoneDigits = String(r.phone || "").replace(/\D/g, "");
-        var adminBody =
-          "Có đơn đăng ký mới vừa gửi từ website " + CLUB_SITE + "\n\n" +
-          "• Mã đơn: " + (r.id || "") + "\n" +
-          "• Thời gian: " + vnTime + "\n" +
-          "• Hoạt động / Sự kiện: " + (r.activityTitle || "") + "\n" +
-          "• Họ và tên: " + (r.fullName || "") + "\n" +
-          "• SĐT / Zalo: " + (r.phone || "") + (phoneDigits ? " (https://zalo.me/" + phoneDigits + ")" : "") + "\n" +
-          "• Email: " + (r.email || "(không nhập)") + "\n" +
-          "• Đơn vị / Trường: " + (r.organization || "(không nhập)") + "\n" +
-          "• Lời nhắn: " + (r.note || "(không có)") + "\n\n" +
-          "Quản lý & cập nhật trạng thái tại: " + CLUB_SITE + "/admin/\n";
-
-        MailApp.sendEmail({
-          to: notifyEmail,
-          subject: "[Đăng ký mới] " + (r.fullName || "Thành viên") + " — " + (r.activityTitle || "HolaRise"),
-          body: adminBody,
-          name: clubName,
-        });
-      }
-
-      // 3. Tự động gửi Email xác nhận lại cho người đăng ký (nếu có nhập Email hợp lệ)
+      // 2. Tự động gửi Email xác nhận lại cho người đăng ký (nếu có nhập Email hợp lệ)
       var userEmail = String(r.email || "").trim();
       if (userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(userEmail)) {
         var userBody =
@@ -120,7 +84,6 @@ function doPost(e) {
           subject: "[HolaRise] Xác nhận đăng ký: " + (r.activityTitle || "Tham gia cùng HolaRise"),
           body: userBody,
           name: clubName,
-          replyTo: notifyEmail || undefined,
         });
       }
 

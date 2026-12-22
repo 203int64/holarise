@@ -4697,6 +4697,7 @@
       if (healthEl) {
         healthEl.innerHTML = `
           <span class="health-pill ${driveOk ? "is-ok" : "is-warn"}"><span class="health-dot"></span>Google Drive: ${driveOk ? "Đang hoạt động (ảnh gốc)" : "Đang dùng MEDIA_KV"}</span>
+          <span class="health-pill ${s.resend_configured ? "is-ok" : "is-warn"}"><span class="health-dot"></span>Resend · ${s.resend_configured ? "Đã có khóa gửi thư" : "Chưa có khóa gửi thư"}</span>
           <span class="health-pill ${s.gas_webhook_url ? "is-ok" : "is-warn"}"><span class="health-dot"></span>Apps Script: ${s.gas_webhook_url ? "Đã cấu hình URL" : "Chưa cấu hình"}</span>
           <span class="health-pill ${s.has_webhook_secret ? "is-ok" : "is-warn"}"><span class="health-dot"></span>Webhook Secret: ${s.has_webhook_secret ? "Đã bảo vệ" : "Chưa đặt"}</span>
         `;
@@ -4948,7 +4949,7 @@
       btn.textContent = "Đang đồng bộ...";
       try {
         const res = await api(`/api/admin/registrations/${encodeURIComponent(id)}/resync`, { method: "POST" });
-        if (res.sync_status === "synced") toast("Đã đồng bộ Google Sheets & Email thành công!", "success");
+        if (res.sync_status === "synced") toast("Đã đồng bộ Google Sheets.", "success");
         else if (res.sync_status === "skipped") toast("Chưa cấu hình URL Google Apps Script trong mục Cài đặt.", "error");
         else toast(res.sync_error || "Đồng bộ thất bại.", "error");
         $("#reg-dialog").close();
@@ -6432,7 +6433,7 @@
           },
         });
         $("#set-webhook-secret").value = "";
-        showAlert(alertEl, "Đã lưu cài đặt đồng bộ Google Sheets & Email.", true);
+        showAlert(alertEl, "Đã lưu cài đặt email và Google Sheets.", true);
         loadSettings();
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
@@ -6455,7 +6456,7 @@
         showAlert(alertEl, formatApiError(err));
       } finally {
         btn.disabled = false;
-        btn.textContent = "Gửi thử kiểm tra kết nối";
+        btn.textContent = "Kiểm tra Google Sheets";
       }
     });
 

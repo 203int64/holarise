@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../_lib/admin-alerts.js";
 import { autoProvisionFinishedEventAlbums } from "../_lib/albums.js";
 import {
   checkRateLimit, getClientIpHash, getSessionMember, jsonResponse, parseCookies,
@@ -231,9 +232,12 @@ export async function onRequest(context) {
   if (kind === "apply") {
     if (!uid) return denied();
     if (!valid(a) || typeof b !== "string" || b.length > 2500) return invalid();
+    const id = uuid();
     const result = await q(`INSERT OR IGNORE INTO community_applications(id,member_id,interest,reason,created_at)
-      VALUES (?,?,?,?,?)`, uuid(), uid, a, b, now).run();
-    return result.meta.changes ? reply() : conflict();
+      VALUES (?,?,?,?,?)`, id, uid, a, b, now).run();
+    if (!result.meta.changes) return conflict();
+    await queueAdminAlert(context, "application", id);
+    return reply();
   }
   if (kind === "private" || kind === "anonymous") {
     if (kind === "private" && !uid) return denied();
@@ -250,8 +254,10 @@ export async function onRequest(context) {
         (kind !== "remove" && (!valid(contact, 320) || contact.length < 5))) return invalid();
     const limit = await checkRateLimit(db, "support:" + await getClientIpHash(request), 8, 900000);
     if (!limit.allowed) return reply({ message: "Vui lòng thử lại sau." }, 429);
+    const id = uuid();
     await q("INSERT INTO community_requests(id,kind,subject,contact,content,created_at) VALUES (?,?,?,?,?,?)",
-      uuid(), kind, subject, contact, content, now).run();
+      id, kind, subject, contact, content, now).run();
+    await queueAdminAlert(context, kind, id);
     return reply();
   }
   if (kind === "media") return (await rights(a))?.edit ? reply() : denied();

@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../../_lib/admin-alerts.js";
 import { ensureReflectionsSchema, errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import {
   VALID_REFLECTION_STATUSES,
@@ -247,6 +248,7 @@ export async function onRequestPost(context) {
     )
     .run();
 
+  if (status === "pending") await queueAdminAlert(context, "testimonial", id);
   const row = await context.env.DB.prepare("SELECT * FROM community_testimonials WHERE id = ?").bind(id).first();
   return jsonResponse({ ok: true, item: serializeAdminReflection(row, "community") }, 201);
 }

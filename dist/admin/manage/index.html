@@ -38,10 +38,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=8639c5422a">
-  <link rel="stylesheet" href="/assets/css/admin-system.css?v=8639c5422a">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=6aa5d34a52">
+  <link rel="stylesheet" href="/assets/css/admin-system.css?v=6aa5d34a52">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
-<link rel="stylesheet" href="/assets/rise/manage.css?v=8639c5422a"></head>
+<link rel="stylesheet" href="/assets/rise/manage.css?v=6aa5d34a52"></head>
 <body data-pwa-app-name="HolaRise Manager">
   <a class="skip-link" href="#admin-main">Chuyển tới khu vực quản trị</a>
 
@@ -1312,8 +1312,8 @@
             <section class="panel-box" id="box-integrations">
               <div class="panel-box-head">
                 <div>
-                  <h2>Đồng bộ Google Sheets &amp; Email tự động</h2>
-                  <p>Đơn đăng ký mới được lưu vào D1 trước, sau đó tự động ghi sang Google Sheets và gửi thư xác nhận qua Google Apps Script.</p>
+                  <h2>Email thông báo và Google Sheets</h2>
+                  <p>Resend báo tin nhắn và đơn mới qua email. Lúc 8 giờ sáng, bạn sẽ nhận một thư tổng hợp nếu còn việc chờ xử lý. Google Sheets dùng để lưu thêm danh sách đăng ký.</p>
                 </div>
               </div>
 
@@ -1321,7 +1321,7 @@
 
               <form class="admin-form" id="settings-form" novalidate>
                 <div class="field">
-                  <label for="set-notify-email">Email nhận thông báo đơn mới</label>
+                  <label for="set-notify-email">Email nhận thông báo quản trị</label>
                   <input id="set-notify-email" name="notify_email" type="email" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="phungsu@holarise.org">
                 </div>
 
@@ -1341,7 +1341,7 @@
 
                 <div class="btn-row">
                   <button class="btn btn--primary" type="submit">Lưu cài đặt</button>
-                  <button class="btn btn--outline" type="button" id="btn-test-webhook">Gửi thử kiểm tra kết nối</button>
+                  <button class="btn btn--outline" type="button" id="btn-test-webhook">Kiểm tra Google Sheets</button>
                 </div>
               </form>
             </section>
@@ -2633,14 +2633,14 @@
 
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=8639c5422a" defer></script>
-  <script src="/assets/js/admin-charts.js?v=8639c5422a" defer></script>
-  <script src="/assets/js/admin-manager.js?v=8639c5422a" defer></script>
-  <script src="/assets/js/admin-ngv.js?v=8639c5422a" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=8639c5422a" defer></script>
-  <script defer src="/assets/rise/visuals.js?v=8639c5422a"></script>
-  <script src="/assets/js/admin.js?v=8639c5422a" defer></script>
-  <script src="/assets/js/admin-desk.js?v=8639c5422a" defer></script>
-  <script src="/assets/js/pwa.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/passkey-client.js?v=6aa5d34a52" defer></script>
+  <script src="/assets/js/admin-charts.js?v=6aa5d34a52" defer></script>
+  <script src="/assets/js/admin-manager.js?v=6aa5d34a52" defer></script>
+  <script src="/assets/js/admin-ngv.js?v=6aa5d34a52" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=6aa5d34a52" defer></script>
+  <script defer src="/assets/rise/visuals.js?v=6aa5d34a52"></script>
+  <script src="/assets/js/admin.js?v=6aa5d34a52" defer></script>
+  <script src="/assets/js/admin-desk.js?v=6aa5d34a52" defer></script>
+  <script src="/assets/js/pwa.js?v=6aa5d34a52" defer></script>
 </body>
 </html>

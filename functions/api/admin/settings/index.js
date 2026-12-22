@@ -10,6 +10,7 @@ export async function onRequestGet(context) {
   return jsonResponse({
     ok: true,
     settings: {
+      resend_configured: Boolean(context.env.RESEND_API_KEY?.trim()),
       notify_email: map.notify_email || "phungsu@holarise.org",
       gas_webhook_url: map.gas_webhook_url || "",
       has_webhook_secret: Boolean(map.gas_webhook_secret),
@@ -84,6 +85,7 @@ export async function onRequestPut(context) {
   return jsonResponse({
     ok: true,
     settings: {
+      resend_configured: Boolean(context.env.RESEND_API_KEY?.trim()),
       notify_email: map.notify_email || "",
       gas_webhook_url: map.gas_webhook_url || "",
       has_webhook_secret: Boolean(map.gas_webhook_secret),

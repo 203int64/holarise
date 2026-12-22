@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../_lib/admin-alerts.js";
 import { getEventBookingState, isEventFinished, serializeEventRow } from "../_lib/render.js";
 import { sendInquiryConfirmationEmail, sendRsvpConfirmationEmail } from "../_lib/email.js";
 import { syncRegistrationToGas } from "../_lib/gas.js";
@@ -140,6 +141,7 @@ export async function createEventRegistrationForMember(context, member, eventPay
   const saved = await saveRegistration(env.DB, record, eventPayload.lang === "en");
   if (!saved.ok || saved.duplicate) return saved;
 
+  await queueAdminAlert(context, "registration", record.id);
   const bgTasks = [syncRegistrationToGas(env.DB, record)];
   if (record.email && record.event_id) {
     bgTasks.push(
@@ -302,6 +304,8 @@ export async function onRequestPost(context) {
       message: isEn ? "Your place is already reserved." : "Bạn đã giữ chỗ cho buổi gặp này.",
     }, 200);
   }
+
+  await queueAdminAlert(context, "registration", record.id);
 
   // Auto-save member's phone on first RSVP if they signed up via Google/Email without a phone yet
   let savedMemberPhone = "";

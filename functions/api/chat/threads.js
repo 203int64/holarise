@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../_lib/admin-alerts.js";
 import {
   ensureChatAndCapabilitySchema,
   listEventCompanions,
@@ -362,7 +363,6 @@ export async function onRequestPost(context) {
       if (member.email) {
         await maybeSendOfflineChatEmail(env, {
           thread,
-          direction: "to_member",
           recipientEmail: member.email,
           recipientName: member.name,
           senderName: actor.adminUser.name || "HolaRise",
@@ -413,6 +413,7 @@ export async function onRequestPost(context) {
         body,
         now,
       });
+      await queueAdminAlert(context, "chat", thread.id, message.id);
     }
     const enriched = await fetchEnrichedThreadById(env.DB, thread.id);
     return jsonResponse({ ok: true, thread: serializeThreadForActor(enriched || thread, "member"), message }, 201);
@@ -593,37 +594,7 @@ export async function onRequestPost(context) {
     now,
   });
 
-  const emailPreview =
-    body ||
-    (payload.attachment && payload.location
-      ? "[Ảnh & Vị trí]"
-      : payload.attachment
-        ? "[Ảnh đính kèm]"
-        : payload.location
-          ? "[Vị trí đang đứng]"
-          : "");
-
-  // Notify configured admin alert email (or first super_admin email) with 6h cooldown
-  const alertEmail =
-    cleanStr(env.CHAT_ALERT_EMAIL || env.ADMIN_ALERT_EMAIL || "", 160) ||
-    (
-      await env.DB.prepare("SELECT email FROM admin_users WHERE role = 'super_admin' ORDER BY created_at ASC LIMIT 1")
-        .first()
-        .catch(() => null)
-    )?.email ||
-    "";
-
-  if (alertEmail) {
-    await maybeSendOfflineChatEmail(env, {
-      thread,
-      direction: "to_admin",
-      recipientEmail: alertEmail,
-      recipientName: "Ban Điều phối",
-      senderName: `${senderName} (${ev.title})`,
-      preview: emailPreview,
-      actionUrl: "https://holarise.org/admin/#inbox",
-    }).catch(() => {});
-  }
+  await queueAdminAlert(context, "chat", thread.id, msg.id);
 
   const refreshed = await fetchEnrichedThreadById(env.DB, thread.id);
   return jsonResponse(

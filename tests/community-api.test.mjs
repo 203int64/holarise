@@ -4,6 +4,10 @@ import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { onRequest } from "../functions/api/community.js";
 import { onRequestPost as reserve } from "../functions/api/reserve.js";
+import { createEventRegistrationForMember, onRequestPost as register } from "../functions/api/registrations.js";
+import { onRequestPost as openThread } from "../functions/api/chat/threads.js";
+import { onRequestPost as sendMessage } from "../functions/api/chat/messages.js";
+import { syncRegistrationToGas } from "../functions/_lib/gas.js";
 import { createSession, createMemberSession } from "../functions/_lib/security.js";
 
 const schema = execFileSync("python3", ["-c", `
@@ -41,15 +45,16 @@ async function fixture(t) {
       let args = [];
       return {
         bind(...params) { args = params; return this; },
-        first() { return stmt.get(...args); },
-        all() { return { results: stmt.all(...args) }; },
-        run() { return { meta: stmt.run(...args) }; },
+        async first() { return stmt.get(...args) ?? null; },
+        async all() { return { results: stmt.all(...args) }; },
+        async run() { return this.execute(); },
+        execute() { return { meta: stmt.run(...args) }; },
       };
     },
     batch(items) {
       db.exec("BEGIN");
       try {
-        const results = items.map(item => item.run());
+        const results = items.map(item => item.execute());
         db.exec("COMMIT");
         return results;
       } catch (error) { db.exec("ROLLBACK"); throw error; }
@@ -79,6 +84,99 @@ async function fixture(t) {
   };
   return { m, n, owner, writer, db, post, get, ctx };
 }
+
+async function alertsFixture(t) {
+  const f = await fixture(t);
+  f.db.exec("INSERT INTO settings(key,value,updated_at) VALUES ('notify_email','desk@example.org','now')");
+  const sent = [];
+  f.ctx().env.RESEND_API_KEY = "mock-key";
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    const mail = JSON.parse(init.body);
+    if (mail.to.includes("desk@example.org")) sent.push(mail);
+    return Response.json({id: crypto.randomUUID()});
+  });
+  return { ...f, sent };
+}
+
+test("membership, contact, removal and support alert only after a successful submission", async t => {
+  const { post, m, sent } = await alertsFixture(t);
+  await post(m, "private", ["Personal", "Sensitive private journal"]);
+  await post("", "apply", ["Community", "Reason"], 403);
+  await post("", "contact", ["Topic", "x", "Message"], 400);
+  assert.equal(sent.length, 0);
+  await post(m, "apply", ["Community", "Sensitive reason"]);
+  await post(m, "apply", ["Community", "Sensitive reason"], 409);
+  assert.equal(sent.length, 1);
+  await post("", "contact", ["Topic", "guest@example.org", "Sensitive message"]);
+  await post("", "remove", ["Photo", "Sensitive removal"]);
+  await post("", "reset", ["guest@example.org"]);
+  assert.equal(sent.length, 4);
+  assert.doesNotMatch(JSON.stringify(sent), /Sensitive|guest@example\.org/);
+});
+
+test("registration alerts are independent of Sheets and skip rejected, duplicate or resynced forms", async t => {
+  const { ctx, db, sent } = await alertsFixture(t);
+  const form = { source:"event_modal", eventId:"one", fullName:"Test Guest", phone:"0000000000" };
+  assert.equal((await reserve(ctx("", "", {...form, eventId:"draft"}))).status, 409);
+  assert.equal((await register(ctx("", "", {...form, website:"spam"}))).status, 200);
+  assert.equal(sent.length, 0);
+  const result = await reserve(ctx("", "", form));
+  assert.equal(result.status, 201);
+  const id = (await result.json()).id;
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /tab=registrations.*eventId=one/);
+  const member = db.prepare("SELECT * FROM members WHERE id='m'").get();
+  assert.ok((await createEventRegistrationForMember(ctx(), member, form)).id);
+  assert.equal((await createEventRegistrationForMember(ctx(), member, form)).duplicate, true);
+  assert.equal(sent.length, 2);
+  const proposal = { source:"join_page", role:"Đối tác", fullName:"Test Guest", contact:"0000000000", organization:"Test" };
+  assert.equal((await register(ctx("", "", proposal))).status, 201);
+  assert.equal(sent.length, 3);
+  assert.match(sent.at(-1).text, /tab=proposals/);
+  assert.doesNotMatch(JSON.stringify(sent), /Test Guest|0000000000|m@example\.org/);
+  db.exec("INSERT INTO settings(key,value,updated_at) VALUES ('gas_webhook_url','https://script.google.com/macros/s/mock/exec','now')");
+  const registration = db.prepare("SELECT * FROM registrations WHERE id=?").get(id);
+  const synced = await syncRegistrationToGas(ctx().env.DB, registration, async (_url, init) => {
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.notifyEmail, "");
+    assert.equal(payload.registration.id, id);
+    return Response.json({ok:true});
+  });
+  assert.equal(synced.status, "synced");
+  assert.equal(sent.length, 3);
+});
+
+test("only incoming chat messages alert the desk, without disclosing the transcript", async t => {
+  const { ctx, m, n, owner, sent } = await alertsFixture(t);
+  const direct = {kind:"member_direct"};
+  await openThread(ctx(m, "", direct));
+  assert.equal(sent.length, 0);
+  const initial = await openThread(ctx(m, "", {...direct, body:"Sensitive request"}));
+  const threadId = (await initial.json()).thread.id;
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].html.includes("/admin/manage/?tab=inbox#thread=" + threadId));
+  assert.equal((await sendMessage(ctx(m, "", {threadId, body:"Sensitive follow-up"}))).status, 201);
+  assert.equal((await sendMessage(ctx(owner, "", {threadId, body:"Internal", isInternal:true}))).status, 201);
+  assert.equal((await sendMessage(ctx(owner, "", {threadId, body:"Reply"}))).status, 201);
+  assert.equal(sent.length, 1);
+  // A new inbound turn after an answer must bypass the previous 15-minute limit.
+  assert.equal((await sendMessage(ctx(m, "", {threadId, body:"Sensitive new question"}))).status, 201);
+  assert.equal(sent.length, 2);
+  const event = { eventId:"one", guestName:"Guest", guestContact:"0000000000", body:"Sensitive question" };
+  assert.equal((await openThread(ctx("", "", event))).status, 201);
+  assert.equal(sent.length, 3);
+  const emptyThread = await (await openThread(ctx(n, "", direct))).json();
+  assert.equal(sent.length, 3);
+  const jobs = [];
+  const request = ctx(n, "", {threadId:emptyThread.thread.id, body:"Sensitive inbox message"});
+  const response = await sendMessage({...request, waitUntil: job => jobs.push(job)});
+  assert.equal(response.status, 201);
+  assert.ok(jobs.length > 0);
+  await Promise.all(jobs);
+  assert.equal(sent.length, 4);
+  assert.doesNotMatch(JSON.stringify(sent), /Sensitive|Internal|0000000000/);
+});
 
 test("published event selection, real booking and one-use claim", async t => {
   const { m, n, ctx, get, post } = await fixture(t);

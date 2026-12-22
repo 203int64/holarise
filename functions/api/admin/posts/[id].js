@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../../_lib/admin-alerts.js";
 import { queueAutoIndexNow } from "../../../_lib/analytics.js";
 import { notifyPostReviewEvent } from "../../../_lib/manager-notify.js";
 import { ensureManagerSchema, logAudit } from "../../../_lib/rbac.js";
@@ -191,6 +192,10 @@ export async function onRequestPut(context) {
     summary: `Cập nhật bài viết "${v.title}" (${existing.status} → ${v.status})${reviewNote ? ` · Ghi chú: ${reviewNote.slice(0, 80)}` : ""}`,
     meta: { fromStatus: existing.status, toStatus: v.status, reviewNote },
   });
+
+  if (v.status === "pending_review" && existing.status !== "pending_review") {
+    await queueAdminAlert(context, "post", id, id + "/" + now);
+  }
 
   if (submittedById && (v.status === "changes_requested" || (v.status === "published" && existing.status !== "published"))) {
     const authorRow = await context.env.DB.prepare("SELECT email, name FROM admin_users WHERE id = ?")

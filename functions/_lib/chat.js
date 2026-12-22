@@ -3,7 +3,7 @@
  * - Guest Event Support threads (no login wall; HttpOnly session token + auto-merge on member signup)
  * - Member Direct threads (contributions, capability grants, BTC communication)
  * - Internal BTC whisper notes (strictly stripped from non-admin responses)
- * - Anti-spam offline email notifications (6h per-thread cooldown via email.js)
+ * - Member email notifications (6h per-thread cooldown via email.js)
  */
 
 import {
@@ -521,13 +521,12 @@ export async function insertChatMessage(
 }
 
 /**
- * Anti-spam offline email alert (max 1 email per thread per 6h per direction).
+ * Member replies only. Admin alerts use the shared Resend queue.
  */
 export async function maybeSendOfflineChatEmail(
   env,
   {
     thread,
-    direction = "to_member", // 'to_member' | 'to_admin'
     recipientEmail,
     recipientName = "",
     senderName = "HolaRise",
@@ -537,8 +536,7 @@ export async function maybeSendOfflineChatEmail(
   }
 ) {
   if (!env?.DB || !thread?.id || !recipientEmail) return { skipped: true, reason: "missing_recipient" };
-  const lastField = direction === "to_admin" ? "last_notified_admin_at" : "last_notified_member_at";
-  const lastSentStr = String(thread[lastField] || "").trim();
+  const lastSentStr = String(thread.last_notified_member_at || "").trim();
   if (lastSentStr) {
     const elapsed = Date.now() - Date.parse(lastSentStr);
     if (Number.isFinite(elapsed) && elapsed < OFFLINE_EMAIL_COOLDOWN_MS) {
@@ -550,10 +548,7 @@ export async function maybeSendOfflineChatEmail(
   const safeRecipient = escapeHtml(recipientName || "bạn");
   const safePreview = escapeHtml(cleanStr(preview, 240));
   const safeUrl = escapeHtml(actionUrl);
-  const subject =
-    direction === "to_admin"
-      ? `[HolaRise Desk] Tin nhắn mới từ ${cleanStr(senderName, 60)}`
-      : `${cleanStr(senderName, 60)} vừa nhắn cho bạn trên HolaRise`;
+  const subject = `${cleanStr(senderName, 60)} vừa nhắn cho bạn trên HolaRise`;
 
   const html = `<!doctype html><html lang="vi"><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f7f5ef;padding:24px;color:#1b2620;">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e3dfd3;border-radius:14px;padding:24px;">
@@ -577,7 +572,7 @@ export async function maybeSendOfflineChatEmail(
 
   if (result?.ok) {
     const now = new Date().toISOString();
-    await env.DB.prepare(`UPDATE chat_threads SET ${lastField} = ? WHERE id = ?`)
+    await env.DB.prepare("UPDATE chat_threads SET last_notified_member_at = ? WHERE id = ?")
       .bind(now, thread.id)
       .run()
       .catch(() => {});

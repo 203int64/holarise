@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../_lib/admin-alerts.js";
 import {
   ensureChatAndCapabilitySchema,
   listMemberCapabilities,
@@ -255,42 +256,25 @@ export async function onRequestPost(context) {
       .catch(() => {});
   }
 
-  const emailPreview =
-    body ||
-    (payload.attachment && payload.location
-      ? "[Ảnh & Vị trí]"
-      : payload.attachment
-        ? "[Ảnh đính kèm]"
-        : payload.location
-          ? "[Vị trí đang đứng]"
-          : "");
-
-  // Offline email escalation (respecting 6h anti-spam cooldown)
-  if (!isInternal) {
-    if ((access.role === "admin" || access.role === "companion") && thread.member_email) {
-      await maybeSendOfflineChatEmail(env, {
-        thread,
-        direction: "to_member",
-        recipientEmail: thread.member_email,
-        recipientName: thread.member_name || thread.guest_name,
-        senderName,
-        preview: emailPreview,
-        actionUrl: "https://holarise.org/tham-gia/#hop-thoai",
-      }).catch(() => {});
-    } else if (access.role === "member" || access.role === "guest") {
-      const alertEmail = cleanStr(env.CHAT_ALERT_EMAIL || env.ADMIN_ALERT_EMAIL || "", 160);
-      if (alertEmail) {
-        await maybeSendOfflineChatEmail(env, {
-          thread,
-          direction: "to_admin",
-          recipientEmail: alertEmail,
-          recipientName: "Ban Điều phối",
-          senderName,
-          preview: emailPreview,
-          actionUrl: "https://holarise.org/admin/#inbox",
-        }).catch(() => {});
-      }
-    }
+  if (!isInternal && (access.role === "member" || access.role === "guest")) {
+    await queueAdminAlert(context, "chat", thread.id, msg.id);
+  } else if (!isInternal && (access.role === "admin" || access.role === "companion") && thread.member_email) {
+    const emailPreview =
+      body ||
+      (payload.attachment && payload.location
+        ? "[Ảnh & Vị trí]"
+        : payload.attachment
+          ? "[Ảnh đính kèm]"
+          : payload.location
+            ? "[Vị trí đang đứng]"
+            : "");
+    await maybeSendOfflineChatEmail(env, {
+      thread,
+      recipientEmail: thread.member_email,
+      recipientName: thread.member_name || thread.guest_name,
+      senderName,
+      preview: emailPreview,
+    }).catch(() => {});
   }
 
   return jsonResponse(

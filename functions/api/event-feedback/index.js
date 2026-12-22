@@ -1,3 +1,4 @@
+import { queueAdminAlert } from "../../_lib/admin-alerts.js";
 import { notifyAdminNewFeedback } from "../../_lib/manager-notify.js";
 import {
   checkRateLimit,
@@ -185,25 +186,15 @@ export async function handleFeedbackSubmission(context, rawInput) {
     }
   }
 
-  const notifyPromise = notifyAdminNewFeedback(env, {
-    feedback: {
-      id,
-      sourceKind: v.source_kind,
-      topicLabel: v.topic_label,
-      category: v.category,
-      eventTitle,
-      pageUrl: v.page_url,
-      attachmentUrl,
-      content: v.content,
-      authorName,
-      authorContact,
-      isAnonymous: finalIsAnon === 1,
-    },
-  });
-  if (typeof context.waitUntil === "function") {
-    context.waitUntil(notifyPromise);
-  } else {
-    await notifyPromise;
+  if (env.RESEND_API_KEY) {
+    await queueAdminAlert(context, "feedback", id);
+  } else if (env.EMAIL) {
+    // Preserve the existing Cloudflare-only setup for installations without Resend.
+    const notify = notifyAdminNewFeedback(env, { feedback: {
+      sourceKind: v.source_kind, isAnonymous: finalIsAnon === 1,
+    } });
+    if (typeof context.waitUntil === "function") context.waitUntil(notify);
+    else await notify;
   }
 
   return jsonResponse(
