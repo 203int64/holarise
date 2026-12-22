@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
     if (!id) return new Response(null, { status: 404 });
     const res = await fetch("https://api.resend.com/emails/" + encodeURIComponent(id), {
       headers: { Authorization: "Bearer " + env.RESEND_API_KEY },
-      redirect: "error",
+      redirect: "manual",
     });
     if (!res.ok) return Response.json({ id, providerStatus: res.status });
     return Response.json({ id, event: (await res.json()).last_event });

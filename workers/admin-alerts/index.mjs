@@ -5,7 +5,7 @@ export default {
     const response = await fetch("https://holarise.org/api/ops/admin-alerts", {
       method: "POST",
       headers: { Authorization: "Bearer " + env.ADMIN_ALERTS_TOKEN },
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(60000),
     });
     if (response.status !== 204) throw new Error("Admin alert schedule failed: " + response.status);

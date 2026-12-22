@@ -41,11 +41,12 @@ function setup(t) {
   t.mock.method(Date, "now", () => stamp.now);
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (url === "https://holarise.org/api/ops/admin-alerts") {
-      assert.equal(init.redirect, "error");
+      assert.equal(init.redirect, "manual");
       assert.equal(init.method, "POST");
       return onRequestPost({ request: new Request(url, init), env });
     }
     if (url === "https://api.resend.com/emails/mock-1") {
+      assert.equal(init.redirect, "manual");
       return Response.json({ last_event: "delivered", to: "private" });
     }
     calls.push({ url, key: init.headers["Idempotency-Key"], ...JSON.parse(init.body) });
