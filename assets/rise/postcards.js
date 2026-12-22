@@ -33,20 +33,19 @@ function place(c,x,y,angle,draw){
   draw()
   c.restore()
 }
-function picture(c,{img,filter},x,y,width,height){
+function picture(c,{img,filter,focus=.5},x,y,width,height){
   const scale=Math.max(width/img.naturalWidth,height/img.naturalHeight)
   const w=width/scale,h=height/scale
   c.save()
   if(filter)c.filter=filter
-  const focus=width/height>2.2 ? .27 : .4
-  c.drawImage(img,(img.naturalWidth-w)/2,(img.naturalHeight-h)*focus,w,h,x,y,width,height)
+  c.drawImage(img,(img.naturalWidth-w)*focus,(img.naturalHeight-h)*focus,w,h,x,y,width,height)
   c.restore()
 }
 
 // Small repeatable paper grain, drawn behind the prints only.
 let texture
-function paper(c,color){
-  rect(c,color,0,0,1080,c.canvas.height)
+function paper(c,color,amount=.095){
+  if(color)rect(c,color,0,0,1080,c.canvas.height)
   if(!texture){
     texture=document.createElement('canvas')
     texture.width=texture.height=256
@@ -60,7 +59,7 @@ function paper(c,color){
     ctx.putImageData(pixels,0,0)
   }
   c.save()
-  c.globalAlpha=.095
+  c.globalAlpha=amount
   rect(c,c.createPattern(texture,'repeat'),0,0,1080,c.canvas.height)
   c.restore()
 }
@@ -111,9 +110,19 @@ function headline(c,title,width,max,limit,cinema=false){
     lines.length=limit
     lines[limit-1]+='…'
   }
-  if(cinema&&lines.length===1&&title.includes(' ')){
-    const words=title.split(' '),mid=Math.ceil(words.length/2)
-    lines=[words.slice(0,mid).join(' '),words.slice(mid).join(' ')]
+  // Balance both lines by measured width, including the italic last line.
+  if((lines.length===2&&!lines[1].endsWith('…'))||(cinema&&lines.length===1&&title.length>14)){
+    const words=title.trim().split(/\s+/)
+    let best=Infinity
+    for(let i=1;i<words.length;i++){
+      const pair=[words.slice(0,i).join(' '),words.slice(i).join(' ')]
+      const widths=pair.map((line,j)=>{
+        c.font=font(size,!!j)
+        return c.measureText(line).width
+      })
+      const delta=Math.abs(widths[0]-widths[1])
+      if(delta<best&&Math.max(...widths)<=width){lines=pair;best=delta}
+    }
   }
   return {lines,size,font}
 }
@@ -121,23 +130,24 @@ function headline(c,title,width,max,limit,cinema=false){
 function caption(c,{record,qr,note,brand,footer},dark){
   const center=qr?425:540,w=qr?735:960
   const ink=dark?cream:'#312d25'
-  const {size,lines,font}=headline(c,record.title,w,132,2)
-  const baseline=footer-218
+  const {size,lines,font}=headline(c,note||record.title,w,100,2)
+  const baseline=footer-205
   place(c,center,baseline,-.032,()=>{
     lines.forEach((line,i)=>text(c,line,0,(i-lines.length+1)*size*1.09,w,font(size),ink,'center'))
     const end=Math.min(w*.45,c.measureText(lines.at(-1)).width/2)
     place(c,end-205,24,0,()=>stroke(c,'M0 13 Q110 -9 225 3 Q197 5 165 10',dark?orange:'#d56230',7))
   })
-  const sub=note||record.location
+  const sub=note?record.title:placeName(record)
   if(sub)text(c,sub,center,footer-123,w,(note?'600 32px':'500 28px')+' "Be Vietnam Pro", sans-serif',ink,'center')
   logo(c,brand,center-108,footer-83,216)
 }
 function strip(c,model){
   const {photos,record,footer}=model
   paper(c,'#072f24')
-  text(c,record.date,53,88,740,'600 39px "Be Vietnam Pro", sans-serif',cream)
-  sun(c,953,92,36,'#ff9747')
-  const gap=19,top=140,bottom=footer-405
+  const top=c.canvas.height===1920?238:140
+  text(c,record.date,53,top-45,740,'600 39px "Be Vietnam Pro", sans-serif',cream)
+  mark(c,record,963,top-55,38,'#ffb972')
+  const gap=16,bottom=footer-393
   const frame=(bottom-top-gap*(photos.length-1))/photos.length
   photos.forEach((p,i)=>{
     const y=Math.round(top+i*(frame+gap))
@@ -147,8 +157,8 @@ function strip(c,model){
   caption(c,model,true)
 }
 
-function tape(c){
-  place(c,446,62,-.22,()=>{
+function tape(c,start){
+  place(c,446,start-17,-.22,()=>{
     const path=new Path2D()
     path.moveTo(-188,-45);path.lineTo(190,-45)
     for(let i=0;i<18;i++)path.lineTo(190-(i%3)*5,-45+i*5)
@@ -162,7 +172,7 @@ function tape(c){
     stroke(c,'M-156 22L40 -27 M-60 46 L120 -1','#fff4',2)
   })
 }
-function stamp(c,y,date){
+function stamp(c,y,record){
   place(c,883,y,-.2,()=>{
     c.fillStyle='rgba(250,240,216,.83)'
     c.beginPath();c.arc(0,0,113,0,Math.PI*2);c.fill()
@@ -171,8 +181,8 @@ function stamp(c,y,date){
       c.beginPath();c.arc(0,0,r,0,Math.PI*2)
       c.strokeStyle=green;c.lineWidth=r===113?5:2;c.stroke()
     }
-    sun(c,0,-26,30,green)
-    text(c,date.replaceAll('/','.'),0,22,178,'bold 33px monospace',green,'center')
+    mark(c,record,0,-43,38,green)
+    text(c,record.date.replaceAll('/','.'),0,22,178,'bold 33px monospace',green,'center')
     stroke(c,'M-91 36H91',green,3)
     text(c,'H O L A R I S E',0,67,134,'bold 23px sans-serif',green,'center')
   })
@@ -180,7 +190,7 @@ function stamp(c,y,date){
 function journal(c,model){
   const {photos,record,footer}=model
   paper(c,'#f2e4cb')
-  const start=87,end=footer-445,overlap=38
+  const start=c.canvas.height===1920?165:87,end=footer-412,overlap=38
   const height=(end-start+overlap*(photos.length-1))/photos.length
   photos.forEach((p,i)=>{
     const y=start+height/2+i*(height-overlap)
@@ -192,44 +202,120 @@ function journal(c,model){
       picture(c,p,-435,-height/2+25,870,height-87)
     })
   })
-  tape(c)
-  if(photos.length>1)place(c,880,(start+end)/2-25,-.18,()=>{
-    stroke(c,'M5 62 C-180 -76 -7 -108 0 -15 C65 -122 154 -49 -7 67 L-23 77','#fff1d7',24)
-    stroke(c,'M5 62 C-180 -76 -7 -108 0 -15 C65 -122 154 -49 -7 67 L-23 77','#ee6b2b',12)
-  })
-  stamp(c,end-48,record.date)
+  tape(c,start)
+  if(photos.length>1){
+    const y=(start+end)/2-25
+    c.save()
+    c.shadowColor='#28180ccc';c.shadowBlur=6
+    mark(c,record,881,y,66,'#ffd27e')
+    c.restore()
+  }
+  stamp(c,end-48,record)
   caption(c,model,false)
 }
 
-function cinema(c,{photos,record,note,brand,qr,footer}){
-  const h=c.canvas.height
-  picture(c,photos[0],0,0,1080,h)
-  const shade=c.createLinearGradient(0,0,0,h)
-  for(const [y,col] of [[0,'#051b19bb'],[.22,'#00161000'],[.4,'#00161000'],[.75,'#062921ad'],[1,'#041c17fa']])shade.addColorStop(y,col)
-  rect(c,shade,0,0,1080,h)
-  logo(c,brand,59,77,260)
-  text(c,record.date,1015,119,600,'600 35px "Be Vietnam Pro", sans-serif',cream,'right')
-  const w=qr?740:925
-  const {lines,size,font}=headline(c,record.title,740,164,4,true)
-  const y=footer-230-(lines.length-1)*size*1.11
-  c.save()
-  c.shadowColor='#00191299';c.shadowBlur=18
-  lines.forEach((line,i)=>text(c,line,60,y+i*size*1.11,w,font(size,i===lines.length-1),cream))
-  c.restore()
-  place(c,910,footer-425,-.12,()=>{
-    stroke(c,'M-120 80Q-68 17 0 0 M-77 65Q-38 20 0 10','#ffaf56',5)
-    c.fillStyle='#ffae46'
-    c.fill(new Path2D('M0 -48L12 -13L46 -15L19 8L29 44L-2 23L-35 40L-22 6L-50 -18L-14 -14Z'))
+// A small hand-drawn signature belongs to the series, not to a single event.
+function mark(c,record,x,y,r,color){
+  place(c,x,y,-.1,()=>{
+    c.scale(r/48,r/48)
+    if(/holaconnect/i.test(record.pillar)){
+      stroke(c,'M-78 20L-29 -19L-4 3L28 -32L75 17 M-65 30Q-11 13 58 29',color,5)
+      sun(c,-6,-21,10,color)
+    }else if(/holagreen/i.test(record.pillar)){
+      stroke(c,'M-41 37Q-19 -3 24 -19 M-31 19Q-52 -25 45 -40Q58 35 -22 26 M-3 -4L-8 -19',color,6)
+    }else if(/holaheart/i.test(record.pillar)){
+      stroke(c,'M4 30C-89 -26 -14 -62 0 -13C30 -68 78 -18 -3 37L-13 45',color,6)
+    }else sun(c,0,4,30,color)
   })
-  rect(c,'#f49c57',65,footer-164,w-10,3)
-  if(note||record.location)text(c,note||record.location,65,footer-95,w-10,'500 32px "Be Vietnam Pro", sans-serif',cream)
 }
 
-export async function postcard(photos,record,portrait,style,note,qr){
+// Bleed a very small colour sample into the margins. No blur filter or extra
+// full-size bitmap is needed on mobile browsers, including iOS WebViews.
+function fullPhoto(c,photo,h,record){
+  const {img,filter}=photo
+  const wash=document.createElement('canvas')
+  wash.width=5;wash.height=8
+  wash.getContext('2d').drawImage(img,0,0,5,8)
+  c.drawImage(wash,0,0,1080,h)
+  rect(c,'#071e2180',0,0,1080,h)
+  // Only decorate the exposed margins of a landscape photo. A portrait
+  // covers these marks, so no painted lines can ever cross a face.
+  paper(c,null,.066)
+  c.save()
+  c.globalAlpha=.28
+  const tone='#ffdb9a'
+  if(/holaconnect/i.test(record.pillar)){
+    for(let i=0;i<12;i++){
+      place(c,-90+i*15,-i*18,.12,()=>{
+        stroke(c,'M-150 164C180 99 136 308 330 242S480 24 730 44S927 -75 1100 -54',tone,1.9)
+      })
+    }
+  }else if(/holagreen/i.test(record.pillar)){
+    for(let i=0;i<9;i++)place(c,0,45*i,-.21,()=>stroke(c,'M-50 -170Q74 160 477 134Q340 224 200 219',tone,2))
+  }else if(/holaheart/i.test(record.pillar)){
+    stroke(c,'M-48 124C226 -109 295 74 478 136S653 65 588 74C551 81 545 121 557 151C516 37 454 97 473 143C513 237 805 228 1139 -68',tone,4)
+    stroke(c,'M-31 154Q99 7 288 59',tone,2)
+  }
+  c.restore()
+  const scale=Math.min(1080/img.naturalWidth,h/img.naturalHeight)
+  const w=img.naturalWidth*scale,ph=img.naturalHeight*scale
+  c.save()
+  if(filter)c.filter=filter
+  // Move within the margins, keeping the entire photo on the canvas.
+  const offset=(photo.focus??.5)-.5
+  c.drawImage(img,(1080-w)*(.5+offset),(h-ph)*(.42+offset*.32),w,ph)
+  c.restore()
+}
+function placeName(record){
+  return record.location?.split(/\s+[(–]/)[0].trim()
+}
+function cinema(c,{photos,record,note,brand,qr,fit}){
+  const h=c.canvas.height,story=h===1920
+  if(fit)fullPhoto(c,photos[0],h,record)
+  else picture(c,photos[0],0,0,1080,h)
+  const shade=c.createLinearGradient(0,0,0,h)
+  for(const [y,col] of [[0,'#06181791'],[.32,'#06181700'],[.54,'#05151300'],[.79,'#071b19bc'],[1,'#071b19df']])shade.addColorStop(y,col)
+  rect(c,shade,0,0,1080,h)
+  const accent=/holagreen/i.test(record.pillar)?'#cef093':/holaconnect/i.test(record.pillar)?'#ffce74':'#ffad77'
+  const top=story?290:98
+  const bottom=story?1550:1226
+  const center=qr?438:540,width=qr?734:944
+  const title=note||record.title
+  const {lines,size,font}=headline(c,title,width,story?86:74,2,true)
+  c.save()
+  c.shadowColor='#03151499';c.shadowBlur=12
+  logo(c,brand,67,top-34,198)
+  text(c,record.date.replaceAll('/','.'),1013,top,736,'600 31px "Be Vietnam Pro", sans-serif',cream,'right')
+  const y=bottom-66-(lines.length-1)*size*1.12
+  mark(c,record,center,y-size-48,story?40:29,accent)
+  lines.forEach((line,i)=>text(c,line,center,y+i*size*1.12,width,font(size,i===lines.length-1),cream,'center'))
+  const detail=note?record.title:placeName(record)
+  if(detail&&!title.toLowerCase().includes(detail.toLowerCase())){
+    text(c,detail,center,bottom,width,'500 29px "Be Vietnam Pro", sans-serif',cream,'center')
+  }
+  c.restore()
+}
+
+// A clean, metadata-free copy of the public rendition. Never request the private original.
+export async function plainPhoto(photo,slug,index){
+  const img=await image(photo.url)
+  const canvas=document.createElement('canvas')
+  canvas.width=img.naturalWidth;canvas.height=img.naturalHeight
+  try{
+    const c=canvas.getContext('2d')
+    if(photo.filter)c.filter=photo.filter
+    c.drawImage(img,0,0)
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.96))
+    if(!blob)throw Error()
+    return new File([blob],'HolaRise-'+slug+'-'+(index+1)+'.jpg',{type:'image/jpeg'})
+  }finally{canvas.width=canvas.height=0}
+}
+
+export async function postcard(photos,record,portrait,style,note,qr,fit=true){
   const film=style==='film',cover=style==='cinema'
   const [brand,frames]=await Promise.all([
     image('/assets/images/logo-'+(style==='journal'?'dark':'light')+'.svg'),
-    Promise.all(photos.map(async p=>({img:await image(p.url),filter:p.filter}))),
+    Promise.all(photos.map(async p=>({img:await image(p.url),filter:p.filter,focus:p.focus}))),
     ...(cover?['title','italic']:['ink']).map(loadFont),document.fonts.ready
   ])
   const canvas=document.createElement('canvas')
@@ -240,9 +326,9 @@ export async function postcard(photos,record,portrait,style,note,qr){
     ctx.imageSmoothingQuality='high'
     const draw=film?strip:cover?cinema:journal
     // Keep the QR and its quiet zone above the bottom 400 px of a Story.
-    // Move the footer too, so the stamp and star stay clear of the code.
-    const footer=canvas.height-(portrait&&qr?245:0)
-    draw(ctx,{photos:frames,record,note,brand,qr,footer})
+    // Reserve room for the story chrome even when no code is requested.
+    const footer=canvas.height-(portrait?(qr?278:242):0)
+    draw(ctx,{photos:frames,record,note,brand,qr,footer,fit})
     const qrOffset=portrait?515:(cover?198:190)
     code(ctx,qr,927,canvas.height-qrOffset)
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94))

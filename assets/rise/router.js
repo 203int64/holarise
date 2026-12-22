@@ -270,7 +270,10 @@ function restorePublicSections(page,main,en,diary){
  if(diary||['home','after'].includes(page)){
   window.mountEventVoices({page,main,source,en,t,add,diary})
  }
- if(page==='journey')mountJourney(main,source,en,add,t)
+ if(page==='journey'){
+  const find=window.mountEventVoices({page,main,source,en,t,add})
+  mountJourney(main,source,en,add,t,find)
+ }
  if(page==='article'&&main.querySelector('.jr-reader')){
   const share=main.querySelector('[data-share-story]')
   const url=location.origin+location.pathname
@@ -352,7 +355,7 @@ function restorePublicSections(page,main,en,diary){
 
 // The calendar owns the list. Curated albums and published reports enrich a
 // gathering, but neither is a prerequisite for appearing here.
-function mountJourney(main,source,en,add,t){
+function mountJourney(main,source,en,add,t,find){
  const archive=main.querySelector('.jr-events .archive')
  const feed=main.querySelector('.jr-feed')
  if(!feed||!archive)return
@@ -365,11 +368,33 @@ function mountJourney(main,source,en,add,t){
  const albums=new Map((window.live.session?.albums||[]).map(a=>[a.id,a]))
  const covers=new Map(Array.from(source.querySelectorAll('[data-album-id]'),el=>[el.dataset.albumId,el.querySelector('.archive-thumb img')]))
  const entries=[], linked=new Set(), dates=new Map()
- const curatedKeys=new Set()
+ const byKey=new Map()
  for(const album of Object.values(window.rise.archives)){
-  curatedKeys.add(album.key)
+  byKey.set(album.key,album)
   const day=album.date?.match(/(\d{2})\/(\d{2})\/(\d{4})$/)
   if(day)dates.set(album.key,[day[3],day[2],day[1]].join('-'))
+ }
+ // Adjacent controls, never a button inside a link. Keep the original event target.
+ function withFinder(row,event,curated,path){
+  if(!row.querySelector('.stack img'))return row
+  const label=row.querySelector('.moment-copy')
+  const wrap=document.createElement('div')
+  wrap.className='moment jr-print'
+  wrap.dataset.event=row.dataset.event
+  if(row.matches('a'))row.classList.remove('moment')
+  wrap.append(row)
+  const title=label.querySelector('strong').textContent
+  const button=add(wrap,'button',t('Tìm ảnh của bạn','Find your photo'),'jr-find')
+  button.type='button'
+  button.setAttribute('aria-label',button.textContent+' · '+title)
+  button.setAttribute('aria-haspopup','dialog')
+  button.onclick=()=>find(curated,event?.albumId,{
+   path,title,slug:path.split('/').filter(Boolean).pop(),
+   pillar:event?.pillar||curated?.pillar,
+   date:label.querySelector('time')?.textContent||curated?.[en?'dateEn':'date']||'',
+   location:event?.location||curated?.[en?'locationEn':'location']||''
+  })
+  return wrap
  }
  function appendEvent(id,event,curated){
   const article=curated?.[en?'hrefEn':'href']
@@ -426,7 +451,7 @@ function mountJourney(main,source,en,add,t){
   rows.delete(key)
   const label=entry.querySelector('.moment-copy')
   add(label,'span',t('Xem lại buổi gặp','View event'),'jr-open')
-  entries.push(entry)
+  entries.push(withFinder(entry,event,curated,href))
  }
  const past=new Map(window.programme.past.map(ev=>[ev.id,ev]))
  for(const [id,event] of past)appendEvent(id,event,window.rise.archives[id])
@@ -437,7 +462,11 @@ function mountJourney(main,source,en,add,t){
  // Keep past series with their original inline viewer. Accessible albums
  // without a public event are photos, not evidence of a past gathering.
  const albumsOnly=[]
- for(const [key,row] of rows)(curatedKeys.has(key)?entries:albumsOnly).push(row)
+ for(const [key,row] of rows){
+  if(!byKey.has(key)){albumsOnly.push(row);continue}
+  // An older series can have approved photos but no published article.
+  entries.push(withFinder(row,null,byKey.get(key),en?'/en/journey/':'/hanh-trinh/'))
+ }
  // Undated series follow the dated events. Promote the first cover's loading priority only.
  entries.sort((a,b)=>(dates.get(b.dataset.event)||'').localeCompare(dates.get(a.dataset.event)||''))
  const lead=entries.find(entry=>entry.querySelector('.stack img'))

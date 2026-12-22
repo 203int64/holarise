@@ -18,7 +18,7 @@ export function mount(list, signal) {
     pin.className = 'jr-pin'
     rail.append(pin)
     return {
-      row, pin, box: row.querySelector('summary') || row,
+      row, pin, find: row.querySelector('.jr-find'), box: row.querySelector('summary') || row,
       copy: row.querySelector('.moment-copy, .past-journey-body'),
       frame: row.querySelector('.stack, .past-journey-media')
     }
@@ -44,12 +44,14 @@ export function mount(list, signal) {
   let start, length, frame = 0
   const waits = new WeakMap()
   const clamp = x => Math.max(0, Math.min(1, x))
-  function reveal(node, top, bottom, range) {
+  function reveal(node, top, bottom, range, sibling) {
     if (!node) return
     const p = clamp((bottom - top) / range)
     if (waits.get(node) === p) return
     waits.set(node, p)
-    node.style.setProperty('--jr-wait', (1 - p * p * (3 - 2 * p)).toFixed(4))
+    const wait = (1 - p * p * (3 - 2 * p)).toFixed(4)
+    node.style.setProperty('--jr-wait', wait)
+    sibling?.style.setProperty('--jr-wait', wait)
   }
   function paint() {
     frame = 0
@@ -75,7 +77,7 @@ export function mount(list, signal) {
         item.pin.style.opacity = gap
       }
       reveal(item.copy, item.copyTop, h - top, lite ? range / 2 : range)
-      if (!lite) reveal(item.frame, item.frameTop, h - top, Math.min(h * .55, item.frameHeight * .7 + h * .21))
+      if (!lite) reveal(item.frame, item.frameTop, h - top, Math.min(h * .55, item.frameHeight * .7 + h * .21), item.find)
     }
     // The sun grows at each stop, even when scrolling in reverse. No timer trails the gesture.
     const emphasis = lite ? 1 : 1 + .14 * clamp(1 - nearest / 68) ** 2
@@ -122,7 +124,8 @@ export function mount(list, signal) {
     observer.disconnect()
     cancelAnimationFrame(frame)
     rail.remove()
-    for (const {copy, frame} of items) {
+    for (const {copy, frame, find} of items) {
+      find?.style.removeProperty('--jr-wait')
       copy?.style.removeProperty('--jr-wait')
       frame?.style.removeProperty('--jr-wait')
     }

@@ -45,13 +45,14 @@ Trước khi đẩy, cả hai chế độ dựng đều qua kiểm tra nghiêm n
 
 ---
 
-# Ba mẫu ảnh chia sẻ nhật ký
+# Hành trình · Máy ảnh lấy liền
 
-Chủ dự án đã chọn cả ba mẫu. Mỗi lần mở, mẫu B (Nhật ký) ghép hai tấm ảnh trên nền giấy. Mẫu A (Thước phim) xếp ba ảnh theo chiều dọc. Mẫu C (Điện ảnh) dùng một ảnh kín khung. Có thể thay từng ảnh, chọn khổ 9:16 hoặc 4:5, thêm một dòng kỷ niệm và bật hoặc tắt mã QR.
+Chủ dự án chọn phương án A. Trên giao diện Rise, **Tìm ảnh của bạn** mở lưới ảnh của buổi gặp ngay trong Hành trình hoặc từ nhật ký. Chạm một tấm để xem trước bản Điện ảnh 9:16, giữ trọn ảnh và tắt QR khi mới mở. Người xem có thể phủ kín khung, căn lại ảnh, viết lời riêng, bật QR hoặc chọn khổ bài đăng 4:5. Nhật ký ghép hai ảnh, Thước phim ghép ba ảnh. Khi ít ảnh hơn, mẫu tự giảm số khung.
 
-Chỉ dùng ảnh công khai đã duyệt của đúng buổi gặp. Nếu thiếu ảnh, số khung tự giảm. Khi không có ảnh, người xem vẫn chia sẻ được liên kết. Trình duyệt tạo ảnh và giữ lời viết riêng trong hộp thoại. Không ghi dữ liệu lên máy chủ. Mã xuất ảnh và phông chữ được tải theo nhu cầu. Giữ nguyên đường dẫn và nội dung cảm nhận.
-
-Đã kiểm tra bản Việt và Anh của bốn nhật ký trên Chromium và WebKit ở ba chiều rộng 320, 390 và 1360 px. Đã thử cả trường hợp một ảnh, ảnh chưa duyệt và ảnh riêng. Sáu tệp JPEG của buổi Cuộc đời của Cha đều có mã QR trỏ về đúng bài. Classic và Rise cùng đạt kiểm tra nội dung nghiêm ngặt và 186/186 kiểm thử Node. Chưa gửi qua ứng dụng mạng xã hội trên điện thoại thật. Bản ba mẫu chưa phát hành.
+- Chỉ dùng ảnh tuyển chọn công khai hoặc ảnh đã duyệt công khai của đúng buổi gặp. Giữ trình xem cũ cho album riêng hoặc chưa liên kết. Buổi chưa có ảnh vẫn có thể chia sẻ liên kết. Bài quảng bá ở dưới các sự kiện đã qua.
+- Tạo JPEG trong trình duyệt. Ảnh thường lấy từ bản hiển thị công khai, không truy cập tệp gốc riêng tư. Không lưu lời viết, danh tính hay ảnh xuất lên máy chủ. Người xem tự chọn lưu, chia sẻ hoặc sao chép tên Instagram của HolaRise. Hiệu ứng hiện ảnh tuân theo cài đặt giảm chuyển động.
+- Kiểm tra cục bộ bằng `scripts/preview_rise.py` với `REVIEW_DIARY=1 REVIEW_VOICES=1`. Chạy `test_event_diary.cjs`, `test_journey_timeline.cjs` và `test_page_motion.cjs`. Dùng một cơ sở dữ liệu mẫu riêng cho `test_rise_gallery.cjs` vì bài thử đó tải và duyệt ảnh.
+- Classic và Rise qua kiểm tra nội dung nghiêm ngặt và 219/219 kiểm thử Node mỗi bản. Bốn nhật ký Việt và Anh đã qua kiểm tra trên Chromium và WebKit. Đã kiểm tra QR của 12 tệp JPEG từ hai sự kiện, bao gồm ảnh tin che 400 px cuối. Chưa xác nhận đăng tin trong ứng dụng mạng xã hội trên điện thoại thật. Bản máy ảnh lấy liền chưa phát hành.
 
 ---
 

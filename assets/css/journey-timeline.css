@@ -119,3 +119,31 @@ body .inner .jr .journey-track .moment:not(:has(.stack img)) strong {font-size:c
   .jr-rail .jr-pin {opacity:1!important}
   .jr-rail .jr-pin.passed {background:var(--trail-paper)}
 }
+
+/* The photo action sits over the event cover, outside the diary link. */
+body .inner .jr .journey-track .moment.jr-print{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible}
+.jr-print> :is(.ev-entry,details,.jr-find){grid-area:1/1}
+body .inner .jr .journey-track .jr-print>details.moment{padding:0;border:0}
+body .inner .jr .jr-print .jr-find{
+  align-self:end;justify-self:end;position:relative;display:inline-flex;align-items:center;gap:9px;
+  margin:clamp(10px,1.25vw,19px);padding:11px 17px;min-height:46px;max-width:calc(100% - 26px);
+  background:#fffdf5;color:var(--ink);box-shadow:0 4px 20px #08221d36;font:600 14px/1.35 'Be Vietnam Pro',sans-serif;
+  border:none;border-radius:50px;cursor:pointer
+}
+.jr-print .jr-find:before{
+  content:'';width:20px;height:20px;flex:none;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M3 6h4l2-3h6l2 3h4a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V7a1 1 0 011-1Z'/%3E%3Ccircle cx='12' cy='13' r='4'/%3E%3C/svg%3E") center/contain no-repeat
+}
+body .inner .jr .jr-print .jr-find:hover{color:white;background:var(--ink)}
+.jr-print .jr-find:focus-visible{outline:3px solid #ec793f;outline-offset:3px}
+.jr-print>details[open]+.jr-find{grid-area:2/1}
+@media(max-width:760px){
+  body .inner .jr .jr-print .jr-find{font-size:13px;padding:9px 13px;min-height:44px}
+  .jr-print>details+.jr-find{margin-bottom:68px!important}
+  .jr-print>details[open]+.jr-find{margin:8px!important}
+}
+@media(prefers-reduced-motion:no-preference){
+  .jr-find{transition:transform .25s ease-out,background .2s,color .2s}
+  .jr-find:not(:focus-visible){opacity:clamp(0,1 - var(--jr-wait,0)*3,1)}
+  .jr-find:active{transform:scale(.97)}
+}

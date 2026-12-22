@@ -102,7 +102,9 @@ def render(root, dist, version, render_article_body, image_attrs):
             diary=event.get("diary") or event.get("homeStory") or {},
             photos=[images[k] for k in keys], key=re.search(r'data-event="([^"]+)"', album)[1],
             shortTitle=event.get("shortTitle", ""), shortTitleEn=event.get("shortTitleEn", ""))
+    instagram = re.fullmatch(r"https://(?:www\.)?instagram\.com/([A-Za-z0-9._]+)/?", site["contact"].get("instagram", ""))
     config = dict(routes=ROUTES, images=images, version=version, archives=archives,
+                  instagram="@" + instagram[1] if instagram else "",
                   modes={key: view[3] for key, view in views.items()})
     news = {story["slug"]: story for story in json.loads((root / "data/news.json").read_text())}
     config["reflectionAlbums"] = {

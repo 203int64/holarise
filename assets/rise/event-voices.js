@@ -1,7 +1,7 @@
 // Public event memories. Journals and anonymous notes are write-only here.
 window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
   const past = window.programme.past
-  const storyPath = page!=='after' && !['home','about'].includes(page)
+  const storyPath = page!=='after' && !['home','about','journey'].includes(page)
   const story = storyPath && Object.entries(window.rise.archives).find(([,data])=>data[en?'hrefEn':'href']===location.pathname)
   if(storyPath && !story)return
   const [storyId,meta]=story||[]
@@ -84,6 +84,34 @@ window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
     dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
     return dlg
   }
+  const ui={t,add,button,item,notify,modal}
+  async function approvedPhotos(albumId){
+    if(!albumId)return []
+    const {photos}=await live.request('community?view=gallery&album='+encodeURIComponent(albumId))
+    return photos.filter(p=>p.public===true&&p.approval_status==='approved')
+      .map(p=>({id:p.id,url:photo10(p.id),filter:filter10(p.filters||[100,100])}))
+  }
+  // No album requests or image editor modules on the timeline until a visitor asks.
+  if(page==='journey')return async (archive,albumId,record)=>{
+    const grid=modal(t('Tìm ảnh của bạn','Find your photo'),'ev-chooser ev-finder')
+    const status=item(grid,'status')
+    notify(status,t('Đang mở bộ ảnh…','Opening photos…'))
+    grid.showModal()
+    try{
+      const photos=(archive?.photos||[]).map(url=>({url}))
+      const [studio,more]=await Promise.all([
+        import('./event-diary.js?v='+window.rise.version),
+        approvedPhotos(albumId).catch(err=>{if(!photos.length)throw err;return []})
+      ])
+      if(!grid.open)return
+      photos.push(...more)
+      if(!photos.length){notify(status,t('Chưa có ảnh công khai.','No public photos yet.'));return}
+      status.remove()
+      studio.finder({ui,photos,record,grid})
+    }catch{
+      if(grid.open)notify(status,t('Chưa mở được bộ ảnh. Bạn hãy mở lại để thử thêm lần nữa.','Could not load photos. Reopen to try again.'))
+    }
+  }
   function view(photos,index,name,onClose,share) {
     const dlg=modal(name,'ev-viewer')
     const stage=item(dlg,'stage')
@@ -96,7 +124,7 @@ window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
     next.ariaLabel=t('Ảnh sau','Next photo')
     prev.disabled=next.disabled=photos.length===1
     if(share){
-      const send=button(controls,'viewer-share',t('Chia sẻ','Share'),()=>share(index),'arrow')
+      const send=button(controls,'viewer-share',t('Tạo ảnh','Make a card'),()=>share(index),'photo')
       counter.after(send)
     }
     dlg.addEventListener('close',()=>onClose?.(index),{once:true})
@@ -195,9 +223,8 @@ window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
     }
     paint(fixed)
     if(ev.albumId){
-      live.request('community?view=gallery&album='+encodeURIComponent(ev.albumId)).then(({photos})=>{
-        const approved=photos.filter(p=>p.public===true&&p.approval_status==='approved')
-        if(approved.length)paint([...fixed,...approved.map(p=>({url:photo10(p.id),filter:filter10(p.filters)}))])
+      approvedPhotos(ev.albumId).then(approved=>{
+        if(approved.length)paint([...fixed,...approved])
       }).catch(()=>{}) // Never substitute a different gathering's photos.
     }
     return area
@@ -350,20 +377,16 @@ window.mountEventVoices = function ({page, main, source, en, t, add, diary}) {
     item(copy,'eyebrow',event.pillar+'　·　'+[date,event.time].filter(Boolean).join('　·　'))
     item(copy,'title',name,'h1')
     details(copy,{...event,location:place},true)
-    const ui={t,add,button,item,notify,modal}
     const publicPhotos=(data?.photos||[]).map(url=>({url}))
     let reel
-    const send=diary?.sharing({parent:toolbar,ui,photos:publicPhotos,selected:()=>reel?.selected()||0,
-      record:{title:name,pillar:event.pillar,date,location:place,slug:event.slug,path:event.href}})
+    const record={title:name,pillar:event.pillar||data?.pillar,date,location:place,slug:event.slug,path:event.href}
+    const send=diary?.sharing({parent:toolbar,ui,photos:publicPhotos,selected:()=>reel?.selected()||0,record})
     if(diary){
-      // The fallback event poster may be a graphic rather than documentary photography.
-      // Only curated frames and explicitly public, approved photos are shareable.
-      reel=diary.filmstrip({parent:shell,photos:publicPhotos,name,ui,open:view,share:send})
+      reel=diary.filmstrip({parent:shell,photos:publicPhotos,name,ui,open:view,share:send,
+        find:()=>diary.finder({ui,photos:publicPhotos,record})})
       if(event.albumId){
-        live.request('community?view=gallery&album='+encodeURIComponent(event.albumId)).then(({photos})=>{
-          for(const p of photos){
-            if(p.public===true&&p.approval_status==='approved')publicPhotos.push({id:p.id,url:photo10(p.id),filter:filter10(p.filters)})
-          }
+        approvedPhotos(event.albumId).then(photos=>{
+          publicPhotos.push(...photos)
           reel.refresh()
         }).catch(()=>{}) // Curated frames remain usable if the live album is offline.
       }
