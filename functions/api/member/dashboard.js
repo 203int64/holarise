@@ -85,7 +85,7 @@ export async function onRequestGet(context) {
       e.location AS event_location,
       e.summary AS event_summary
     FROM registrations r
-    LEFT JOIN events e ON e.id = r.event_id
+    JOIN events e ON e.id = r.event_id
     WHERE ${matchClauses.join(" OR ")}
     ORDER BY COALESCE(NULLIF(e.date, ''), substr(r.created_at, 1, 10)) DESC, r.created_at DESC
     LIMIT 60

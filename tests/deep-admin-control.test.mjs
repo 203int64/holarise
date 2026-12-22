@@ -4,6 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { receptionEvents } from "../functions/_lib/registration-scope.js";
+import { onRequestGet as adminEventsGet } from "../functions/api/admin/events/index.js";
+import { onRequestGet as receptionList } from "../functions/api/admin/registrations/index.js";
+import { onRequestGet as receptionExport } from "../functions/api/admin/registrations/export.js";
+import { onRequestPatch as receptionUpdate } from "../functions/api/admin/registrations/[id]/index.js";
+import { onRequestGet as overviewGet } from "../functions/api/admin/overview.js";
+import { onRequestGet as doorList, onRequestPost as doorCheckin } from "../functions/api/member/checkin.js";
+import { onRequestGet as audienceGet } from "../functions/api/admin/events/[id]/send-email.js";
 import { ensureDeepControlSchema } from "../functions/_lib/media-access.js";
 import { onRequestPost as authBootstrap } from "../functions/api/auth/bootstrap.js";
 import { onRequestGet as authStatus } from "../functions/api/auth/status.js";
@@ -285,8 +293,8 @@ test("Deep Media Access Control: 4 visibility tiers enforced on /api/media/[id],
   });
   assert.equal(deniedUpload.status, 403);
 
-  // Assign m1 to event via Member 360 action
-  const assignRes = await adminMemberActions({
+  // An expired event cannot be used to create a new attendance record.
+  const assign = () => adminMemberActions({
     request: makeReq(`/api/admin/members/${m1.id}/actions`, {
       method: "POST",
       cookie: adminCookie,
@@ -295,7 +303,11 @@ test("Deep Media Access Control: 4 visibility tiers enforced on /api/media/[id],
     params: { id: m1.id },
     env,
   });
-  assert.equal(assignRes.status, 201);
+  await d1.prepare("UPDATE events SET date = '2020-01-01' WHERE id = ?").bind(eventId).run();
+  assert.equal((await assign()).status, 409);
+  await d1.prepare("UPDATE events SET date = '2099-11-29', kind = 'upcoming' WHERE id = ?").bind(eventId).run();
+  assert.equal((await assign()).status, 201);
+  await d1.prepare("UPDATE events SET date = '2026-11-29' WHERE id = ?").bind(eventId).run();
 
   const m1AfterAttend = await mediaKvGet({
     request: makeReq("/api/media/secret-photo.jpg", { cookie: m1Cookie }),
@@ -982,4 +994,107 @@ test("admin closure reasons lock booking, reject invalid values and allow explic
     assert.equal(event.closureReason, closureReason);
     assert.equal(event.rsvpClosed, Boolean(closureReason));
   }
+});
+
+test("Reception follows Vietnam time and actual end, independent of the public invitation and booking switch", () => {
+  const base = { status: "published", kind: "upcoming", date: "2030-02-01", time: "18:00 – 20:00" };
+  const rows = [
+    { ...base, id: "tomorrow", date: "2030-02-02" },
+    { ...base, id: "later", time: "19:00 – 21:00" },
+    { ...base, id: "now", rsvp_closed: 1 },
+    { ...base, id: "draft", status: "draft" },
+    { ...base, id: "cancelled", closure_reason: "cancelled" },
+    { ...base, id: "delayed", closure_reason: "postponed" },
+    { ...base, id: "memory", stage_override: "memory" },
+    { ...base, id: "forced", date: "2030-01-31", stage_override: "invite" },
+  ];
+  const events = receptionEvents(rows, new Date("2030-02-01T11:20:00Z"));
+  assert.deepEqual(events.map(e => [e.id, e.ongoing]), [["now", true], ["later", false], ["tomorrow", false]]);
+  assert.deepEqual(receptionEvents(rows, new Date("2030-02-01T13:00:00Z")).map(e => e.id), ["later", "tomorrow"]);
+  assert.deepEqual(receptionEvents(rows, new Date("2030-02-02T17:00:00Z")), []);
+});
+
+test("Reception isolates proposals, unlinked records and same-title events across counts, export and attendance", async () => {
+  const { env, d1, adminCookie: cookie, m1 } = await setupEnvAndActors();
+  const db = d1.rawDb;
+  db.exec("UPDATE events SET status='draft'");
+  const [first, later, past] = db.prepare("SELECT id FROM events LIMIT 3").all().map(r => r.id);
+  for (const [id, date] of [[first, "2099-01-01"], [later, "2099-02-01"], [past, "2020-01-01"]]) {
+    db.prepare("UPDATE events SET title='Repeated', kind='upcoming', date=?, status='published' WHERE id=?").run(date, id);
+  }
+  db.prepare("UPDATE events SET stage_override='invite' WHERE id=?").run(past);
+  const adminEvents = await (await adminEventsGet({ env, request: makeReq("/api/admin/events", { cookie }) })).json();
+  const archived = adminEvents.items.find(ev => ev.id === past);
+  assert.equal(archived.receptionFinished, true);
+  assert.equal(archived.canReceiveGuests, false);
+  assert.equal(archived.stageOverride, "invite");
+  const add = db.prepare(`INSERT INTO registrations
+    (id, event_id, source, role, activity_title, full_name, phone, email, organization, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, '00000000', ?, 'School', ?, datetime('now'), datetime('now'))`);
+  for (const [id, eventId, role, status = "new"] of [
+    ["guest", first, "Guest"], ["cancel", first, "Guest", "cancelled"], ["met", first, "Guest", "attended"],
+    ["later", later, "Guest"], ["past", past, "Guest"], ["partner", "", "Đối tác"],
+    ["partner-en", "", "Institutional Partnership Inquiry (EN)"], ["partner-vn", "", "Đề xuất kết nối tổ chức"],
+    ["youth", "", "Tham gia"], ["orphan", "deleted", "Guest"],
+  ]) add.run(id, eventId, eventId ? "event_modal" : "join_page", role, eventId ? "Repeated" : role, id, id + "@example.org", status);
+  const path = "/api/admin/registrations";
+  const list = async q => (await receptionList({ env, request: makeReq(path + "?" + q, { cookie }) })).json();
+  const download = q => receptionExport({ env, request: makeReq(path + "/export?" + q, { cookie }) });
+  const patch = (id, body) => receptionUpdate({ env, params: { id }, request: makeReq(path + "/" + id, { method: "PATCH", cookie, body }) });
+  const data = await list("status=active&limit=1");
+  assert.equal(data.event.id, first);
+  assert.equal(data.items.length, 1);
+  assert.equal(data.total, 2);
+  assert.deepEqual(data.badges, { new: 1, proposals: 3 });
+  assert.deepEqual(data.counts, { all: 3, active: 2, new: 1, contacted: 0, attended: 1, cancelled: 1 });
+  assert.equal((await list("q=guest")).counts.all, 1);
+  assert.equal((await list("activity=Repeated")).total, 0);
+  assert.equal((await list("eventId=missing")).event, null);
+  assert.equal((await list("eventId=" + past)).total, 0);
+  assert.deepEqual((await list("scope=history&eventId=" + past)).items.map(r => r.id), ["past"]);
+  assert.deepEqual((await list("scope=proposals")).items.map(r => r.id).sort(), ["partner", "partner-en", "partner-vn"]);
+  assert.deepEqual((await list("scope=other")).items.map(r => r.id).sort(), ["orphan", "youth"]);
+  const ov = await (await overviewGet({ env, request: makeReq("/api/admin/overview", { cookie }) })).json();
+  assert.equal(ov.receptionEvent.id, first);
+  assert.deepEqual(ov.events.upcoming.map(e => e.id), [first, later]);
+  assert.equal(ov.proposalCount, 3);
+  assert.deepEqual(ov.registrations, data.counts);
+  assert.ok(ov.recentRegistrations.every(r => r.event_id === first));
+  const csv = await (await download("eventId=" + first + "&q=guest")).text();
+  assert.match(csv, /guest@example.org/);
+  assert.doesNotMatch(csv, /(?:partner|later|past|cancel|met)@example.org/);
+  assert.equal((await download("activity=Repeated")).status, 409);
+  assert.equal((await download("eventId=missing")).status, 409);
+  const command = { env, params: { id: first }, request: makeReq("/api/admin/events/" + first + "/command", { cookie }) };
+  const cmd = await (await adminEventCmdGet(command)).json();
+  assert.equal(cmd.event.canReceiveGuests, true);
+  assert.deepEqual(cmd.registrations.map(r => r.id).sort(), ["cancel", "guest", "met"]);
+  const mail = await (await audienceGet(command)).json();
+  assert.deepEqual(mail.eligibleCounts, { active: 2, attended: 1 });
+  const attendees = await (await doorList({ env, request: makeReq("/api/member/checkin?eventId=" + first, { cookie }) })).json();
+  assert.deepEqual(attendees.attendees.map(r => r.id).sort(), ["guest", "met"]);
+  const check = body => doorCheckin({ env, request: makeReq("/api/member/checkin", { method: "POST", body, cookie }) });
+  assert.equal((await check({ eventId: first, registrationId: "later", checkedIn: true })).status, 404);
+  assert.equal((await check({ eventId: past, registrationId: "past", checkedIn: true })).status, 409);
+  for (const id of ["partner", "youth", "orphan", "cancel", "past"]) {
+    assert.equal((await patch(id, { status: "attended" })).status, 409, id);
+  }
+  db.prepare("UPDATE registrations SET member_id=? WHERE id IN ('past', 'orphan', 'cancel')").run(m1.id);
+  const memberAction = body => adminMemberActions({ env, params: { id: m1.id },
+    request: makeReq("/api/admin/members/" + m1.id + "/actions", { cookie, method: "POST", body }) });
+  assert.equal((await memberAction({ action: "assign_event", eventId: first, status: "attended" })).status, 409);
+  for (const registrationId of ["past", "orphan"]) {
+    assert.equal((await memberAction({ action: "remove_registration", registrationId })).status, 409);
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM registrations WHERE member_id=?").get(m1.id).n, 3);
+  assert.equal((await patch("partner", { status: "contacted" })).status, 200);
+  assert.equal((await patch("guest", { status: "attended" })).status, 200);
+  assert.equal((await patch("guest", { expectedStatus: "new", status: "contacted" })).status, 409);
+  assert.deepEqual((await list("")).badges, { new: 0, proposals: 2 });
+  db.exec("UPDATE events SET kind='past'");
+  const empty = await list("");
+  assert.equal(empty.event, null);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.items.length, 0);
+  assert.equal((await list("scope=history&eventId=" + first)).total, 3);
 });

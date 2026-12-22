@@ -448,7 +448,7 @@ test("Full end-to-end CMS & Registration API flow on real SQLite D1 mock", async
   const regData = await regRes.json();
   assert.ok(regData.id.startsWith("REG-"));
 
-  const regs = await (await regsList({ request: makeReq("/api/admin/registrations?q=Quân", { cookie: adminCookie }), env })).json();
+  const regs = await (await regsList({ request: makeReq(`/api/admin/registrations?eventId=${createdEvent.id}&q=Quân`, { cookie: adminCookie }), env })).json();
   assert.equal(regs.items.length, 1);
   assert.equal(regs.counts.new, 1);
   assert.equal(regs.items[0].sync_status, "skipped"); // GAS URL empty by default
@@ -466,7 +466,7 @@ test("Full end-to-end CMS & Registration API flow on real SQLite D1 mock", async
   assert.equal((await patchReg.json()).item.status, "contacted");
 
   const csvRes = await regsExport({
-    request: makeReq("/api/admin/registrations/export", { cookie: adminCookie }),
+    request: makeReq(`/api/admin/registrations/export?eventId=${createdEvent.id}`, { cookie: adminCookie }),
     env,
   });
   assert.equal(csvRes.status, 200);
@@ -1440,6 +1440,8 @@ test("CMS v2: Sole-admin 203int64 lock, /api/admin/overview, migration 0018 zalo
   const rogueOverview = await overviewGet({ request: makeReq("/api/admin/overview", { cookie: rogueCookie }), env });
   assert.equal(rogueOverview.status, 403);
 
+  // Keep the new event first in the reception queue regardless of today's date.
+  db.exec("UPDATE events SET kind='past'");
   // 3. Create an event with custom per-event zaloGroupUrl -> persisted & rendered on /su-kien/<slug>/
   const evCreate = await eventsCreate({
     request: makeReq("/api/admin/events", {
@@ -1449,7 +1451,7 @@ test("CMS v2: Sole-admin 203int64 lock, /api/admin/overview, migration 0018 zalo
         kind: "upcoming",
         type: "HolaHeart · Giá trị sống",
         title: "HolaHeart Đêm Cuối Năm",
-        date: "2027-04-10",
+        date: "2099-04-10",
         time: "19:00 – 21:00",
         location: "Hòa Lạc",
         fee: "Miễn phí",

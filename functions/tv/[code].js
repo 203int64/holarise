@@ -148,7 +148,7 @@ export async function onRequestGet({ params, request, env }) {
               e.title AS event_title, e.title_en AS event_title_en, e.date AS event_date,
               e.date_display, e.location AS event_location, e.type AS event_type, e.image AS event_image
        FROM registrations r
-       LEFT JOIN events e ON e.id = r.event_id
+       JOIN events e ON e.id = r.event_id
        WHERE r.status != 'cancelled'
          AND (
            r.member_id = ?

@@ -284,7 +284,7 @@ export function serializeBriefRow(row, eventId = "") {
  * Aggregates attendee counts, top organizations, roles, and first-timer estimate
  * WITHOUT exposing any personal names, phone numbers, emails, or private notes.
  */
-export async function buildEventAudienceProfile(db, eventId, eventTitle = "") {
+export async function buildEventAudienceProfile(db, eventId) {
   const empty = {
     stats: { total: 0, attended: 0, remaining: 0, newCount: 0, contactedCount: 0 },
     firstTimersCount: 0,
@@ -299,11 +299,11 @@ export async function buildEventAudienceProfile(db, eventId, eventTitle = "") {
     .prepare(
       `SELECT id, member_id, organization, role, note, status
        FROM registrations
-       WHERE (event_id = ? OR (? != '' AND activity_title = ?))
+       WHERE event_id = ?
          AND status != 'cancelled'
        LIMIT 400`
     )
-    .bind(eventId, eventTitle, eventTitle)
+    .bind(eventId)
     .all()
     .catch(() => ({ results: [] }));
 
@@ -339,7 +339,7 @@ export async function buildEventAudienceProfile(db, eventId, eventTitle = "") {
       .prepare(
         `SELECT DISTINCT member_id
          FROM registrations
-         WHERE member_id != '' AND status = 'attended' AND event_id != ?
+         WHERE member_id != '' AND status = 'attended' AND event_id != '' AND event_id != ?
          LIMIT 500`
       )
       .bind(eventId)

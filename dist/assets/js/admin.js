@@ -16,11 +16,11 @@
     activeTab: "overview",
     setSubtab: "visuals",
     overview: null,
-    regFilter: { status: "", activity: "", source: "", q: "" },
-    regOffset: 0,
+    regFilter: { scope: "event", eventId: "", status: "active", q: "" },
+    regSeq: 0,
+    regEvent: null,
     regTotal: 0,
     registrations: [],
-    regCounts: { all: 0, new: 0, contacted: 0, attended: 0, cancelled: 0 },
     events: [],
     eventFilter: "all",
     eventSearch: "",
@@ -49,7 +49,8 @@
     "ngv-home": "Không gian NGV",
     overview: "Tổng quan",
     tasks: "Kế hoạch & Việc",
-    registrations: "Đơn đăng ký",
+    registrations: "Đón khách",
+    proposals: "Đề xuất hợp tác",
     events: "Lịch sự kiện",
     posts: "Bài viết",
     inbox: "Hộp thoại & Trao quyền",
@@ -66,6 +67,7 @@
     tasks: "Điều phối chung",
     events: "Sự kiện & Đón khách",
     registrations: "Sự kiện & Đón khách",
+    proposals: "Sự kiện & Đón khách",
     inbox: "Sự kiện & Đón khách",
     feedbacks: "Sự kiện & Đón khách",
     posts: "Nội dung & Kho ảnh",
@@ -92,7 +94,7 @@
   const REG_STATUS_LABEL = {
     new: "Mới nhận",
     contacted: "Đã liên hệ",
-    attended: "Đã tham gia",
+    attended: "Đã có mặt",
     cancelled: "Đã hủy",
   };
 
@@ -594,7 +596,7 @@
       async function handleUploadFile(file) {
         if (!file || fileInput.disabled) return;
         const postSession = targetId === "post-image" ? postEditor : null;
-        if (postSession && !postPerm("media.upload")) return;
+        if (postSession && !hasPermission("media.upload")) return;
         fileInput.disabled = true;
         if (metaEl) metaEl.textContent = "Đang tải ảnh lên...";
         try {
@@ -651,7 +653,7 @@
           if (!imgFile) return;
           e.preventDefault();
           if (targetId === "post-image" && e.target.id === "post-content") {
-            if (postPerm("media.upload")) queuePostPhoto(imgFile);
+            if (hasPermission("media.upload")) queuePostPhoto(imgFile);
             else toast("Hãy dán đường dẫn ảnh công khai.", "error");
             return;
           }
@@ -1159,15 +1161,12 @@
     } else if (rawInitialTab === "tasks" && ["tasks", "timeline"].includes(initialSubtab || "")) {
       initialWorkSubtab = initialSubtab;
     }
-    state.regFilter.status = params.get("status") || "";
-    state.regFilter.activity = params.get("activity") || "";
-    state.regFilter.source = params.get("source") || "";
-    state.regFilter.q = params.get("q") || "";
-    if ($("#reg-search")) $("#reg-search").value = state.regFilter.q;
-    if ($("#reg-source-filter")) $("#reg-source-filter").value = state.regFilter.source;
-    $$("[data-reg-status]").forEach((chip) => {
-      chip.classList.toggle("is-active", (chip.getAttribute("data-reg-status") || "") === state.regFilter.status);
-    });
+    const initialScope = initialTab === "proposals" ? "proposals" :
+      ["other", "history"].includes(params.get("scope")) ? params.get("scope") : "event";
+    const initialFilter = {
+      scope: initialScope, eventId: params.get("eventId") || "", activity: params.get("activity") || "",
+      status: params.get("status") || "", q: params.get("q") || "", source: params.get("source") || "",
+    };
 
     const safeInitialTab = window.__holariseManager
       ? window.__holariseManager.getFirstAllowedTab(TAB_TITLES[initialTab] ? initialTab : "overview")
@@ -1182,8 +1181,8 @@
       window.__holariseManager?.switchWorkSubtab?.(initialWorkSubtab, false);
     }
     const redirected = rawInitialTab === "community" || rawInitialTab === "timeline" || rawInitialTab === "team";
-    switchTab(safeInitialTab, redirected);
-    if (state.activeTab === "posts" && params.get("new") === "story" && postPerm("posts.draft")) {
+    switchTab(safeInitialTab, redirected, initialFilter);
+    if (state.activeTab === "posts" && params.get("new") === "story" && hasPermission("posts.draft")) {
       syncUrlParams();
       openPostDialog(null, true);
     }
@@ -1196,11 +1195,13 @@
   function syncUrlParams() {
     const params = new URLSearchParams();
     params.set("tab", state.activeTab);
-    if (state.activeTab === "registrations") {
-      if (state.regFilter.status) params.set("status", state.regFilter.status);
-      if (state.regFilter.activity) params.set("activity", state.regFilter.activity);
-      if (state.regFilter.source) params.set("source", state.regFilter.source);
-      if (state.regFilter.q) params.set("q", state.regFilter.q);
+    if (isRegistrationTab(state.activeTab)) {
+      const { scope, eventId, activity, status, source } = state.regFilter;
+      if (scope === "history" || scope === "other") params.set("scope", scope);
+      if (eventId) params.set("eventId", eventId);
+      if (activity) params.set("activity", activity);
+      if (status && (status !== "active" || scope === "history")) params.set("status", status);
+      if (source) params.set("source", source);
     } else if (state.activeTab === "settings" && state.setSubtab && state.setSubtab !== "visuals") {
       params.set("subtab", state.setSubtab);
     }
@@ -1222,7 +1223,7 @@
     setBadgeCount(["badge-new-feedbacks"], Number(state.newFeedbacksCount || 0));
   }
 
-  function switchTab(tab, updateUrl = true) {
+  function switchTab(tab, updateUrl = true, filter = {}) {
     if (tab === "community") tab = "reflections";
     if (tab === "timeline") {
       tab = "tasks";
@@ -1236,17 +1237,33 @@
     if (window.__holariseManager && !window.__holariseManager.canAccessTab(tab)) {
       tab = window.__holariseManager.getFirstAllowedTab("overview");
     }
+    clearTimeout(receptionTimer);
+    state.regSeq++;
+    if (isRegistrationTab(tab)) {
+      const scope = tab === "proposals" ? "proposals" : filter.scope || "event";
+      const forEvent = scope === "event" || scope === "history";
+      const fallback = scope === "event" || (scope === "history" && filter.status === "active") ? "active" : "";
+      const status = filter.status && Object.hasOwn(REG_STATUS_LABEL, filter.status)
+        && (forEvent || filter.status !== "attended") ? filter.status : fallback;
+      state.regFilter = { scope, status, q: filter.q || "", eventId: forEvent ? filter.eventId || "" : "",
+        activity: forEvent ? filter.activity || "" : "", source: filter.source || "" };
+      state.regEvent = null;
+      state.registrations = [];
+      $("#reg-search").value = state.regFilter.q;
+      $("#reg-event").hidden = $("#reg-toolbar").hidden = $("#reg-stats").hidden = true;
+      renderReceptionHeading();
+    }
     state.activeTab = tab;
-    $$("[data-tab]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.getAttribute("data-tab") === tab);
-    });
+    const navTab = tab === "registrations" && ["history", "other"].includes(state.regFilter.scope) ? "events" : tab;
+    $$("[data-tab]").forEach(btn => btn.classList.toggle("is-active", btn.dataset.tab === navTab));
+    $("#btn-mobile-more")?.classList.toggle("is-active", tab === "proposals");
     $$("[data-panel]").forEach((panel) => {
-      panel.hidden = panel.getAttribute("data-panel") !== tab;
+      panel.hidden = panel.getAttribute("data-panel") !== (tab === "proposals" ? "registrations" : tab);
     });
-    const tabTitle = TAB_TITLES[tab] || "HolaRise Manager";
+    const tabTitle = isRegistrationTab(tab) ? $("#reg-title").textContent : TAB_TITLES[tab] || "HolaRise Manager";
     if ($("#mobile-page-title")) {
       const shortTitles = {
-        events: "Sự kiện", tasks: "Công việc", registrations: "Đăng ký", inbox: "Hộp thoại",
+        events: "Sự kiện", tasks: "Công việc", inbox: "Hộp thoại",
         reflections: "Lưu bút", members: "Thành viên", feedbacks: "Góp ý", analytics: "Phân tích", settings: "Cài đặt"
       };
       $("#mobile-page-title").textContent = shortTitles[tab] || tabTitle;
@@ -1267,10 +1284,10 @@
       if (isTimelineView) window.__holariseManager?.loadTimeline({ silent: true });
       else window.__holariseManager?.loadTasks({ silent: true });
     }
-    else if (tab === "registrations") loadRegistrations(false, { silent: state.registrations.length > 0 });
+    else if (isRegistrationTab(tab)) loadRegistrations();
     else if (tab === "events") loadEvents({ silent: state.events.length > 0 });
     else if (tab === "posts") {
-      $("#btn-new-story").hidden = !postPerm("posts.draft");
+      $("#btn-new-story").hidden = !hasPermission("posts.draft");
       loadPosts({ silent: state.posts.length > 0 });
     }
     else if (tab === "inbox") window.__holariseAdminDesk?.open();
@@ -1312,6 +1329,7 @@
       state.overview = data;
 
       setBadgeCount(["badge-new-regs", "badge-new-regs-mobile"], data.registrations?.new || 0);
+      setBadgeCount(["badge-proposals"], data.proposalCount);
       state.pendingRefsCount = Number(data.reflections?.pending || 0);
       state.newFeedbacksCount = Number(data.feedbacks?.new || 0);
       syncCommunityBadges();
@@ -1356,7 +1374,7 @@
       const recentRegsHtml = recentRegs.length
         ? `<div class="overview-list">${recentRegs
             .map((r) => {
-              const digits = String(r.phone || "").replace(/\D/g, "");
+              const digits = phoneDigits(r.phone);
               return `<div class="overview-row">
                 <div class="overview-row-main">
                   <strong>${esc(r.full_name)} <span class="badge badge--${esc(r.status)}">${esc(REG_STATUS_LABEL[r.status] || r.status)}</span></strong>
@@ -1364,7 +1382,7 @@
                 </div>
                 <div class="btn-row">
                   ${digits ? `<a class="btn btn--ghost btn--sm" href="https://zalo.me/${esc(digits)}" target="_blank" rel="noopener">Zalo ↗</a>` : ""}
-                  <button class="btn btn--outline btn--sm" type="button" data-go-tab="registrations">Mở đơn</button>
+                  <button class="btn btn--outline btn--sm" type="button" data-go-tab="registrations" data-event-id="${esc(r.event_id)}" data-reg-id="${esc(r.id)}" data-go-status="${esc(r.status)}">Mở đơn</button>
                 </div>
               </div>`;
             })
@@ -1381,9 +1399,9 @@
       }
       if (can("registrations.read")) {
         kpiCards.push(`<button class="kpi-card ${newRegs > 0 ? "kpi-card--accent" : ""}" type="button" data-go-tab="registrations" data-go-status="new">
-          <span class="kpi-label">Đơn mới</span>
+          <span class="kpi-label">Đăng ký mới</span>
           <strong class="kpi-value">${newRegs}</strong>
-          <span class="kpi-foot">${data.registrations?.all || 0} tổng · ${data.registrations?.attended || 0} đã dự</span>
+          <span class="kpi-foot">${esc(data.receptionEvent?.title || "Chưa có sự kiện sắp tới")}</span>
         </button>`);
       }
       if (can("events.read")) {
@@ -1430,8 +1448,8 @@
       const rightPanelHtml = can("registrations.read")
         ? `<section class="panel-box">
             <div class="panel-box-head panel-box-head--row">
-              <h2>Đơn đăng ký mới</h2>
-              <button class="btn btn--ghost btn--sm" type="button" data-go-tab="registrations">Tất cả →</button>
+              <h2>${esc(data.receptionEvent?.title || "Đón khách")}</h2>
+              <button class="btn btn--ghost btn--sm" type="button" data-go-tab="registrations">Đón khách →</button>
             </div>
             ${recentRegsHtml}
           </section>`
@@ -1611,136 +1629,182 @@
   /* =========================================================================
      TAB 1: REGISTRATIONS & 1-TAP CHECK-IN
      ========================================================================= */
-  function updateRegBadges(counts) {
-    state.regCounts = counts;
-    $("#stat-all").textContent = String(counts.all || 0);
-    $("#stat-new").textContent = String(counts.new || 0);
-    $("#stat-contacted").textContent = String(counts.contacted || 0);
-    $("#stat-attended").textContent = String(counts.attended || 0);
-    if ($("#stat-cancelled")) $("#stat-cancelled").textContent = String(counts.cancelled || 0);
-    setBadgeCount(["badge-new-regs", "badge-new-regs-mobile"], counts.new || 0);
+  let receptionTimer;
+  const isRegistrationTab = tab => tab === "registrations" || tab === "proposals";
+  const phoneDigits = phone => String(phone || "").includes("@") ? "" : String(phone || "").replace(/\D/g, "");
+  const eventWhen = ev => [ev.date?.split("-").reverse().join("/"), ev.time].filter(Boolean).join(" · ");
+
+  function registrationParams() {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(state.regFilter)) {
+      if (value) params.set(key, value);
+    }
+    // Pin actions and exports to the list on screen, but keep automatic selection on reload.
+    if (state.regEvent) params.set("eventId", state.regEvent.id);
+    return params;
+  }
+
+  function renderReceptionHeading() {
+    const { scope } = state.regFilter;
+    const titles = { event: "Đón khách", history: "Lịch sử đăng ký", proposals: "Đề xuất hợp tác", other: "Đơn chưa gắn sự kiện" };
+    const descriptions = {
+      proposals: "Liên hệ từ các cá nhân, câu lạc bộ, trường học và tổ chức muốn hợp tác với HolaRise.",
+      other: "Các đơn chưa xác định được sự kiện được lưu tại đây để đối chiếu.",
+    };
+    $("#reg-title").textContent = titles[scope];
+    $("#reg-summary").textContent = descriptions[scope] || "";
+    $("#reg-summary").hidden = !descriptions[scope];
+    $("#reg-events-link").hidden = !["history", "other"].includes(scope);
+  }
+
+  function renderReceptionFilters(data) {
+    const { scope, status } = state.regFilter;
+    const ev = data.event;
+    const history = scope === "history";
+    const forEvent = scope === "event" || history;
+    const selector = $("#reg-event-filter");
+    const choices = !history && scope === "event" ? data.events : [];
+    $("#reg-event").hidden = !ev && !choices.length;
+    $("#reg-event-name").textContent = ev?.title || "Chọn một sự kiện khác";
+    $("#reg-phase").textContent = history ? "Lịch sử" : ev?.ongoing ? "Đang diễn ra" : "Sắp diễn ra";
+    $("#reg-phase").hidden = !ev;
+    $("#reg-date").textContent = ev ? eventWhen(ev) : "";
+    $("#reg-event-choice").hidden = !choices.length || (choices.length === 1 && !!ev);
+    selector.replaceChildren(...choices.map(item => new Option(
+      eventWhen(item) + " · " + item.title, item.id, false, ev?.id === item.id)));
+    if (!ev) selector.selectedIndex = -1;
+
+    const show = !forEvent || !!ev;
+    const stats = $("#reg-stats");
+    stats.hidden = $("#reg-toolbar").hidden = !show;
+    $("#btn-export-csv").disabled = !show || !data.total;
+    setBadgeCount(["badge-new-regs", "badge-new-regs-mobile"], data.badges.new);
+    setBadgeCount(["badge-proposals"], data.badges.proposals);
+    if (!show) return;
+    const tabs = forEvent
+      ? [["active", "Đã đăng ký"], ["attended", "Đã có mặt"], ["cancelled", "Đã hủy"]]
+      : [["", "Tất cả"], ["new", "Mới nhận"], ["contacted", "Đã liên hệ"], ["cancelled", "Đã đóng"]];
+    if (history) tabs.unshift(["", "Tất cả"]);
+    if (forEvent && ["new", "contacted"].includes(status)) tabs.splice(1, 0, [status, REG_STATUS_LABEL[status]]);
+    const previous = stats.contains(document.activeElement);
+    stats.innerHTML = tabs.map(([key, label]) =>
+      `<button class="stat-chip${status === key ? " is-active" : ""}" type="button" data-reg-status="${key}" aria-pressed="${status === key}">
+        <span class="stat-label">${label}</span><strong class="stat-num">${data.counts[key || "all"]}</strong>
+      </button>`).join("");
+    if (previous) stats.querySelector(".is-active")?.focus({ preventScroll: true });
   }
 
   function renderRegistrationsTable() {
     const box = $("#regs-container");
-    const pagBar = $("#regs-pagination");
-    if (state.registrations.length === 0) {
-      pagBar.hidden = true;
-      renderEmptyState(
-        box,
-        "Chưa có đơn đăng ký phù hợp",
-        "Khi có bạn trẻ gửi biểu mẫu tại trang Tham gia hoặc bấm Giữ chỗ sự kiện, đơn sẽ xuất hiện tại đây ngay lập tức."
-      );
+    const { scope, q, status } = state.regFilter;
+    const proposals = scope === "proposals";
+    const reception = scope === "event";
+    const canWrite = (reception || proposals) && hasPermission("registrations.write");
+    $("#regs-pagination").hidden = state.registrations.length >= state.regTotal;
+    $("#regs-pagination-meta").textContent = `Đã tải ${state.registrations.length} / ${state.regTotal}`;
+    if (!state.registrations.length) {
+      if ((reception || scope === "history") && !state.regEvent) {
+        const selected = state.regFilter.eventId || state.regFilter.activity;
+        renderEmptyState(box, selected ? "Sự kiện này không có trong danh sách" : "Chưa có sự kiện sắp tới",
+          "Bạn có thể xem lại danh sách khách của từng buổi trong mục Sự kiện.");
+        box.firstElementChild.insertAdjacentHTML("beforeend",
+          '<button type="button" class="btn btn--outline" data-go-tab="events" data-past>Xem sự kiện đã kết thúc</button>');
+      } else {
+        const filtered = q || (status && status !== "active");
+        renderEmptyState(box, filtered ? "Không có kết quả phù hợp" : proposals ? "Chưa có đề xuất hợp tác"
+          : scope === "other" ? "Không có đơn cần đối chiếu" : "Chưa có người đăng ký",
+          filtered ? "Thử đổi từ khóa hoặc chọn trạng thái khác." : "");
+      }
       return;
     }
-
+    const unit = proposals ? "đề xuất" : "đơn";
     box.innerHTML = `<div tabindex="0" role="region" aria-labelledby="reg-table-caption" class="table-wrapper">
       <table class="cms-table">
-        <caption id="reg-table-caption">Hiển thị ${state.registrations.length} / ${state.regTotal} đơn đăng ký (mới nhất trước)</caption>
-        <thead>
-          <tr>
-            <th>Người đăng ký</th>
-            <th>Liên hệ nhanh</th>
-            <th>Sự kiện / Hoạt động</th>
-            <th>Trạng thái</th>
-            <th>Sheet / Email</th>
-            <th>Thao tác nhanh</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${state.registrations
-            .map((r) => {
-              const digits = String(r.phone || "").replace(/\D/g, "");
-              return `<tr>
-                <th>
-                  ${esc(r.full_name)}
-                  <span class="cell-sub">${esc(r.id)} · ${esc(formatVnDateTime(r.created_at))}</span>
-                  ${r.organization ? `<span class="cell-sub">${esc(r.organization)}</span>` : ""}
-                </th>
-                <td>
-                  <div>${esc(r.phone)}</div>
-                  ${r.email ? `<span class="cell-sub">${esc(r.email)}</span>` : ""}
-                  <div class="quick-links">
-                    ${digits ? `<a class="quick-link" href="tel:${esc(digits)}">Gọi</a>` : ""}
-                    ${digits ? `<a class="quick-link" href="https://zalo.me/${esc(digits)}" target="_blank" rel="noopener">Zalo ↗</a>` : ""}
-                  </div>
-                </td>
-                <td>
-                  <div>${esc(r.activity_title)}</div>
-                  ${r.note ? `<span class="cell-sub">“${esc(r.note.slice(0, 140))}${r.note.length > 140 ? "…" : ""}”</span>` : ""}
-                </td>
-                <td>
-                  <span class="badge badge--${esc(r.status)}">${esc(REG_STATUS_LABEL[r.status] || r.status)}</span>
-                  ${r.admin_note ? `<span class="cell-sub">${esc(r.admin_note)}</span>` : ""}
-                </td>
-                <td>
-                  <span class="badge badge--${esc(r.sync_status)}">${esc(SYNC_STATUS_LABEL[r.sync_status] || r.sync_status)}</span>
-                  ${r.sync_error ? `<span class="cell-sub">${esc(r.sync_error)}</span>` : ""}
-                </td>
-                <td>
-                  <div class="reg-quick-actions">
-                    ${r.status === "new" ? `<button class="btn btn--outline btn--sm" type="button" data-quick-reg-status="${esc(r.id)}" data-next-status="contacted">Đã liên hệ</button>` : ""}
-                    ${r.status !== "attended" && r.status !== "cancelled" ? `<button class="btn btn--primary btn--sm" type="button" data-quick-reg-status="${esc(r.id)}" data-next-status="attended">Check-in</button>` : ""}
-                    <button class="btn btn--outline btn--sm" type="button" data-open-reg="${esc(r.id)}">Chi tiết</button>
-                  </div>
-                </td>
-              </tr>`;
-            })
-            .join("")}
-        </tbody>
+        <caption id="reg-table-caption">Hiển thị ${state.registrations.length} / ${state.regTotal} ${unit} · Mới nhất trước</caption>
+        <thead><tr>
+          <th>${proposals ? "Người liên hệ" : "Người đăng ký"}</th>
+          <th>Liên hệ</th><th>Trạng thái</th><th>Thao tác</th>
+        </tr></thead>
+        <tbody>${state.registrations.map(r => {
+          const digits = phoneDigits(r.phone);
+          const statusLabel = proposals || scope === "other"
+            ? ({ cancelled: "Đã đóng", attended: "Cần đối chiếu" })[r.status] : "";
+          return `<tr>
+            <th scope="row">${esc(r.full_name)}
+              ${r.organization ? `<span class="cell-sub">${esc(r.organization)}</span>` : ""}
+              ${scope === "other" ? `<span class="cell-sub">${esc(r.activity_title)}</span>` : ""}
+              <span class="cell-sub">${esc(formatVnDateTime(r.created_at))}</span>
+            </th>
+            <td>
+              ${digits ? `<a class="quick-link" href="tel:${digits}">${esc(r.phone)}</a> · <a class="quick-link" href="https://zalo.me/${digits}" target="_blank" rel="noopener">Zalo ↗</a>` : esc(r.phone)}
+              ${r.email && r.email !== r.phone ? `<span class="cell-sub">${esc(r.email)}</span>` : ""}
+            </td>
+            <td>
+              <span class="badge badge--${esc(r.status)}">${esc(statusLabel || REG_STATUS_LABEL[r.status])}</span>
+              ${r.admin_note ? `<span class="cell-sub">${esc(r.admin_note)}</span>` : ""}
+            </td>
+            <td><div class="reg-quick-actions">
+              ${canWrite && reception && ["new", "contacted"].includes(r.status) ? `<button class="btn btn--primary btn--sm" type="button" data-quick-reg-status="${esc(r.id)}" data-next-status="attended">Check-in</button>` : ""}
+              ${canWrite && proposals && r.status === "new" ? `<button class="btn btn--primary btn--sm" type="button" data-quick-reg-status="${esc(r.id)}" data-next-status="contacted">Đã liên hệ</button>` : ""}
+              <button class="btn btn--outline btn--sm" type="button" data-open-reg="${esc(r.id)}">Chi tiết</button>
+            </div></td>
+          </tr>`;
+        }).join("")}</tbody>
       </table>
     </div>`;
-
-    if (state.registrations.length < state.regTotal) {
-      pagBar.hidden = false;
-      $("#regs-pagination-meta").textContent = `Đã tải ${state.registrations.length} / ${state.regTotal} đơn`;
-    } else {
-      pagBar.hidden = true;
-    }
   }
 
   async function loadRegistrations(append = false, { silent = false, preserveLoadedCount = false } = {}) {
+    if (!isRegistrationTab(state.activeTab)) return;
+    const seq = ++state.regSeq;
     const box = $("#regs-container");
-    const keepCount = !append && preserveLoadedCount ? Math.max(50, state.registrations.length) : 50;
-    const isSilent = Boolean(!append && silent && state.registrations.length > 0 && box && box.children.length);
-    if (!append) {
-      state.regOffset = 0;
-      if (!isSilent) renderSkeleton(box, 3);
+    const qs = registrationParams();
+    const limit = preserveLoadedCount ? Math.max(50, state.registrations.length) : 50;
+    qs.set("limit", String(limit));
+    qs.set("offset", String(append ? state.registrations.length : 0));
+    $("#btn-load-more-regs").disabled = $("#btn-export-csv").disabled = true;
+    if (!append && !silent) {
+      $("#regs-pagination").hidden = true;
+      renderSkeleton(box, 3);
     }
     try {
-      const qs = new URLSearchParams();
-      if (state.regFilter.status) qs.set("status", state.regFilter.status);
-      if (state.regFilter.activity) qs.set("activity", state.regFilter.activity);
-      if (state.regFilter.source) qs.set("source", state.regFilter.source);
-      if (state.regFilter.q) qs.set("q", state.regFilter.q);
-      qs.set("limit", String(keepCount));
-      qs.set("offset", String(state.regOffset));
-
-      const data = await api(`/api/admin/registrations?${qs.toString()}`);
-      const incoming = data.items || [];
-      state.registrations = append ? [...state.registrations, ...incoming] : incoming;
-      state.regTotal = Number(data.total || state.registrations.length);
-      state.regOffset = state.registrations.length;
-      updateRegBadges(data.counts || {});
-
-      const sel = $("#reg-activity-filter");
-      if (sel) {
-        const cur = state.regFilter.activity;
-        sel.innerHTML =
-          `<option value="">Tất cả sự kiện &amp; hoạt động</option>` +
-          (data.activities || [])
-            .map(
-              (a) =>
-                `<option value="${esc(a.title)}"${a.title === cur ? " selected" : ""}>${esc(a.title)} (${a.count})</option>`
-            )
-            .join("");
+      const data = await api(`/api/admin/registrations?${qs}`);
+      if (seq !== state.regSeq) return;
+      const filter = state.regFilter;
+      if (data.scope !== filter.scope && !(filter.activity && data.scope === "history")) {
+        throw new Error("Vui lòng tải lại trang để cập nhật danh sách.");
       }
-
-      if (isSilent) renderPreservingUi(box, renderRegistrationsTable);
+      if (data.event) {
+        filter.scope = data.scope;
+        if (filter.activity) {
+          filter.eventId = data.event.id;
+          filter.activity = "";
+        }
+        renderReceptionHeading();
+        syncUrlParams();
+      }
+      state.registrations = append && (!state.regEvent || state.regEvent.id === data.event?.id)
+        ? [...state.registrations, ...data.items] : data.items;
+      state.regEvent = data.event;
+      state.regTotal = data.total;
+      renderReceptionFilters(data);
+      if (silent) renderPreservingUi(box, renderRegistrationsTable);
       else renderRegistrationsTable();
+      clearTimeout(receptionTimer);
+      const delay = Date.parse(data.event?.endIso) - Date.now();
+      if (filter.scope === "event" && delay > 0 && delay < 2147483000) {
+        receptionTimer = setTimeout(() => {
+          $("#reg-dialog").close();
+          switchTab("registrations");
+          toast("Buổi gặp đã kết thúc. Danh sách khách được lưu trong mục Sự kiện.");
+        }, delay + 500);
+      }
     } catch (err) {
-      if (!append && !isSilent) renderErrorState(box, err.message, "registrations");
-      else toast(err.message, "error");
+      if (seq !== state.regSeq) return;
+      $("#regs-pagination").hidden = $("#reg-stats").hidden = true;
+      renderErrorState(box, err.message, state.activeTab);
+    } finally {
+      if (seq === state.regSeq) $("#btn-load-more-regs").disabled = false;
     }
   }
 
@@ -1748,18 +1812,31 @@
     const reg = state.registrations.find((r) => r.id === id);
     if (!reg) return;
     $("#reg-detail-id").value = reg.id;
-    $("#reg-detail-status").value = reg.status;
+    $("#reg-detail-id").dataset.original = reg.status;
+    const { scope } = state.regFilter;
+    const forEvent = scope === "event" || scope === "history";
+    const admin = window.__holariseManager.isEffectiveSuperAdmin();
+    $("#reg-dialog-title").textContent = scope === "proposals" ? "Đề xuất hợp tác" : "Chi tiết đơn đăng ký";
+    const status = $("#reg-detail-status");
+    status.replaceChildren(...Object.entries(REG_STATUS_LABEL)
+      .filter(([key]) => key !== "attended" || forEvent && reg.status !== "cancelled")
+      .map(([key, label]) => new Option(!forEvent && key === "cancelled" ? "Đã đóng" : label, key)));
+    if (!forEvent && reg.status === "attended") status.add(new Option("Cần đối chiếu", "attended"));
+    status.value = reg.status;
+    status.disabled = scope === "history" || scope === "other";
+    $("#btn-delete-reg").hidden = !admin || status.disabled;
+    $("#btn-reg-to-member").hidden = !hasPermission("members.write") || scope !== "event";
     $("#reg-detail-note").value = reg.admin_note || "";
     showAlert($("#reg-detail-alert"), "");
 
-    const digits = String(reg.phone || "").replace(/\D/g, "");
+    const digits = phoneDigits(reg.phone);
     $("#reg-detail-meta").innerHTML = `
       <dt>Mã đơn</dt><dd><code>${esc(reg.id)}</code></dd>
       <dt>Thời gian gửi</dt><dd>${esc(formatVnDateTime(reg.created_at))}</dd>
       <dt>Họ và tên</dt><dd><strong>${esc(reg.full_name)}</strong></dd>
       <dt>SĐT / Zalo</dt><dd>${esc(reg.phone)} ${digits ? `· <a class="quick-link" href="https://zalo.me/${esc(digits)}" target="_blank" rel="noopener">Mở Zalo ↗</a>` : ""}</dd>
       <dt>Email</dt><dd>${reg.email ? esc(reg.email) : "—"}</dd>
-      <dt>Sự kiện / Vai trò</dt><dd>${esc(reg.activity_title)}${reg.role && reg.role !== reg.activity_title ? ` (${esc(reg.role)})` : ""}</dd>
+      <dt>${forEvent ? "Sự kiện" : "Nội dung"}</dt><dd>${esc(state.regEvent?.title || reg.activity_title)}${reg.role && reg.role !== reg.activity_title ? ` (${esc(reg.role)})` : ""}</dd>
       <dt>Đơn vị / Trường</dt><dd>${reg.organization ? esc(reg.organization) : "—"}</dd>
       <dt>Lời nhắn</dt><dd style="white-space:pre-wrap;">${reg.note ? esc(reg.note) : "—"}</dd>
       <dt>Đồng bộ Sheet</dt><dd><span class="badge badge--${esc(reg.sync_status)}">${esc(SYNC_STATUS_LABEL[reg.sync_status] || reg.sync_status)}</span>${reg.sync_error ? ` — ${esc(reg.sync_error)}` : ""}</dd>
@@ -1804,9 +1881,10 @@
     const box = $("#events-container");
     const q = state.eventSearch.trim().toLowerCase();
     const filtered = state.events.filter((ev) => {
-      const effectiveKind = getEventEffectiveKind(ev);
-      if (state.eventFilter === "upcoming" && (effectiveKind !== "upcoming" || ev.status !== "published")) return false;
-      if (state.eventFilter === "past" && effectiveKind !== "past") return false;
+      const effectiveKind = ev.receptionFinished ? "past" : getEventEffectiveKind(ev);
+      if (state.eventFilter === "upcoming" && (!ev.canReceiveGuests || ev.ongoing)) return false;
+      if (state.eventFilter === "ongoing" && !ev.ongoing) return false;
+      if (state.eventFilter === "past" && (ev.status !== "published" || effectiveKind !== "past")) return false;
       if (state.eventFilter === "draft" && ev.status !== "draft") return false;
       if (q) {
         const hay = `${ev.title} ${ev.location} ${ev.type} ${ev.dateDisplay}`.toLowerCase();
@@ -1830,7 +1908,9 @@
 
     box.innerHTML = `<div class="item-list">${filtered
       .map((ev) => {
-        const effectiveKind = getEventEffectiveKind(ev);
+        const effectiveKind = ev.receptionFinished ? "past" : getEventEffectiveKind(ev);
+        const phase = ev.closureReason === "cancelled" ? "Đã hủy" : ev.closureReason === "postponed" ? "Tạm hoãn"
+          : ev.ongoing ? "Đang diễn ra" : effectiveKind === "past" ? "Đã kết thúc" : "Sắp diễn ra";
         const slug = ev.slug || ev.id;
         const invitePath = `/su-kien/${slug}/`;
         const inviteFullUrl = `${SITE_ORIGIN}${invitePath}`;
@@ -1846,7 +1926,7 @@
           <img class="item-thumb" src="${esc(ev.image)}" alt="${esc(ev.imageAlt || ev.title)}" loading="lazy">
           <div class="item-body">
             <div class="item-meta">
-              <span class="badge badge--${effectiveKind === "upcoming" ? "new" : "past"}">${effectiveKind === "upcoming" ? "Sắp diễn ra" : "Đã tổ chức"}</span>
+              <span class="badge badge--${effectiveKind === "upcoming" ? "new" : "past"}">${phase}</span>
               <span class="badge badge--${esc(ev.status)}">${ev.status === "published" ? "Công khai" : "Nháp"}</span>
               ${ev.rsvpClosed ? `<span class="badge badge--cancelled">Khóa giữ chỗ</span>` : ""}
               ${ev.stageOverride === "memory" ? `<span class="badge badge--attended">Ép Kỷ niệm</span>` : ev.stageOverride === "invite" ? `<span class="badge badge--pending">Ép Thư mời</span>` : ""}
@@ -1859,7 +1939,9 @@
             <p class="item-excerpt">${esc(ev.location || "")}${ev.summary ? ` — ${esc(ev.summary)}` : ""}</p>
           </div>
           <div class="item-actions">
-            <button class="btn btn--primary btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>
+            ${hasPermission("registrations.read") && (ev.canReceiveGuests || ev.status === "published" || webBooked) ?
+              `<button class="btn btn--primary btn--sm" type="button" data-go-tab="registrations" data-event-id="${esc(ev.id)}" data-reg-scope="${ev.canReceiveGuests ? "event" : "history"}">${ev.canReceiveGuests ? "Đón khách" : "Danh sách khách"}</button>` : ""}
+            <button class="btn btn--outline btn--sm" type="button" data-event-command="${esc(ev.id)}">Điều hành</button>
             ${ev.status === "published" ? `<button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(inviteFullUrl)}">Copy link</button>` : ""}
             <details class="action-menu">
               <summary class="btn btn--ghost btn--sm" aria-label="Thao tác khác">⋯</summary>
@@ -2008,7 +2090,7 @@
      TAB 3: POSTS & SAFE MARKDOWN LIVE PREVIEW
      ========================================================================= */
   const STORY_CATEGORY = "Chuyện chúng mình";
-  const postPerm = (key) => window.__holariseManager?.hasPerm(key) ?? (state.isSoleAdmin || state.permissions.includes(key));
+  const hasPermission = (key) => window.__holariseManager?.hasPerm(key) ?? (state.isSoleAdmin || state.permissions.includes(key));
   const isStory = () => $("#post-category").value === STORY_CATEGORY;
   // Keep the preview in sync with isPostImageUrl in functions/_lib/validation.js.
   function postImagePath(url) {
@@ -2027,7 +2109,7 @@
     preview.hidden = !valid;
     if (valid) preview.src = url;
     else preview.removeAttribute("src");
-    $('[data-open-crop="post-image"]').hidden = !valid || !postPerm("media.upload");
+    $('[data-open-crop="post-image"]').hidden = !valid || !hasPermission("media.upload");
   }
 
   function updatePostFields() {
@@ -2036,7 +2118,7 @@
     const id = $("#post-id").value;
     $("#post-location-field").hidden = !story;
     $("#post-filters").hidden = story;
-    $("#post-review-note-field").hidden = !postPerm("posts.publish") || (status !== "changes_requested" && !$("#post-review-note").value);
+    $("#post-review-note-field").hidden = !hasPermission("posts.publish") || (status !== "changes_requested" && !$("#post-review-note").value);
     $("#post-dialog-title").textContent = story ? (id ? "Sửa chuyện" : "Viết chuyện") : (id ? "Chỉnh sửa bài viết" : "Viết bài mới");
     $('#post-form button[type="submit"]').textContent = {
       draft: "Lưu nháp", pending_review: "Gửi duyệt", changes_requested: "Gửi góp ý", published: postEditor?.published ? "Cập nhật bài" : "Đăng bài",
@@ -2272,7 +2354,7 @@
           <div class="item-actions">
             ${p.status === "published" ? `<button class="btn btn--outline btn--sm" type="button" data-copy-url="${esc(`${SITE_ORIGIN}/hanh-trinh/${p.slug}/`)}">Sao chép liên kết</button>` : ""}
             ${p.status === "published" ? `<a class="btn btn--ghost btn--sm" href="/hanh-trinh/${esc(p.slug)}/" target="_blank" rel="noopener">Xem ↗</a>` : ""}
-            ${p.status !== "published" || postPerm("posts.publish") ? `<button class="btn btn--outline btn--sm" type="button" data-edit-post="${esc(p.id)}">${p.status === "pending_review" && postPerm("posts.publish") ? "Xem và duyệt" : "Sửa"}</button>` : ""}
+            ${p.status !== "published" || hasPermission("posts.publish") ? `<button class="btn btn--outline btn--sm" type="button" data-edit-post="${esc(p.id)}">${p.status === "pending_review" && hasPermission("posts.publish") ? "Xem và duyệt" : "Sửa"}</button>` : ""}
             ${window.__holariseManager?.isEffectiveSuperAdmin() ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-delete-post="${esc(p.id)}">Xóa</button>` : ""}
           </div>
         </article>`
@@ -2296,12 +2378,12 @@
   }
 
   function openPostDialog(post = null, story = false) {
-    if (!postPerm("posts.draft") || $("#post-dialog").open) return;
+    if (!hasPermission("posts.draft") || $("#post-dialog").open) return;
     const form = $("#post-form");
     form.reset();
     clearPostPhotos();
     postEditor = { published: post?.status === "published", uploading: false, saving: false };
-    const canUpload = postPerm("media.upload");
+    const canUpload = hasPermission("media.upload");
     $("#post-image-file").hidden = $("#post-choose-images").hidden = !canUpload;
     $("#post-image-file").disabled = false;
     $("#post-content").readOnly = false;
@@ -2312,7 +2394,7 @@
     $("#post-id").value = post ? post.id : "";
     $("#post-title").value = post ? post.title : "";
     $("#post-slug").value = post ? post.slug : "";
-    const canPublish = postPerm("posts.publish");
+    const canPublish = hasPermission("posts.publish");
     $("#post-status").value = post
       ? (!canPublish && post.status === "changes_requested" ? "draft" : post.status)
       : story ? "draft" : canPublish ? "published" : "pending_review";
@@ -2830,12 +2912,12 @@
     const tab = state.m360.tab;
 
     if (tab === "journey") {
-      const events = data.events || [];
+      const events = (data.events || []).filter(ev => ev.canReceiveGuests);
       const regs = data.registrations || [];
       const refs = data.reflections || [];
       const photos = data.photos || [];
 
-      const assignHtml = `<div class="deep-card">
+      const assignHtml = !events.length || !hasPermission("registrations.write") ? "" : `<div class="deep-card">
         <h3>Gán sự kiện &amp; Chấm công thủ công</h3>
         <form id="m360-assign-form" class="inline-assign-bar">
           <div class="field">
@@ -2867,8 +2949,8 @@
                   <span class="cell-sub">${esc(r.date_display || r.event_date || "")} · Mã đơn <code>${esc(r.id)}</code>${r.admin_note ? ` · ${esc(r.admin_note)}` : ""}</span>
                 </div>
                 <div class="item-actions">
-                  ${r.status !== "attended" ? `<button class="btn btn--primary btn--sm" type="button" data-m360-checkin-reg="${esc(r.id)}">Check-in</button>` : ""}
-                  <button class="btn btn--danger-ghost btn--sm" type="button" data-m360-remove-reg="${esc(r.id)}">Gỡ</button>
+                  ${r.canReceiveGuests && hasPermission("registrations.write") && ["new", "contacted"].includes(r.status) ? `<button class="btn btn--primary btn--sm" type="button" data-m360-checkin-reg="${esc(r.id)}">Check-in</button>` : ""}
+                  ${r.canReceiveGuests && hasPermission("registrations.write") ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-m360-remove-reg="${esc(r.id)}">Gỡ</button>` : ""}
                 </div>
               </div>`
             )
@@ -3192,6 +3274,8 @@
   }
 
   async function openEventCommand(eventId, tab = "attendees", { silent = false, scope = "both" } = {}) {
+    if (!hasPermission("registrations.read") && ["attendees", "email"].includes(tab)) tab = "crew";
+    $("#evcmd-tab-attendees").hidden = $("#evcmd-tab-email").hidden = !hasPermission("registrations.read");
     const dialog = $("#event-command-dialog");
     const box = $("#evcmd-content");
     if (!dialog || !box) return;
@@ -3237,12 +3321,13 @@
       const ev = state.evCmd.data?.event;
       if (ev) {
         syncEvCmdTabVisibility(ev);
+        $("#evcmd-tab-attendees").textContent = ev.canReceiveGuests ? "Đón khách" : "Danh sách khách";
         $("#evcmd-title").textContent = ev.title;
         $("#evcmd-subtitle").textContent = [
           ev.dateDisplay || ev.date,
           ev.time,
           ev.location,
-          ev.rsvpClosed ? "Đang khóa giữ chỗ" : "Đang mở giữ chỗ",
+          !ev.canReceiveGuests ? "Không đón khách" : ev.rsvpClosed ? "Đang khóa giữ chỗ" : "Đang mở giữ chỗ",
           STAGE_LABEL[ev.stageOverride || "auto"],
         ]
           .filter(Boolean)
@@ -3277,7 +3362,9 @@
         return `${r.full_name} ${r.phone} ${r.email} ${r.organization} ${r.id}`.toLowerCase().includes(q);
       });
       const members = data.members || [];
-      const csvUrl = `/api/admin/registrations/export?activity=${encodeURIComponent(ev.title)}`;
+      const scope = ev.canReceiveGuests ? "event" : "history";
+      const canReceive = ev.canReceiveGuests && hasPermission("registrations.write");
+      const csvUrl = `/api/admin/registrations/export?scope=${scope}&eventId=${encodeURIComponent(ev.id)}&q=${encodeURIComponent(q)}`;
       const invitePath = `/su-kien/${ev.slug || ev.id}/`;
 
       box.innerHTML = `<div class="deep-section">
@@ -3288,22 +3375,23 @@
           <div class="mini-kpi"><span>Đã Check-in</span><strong>${Number(stats.attended || 0)}</strong></div>
         </div>
 
-        <form id="evcmd-qr-form" class="deep-card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${canReceive ? `<form id="evcmd-qr-form" class="deep-card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <strong style="font-size:0.86rem;white-space:nowrap;">Check-in nhanh mã Thẻ / QR:</strong>
           <input id="evcmd-qr-input" type="text" placeholder="Nhập hoặc quét mã HR-YYMMDD-STT..." style="flex:1 1 200px;min-height:36px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;">
           <button class="btn btn--primary btn--sm" type="submit">Check-in QR</button>
           <span id="evcmd-qr-status" class="cell-sub" style="flex:1 1 100%;margin:0;" hidden></span>
-        </form>
+        </form>` : ""}
 
         <div class="btn-row" style="justify-content:space-between;">
           <input id="evcmd-attendee-search" type="search" value="${esc(state.evCmd.search)}" placeholder="Tìm nhanh tên, SĐT, trường..." style="flex:1 1 220px;min-height:38px;padding:6px 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;">
           <div class="btn-row">
-            ${isSuper ? `<a class="btn btn--outline btn--sm" href="${esc(csvUrl)}">Xuất CSV buổi này</a>` : ""}
+            <button class="btn btn--outline btn--sm" type="button" data-go-tab="registrations" data-event-id="${esc(ev.id)}" data-reg-scope="${scope}">Xem đầy đủ</button>
+            ${isSuper ? `<a class="btn btn--outline btn--sm" href="${esc(csvUrl)}">Xuất CSV</a>` : ""}
             <a class="btn btn--ghost btn--sm" href="${esc(invitePath)}" target="_blank" rel="noopener">Mở trang sự kiện ↗</a>
           </div>
         </div>
 
-        <details class="deep-card" data-details-key="add-attendee">
+        ${canReceive ? `<details class="deep-card" data-details-key="add-attendee">
           <summary style="cursor:pointer;font-weight:700;font-size:0.9rem;">+ Thêm khách tại cửa / Gán thành viên vào sự kiện</summary>
           <form id="evcmd-add-attendee-form" class="admin-form" style="margin-top:12px;">
             <div class="form-row-2">
@@ -3339,7 +3427,7 @@
             </div>
             <button class="btn btn--primary btn--sm" type="submit">Lưu người tham dự</button>
           </form>
-        </details>
+        </details>` : ""}
 
         <div class="deep-card">
           <h3>Danh sách khách (${regs.length})</h3>
@@ -3347,7 +3435,7 @@
             regs.length
               ? `<div class="item-list">${regs
                   .map((r) => {
-                    const digits = String(r.phone || "").replace(/\D/g, "");
+                    const digits = phoneDigits(r.phone);
                     return `<div class="user-row">
                       <div>
                         <strong>${esc(r.full_name)}</strong>
@@ -3356,9 +3444,9 @@
                       </div>
                       <div class="item-actions">
                         ${digits ? `<a class="btn btn--ghost btn--sm" href="https://zalo.me/${esc(digits)}" target="_blank" rel="noopener">Zalo ↗</a>` : ""}
-                        ${r.status === "new" ? `<button class="btn btn--outline btn--sm" type="button" data-evcmd-reg-status="${esc(r.id)}" data-next-status="contacted">Đã liên hệ</button>` : ""}
-                        ${r.status !== "attended" ? `<button class="btn btn--primary btn--sm" type="button" data-evcmd-reg-status="${esc(r.id)}" data-next-status="attended">Check-in</button>` : ""}
-                        ${r.status !== "cancelled" ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-evcmd-reg-status="${esc(r.id)}" data-next-status="cancelled">Hủy</button>` : ""}
+                        ${canReceive && r.status === "new" ? `<button class="btn btn--outline btn--sm" type="button" data-evcmd-reg-status="${esc(r.id)}" data-next-status="contacted">Đã liên hệ</button>` : ""}
+                        ${canReceive && ["new", "contacted"].includes(r.status) ? `<button class="btn btn--primary btn--sm" type="button" data-evcmd-reg-status="${esc(r.id)}" data-next-status="attended">Check-in</button>` : ""}
+                        ${canReceive && r.status !== "cancelled" ? `<button class="btn btn--danger-ghost btn--sm" type="button" data-evcmd-reg-status="${esc(r.id)}" data-next-status="cancelled">Hủy</button>` : ""}
                       </div>
                     </div>`;
                   })
@@ -4267,7 +4355,8 @@
         { tab: "tasks", label: "Kế hoạch & Nhiệm vụ", hint: "Danh sách việc 4 Ban", kw: "nhiem vu viec task" },
         { tab: "timeline", label: "Timeline & Mốc sự kiện", hint: "Kế hoạch · Đếm ngược", kw: "timeline moc lich trinh" },
         { tab: "events", label: "Lịch sự kiện", hint: "Sự kiện & Đón khách", kw: "su kien event lich" },
-        { tab: "registrations", label: "Đơn đăng ký & Check-in", hint: "Sự kiện & Đón khách", kw: "don dang ky check in khach" },
+        { tab: "registrations", label: "Đón khách", hint: "Sự kiện & Đón khách", kw: "don dang ky check in khach" },
+        { tab: "proposals", label: "Đề xuất hợp tác", hint: "Liên hệ đối tác", kw: "doi tac hop tac" },
         { tab: "inbox", label: "Hộp thoại Đồng hành", hint: "Chat khách & thành viên", kw: "hop thoai chat tin nhan" },
         { tab: "feedbacks", label: "Góp ý & Báo lỗi", hint: "Phản hồi web & sự kiện", kw: "gop y bao loi bug feedback" },
         { tab: "posts", label: "Bài viết Hành trình", hint: "Nội dung & Kho ảnh", kw: "bai viet hanh trinh blog" },
@@ -4784,29 +4873,29 @@
     });
 
     // Registrations filters, pagination & export
-    $$("[data-reg-status]").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        $$("[data-reg-status]").forEach((c) => c.classList.toggle("is-active", c === chip));
-        state.regFilter.status = chip.getAttribute("data-reg-status") || "";
-        syncUrlParams();
-        loadRegistrations(false);
-      });
+    $("#reg-stats").addEventListener("click", e => {
+      const chip = e.target.closest("[data-reg-status]");
+      if (!chip) return;
+      state.regFilter.status = chip.dataset.regStatus;
+      syncUrlParams();
+      loadRegistrations();
     });
-    $("#reg-filter-form")?.addEventListener("submit", (e) => {
+    $("#reg-event-filter").addEventListener("change", e => {
+      switchTab("registrations", true, { eventId: e.target.value });
+    });
+    $("#reg-filter-form").addEventListener("submit", e => {
       e.preventDefault();
       state.regFilter.q = $("#reg-search").value.trim();
-      state.regFilter.activity = $("#reg-activity-filter").value;
-      state.regFilter.source = $("#reg-source-filter").value;
       syncUrlParams();
-      loadRegistrations(false);
+      loadRegistrations();
     });
-    $("#btn-refresh-regs")?.addEventListener("click", () => loadRegistrations(false, { silent: true, preserveLoadedCount: true }));
-    $("#btn-load-more-regs")?.addEventListener("click", () => loadRegistrations(true));
-    $("#btn-export-csv")?.addEventListener("click", () => {
-      const qs = new URLSearchParams();
-      if (state.regFilter.status) qs.set("status", state.regFilter.status);
-      if (state.regFilter.activity) qs.set("activity", state.regFilter.activity);
-      window.location.href = `/api/admin/registrations/export?${qs.toString()}`;
+    $("#reg-search").addEventListener("input", e => {
+      if (!e.target.value && state.regFilter.q) $("#reg-filter-form").requestSubmit();
+    });
+    $("#btn-refresh-regs").addEventListener("click", () => loadRegistrations(false, { silent: true, preserveLoadedCount: true }));
+    $("#btn-load-more-regs").addEventListener("click", () => loadRegistrations(true));
+    $("#btn-export-csv").addEventListener("click", () => {
+      window.location.href = `/api/admin/registrations/export?${registrationParams()}`;
     });
 
     // Registration detail modal submit / convert to member / resync / delete
@@ -4822,12 +4911,13 @@
         await api(`/api/admin/registrations/${encodeURIComponent(id)}`, {
           method: "PATCH",
           body: {
-            status: $("#reg-detail-status").value,
+            status: $("#reg-detail-status").disabled ? undefined : $("#reg-detail-status").value,
+            expectedStatus: $("#reg-detail-id").dataset.original,
             admin_note: $("#reg-detail-note").value.trim(),
           },
         });
         $("#reg-dialog").close();
-        toast("Đã cập nhật trạng thái đơn đăng ký.", "success");
+        toast("Đã lưu cập nhật.", "success");
         loadRegistrations(false, { silent: true, preserveLoadedCount: true });
       } catch (err) {
         showAlert(alertEl, formatApiError(err));
@@ -5160,7 +5250,7 @@
     });
     $("#post-choose-images").addEventListener("click", () => $("#post-inline-files").click());
     $("#post-inline-files").addEventListener("change", (e) => {
-      if (postPerm("media.upload")) {
+      if (hasPermission("media.upload")) {
         for (const file of e.target.files) {
           if (file.type.startsWith("image/")) queuePostPhoto(file);
           else toast("Bạn hãy chọn tệp ảnh.", "error");
@@ -7043,11 +7133,15 @@
 
       if (btn.dataset.goTab) {
         let targetTab = btn.dataset.goTab;
-        if (targetTab === "registrations" && btn.dataset.goStatus !== undefined) {
-          state.regFilter.status = btn.dataset.goStatus;
-          $$("[data-reg-status]").forEach((c) =>
-            c.classList.toggle("is-active", (c.getAttribute("data-reg-status") || "") === state.regFilter.status)
-          );
+        if (isRegistrationTab(targetTab)) {
+          btn.closest("dialog")?.close();
+          switchTab(targetTab, true, { eventId: btn.dataset.eventId, scope: btn.dataset.regScope,
+            status: btn.dataset.goStatus, q: btn.dataset.regId });
+          return;
+        }
+        if (targetTab === "events" && btn.dataset.past !== undefined) {
+          state.eventSearch = $("#event-search").value = "";
+          $('[data-ev-filter="past"]').click();
         }
         if (targetTab === "community") {
           const sub = btn.dataset.goSubtab || "";
@@ -7101,40 +7195,22 @@
         const id = btn.dataset.quickRegStatus;
         const nextStatus = btn.dataset.nextStatus;
         const reg = state.registrations.find((r) => r.id === id);
-        const prevStatus = reg ? reg.status : null;
-        const prevRegs = [...state.registrations];
-        const prevCounts = { ...state.regCounts };
-        if (reg && prevStatus !== nextStatus) {
-          reg.status = nextStatus;
-          if (prevStatus && typeof state.regCounts[prevStatus] === "number") {
-            state.regCounts[prevStatus] = Math.max(0, state.regCounts[prevStatus] - 1);
-          }
-          if (typeof state.regCounts[nextStatus] === "number") {
-            state.regCounts[nextStatus] += 1;
-          }
-          if (state.regFilter.status && state.regFilter.status !== nextStatus) {
-            state.registrations = state.registrations.filter((r) => r.id !== id);
-          }
-          updateRegBadges(state.regCounts);
-          renderPreservingUi($("#regs-container"), renderRegistrationsTable);
-        }
+        if (!reg || btn.disabled) return;
+        const filter = state.regFilter;
+        btn.disabled = true;
         try {
           await api(`/api/admin/registrations/${encodeURIComponent(id)}`, {
             method: "PATCH",
-            body: { status: nextStatus },
+            body: { status: nextStatus, expectedStatus: reg.status },
           });
-          toast(
-            nextStatus === "attended" ? "Đã check-in tham gia sự kiện!" : "Đã đánh dấu Đã liên hệ.",
-            "success"
-          );
-          loadRegistrations(false, { silent: true, preserveLoadedCount: true });
+          toast(nextStatus === "attended" ? "Đã ghi nhận khách có mặt." : "Đã ghi nhận liên hệ.", "success");
         } catch (err) {
-          if (reg && prevStatus !== null) reg.status = prevStatus;
-          state.registrations = prevRegs;
-          state.regCounts = prevCounts;
-          updateRegBadges(state.regCounts);
-          renderPreservingUi($("#regs-container"), renderRegistrationsTable);
           toast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+          if (isRegistrationTab(state.activeTab) && filter === state.regFilter) {
+            loadRegistrations(false, { silent: true, preserveLoadedCount: true });
+          }
         }
         return;
       }
@@ -7469,7 +7545,8 @@
       }
 
       if (btn.dataset.retry) {
-        switchTab(btn.dataset.retry, false);
+        if (isRegistrationTab(btn.dataset.retry)) loadRegistrations();
+        else switchTab(btn.dataset.retry, false);
       } else if (btn.dataset.emptyCta === "new-event") {
         openEventDialog(null);
       } else if (btn.dataset.emptyCta === "new-post") {

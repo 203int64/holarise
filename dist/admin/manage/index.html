@@ -38,10 +38,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/admin.css?v=70d4453cbf">
-  <link rel="stylesheet" href="/assets/css/admin-system.css?v=70d4453cbf">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=8639c5422a">
+  <link rel="stylesheet" href="/assets/css/admin-system.css?v=8639c5422a">
   <script>(function(){if((window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true){document.documentElement.classList.add("is-standalone");} })();</script>
-<link rel="stylesheet" href="/assets/rise/manage.css?v=70d4453cbf"></head>
+<link rel="stylesheet" href="/assets/rise/manage.css?v=8639c5422a"></head>
 <body data-pwa-app-name="HolaRise Manager">
   <a class="skip-link" href="#admin-main">Chuyển tới khu vực quản trị</a>
 
@@ -307,14 +307,19 @@
             <span>Sự kiện</span>
           </button>
           <button class="nav-item" type="button" data-tab="registrations">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-            <span>Đơn đăng ký</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 10l2 2 4-5"/></svg>
+            <span>Đón khách</span>
             <span class="nav-badge" id="badge-new-regs" hidden>0</span>
           </button>
           <button class="nav-item" type="button" data-tab="inbox">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
             <span>Hộp thoại</span>
             <span class="nav-badge" id="badge-unread-chat" hidden>0</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="proposals">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            <span>Đề xuất hợp tác</span>
+            <span class="nav-badge" id="badge-proposals" hidden>0</span>
           </button>
           <button class="nav-item" type="button" data-tab="feedbacks">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
@@ -520,60 +525,32 @@
       <section class="tab-panel" id="panel-registrations" data-panel="registrations" hidden>
         <div class="page-head">
           <div>
-            <h1>Đơn đăng ký &amp; Check-in</h1>
-            <p class="page-sub">Chỉ hiển thị đăng ký sự kiện &amp; tham gia cộng đồng — xử lý trạng thái 1 chạm, liên hệ Zalo và lưu thành viên.</p>
+            <h1 id="reg-title">Đón khách</h1>
+            <p class="page-sub" id="reg-summary" hidden></p>
           </div>
           <div class="page-actions">
-            <button class="btn btn--outline" type="button" data-go-tab="feedbacks">Góp ý &amp; Báo lỗi →</button>
+            <button class="btn btn--ghost" type="button" id="reg-events-link" data-go-tab="events" hidden>Về lịch sự kiện</button>
             <button class="btn btn--outline" type="button" id="btn-refresh-regs">Làm mới</button>
-            <button class="btn btn--primary" type="button" id="btn-export-csv">Xuất CSV (Excel)</button>
+            <button class="btn btn--primary" type="button" id="btn-export-csv" disabled>Xuất CSV</button>
           </div>
         </div>
-
-        <div class="stat-strip" id="reg-stats">
-          <button class="stat-chip is-active" type="button" data-reg-status="">
-            <span class="stat-label">Tất cả</span>
-            <strong class="stat-num" id="stat-all">0</strong>
-          </button>
-          <button class="stat-chip" type="button" data-reg-status="new">
-            <span class="stat-label">Mới nhận</span>
-            <strong class="stat-num stat-num--accent" id="stat-new">0</strong>
-          </button>
-          <button class="stat-chip" type="button" data-reg-status="contacted">
-            <span class="stat-label">Đã liên hệ</span>
-            <strong class="stat-num" id="stat-contacted">0</strong>
-          </button>
-          <button class="stat-chip" type="button" data-reg-status="attended">
-            <span class="stat-label">Đã tham gia</span>
-            <strong class="stat-num" id="stat-attended">0</strong>
-          </button>
-          <button class="stat-chip" type="button" data-reg-status="cancelled">
-            <span class="stat-label">Đã hủy</span>
-            <strong class="stat-num" id="stat-cancelled">0</strong>
-          </button>
+        <div class="reception-event" id="reg-event" hidden>
+          <div>
+            <span id="reg-phase" class="badge badge--new"></span>
+            <span id="reg-date"></span>
+            <h2 id="reg-event-name"></h2>
+          </div>
+          <div class="field" id="reg-event-choice">
+            <label for="reg-event-filter">Chọn sự kiện</label>
+            <select id="reg-event-filter"></select>
+          </div>
         </div>
-
-        <search class="toolbar">
-          <form class="toolbar-form toolbar-form--4" id="reg-filter-form">
-            <div class="toolbar-search">
-              <label for="reg-search" class="visually-hidden">Tìm theo tên, số điện thoại, email hoặc mã đơn</label>
-              <input id="reg-search" type="search" name="q" placeholder="Tìm tên, SĐT, email, trường, mã đơn..." autocorrect="off" autocapitalize="none" spellcheck="false">
-            </div>
-            <div class="toolbar-select">
-              <label for="reg-activity-filter" class="visually-hidden">Lọc theo sự kiện</label>
-              <select id="reg-activity-filter" name="activity">
-                <option value="">Tất cả sự kiện &amp; hoạt động</option>
-              </select>
-            </div>
-            <div class="toolbar-select">
-              <label for="reg-source-filter" class="visually-hidden">Lọc theo nguồn gửi</label>
-              <select id="reg-source-filter" name="source">
-                <option value="">Mọi nguồn gửi</option>
-                <option value="event_modal">Giữ chỗ sự kiện</option>
-                <option value="join_page">Trang Tham gia</option>
-              </select>
-            </div>
-            <button class="btn btn--outline" type="submit">Lọc</button>
+        <div class="stat-strip" id="reg-stats" role="group" aria-label="Lọc theo trạng thái" hidden></div>
+        <search class="toolbar" id="reg-toolbar" hidden>
+          <form id="reg-filter-form">
+            <label for="reg-search" class="visually-hidden">Tìm theo tên, số điện thoại, email, đơn vị hoặc mã đơn</label>
+            <input id="reg-search" type="search" name="q" placeholder="Tên hoặc số điện thoại" autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button class="btn btn--outline" type="submit">Tìm</button>
           </form>
         </search>
 
@@ -592,6 +569,7 @@
             <p class="page-sub">Theo dõi số người giữ chỗ thực, sao chép link Thư mời Zalo và gắn Nhóm Zalo riêng từng buổi.</p>
           </div>
           <div class="page-actions">
+            <button class="btn btn--ghost" type="button" data-go-tab="registrations" data-reg-scope="other" id="btn-other-regs" hidden>Đơn chưa gắn sự kiện</button>
             <button class="btn btn--outline" type="button" id="btn-refresh-events">Làm mới</button>
             <button class="btn btn--primary" type="button" id="btn-new-event">+ Đăng sự kiện mới</button>
           </div>
@@ -601,7 +579,8 @@
           <div class="pill-group" role="group" aria-label="Lọc danh sách sự kiện">
             <button class="pill-btn is-active" type="button" data-ev-filter="all">Tất cả</button>
             <button class="pill-btn" type="button" data-ev-filter="upcoming">Sắp diễn ra</button>
-            <button class="pill-btn" type="button" data-ev-filter="past">Đã tổ chức</button>
+            <button class="pill-btn" type="button" data-ev-filter="ongoing">Đang diễn ra</button>
+            <button class="pill-btn" type="button" data-ev-filter="past">Đã kết thúc</button>
             <button class="pill-btn" type="button" data-ev-filter="draft">Nháp</button>
           </div>
           <div class="filter-search">
@@ -1499,8 +1478,8 @@
         <span>Sự kiện</span>
       </button>
       <button class="bottom-nav-item" type="button" data-tab="registrations">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-        <span>Đơn mới</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M16 10l2 2 4-5"/></svg>
+        <span>Đón khách</span>
         <span class="bottom-badge" id="badge-new-regs-mobile" hidden>0</span>
       </button>
       <button class="bottom-nav-item" type="button" data-tab="tasks">
@@ -1925,7 +1904,7 @@
 
         <div class="field">
           <label for="reg-detail-note">Ghi chú nội bộ</label>
-          <textarea id="reg-detail-note" name="admin_note" rows="3" placeholder="Ví dụ: Đã mời vào nhóm Zalo, hẹn đón ở cổng ĐH FPT..."></textarea>
+          <textarea id="reg-detail-note" name="admin_note" rows="3" placeholder="Ghi lại thông tin cần theo dõi"></textarea>
         </div>
 
         <div class="form-alert" id="reg-detail-alert" role="alert" hidden></div>
@@ -2654,14 +2633,14 @@
 
   <span class="visually-hidden" id="pwa-install-status" role="status" aria-live="polite"></span>
 
-  <script src="/assets/js/passkey-client.js?v=70d4453cbf" defer></script>
-  <script src="/assets/js/admin-charts.js?v=70d4453cbf" defer></script>
-  <script src="/assets/js/admin-manager.js?v=70d4453cbf" defer></script>
-  <script src="/assets/js/admin-ngv.js?v=70d4453cbf" defer></script>
-  <script src="/assets/js/admin-analytics.js?v=70d4453cbf" defer></script>
-  <script defer src="/assets/rise/visuals.js?v=70d4453cbf"></script>
-  <script src="/assets/js/admin.js?v=70d4453cbf" defer></script>
-  <script src="/assets/js/admin-desk.js?v=70d4453cbf" defer></script>
-  <script src="/assets/js/pwa.js?v=70d4453cbf" defer></script>
+  <script src="/assets/js/passkey-client.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/admin-charts.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/admin-manager.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/admin-ngv.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/admin-analytics.js?v=8639c5422a" defer></script>
+  <script defer src="/assets/rise/visuals.js?v=8639c5422a"></script>
+  <script src="/assets/js/admin.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/admin-desk.js?v=8639c5422a" defer></script>
+  <script src="/assets/js/pwa.js?v=8639c5422a" defer></script>
 </body>
 </html>

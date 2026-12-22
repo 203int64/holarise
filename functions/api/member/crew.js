@@ -18,6 +18,7 @@ import {
   serializeCrewRow,
 } from "../../_lib/event-crew.js";
 import { logAudit } from "../../_lib/rbac.js";
+import { isReceptionEvent } from "../../_lib/registration-scope.js";
 import { isEventFinished, resolveEventSlug } from "../../_lib/render.js";
 import {
   errorResponse,
@@ -102,6 +103,7 @@ export async function onRequestGet(context) {
               e.kind AS ev_kind,
               e.status AS ev_status,
               e.stage_override AS ev_stage_override,
+              e.closure_reason AS ev_closure_reason,
               e.zalo_group_url AS ev_zalo_url,
               e.summary AS ev_summary
        FROM event_crew_assignments c
@@ -157,11 +159,10 @@ export async function onRequestGet(context) {
   await Promise.all(
     allHydrateIds.map(async (evId) => {
       const sampleRow = rows.find((r) => r.event_id === evId);
-      const evObj = allPublicEvents.find((e) => e.id === evId);
       const hasShift = Boolean(sampleRow);
       const [briefRow, profile, teamRes] = await Promise.all([
         env.DB.prepare("SELECT * FROM event_briefs WHERE event_id = ?").bind(evId).first().catch(() => null),
-        buildEventAudienceProfile(env.DB, evId, sampleRow?.ev_title || evObj?.title || ""),
+        buildEventAudienceProfile(env.DB, evId),
         hasShift
           ? env.DB.prepare(
               `SELECT id, assignee_type, assignee_id, assignee_name, assignee_code,
@@ -258,12 +259,11 @@ export async function onRequestGet(context) {
     const profile = profileMap.get(row.event_id) || { stats: { total: 0, attended: 0, remaining: 0 } };
     const fullRoster = rosterMap.get(row.event_id) || [];
     const evSlug = resolveEventSlug({ id: row.event_id });
-    const eventFinished = isEventFinished({
-      kind: row.ev_kind,
-      date: row.ev_date,
-      time: row.ev_time,
-      stageOverride: row.ev_stage_override,
-    });
+    const shiftEvent = {
+      kind: row.ev_kind, date: row.ev_date, time: row.ev_time, status: row.ev_status,
+      stageOverride: row.ev_stage_override, closureReason: row.ev_closure_reason,
+    };
+    const eventFinished = isEventFinished(shiftEvent);
 
     // Teammates in the SAME station/ban (Zero-PII: Name, Code, Lead badge, Arrival & Checklist progress)
     const teammates = fullRoster
@@ -297,6 +297,7 @@ export async function onRequestGet(context) {
 
     const out = {
       ...base,
+      canCheckin: base.canCheckin && isReceptionEvent(shiftEvent),
       eventFinished,
       event: {
         id: row.event_id,

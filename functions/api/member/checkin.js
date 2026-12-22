@@ -12,24 +12,28 @@ import {
   maskPhoneForCheckin,
 } from "../../_lib/capabilities.js";
 import { ensureEventCrewSchema, isCrewShiftActiveForCheckin } from "../../_lib/event-crew.js";
+import { isReceptionEvent } from "../../_lib/registration-scope.js";
+import { roleHasPermission } from "../../_lib/rbac.js";
 import { resolveEventSlug } from "../../_lib/render.js";
 import {
   errorResponse,
   getSessionMember,
   getSessionUser,
+  isSoleAdminAccount,
   jsonResponse,
   readJsonBody,
   verifyCsrfOrigin,
 } from "../../_lib/security.js";
 import { cleanStr } from "../../_lib/validation.js";
 
-async function authorizeCheckinActor(db, request, eventId, eventDate = "") {
+async function authorizeCheckinActor(env, request, eventId, eventDate = "") {
+  const db = env.DB;
   await Promise.all([ensureChatAndCapabilitySchema(db), ensureEventCrewSchema(db)]);
   const [adminUser, member] = await Promise.all([
     getSessionUser(db, request).catch(() => null),
     getSessionMember(db, request).catch(() => null),
   ]);
-  if (adminUser && (adminUser.role === "super_admin" || adminUser.role === "event_ops" || adminUser.role === "editor")) {
+  if (adminUser && roleHasPermission(adminUser.role, "registrations.write", isSoleAdminAccount(adminUser, env), adminUser.extra_roles)) {
     return { allowed: true, actorLabel: `${adminUser.name || "BTC"} (${adminUser.role})`, isAdmin: true };
   }
   if (adminUser) {
@@ -109,7 +113,7 @@ export async function onRequestGet(context) {
     return errorResponse(400, "MISSING_EVENT_ID", "Thiếu mã sự kiện cần check-in.");
   }
 
-  const ev = await env.DB.prepare("SELECT id, title, date, date_display, time, location FROM events WHERE id = ? LIMIT 1")
+  const ev = await env.DB.prepare("SELECT * FROM events WHERE id = ? LIMIT 1")
     .bind(eventId)
     .first()
     .catch(() => null);
@@ -117,7 +121,7 @@ export async function onRequestGet(context) {
     return errorResponse(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện.");
   }
 
-  const auth = await authorizeCheckinActor(env.DB, request, ev.id, ev.date || "");
+  const auth = await authorizeCheckinActor(env, request, ev.id, ev.date || "");
   if (!auth.allowed) {
     return errorResponse(403, "CHECKIN_FORBIDDEN", "Bạn chưa được cấp quyền Check-in (hoặc quyền đã hết hạn) cho sự kiện này.");
   }
@@ -125,12 +129,12 @@ export async function onRequestGet(context) {
   const regsRes = await env.DB.prepare(
     `SELECT id, full_name, organization, phone, status, updated_at, created_at
      FROM registrations
-     WHERE (event_id = ? OR activity_title = ?)
+     WHERE event_id = ?
        AND status != 'cancelled'
      ORDER BY CASE status WHEN 'attended' THEN 1 ELSE 0 END, full_name ASC
      LIMIT 400`
   )
-    .bind(ev.id, ev.title)
+    .bind(ev.id)
     .all()
     .catch(() => ({ results: [] }));
 
@@ -150,6 +154,7 @@ export async function onRequestGet(context) {
     ok: true,
     event: {
       id: ev.id,
+      canReceiveGuests: isReceptionEvent(ev),
       slug: resolveEventSlug(ev),
       title: ev.title,
       date: ev.date || "",
@@ -191,7 +196,7 @@ export async function onRequestPost(context) {
     return errorResponse(400, "MISSING_PARAMS", "Thiếu mã sự kiện và mã đăng ký, mã QR hoặc tên khách walk-in.");
   }
 
-  const ev = await env.DB.prepare("SELECT id, title, date FROM events WHERE id = ? LIMIT 1")
+  const ev = await env.DB.prepare("SELECT * FROM events WHERE id = ? LIMIT 1")
     .bind(eventId)
     .first()
     .catch(() => null);
@@ -199,9 +204,13 @@ export async function onRequestPost(context) {
     return errorResponse(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện.");
   }
 
-  const auth = await authorizeCheckinActor(env.DB, request, ev.id, ev.date || "");
+  const auth = await authorizeCheckinActor(env, request, ev.id, ev.date || "");
   if (!auth.allowed) {
     return errorResponse(403, "CHECKIN_FORBIDDEN", "Bạn chưa được cấp quyền Check-in (hoặc quyền đã hết hạn) cho sự kiện này.");
+  }
+
+  if (!isReceptionEvent(ev)) {
+    return errorResponse(409, "RECEPTION_CLOSED", "Sự kiện này không còn nhận khách.");
   }
 
   if (walkInName && !registrationId && !rawQr) {
@@ -256,7 +265,7 @@ export async function onRequestPost(context) {
     }
 
     const priorRow = await env.DB.prepare(
-      "SELECT COUNT(*) AS cnt FROM registrations WHERE member_id = ? AND status = 'attended' AND event_id != ?"
+      "SELECT COUNT(*) AS cnt FROM registrations WHERE member_id = ? AND status = 'attended' AND event_id != '' AND event_id != ?"
     )
       .bind(matchedMember.id, ev.id)
       .first()
@@ -266,12 +275,12 @@ export async function onRequestPost(context) {
     reg = await env.DB.prepare(
       `SELECT id, full_name, status, admin_note
        FROM registrations
-       WHERE (event_id = ? OR activity_title = ?)
+       WHERE event_id = ?
          AND status != 'cancelled'
          AND (member_id = ? OR (LOWER(TRIM(email)) = LOWER(?) AND ? != ''))
        LIMIT 1`
     )
-      .bind(ev.id, ev.title, matchedMember.id, matchedMember.email || "", matchedMember.email || "")
+      .bind(ev.id, matchedMember.id, matchedMember.email || "", matchedMember.email || "")
       .first()
       .catch(() => null);
 
@@ -318,9 +327,9 @@ export async function onRequestPost(context) {
 
   if (!reg) {
     reg = await env.DB.prepare(
-      "SELECT id, full_name, status, admin_note FROM registrations WHERE id = ? AND (event_id = ? OR activity_title = ?) LIMIT 1"
+      "SELECT id, full_name, status, admin_note FROM registrations WHERE id = ? AND event_id = ? AND status != 'cancelled' LIMIT 1"
     )
-      .bind(registrationId, ev.id, ev.title)
+      .bind(registrationId, ev.id)
       .first()
       .catch(() => null);
   }
@@ -335,9 +344,12 @@ export async function onRequestPost(context) {
     : `Hoàn tác check-in bởi ${auth.actorLabel}`;
   const nextNote = reg.admin_note ? `${reg.admin_note}\n${auditTag}`.slice(-600) : auditTag;
 
-  await env.DB.prepare("UPDATE registrations SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?")
-    .bind(nextStatus, nextNote, now, reg.id)
+  const result = await env.DB.prepare("UPDATE registrations SET status = ?, admin_note = ?, updated_at = ? WHERE id = ? AND event_id = ? AND status != 'cancelled'")
+    .bind(nextStatus, nextNote, now, reg.id, ev.id)
     .run();
+  if (result.meta?.changes !== 1) {
+    return errorResponse(409, "REG_CHANGED", "Đơn đã thay đổi. Vui lòng tải lại danh sách khách.");
+  }
 
   return jsonResponse({
     ok: true,

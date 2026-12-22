@@ -1,6 +1,7 @@
 import { ensureEventCrewSchema } from "../../../_lib/event-crew.js";
 import { ensureDeepControlSchema, getMemberGrantedAlbumIds } from "../../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../../_lib/media-approval-schema.js";
+import { isReceptionEvent } from "../../../_lib/registration-scope.js";
 import { DEPARTMENTS, ensureManagerSchema, getRoleMeta, listRolesCatalog, normalizeRole, resolveEffectiveRoles } from "../../../_lib/rbac.js";
 import {
   ensureReflectionsSchema,
@@ -39,7 +40,7 @@ export async function onRequestGet(context) {
   const row = await db
     .prepare(
       `SELECT m.*,
-              (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
+              (SELECT COUNT(*) FROM registrations rg JOIN events e ON e.id = rg.event_id WHERE rg.member_id = m.id) AS reg_count,
               (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
               (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count,
               (SELECT COUNT(*) FROM event_crew_assignments c WHERE c.assignee_type = 'member' AND c.assignee_id = m.id) AS shift_count,
@@ -54,7 +55,9 @@ export async function onRequestGet(context) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy thành viên.");
   }
 
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const canReadGuests = auth.isSoleAdmin || auth.permissions.includes("registrations.read");
   const matchClauses = ["r.member_id = ?"];
   const regBinds = [row.id];
   const email = String(row.email || "").trim().toLowerCase();
@@ -71,12 +74,12 @@ export async function onRequestGet(context) {
   }
 
   const [regsRes, refsRes, photosRes, sessRow, passkeyRow, grantedIds, albumsRes, eventsRes, shiftsRes, linkedStaff] = await Promise.all([
-    db
+    canReadGuests && db
       .prepare(
         `SELECT r.id, r.event_id, r.activity_title, r.status, r.admin_note, r.member_id, r.created_at,
                 e.title AS event_title, e.date_display, e.date AS event_date, e.kind AS event_kind
          FROM registrations r
-         LEFT JOIN events e ON e.id = r.event_id
+         JOIN events e ON e.id = r.event_id
          WHERE ${matchClauses.join(" OR ")}
          ORDER BY r.created_at DESC
          LIMIT 60`
@@ -132,7 +135,7 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     db
-      .prepare("SELECT id, title, date, date_display, kind, status FROM events ORDER BY date DESC, created_at DESC LIMIT 80")
+      .prepare("SELECT * FROM events ORDER BY date DESC, created_at DESC LIMIT 80")
       .all()
       .catch(() => ({ results: [] })),
     db
@@ -170,6 +173,16 @@ export async function onRequestGet(context) {
   ]);
 
   const member = serializeAdminMember(row);
+  const events = (eventsRes.results || []).map((e) => ({
+    id: e.id,
+    title: e.title,
+    date: e.date,
+    dateDisplay: e.date_display || e.date,
+    kind: e.kind,
+    status: e.status,
+    canReceiveGuests: isReceptionEvent(e, now),
+  }));
+  const receptionIds = new Set(events.filter((e) => e.canReceiveGuests).map((e) => e.id));
   const linkedMgrRoles =
     linkedStaff && Number(linkedStaff.is_active || 0) === 1
       ? resolveEffectiveRoles(linkedStaff.role, linkedStaff?.extra_roles || "")
@@ -209,7 +222,7 @@ export async function onRequestGet(context) {
         canMedia: Number(s.can_media || 0) === 1,
       })),
     },
-    registrations: regsRes.results || [],
+    registrations: (regsRes.results || []).map((r) => ({ ...r, canReceiveGuests: receptionIds.has(r.event_id) })),
     reflections: (refsRes.results || []).map((rf) => ({
       id: rf.id,
       activitySlug: rf.activity_slug,
@@ -244,14 +257,7 @@ export async function onRequestGet(context) {
         granted: grantedIds.has(a.id),
       })),
     },
-    events: (eventsRes.results || []).map((e) => ({
-      id: e.id,
-      title: e.title,
-      date: e.date,
-      dateDisplay: e.date_display || e.date,
-      kind: e.kind,
-      status: e.status,
-    })),
+    events,
   });
 }
 
@@ -395,7 +401,7 @@ export async function onRequestPatch(context) {
 
   const updated = await context.env.DB.prepare(
     `SELECT m.*,
-            (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
+            (SELECT COUNT(*) FROM registrations rg JOIN events e ON e.id = rg.event_id WHERE rg.member_id = m.id) AS reg_count,
             (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count
      FROM members m
      WHERE m.id = ?`

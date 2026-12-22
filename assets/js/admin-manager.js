@@ -16,6 +16,7 @@
     tasks: "tasks.read",
     team: "users.manage",
     registrations: "registrations.read",
+    proposals: "registrations.read",
     events: "events.read",
     posts: "posts.read",
     inbox: "inbox.read",
@@ -241,6 +242,7 @@
       "tasks",
       "events",
       "registrations",
+      "proposals",
       "inbox",
       "feedbacks",
       "posts",
@@ -322,6 +324,7 @@
     const secBadge = $("#btn-open-account-security .user-pill-badge");
     if (secBadge) secBadge.textContent = isNgvMode ? "Thẻ TV ↗" : "Bảo mật";
     setHidden("#btn-export-csv", !effSuper);
+    setHidden("#btn-other-regs", !effSuper);
     setHidden("#btn-new-event", !hasPerm("events.write"));
     setHidden('[data-quick-action="new-event"]', !hasPerm("events.write"));
     setHidden("#btn-new-post", !hasPerm("posts.draft"));

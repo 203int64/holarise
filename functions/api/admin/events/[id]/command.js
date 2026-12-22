@@ -1,6 +1,7 @@
 import { getEmailProviderStatus, listEventEmailLogs } from "../../../../_lib/email.js";
 import { ensureDeepControlSchema, VALID_ALBUM_VISIBILITIES, VALID_STAGE_OVERRIDES } from "../../../../_lib/media-access.js";
 import { ensureMediaApprovalSchema } from "../../../../_lib/media-approval-schema.js";
+import { isReceptionEvent } from "../../../../_lib/registration-scope.js";
 import { serializeEventRow } from "../../../../_lib/render.js";
 import {
   ensureEventFeedbackSchema,
@@ -81,22 +82,23 @@ export async function onRequestGet(context) {
     return errorResponse(404, "NOT_FOUND", "Không tìm thấy sự kiện.");
   }
 
-  const ev = serializeEventRow(row);
+  const ev = { ...serializeEventRow(row), canReceiveGuests: isReceptionEvent(row) };
+  const canReadGuests = auth.isSoleAdmin || auth.permissions.includes("registrations.read");
   const [regsRes, albumRow, feedbacksRes, refCountRow, membersRes, emailLogs] = await Promise.all([
-    db
+    canReadGuests && db
       .prepare(
         `SELECT id, member_id, source, event_id, activity_title, full_name, phone, email, role, organization,
                 note, status, admin_note, sync_status, created_at, updated_at
          FROM registrations
-         WHERE event_id = ? OR activity_title = ?
+         WHERE event_id = ?
          ORDER BY CASE status WHEN 'attended' THEN 0 WHEN 'contacted' THEN 1 WHEN 'new' THEN 2 ELSE 3 END, created_at DESC
          LIMIT 300`
       )
-      .bind(ev.id, ev.title)
+      .bind(ev.id)
       .all()
       .catch(() => ({ results: [] })),
     findLinkedAlbum(db, ev),
-    db
+    (auth.isSoleAdmin || auth.permissions.includes("reflections.read")) && db
       .prepare(
         `SELECT * FROM event_feedbacks
          WHERE event_id = ? OR event_slug = ?
@@ -111,11 +113,11 @@ export async function onRequestGet(context) {
       .bind(ev.slug || ev.id)
       .first()
       .catch(() => ({ cnt: 0 })),
-    db
+    canReadGuests && db
       .prepare("SELECT id, member_code, name, phone_display, email, organization FROM members WHERE is_active = 1 ORDER BY created_at DESC LIMIT 120")
       .all()
       .catch(() => ({ results: [] })),
-    listEventEmailLogs(db, ev.id, 40),
+    canReadGuests ? listEventEmailLogs(db, ev.id, 40) : [],
   ]);
 
   const registrations = regsRes.results || [];
@@ -126,7 +128,7 @@ export async function onRequestGet(context) {
   }
 
   let grantedMembers = [];
-  if (albumRow) {
+  if (albumRow && (canReadGuests || auth.permissions.includes("members.album_grant"))) {
     const gRes = await db
       .prepare(
         `SELECT g.member_id, g.created_at, m.name, m.member_code, m.phone_display
@@ -341,7 +343,7 @@ export async function onRequestPatch(context) {
   }
 
   const updated = await db.prepare("SELECT * FROM events WHERE id = ?").bind(id).first();
-  return jsonResponse({ ok: true, event: serializeEventRow(updated) });
+  return jsonResponse({ ok: true, event: { ...serializeEventRow(updated), canReceiveGuests: isReceptionEvent(updated) } });
 }
 
 export async function onRequestPost(context) {
@@ -364,6 +366,9 @@ export async function onRequestPost(context) {
   const now = new Date().toISOString();
 
   if (action === "add_attendee") {
+    if (!isReceptionEvent(ev)) {
+      return errorResponse(409, "RECEPTION_CLOSED", "Sự kiện này không còn nhận khách.");
+    }
     const memberId = cleanStr(d.memberId, 80);
     let fullName = cleanStr(d.fullName, 120);
     let phone = cleanStr(d.phone, 40);

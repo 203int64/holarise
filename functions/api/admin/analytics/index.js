@@ -207,14 +207,14 @@ export async function onRequestGet(context) {
       .catch(() => ({ results: [] })),
     db
       .prepare(
-        `SELECT event_id, activity_title, status, COUNT(*) AS cnt
-         FROM registrations
-         GROUP BY event_id, activity_title, status`
+        `SELECT event_id, status, COUNT(*) AS cnt
+         FROM registrations WHERE event_id IN (SELECT id FROM events)
+         GROUP BY event_id, status`
       )
       .all()
       .catch(() => ({ results: [] })),
     db
-      .prepare("SELECT status, COUNT(*) AS cnt FROM registrations GROUP BY status")
+      .prepare("SELECT status, COUNT(*) AS cnt FROM registrations WHERE event_id IN (SELECT id FROM events) GROUP BY status")
       .all()
       .catch(() => ({ results: [] })),
     db
@@ -417,7 +417,7 @@ export async function onRequestGet(context) {
 
   const eventRegIndex = new Map();
   for (const r of regsByEventRes.results || []) {
-    const key = r.event_id || r.activity_title || "";
+    const key = r.event_id;
     if (!key) continue;
     if (!eventRegIndex.has(key)) {
       eventRegIndex.set(key, { new: 0, contacted: 0, attended: 0, cancelled: 0, total: 0 });
@@ -442,10 +442,7 @@ export async function onRequestGet(context) {
     const viHref = resolveEventHref(ev);
     const enHref = resolveEventHrefEn(ev);
     const pv = (pageViewsMap.get(viHref) || 0) + (pageViewsMap.get(enHref) || 0);
-    const regById = eventRegIndex.get(ev.id) || { new: 0, contacted: 0, attended: 0, cancelled: 0, total: 0 };
-    const regByTitle = eventRegIndex.get(ev.title) || { new: 0, contacted: 0, attended: 0, cancelled: 0, total: 0 };
-    // Avoid double counting if matched by id
-    const stats = regById.total > 0 ? regById : regByTitle;
+    const stats = eventRegIndex.get(ev.id) || { attended: 0, cancelled: 0, total: 0 };
     const registered = Math.max(0, stats.total - stats.cancelled);
     const attended = stats.attended;
     const pillar = inferPillar(ev.type, ev.title);

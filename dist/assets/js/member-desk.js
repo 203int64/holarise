@@ -1268,6 +1268,13 @@
           }
           return;
         }
+        if (state.checkinEventId !== eventId) return;
+        if (data.event?.canReceiveGuests === false) {
+          state.checkinAttendees = [];
+          state.checkinEventId = "";
+          checkinSection.hidden = true;
+          return;
+        }
         state.checkinAttendees = data.attendees || [];
         try {
           sessionStorage.setItem(

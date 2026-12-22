@@ -1,33 +1,23 @@
 import { logAudit } from "../../../_lib/rbac.js";
-import { requireAdmin } from "../../../_lib/security.js";
-import { buildRegistrationsCsv, cleanStr, VALID_REG_STATUSES } from "../../../_lib/validation.js";
-import { PURE_REGISTRATION_SQL } from "./index.js";
+import { errorResponse, requireAdmin } from "../../../_lib/security.js";
+import { buildRegistrationsCsv } from "../../../_lib/validation.js";
+import { registrationQuery } from "../../../_lib/registration-scope.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { superAdminOnly: true });
   if (!auth.ok) return auth.response;
 
-  const url = new URL(context.request.url);
-  const status = cleanStr(url.searchParams.get("status"), 20);
-  const activity = cleanStr(url.searchParams.get("activity"), 220);
-
-  const where = [PURE_REGISTRATION_SQL];
-  const binds = [];
-  if (status && VALID_REG_STATUSES.has(status)) {
-    where.push("status = ?");
-    binds.push(status);
+  const params = new URL(context.request.url).searchParams;
+  const { sql, binds, scope, status, event } = await registrationQuery(context.env.DB, params);
+  if (!event && scope !== "proposals" && scope !== "other") {
+    return errorResponse(409, "EVENT_UNAVAILABLE", "Vui lòng chọn lại sự kiện để xuất danh sách khách.");
   }
-  if (activity) {
-    where.push("activity_title = ?");
-    binds.push(activity);
-  }
-  const whereSql = `WHERE ${where.join(" AND ")}`;
 
   const { results } = await context.env.DB.prepare(
     `SELECT id, created_at, source, activity_title, full_name, phone, email, role, organization, note, status, admin_note, sync_status
      FROM registrations
-     ${whereSql}
-     ORDER BY created_at DESC
+     WHERE ${sql}
+     ORDER BY created_at DESC, id DESC
      LIMIT 2000`
   )
     .bind(...binds)
@@ -37,9 +27,9 @@ export async function onRequestGet(context) {
   await logAudit(context.env.DB, auth.user, {
     action: "registrations.export_pii",
     targetType: "registrations",
-    targetId: activity || "all",
+    targetId: event?.id || scope,
     summary: `Xuất CSV danh sách đăng ký (${(results || []).length} dòng)`,
-    meta: { count: (results || []).length, status, activity },
+    meta: { count: (results || []).length, status, scope },
   });
   const dateTag = new Date().toISOString().slice(0, 10);
   return new Response(csv, {

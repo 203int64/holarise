@@ -1,5 +1,6 @@
 import { notifyNgvUpgraded } from "../../../../_lib/manager-notify.js";
 import { ensureDeepControlSchema } from "../../../../_lib/media-access.js";
+import { isReceptionEvent } from "../../../../_lib/registration-scope.js";
 import {
   DELEGATABLE_ROLES,
   ensureManagerSchema,
@@ -156,25 +157,32 @@ export async function onRequestPost(context) {
     if (!eventId) {
       return errorResponse(400, "MISSING_EVENT", "Vui lòng chọn sự kiện cần gán.");
     }
-    const ev = await db.prepare("SELECT id, title FROM events WHERE id = ?").bind(eventId).first();
+    const ev = await db.prepare("SELECT * FROM events WHERE id = ?").bind(eventId).first();
     if (!ev) {
       return errorResponse(404, "EVENT_NOT_FOUND", "Không tìm thấy sự kiện.");
+    }
+    if (!isReceptionEvent(ev)) {
+      return errorResponse(409, "RECEPTION_CLOSED", "Sự kiện này không còn nhận khách.");
     }
     const rawStatus = cleanStr(d.status, 20) || "attended";
     const status = VALID_REG_STATUSES.has(rawStatus) ? rawStatus : "attended";
     const adminNote = cleanStr(d.adminNote || d.admin_note, 500) || `Gán trực tiếp bởi Quản trị (${auth.user.email})`;
 
     const existingReg = await db
-      .prepare("SELECT id FROM registrations WHERE member_id = ? AND event_id = ? LIMIT 1")
+      .prepare(`SELECT id, status FROM registrations WHERE member_id = ? AND event_id = ?
+                ORDER BY (status = 'cancelled') ASC, created_at DESC LIMIT 1`)
       .bind(memberId, eventId)
-      .first()
-      .catch(() => null);
+      .first();
 
     if (existingReg) {
-      await db
-        .prepare("UPDATE registrations SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?")
-        .bind(status, adminNote, now, existingReg.id)
+      if (existingReg.status === "cancelled" && status === "attended") {
+        return errorResponse(409, "REGISTRATION_CANCELLED", "Đơn đã hủy. Vui lòng kiểm tra lại đăng ký.");
+      }
+      const update = await db
+        .prepare("UPDATE registrations SET status = ?, admin_note = ?, updated_at = ? WHERE id = ? AND status = ?")
+        .bind(status, adminNote, now, existingReg.id, existingReg.status)
         .run();
+      if (!update.meta.changes) return errorResponse(409, "STATUS_CHANGED", "Trạng thái đơn đã thay đổi. Vui lòng tải lại.");
       return jsonResponse({ ok: true, action, registrationId: existingReg.id, updated: true });
     }
 
@@ -211,9 +219,15 @@ export async function onRequestPost(context) {
     }
     const regId = cleanStr(d.registrationId || d.registration_id, 80);
     if (!regId) return errorResponse(400, "MISSING_REG_ID", "Thiếu mã đơn đăng ký.");
+    const event = await db.prepare("SELECT * FROM events WHERE id = (SELECT event_id FROM registrations WHERE id = ?)")
+      .bind(regId).first();
+    if (!isReceptionEvent(event)) {
+      return errorResponse(409, "RECEPTION_CLOSED", "Chỉ có thể gỡ đơn của sự kiện đang đón khách.");
+    }
     const res = await db
-      .prepare("DELETE FROM registrations WHERE id = ? AND (member_id = ? OR LOWER(TRIM(email)) = ?)")
-      .bind(regId, memberId, String(member.email || "").trim().toLowerCase())
+      .prepare(`DELETE FROM registrations WHERE id = ? AND event_id = ?
+                AND (member_id = ? OR (COALESCE(member_id, '') = '' AND TRIM(email) != '' AND LOWER(TRIM(email)) = ?))`)
+      .bind(regId, event.id, memberId, String(member.email || "").trim().toLowerCase())
       .run();
     return jsonResponse({ ok: true, action, deleted: Number(res?.meta?.changes || 0) > 0 });
   }

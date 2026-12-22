@@ -56,7 +56,7 @@ export async function onRequestGet(context) {
       .bind(ev.id)
       .all()
       .catch(() => ({ results: [] })),
-    buildEventAudienceProfile(db, ev.id, ev.title),
+    buildEventAudienceProfile(db, ev.id),
     db
       .prepare("SELECT id, name, email, role, department FROM admin_users WHERE is_active = 1 ORDER BY name ASC LIMIT 80")
       .all()

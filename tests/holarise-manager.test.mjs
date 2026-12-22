@@ -27,6 +27,7 @@ import { onRequestPost as eventsPost } from "../functions/api/admin/events/index
 import { onRequestDelete as eventDelete } from "../functions/api/admin/events/[id].js";
 import { onRequestGet as postsGet, onRequestPost as postsPost } from "../functions/api/admin/posts/index.js";
 import { onRequestPut as postPut, onRequestDelete as postDelete } from "../functions/api/admin/posts/[id].js";
+import { onRequestGet as checkinGet } from "../functions/api/member/checkin.js";
 import { onRequestGet as regsGet } from "../functions/api/admin/registrations/index.js";
 import { onRequestGet as regsExport } from "../functions/api/admin/registrations/export.js";
 import { onRequestGet as membersGet, onRequestPost as membersPost } from "../functions/api/admin/members/index.js";
@@ -235,6 +236,19 @@ test("HolaRise Manager: 6-Role RBAC matrix, Maker-Checker posts & media, Tasks/P
   assert.equal((await usersGet({ request: makeReq("/api/admin/users", { cookie: staff.ops.cookie }), env })).status, 403);
   assert.equal((await auditGet({ request: makeReq("/api/admin/audit", { cookie: staff.ops.cookie }), env })).status, 403);
   assert.equal((await regsGet({ request: makeReq("/api/admin/registrations", { cookie: staff.ops.cookie }), env })).status, 200);
+
+  const checkinList = ({ cookie }) => checkinGet({ request: makeReq("/api/member/checkin?eventId=" + ev.id, { cookie }), env });
+  const scopeList = ({ cookie }, scope) => regsGet({ request: makeReq("/api/admin/registrations?scope=" + scope, { cookie }), env });
+  assert.equal((await checkinList(staff.ops)).status, 200);
+  assert.equal((await checkinList(staff.cctv)).status, 403);
+  assert.equal((await scopeList(staff.ops, "other")).status, 403);
+  assert.equal((await scopeList(staff.ops, "proposals")).status, 200);
+  assert.equal((await scopeList(staff.editor, "proposals")).status, 403);
+  assert.equal((await checkinList(staff.editor)).status, 403);
+  const setRole = d1.rawDb.prepare("UPDATE admin_users SET role = ? WHERE id = ?");
+  setRole.run("editor", staff.editor.id);
+  assert.equal((await checkinList(staff.editor)).status, 403, "legacy content editor cannot access check-in");
+  setRole.run("content_editor", staff.editor.id);
 
   // 1-Click Playbook generates 6 tasks; 2nd run is idempotent (0 new, 6 skipped)
   const pb1 = await playbookPost({

@@ -5,6 +5,7 @@ import {
 } from "../_lib/security.js";
 import { computeDefaultExpiry } from "../_lib/capabilities.js";
 import { fetchDriveThumbnail } from "../_lib/drive.js";
+import { EVENT_REGISTRATION_SQL, PROPOSAL_SQL, receptionEvents } from "../_lib/registration-scope.js";
 import { isEventFinished, serializeEventRow } from "../_lib/render.js";
 
 const reply = (data = {}, status = 200, headers = {}) =>
@@ -40,19 +41,26 @@ async function getSession({ rows, q, uid, member, admin, eventId, albums, caps }
     zalo_group_url,seat_capacity,rsvp_closed,closure_reason,stage_override,image,image_alt,
     external_booked + (SELECT count(*) FROM registrations WHERE event_id=e.id AND status!='cancelled') booked
     FROM events e WHERE status='published' ORDER BY date,time,sort_order,id`);
-  for (const event of events) event.finished = isEventFinished(serializeEventRow(event));
+  const now = new Date();
+  for (const event of events) {
+    event.finished = isEventFinished(serializeEventRow(event), now);
+  }
   const event = eventId ? events.find(e => e.id === eventId) : events.find(e => !e.finished) || events.at(-1);
   const data = {
     event: event || null, events, albums: await albums(), staff: admin.ok,
     permissions: admin.ok ? admin.permissions : [],
   };
+  if (uid || admin.ok) {
+    data.receptionIds = receptionEvents(events.map(e => ({ ...e, status: "published" })), now).map(e => e.id);
+  }
   if (uid) {
     const assignments = await caps();
     data.member = { name: member.name, email: member.email, phone: member.phone_display, code: member.member_code };
     data.messages = await rows("SELECT id,last_message_preview value FROM chat_threads WHERE member_id=? ORDER BY last_message_at DESC LIMIT 60", uid);
     data.shifts = assignments.filter(c => c.status === "active");
     data.invites = assignments.filter(c => c.status === "pending_accept");
-    data.bookings = await rows("SELECT event_id,activity_title,status FROM registrations WHERE member_id=? AND status!='cancelled' ORDER BY created_at DESC", uid);
+    data.bookings = await rows(`SELECT event_id,activity_title,status FROM registrations
+      WHERE member_id=? AND ${EVENT_REGISTRATION_SQL} AND status!='cancelled' ORDER BY created_at DESC`, uid);
     data.application = (await q("SELECT status FROM community_applications WHERE member_id=? ORDER BY created_at DESC LIMIT 1", uid).first())?.status;
     data.notes = await rows("SELECT json_array(subject,content) value FROM community_reflections WHERE member_id=? ORDER BY created_at DESC LIMIT 100", uid);
   }
@@ -187,7 +195,7 @@ export async function onRequest(context) {
         WHERE resolved_at IS NULL ORDER BY created_at DESC LIMIT 60`);
       const chats = await rows("SELECT id,'chat' kind,last_message_preview value FROM chat_threads WHERE status!='resolved' ORDER BY last_message_at DESC LIMIT 60");
       const forms = can("registrations.read") ? await rows(`SELECT 'partner' kind,id,json_array(organization,full_name,phone,email) value
-        FROM registrations WHERE source='join_page' AND organization<>'' AND status='new' ORDER BY created_at DESC LIMIT 60`) : [];
+        FROM registrations WHERE ${PROPOSAL_SQL} AND status='new' ORDER BY created_at DESC LIMIT 60`) : [];
       const feedback = await rows("SELECT id,'feedback' kind,content value FROM event_feedbacks WHERE status!='resolved' ORDER BY created_at DESC LIMIT 60");
       return reply({ items: [...chats, ...items, ...feedback, ...forms] });
     }
@@ -288,7 +296,7 @@ export async function onRequest(context) {
       return mutate(q("UPDATE event_feedbacks SET status='resolved',updated_at=? WHERE id=? AND status!='resolved'", now, a), a);
     }
     if (b === "partner" && can("registrations.write")) {
-      return mutate(q("UPDATE registrations SET status='contacted',updated_at=? WHERE id=? AND source='join_page' AND organization<>'' AND status='new'", now, a), a);
+      return mutate(q(`UPDATE registrations SET status='contacted',updated_at=? WHERE id=? AND ${PROPOSAL_SQL} AND status='new'`, now, a), a);
     }
     if (["contact", "remove", "reset"].includes(b)) {
       return mutate(q("UPDATE community_requests SET resolved_at=? WHERE id=? AND kind=? AND resolved_at IS NULL", now, a, b), a);

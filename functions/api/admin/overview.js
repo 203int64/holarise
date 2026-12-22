@@ -3,10 +3,12 @@ import { isDriveConfigured } from "../../_lib/drive.js";
 import { getSettingsMap } from "../../_lib/gas.js";
 import { getMediaAccessPin } from "../../_lib/gate-token.js";
 import { ensureMediaApprovalSchema } from "../../_lib/media-approval-schema.js";
-import { ensureManagerSchema, roleHasPermission } from "../../_lib/rbac.js";
-import { isEventFinished, serializeEventRow, splitEventsByDate } from "../../_lib/render.js";
+import { ensureManagerSchema } from "../../_lib/rbac.js";
+import { isEventFinished, serializeEventRow } from "../../_lib/render.js";
 import { ensureEventFeedbackSchema, jsonResponse, requireAdmin } from "../../_lib/security.js";
-import { PURE_REGISTRATION_SQL } from "./registrations/index.js";
+import {
+  EVENT_REGISTRATION_SQL, PROPOSAL_SQL, isReceptionFinished, receptionEvents, registrationCounts,
+} from "../../_lib/registration-scope.js";
 
 export async function onRequestGet(context) {
   const auth = await requireAdmin(context, { permission: "overview.read" });
@@ -19,11 +21,10 @@ export async function onRequestGet(context) {
     ensureManagerSchema(db).catch(() => null),
     ensureEventFeedbackSchema(db).catch(() => null),
   ]);
-  const canReadRegs = auth.isSoleAdmin || roleHasPermission(auth.canonicalRole, "registrations.read", auth.isSoleAdmin);
+  const canReadRegs = auth.isSoleAdmin || auth.permissions.includes("registrations.read");
 
   const [
-    regCountsRes,
-    recentRegsRes,
+    proposals,
     bookedByEventRes,
     regTrendRes,
     eventsRes,
@@ -35,36 +36,26 @@ export async function onRequestGet(context) {
     feedbackCountsRes,
     settingsMap,
   ] = await Promise.all([
-    db.prepare(`SELECT status, COUNT(*) AS cnt FROM registrations WHERE ${PURE_REGISTRATION_SQL} GROUP BY status`).all().catch(() => ({ results: [] })),
-    db
-      .prepare(
-        `SELECT id, source, event_id, activity_title, full_name, phone, email, organization, status, sync_status, created_at
-         FROM registrations
-         WHERE ${PURE_REGISTRATION_SQL}
-         ORDER BY created_at DESC
-         LIMIT 6`
-      )
-      .all()
-      .catch(() => ({ results: [] })),
+    canReadRegs ? db.prepare(`SELECT COUNT(*) AS cnt FROM registrations WHERE ${PROPOSAL_SQL} AND status = 'new'`).first() : null,
     db
       .prepare(
         `SELECT event_id,
                 SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS booked_cnt,
                 SUM(CASE WHEN status = 'attended' THEN 1 ELSE 0 END) AS attended_cnt
          FROM registrations
-         WHERE ${PURE_REGISTRATION_SQL} AND event_id != ''
+         WHERE event_id != ''
          GROUP BY event_id`
       )
       .all()
       .catch(() => ({ results: [] })),
     db
       .prepare(
-        `SELECT substr(created_at, 1, 10) AS day,
+        `SELECT date(created_at, '+7 hours') AS day,
                 SUM(CASE WHEN status != 'cancelled' THEN 1 ELSE 0 END) AS registered_cnt,
                 SUM(CASE WHEN status = 'attended' THEN 1 ELSE 0 END) AS attended_cnt,
                 SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt
          FROM registrations
-         WHERE ${PURE_REGISTRATION_SQL}
+         WHERE ${EVENT_REGISTRATION_SQL}
            AND created_at >= date('now', '-32 days')
          GROUP BY day
          ORDER BY day ASC`
@@ -72,7 +63,7 @@ export async function onRequestGet(context) {
       .all()
       .catch(() => ({ results: [] })),
     db
-      .prepare("SELECT * FROM events ORDER BY sort_order ASC, date ASC, created_at DESC LIMIT 100")
+      .prepare("SELECT * FROM events ORDER BY sort_order ASC, date ASC, created_at DESC")
       .all()
       .catch(() => ({ results: [] })),
     db
@@ -107,12 +98,17 @@ export async function onRequestGet(context) {
     getSettingsMap(db).catch(() => ({})),
   ]);
 
-  const registrations = { all: 0, new: 0, contacted: 0, attended: 0, cancelled: 0 };
-  for (const row of regCountsRes.results || []) {
-    const c = Number(row.cnt || 0);
-    registrations.all += c;
-    if (row.status in registrations) registrations[row.status] = c;
-  }
+  const now = new Date();
+  const available = receptionEvents(eventsRes.results || [], now);
+  const receptionEvent = canReadRegs ? available[0] || null : null;
+  const [regCountsRes, recentRegsRes] = receptionEvent ? await Promise.all([
+    db.prepare("SELECT status, COUNT(*) AS cnt FROM registrations WHERE event_id = ? GROUP BY status")
+      .bind(receptionEvent.id).all(),
+    db.prepare(`SELECT id, source, event_id, activity_title, full_name, phone, email, organization, status, sync_status, created_at
+      FROM registrations WHERE event_id = ? ORDER BY created_at DESC, id DESC LIMIT 6`)
+      .bind(receptionEvent.id).all(),
+  ]) : [];
+  const registrations = registrationCounts(regCountsRes?.results || []);
 
   const bookedMap = new Map();
   const attendedMap = new Map();
@@ -130,7 +126,10 @@ export async function onRequestGet(context) {
     };
   });
   const publishedEvents = serializedEvents.filter((e) => e.status === "published");
-  const { upcoming, past } = splitEventsByDate(publishedEvents);
+  const eventByIdMap = new Map(serializedEvents.map((ev) => [ev.id, ev]));
+  const upcoming = available.map(ev => eventByIdMap.get(ev.id));
+  const past = publishedEvents.filter(ev => !ev.closureReason && isReceptionFinished(ev, now))
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   const posts = { published: 0, draft: 0, pending_review: 0, total: 0 };
   for (const row of postsRes.results || []) {
@@ -167,7 +166,6 @@ export async function onRequestGet(context) {
     .catch(() => ({ total: 0, unread_threads: 0, open_threads: 0 }));
 
   const todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const eventByIdMap = new Map(serializedEvents.map((ev) => [ev.id, ev]));
   const taskRowsRes = await db
     .prepare("SELECT status, due_at, phase, event_id, assignee_type, assignee_id FROM ops_tasks LIMIT 500")
     .all()
@@ -258,8 +256,10 @@ export async function onRequestGet(context) {
 
   return jsonResponse({
     ok: true,
-    registrations: canReadRegs ? registrations : { all: registrations.all, new: 0, contacted: 0, attended: 0, cancelled: 0 },
-    recentRegistrations: canReadRegs ? recentRegsRes.results || [] : [],
+    receptionEvent,
+    registrations,
+    proposalCount: Number(proposals?.cnt || 0),
+    recentRegistrations: recentRegsRes?.results || [],
     tasks: tasksSummary,
     events: {
       total: serializedEvents.length,

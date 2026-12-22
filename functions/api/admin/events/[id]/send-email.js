@@ -53,13 +53,13 @@ async function fetchEligibleRegistrations(db, ev, audience = "active") {
     .prepare(
       `SELECT id, full_name, email, status, created_at
        FROM registrations
-       WHERE (event_id = ? OR activity_title = ?)
+       WHERE event_id = ?
          AND ${statusClause}
          AND TRIM(COALESCE(email, '')) != ''
        ORDER BY created_at ASC
        LIMIT 300`
     )
-    .bind(ev.id, ev.title)
+    .bind(ev.id)
     .all()
     .catch(() => ({ results: [] }));
 
@@ -95,7 +95,7 @@ export async function onRequestGet(context) {
   const [activeRegs, attendedRegs, logs] = await Promise.all([
     fetchEligibleRegistrations(db, ev, "active"),
     fetchEligibleRegistrations(db, ev, "attended"),
-    listEventEmailLogs(db, ev.id, 60),
+    auth.isSoleAdmin || auth.permissions.includes("registrations.read") ? listEventEmailLogs(db, ev.id, 60) : [],
   ]);
 
   return jsonResponse({

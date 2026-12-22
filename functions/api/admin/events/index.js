@@ -5,6 +5,7 @@ import {
   isDriveConfigured,
 } from "../../../_lib/drive.js";
 import { describeMediaRestriction, ensureDeepControlSchema } from "../../../_lib/media-access.js";
+import { isReceptionEvent, isReceptionFinished, receptionEventSummary } from "../../../_lib/registration-scope.js";
 import { isEventFinished, resolveEventHref, resolvePublicEventHrefEn, serializeEventRow } from "../../../_lib/render.js";
 import { errorResponse, jsonResponse, readJsonBody, requireAdmin } from "../../../_lib/security.js";
 import { slugifyVi, validateEventInput } from "../../../_lib/validation.js";
@@ -77,6 +78,7 @@ export async function onRequestGet(context) {
   let items = (eventsRes.results || []).map((row) => {
     const ev = serializeEventRow(row);
     const finished = isEventFinished(ev, now);
+    const canReceiveGuests = isReceptionEvent(row, now);
     const effectiveKind = finished ? "past" : "upcoming";
     if (
       ev.kind === "upcoming" &&
@@ -97,6 +99,9 @@ export async function onRequestGet(context) {
       effectiveKind,
       storedKind: ev.kind,
       isFinished: finished,
+      receptionFinished: isReceptionFinished(row, now),
+      canReceiveGuests,
+      ongoing: canReceiveGuests && receptionEventSummary(row, now).ongoing,
       webBookedCount: bookedMap.get(ev.id) || 0,
       album: matchedAlbum
         ? {

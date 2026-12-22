@@ -215,6 +215,7 @@ function manage10(doc,k,s){
  if(s.staff){
   if((k==='admin'||k==='posts')&&can('posts.draft'))link('Viết chuyện','/admin/manage/?tab=posts&new=story')
   if(k==='admin')link('Quản trị đầy đủ','/admin/manage/')
+  if((k==='admin'||k==='staffmail')&&can('registrations.read'))link('Đề xuất hợp tác','/admin/manage/?tab=proposals')
   if(k==='admin'&&can('settings.manage'))link('Chỉnh ảnh website','/admin/manage/?tab=settings&subtab=visuals')
   if(k==='admin'&&s.event&&can('events.write'))
    link('Sửa hoạt động','/admin/manage/?tab=events&edit='+encodeURIComponent(s.event.id))
@@ -223,7 +224,7 @@ function manage10(doc,k,s){
    ['posts','posts.read','posts','Quản lý bài viết'],
    ['posts','reflections.read','reflections','Duyệt lưu bút'],
    ['members','members.read','members','Danh sách thành viên'],
-   ['rsvps','registrations.read','registrations','Quản lý và xuất danh sách']
+   ['rsvps','registrations.read','registrations'+(s.event?'&eventId='+encodeURIComponent(s.event.id):''),'Quản lý và xuất danh sách']
   ])if(k===page&&(can(perm)||(page==='members'&&can('members.album_grant'))))link(title,'/admin/manage/?tab='+tab)
   if(k==='admin'&&can('media.read'))link('Quản lý album và Photobooth','/media/manage/')
   if(k==='vault'&&can('media.read')){
@@ -264,8 +265,6 @@ async function hydrate10(doc,k){
  const feed=['album','fatherset','hillset','concert','journey']
  if(!restricted10(k)&&!feed.includes(k)&&!['upload','remove','media','inbox','reflection','reserve'].includes(k))return
  const s=live.session=await read10(['journey','upload','media','vault'].includes(k)?'session&albums=1':'session')
- live.event=s.event?.id
- if(!window.eventId&&live.event&&restricted10(k))window.eventId=live.event
  const me=live.member=s.member
  const local=key=>en?'en-'+key:key
  const redirect=key=>{q('main').replaceChildren();go(key)}
@@ -275,6 +274,24 @@ async function hydrate10(doc,k){
  if(account10.includes(k)&&!me)return signIn()
  if(['member','card'].includes(k)&&s.application!=='accepted')return redirect(local('account'))
  if((ops10.includes(k)||k==='invite')&&!s.staff)return redirect('staff')
+ if(k==='checkin'&&!s.staff&&!me)return signIn()
+ const receptionIds=s.receptionIds||[]
+ if(['admin','checkin','rsvps'].includes(k)){
+  const requested=new URLSearchParams(location.search).get('eventId')
+  const selected=k==='admin'&&requested?requested:receptionIds.find(id=>(!requested||requested===id)&&(s.staff||granted('event.checkin',id)))
+  s.event=published.find(ev=>ev.id===selected)
+  window.eventId=s.event?.id||''
+  if(k!=='admin'&&!s.event){
+   q('main').replaceChildren()
+   const message=doc.createElement('p')
+   message.textContent=t('Chưa có sự kiện để đón khách.','There is no event available for check-in.')
+   q('main').append(message)
+   if(s.staff)button10(q('main'),t('Xem sự kiện','View events'),()=>location.assign('/admin/manage/?tab=events'))
+   return
+  }
+ }
+ live.event=s.event?.id
+ if(!window.eventId&&live.event&&restricted10(k))window.eventId=live.event
  manage10(doc,k,s)
  // Contributors can open their allowed tools without requesting owner-only queues.
  if((k==='members'&&!s.permissions.includes('*'))||
@@ -377,7 +394,7 @@ async function hydrate10(doc,k){
   }
   return gallery10(doc,k,album.id)
  }
- if(k==='checkin'||k==='shift'){
+ if(k==='shift'){
   if(!s.staff&&!me)return signIn()
   if(!s.staff&&!granted('event.checkin',live.event)&&!granted('event.companion',live.event)){
    const assigned=s.shifts.find(x=>['event.checkin','event.companion'].includes(x.capability))
@@ -391,7 +408,15 @@ async function hydrate10(doc,k){
   const event=s.event
   q('main .band h2').textContent=event?eventTitle10(event):t('Chưa có lịch mới','No upcoming events')
   q('main .band p').textContent=event?[event.date,event.time,event.location].join(' · '):''
-  if(!event)q('main .band a')?.remove()
+  if(!receptionIds.includes(event?.id)){
+   doc.querySelectorAll('main [data-go=checkin]').forEach(link=>link.remove())
+   const guests=q('main [data-go=rsvps]')
+   if(guests&&event&&s.permissions.some(p=>p==='*'||p==='registrations.read')){
+    guests.removeAttribute('data-go')
+    guests.href='/admin/manage/?tab=registrations&scope=history&eventId='+encodeURIComponent(event.id)
+    guests.textContent=t('Danh sách khách','Guest list')
+   }else guests?.remove()
+  }
  }
  if(['permissions','tasks','checkin','rsvps','resources','metrics'].includes(k)){
   const intro=q('main .intro'),info=intro.querySelector('p')||intro.appendChild(doc.createElement('p'))

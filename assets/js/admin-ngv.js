@@ -955,6 +955,14 @@
     state.checkinEventId = eventId;
     try {
       const data = await api(`/api/member/checkin?eventId=${encodeURIComponent(eventId)}`);
+      if (eventId !== state.checkinEventId) return;
+      if (data.event?.canReceiveGuests === false) {
+        state.checkinData = null;
+        stopQrScanner();
+        const shell = $("#ngv-checkin-shell");
+        if (shell) shell.textContent = "Sự kiện này không còn đón khách.";
+        return;
+      }
       state.checkinData = data;
       if (state.view === "checkin") {
         if (!$("#ngv-checkin-shell") || state.checkinShellEventId !== eventId) {

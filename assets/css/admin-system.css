@@ -1832,3 +1832,50 @@ details.action-menu > .action-menu-list {
   .post-photo-row button { grid-column: 2; grid-row: 1; }
   #post-form .form-row-3 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keep the selected event visible above its counts and guest list. */
+.reception-event {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-block: 0 18px;
+}
+.reception-event > :first-child { flex: 1 1 300px; min-width: 0; }
+.reception-event h2 {
+  margin: 6px 0 0;
+  font-size: 1.13rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#reg-date { margin-left: 6px; font-size: .84rem; color: var(--ink-secondary); }
+#reg-event-choice { flex: 0 1 350px; min-width: 0; max-width: 100%; }
+#reg-event-filter {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  font: inherit;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 8px;
+  color: var(--ink);
+}
+#reg-stats { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+#reg-filter-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+#regs-container .cms-table { --label-3: "Trạng thái"; --label-4: "Thao tác"; }
+#regs-container .quick-link { font-size: inherit; }
+#regs-container .reg-quick-actions { flex-wrap: nowrap; }
+@media (max-width: 760px) {
+  #reg-event-choice { flex-basis: 100%; }
+  #reg-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #reg-stats:has(:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #reg-stats .stat-chip { grid-column: auto; flex-direction: column; align-items: start; padding: 10px 8px; }
+  #reg-stats .stat-label { font-size: .73rem; }
+  #regs-container .reg-quick-actions { flex-wrap: wrap; }
+  #regs-container .reg-quick-actions .btn { flex: 1; }
+  #panel-registrations .page-actions { flex-wrap: wrap; }
+}

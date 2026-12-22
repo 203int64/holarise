@@ -99,7 +99,7 @@ export async function onRequestGet(context) {
 
   const buildQuery = (includeExtraRoles) => {
     const selectSql = `SELECT m.*,
-              (SELECT COUNT(*) FROM registrations rg WHERE rg.member_id = m.id) AS reg_count,
+              (SELECT COUNT(*) FROM registrations rg JOIN events e ON e.id = rg.event_id WHERE rg.member_id = m.id) AS reg_count,
               (SELECT COUNT(*) FROM activity_reflections rf WHERE rf.member_id = m.id) AS ref_count,
               (SELECT COUNT(*) FROM member_album_grants g WHERE g.member_id = m.id) AS grant_count,
               (SELECT COUNT(*) FROM event_crew_assignments c WHERE c.assignee_type = 'member' AND c.assignee_id = m.id) AS shift_count,
