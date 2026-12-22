@@ -10,7 +10,7 @@ body .journey-track {
   padding-left:var(--gutter);
 }
 .folio .journey-track.past-list { padding-left:var(--gutter); }
-body[data-page=journey] header.sc:not(.open,.on-dark) {background:color-mix(in srgb,var(--bg) 94%,transparent)}
+body[data-page=journey] header.sc:not(.on-dark) {background:color-mix(in srgb,var(--bg) 94%,transparent)}
 .journey-track.past-list:before,.journey-track .past-journey-node { display:none }
 /* Draw the timeline in the first HTML frame, even when motion never loads. */
 .jr-events .journey-track > .moment {

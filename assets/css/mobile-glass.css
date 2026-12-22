@@ -3,35 +3,91 @@
 @media (max-width:980px) {
   header:not(.open):not(.has-drawer)::before {display:none}
   header :is(.brand,.brand-link,#hamb,.nav-toggle) {position:relative;isolation:isolate}
+  /* Slide a soft edge across the original artwork. The emblem never moves. */
   header .brand-glyph-canvas {
     position:relative;
     width:calc(24px * 2246 / 412);
     height:24px;
     flex:none;
-    overflow:hidden;
     pointer-events:none;
+    -webkit-mask:linear-gradient(90deg,#000 50%,transparent calc(50% + 4px)) no-repeat 0% 0 / 200% 100%;
+    mask:linear-gradient(90deg,#000 50%,transparent calc(50% + 4px)) no-repeat 0% 0 / 200% 100%;
+    transition:mask-position 310ms cubic-bezier(.22,.78,.22,1);
   }
-  header .brand-glyph-canvas .brand-part {
-    width:100%;height:100%;clip-path:inset(0 77% 0 0);transition:none;
+  header :is(.brand,.brand-link) .brand-glyph-canvas img.brand-part {
+    content:normal;width:100%;height:100%;clip-path:none;transition:none;
   }
   header .brand-glyph-canvas::after {
-    content:"";position:absolute;inset:0 0 0 24%;
-    background:url("/assets/images/logo-dark.svg") no-repeat right center / auto 100%;
-    transform:translate3d(0,0,0);
-    transition:transform var(--dur-base, .22s) var(--ease-out, cubic-bezier(.22,1,.36,1)),opacity var(--dur-fast, .14s) ease;
+    content:"";position:absolute;inset:0;
+    background:url("/assets/images/logo-light.svg") no-repeat center / contain;
+    opacity:0;transition:opacity 160ms ease;
   }
-  header:is(.on-dark,.open,.has-drawer) .brand-glyph-canvas::after {
-    background-image:url("/assets/images/logo-light.svg");
-  }
+  header:is(.on-dark,.open,.has-drawer) .brand-glyph-canvas::after {opacity:1}
   header:is(.sc,.is-scrolled):not(.open,.has-drawer) :is(.brand,.brand-link) {
     width:44px;justify-content:flex-start;
   }
   header .brand-morph-stage {flex:none;pointer-events:none}
-  header:is(.sc,.is-scrolled):not(.open,.has-drawer) .brand-glyph-canvas::after {
-    transform:translate3d(-102px,0,0);
-    opacity:0;
-    transition:transform var(--dur-base, .22s) var(--ease-in-out, cubic-bezier(.4,0,.2,1)),opacity var(--dur-fast, .14s) ease .03s;
+  header:is(.sc,.is-scrolled):not(.open,.has-drawer) .brand-glyph-canvas {
+    -webkit-mask-position:78% 0;
+    mask-position:78% 0;
+    transition:mask-position 230ms cubic-bezier(.42,0,.22,1);
   }
+
+  /* Both menus keep a stable box while the circle grows and retracts.
+     142% of the normalized diagonal reaches every corner, even in landscape. */
+  .rise-nav {--origin:calc(100% - var(--g) - 22px) 37.5px}
+  .mobile-drawer {--origin:calc(100% - 42px) 36px}
+  html.is-standalone .mobile-drawer {--origin:calc(100% - 42px) calc(36px + env(safe-area-inset-top))}
+  :is(.rise-nav,.mobile-drawer) {
+    --reveal-time:270ms;
+    --reveal-curve:cubic-bezier(.54,0,.66,.96);
+    clip-path:circle(0% at var(--origin));
+    visibility:hidden;pointer-events:none;
+  }
+  :is(.rise-nav,.mobile-drawer)[data-reveal] {
+    transition:clip-path var(--reveal-time) var(--reveal-curve),visibility 0s var(--reveal-time);
+  }
+  header.open .rise-nav,.mobile-drawer.is-open {
+    --reveal-time:380ms;
+    --reveal-curve:cubic-bezier(.22,.68,.24,1);
+    clip-path:circle(142% at var(--origin));
+    visibility:visible;pointer-events:auto;transition-delay:0s;
+  }
+  :is(.rise-nav,.mobile-drawer-nav)>*,.mobile-drawer-footer {
+    opacity:0;transform:translateY(8px);
+    transition:opacity 110ms ease,transform 150ms ease;
+  }
+  :is(.rise-nav,.mobile-drawer-nav)>:nth-child(2) {--row-delay:65ms}
+  :is(.rise-nav,.mobile-drawer-nav)>:nth-child(3) {--row-delay:85ms}
+  :is(.rise-nav,.mobile-drawer-nav)>:nth-child(4) {--row-delay:105ms}
+  :is(.rise-nav,.mobile-drawer-nav)>:nth-child(n+5),.mobile-drawer-footer {--row-delay:125ms}
+  header.open .rise-nav>*,.is-open .mobile-drawer-nav>*,.is-open .mobile-drawer-footer {
+    opacity:1;transform:none;
+    transition:opacity 185ms ease, transform 230ms cubic-bezier(.22,.84,.28,1);
+    transition-delay:var(--row-delay,45ms);
+  }
+  header :is(#hamb,.nav-toggle) {transition:background-color 170ms ease,border-color 170ms ease,color 140ms ease}
+  header :is(#hamb,.nav-toggle):active {opacity:1}
+  .nav-toggle-bars {display:grid;gap:6px;pointer-events:none;transition:transform 150ms ease-out}
+  button:active .nav-toggle-bars {transform:scale(.88)}
+  .nav-toggle-bars span {
+    display:block;width:18px;height:2px;border-radius:1px;background:currentColor;
+    transition:transform 255ms cubic-bezier(.25,.8,.28,1);
+  }
+  [aria-expanded=true] .nav-toggle-bars span:first-child {transform:translateY(4px) rotate(45deg)}
+  [aria-expanded=true] .nav-toggle-bars span:last-child {transform:translateY(-4px) rotate(-45deg)}
+  @supports (interpolate-size:allow-keywords) and selector(details::details-content) {
+    :is(.rise-nav,.mobile-drawer-nav) details::details-content {
+      interpolate-size:allow-keywords;height:0;overflow:clip;opacity:0;pointer-events:none;
+      transition:height 225ms ease,opacity 160ms ease,content-visibility 225ms allow-discrete;
+    }
+    :is(.rise-nav,.mobile-drawer-nav) details[open]::details-content {
+      height:auto;opacity:1;pointer-events:auto;
+    }
+  }
+  html[data-motion="lite"] :is(.rise-nav,.mobile-drawer) {--reveal-time:200ms}
+  html[data-motion="lite"] :is(.rise-nav,.mobile-drawer-nav)>*,
+  html[data-motion="lite"] .mobile-drawer-footer {transition:none}
 
   /* Crisp, stationary floating pill behind mobile brand & menu when scrolled. */
   header :is(.brand,.brand-link,#hamb,.nav-toggle)::before {
@@ -45,7 +101,7 @@
     box-shadow:0 2px 10px rgba(2,30,25,.08);
   }
   header :is(#hamb,.nav-toggle)::before {
-    inset:-1px;top:auto;left:auto;width:auto;height:auto;
+    inset:-1px;width:auto;height:auto;
     transform:none;border-radius:50%;
   }
   header.on-dark :is(.brand,.brand-link,#hamb,.nav-toggle)::before {
@@ -65,7 +121,11 @@
     opacity:1;
   }
   @media (prefers-reduced-motion:reduce) {
-    header .brand-glyph-canvas::after,
+    :is(.rise-nav,.mobile-drawer-nav) details::details-content {transition:none!important}
+    header .brand-glyph-canvas, header .brand-glyph-canvas::after,
+    header :is(#hamb,.nav-toggle),.nav-toggle-bars,.nav-toggle-bars span,
+    :is(.rise-nav,.mobile-drawer),:is(.rise-nav,.mobile-drawer-nav)>*,.mobile-drawer-footer,
+    :is(.rise-nav,.mobile-drawer-nav) summary::after,
     header :is(.brand,.brand-link,#hamb,.nav-toggle)::before {transition:none!important}
   }
 }

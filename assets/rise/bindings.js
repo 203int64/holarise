@@ -4,7 +4,18 @@ const account10=['account','member','apply','card','pending','history','profile'
 const ops10=['tasks','rsvps','settings','members','staffmail','log','posts','permissions','resources','events','metrics','admin','editor']
 const media10=['vault','moderate','edit']
 const restricted10=k=>[...account10,...ops10,...media10,'checkin','shift'].includes(k)||(k==='invite'&&session9.editId&&session9.draft)
-const read10=view=>window.live.request('community?view='+view+(window.eventId?'&eventId='+encodeURIComponent(window.eventId):''))
+const read10=(view,signal)=>window.live.request('community?view='+view+(window.eventId?'&eventId='+encodeURIComponent(window.eventId):''),undefined,'GET',signal)
+// Album access is optional on the public timeline. Never delay the calendar
+// indefinitely or infer access to a private album from a missing session.
+async function journeySession10(){
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),3200)
+ try{return await read10('session&albums=1',controller.signal)}
+ catch(error){
+  if(!controller.signal.aborted)throw error
+  return {albums:[],events:[]}
+ }finally{clearTimeout(timer)}
+}
 const write10=(kind,...values)=>window.live.request('community',{kind,values,eventId:window.eventId||live.event})
 
 function clearProfile10(){
@@ -264,7 +275,7 @@ async function hydrate10(doc,k){
  }
  const feed=['album','fatherset','hillset','concert','journey']
  if(!restricted10(k)&&!feed.includes(k)&&!['upload','remove','media','inbox','reflection','reserve'].includes(k))return
- const s=live.session=await read10(['journey','upload','media','vault'].includes(k)?'session&albums=1':'session')
+ const s=live.session=k==='journey'?await journeySession10():await read10(['upload','media','vault'].includes(k)?'session&albums=1':'session')
  const me=live.member=s.member
  const local=key=>en?'en-'+key:key
  const redirect=key=>{q('main').replaceChildren();go(key)}

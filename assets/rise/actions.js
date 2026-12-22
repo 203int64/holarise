@@ -22,11 +22,11 @@ window.live={
   else main.append(msg)
  }
  },
- async request(path,data,method=data?'POST':'GET'){
+ async request(path,data,method=data?'POST':'GET',signal){
  const upload=data instanceof FormData
  let res
  try{
-  res=await fetch('/api/'+path,{method,cache:'no-store',headers:upload?{}:{'Content-Type':'application/json'},body:upload?data:JSON.stringify(data)})
+  res=await fetch('/api/'+path,{method,signal,cache:'no-store',headers:upload?{}:{'Content-Type':'application/json'},body:upload?data:JSON.stringify(data)})
  }catch{
   throw new Error(document.documentElement.lang==='en'?'Connection interrupted. Check your connection.':'Kết nối bị gián đoạn. Vui lòng kiểm tra mạng.')
  }

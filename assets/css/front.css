@@ -120,25 +120,16 @@ html[data-motion="lite"] .site-header.on-dark.is-scrolled:not(.has-drawer)::befo
   :is(.is-home, .is-memory-stage) .site-header .nav-toggle {
     background:transparent; border-color:transparent;
   }
-  .nav-toggle-bars {display:grid; gap:6px; pointer-events:none}
-  .nav-toggle-bars span {
-    display:block; width:18px; height:2px; border-radius:1px; background:currentColor;
-    transform:translate3d(0,0,0);
-    transition:transform .24s var(--ease-out, cubic-bezier(.22,1,.36,1));
-  }
-  [aria-expanded=true] .nav-toggle-bars span:first-child {transform:translate3d(0,4px,0) rotate(45deg)}
-  [aria-expanded=true] .nav-toggle-bars span:last-child {transform:translate3d(0,-4px,0) rotate(-45deg)}
   .mobile-drawer {
     display:flex; position:fixed; inset:0; z-index:119; background:var(--ink); color:var(--bg);
-    opacity:0; visibility:hidden; pointer-events:none;
-    transform:translate3d(0,-8px,0);
-    transition:opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), visibility 0s var(--dur-base);
   }
-  .mobile-drawer.is-open {opacity:1; visibility:visible; pointer-events:auto; transform:translate3d(0,0,0); transition-delay:0s}
   .mobile-drawer-inner {
     flex:1; display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain;
-    padding:calc(102px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
+    /* The border stays above the scrolling links in landscape. */
+    border-top:calc(76px + env(safe-area-inset-top)) solid var(--ink);
+    padding:26px 20px calc(32px + env(safe-area-inset-bottom));
   }
+  html.is-standalone .mobile-drawer-inner {padding-top:24px}
   .drawer-link, .mobile-drawer-nav summary {
     display:flex; align-items:center; justify-content:space-between; min-height:48px; padding:clamp(10px,1.75svh,22px) 0;
     font-size:clamp(25px,min(7.8vw,4.2svh),38px); font-weight:500; letter-spacing:-.045em; line-height:1.28;
@@ -146,10 +137,10 @@ html[data-motion="lite"] .site-header.on-dark.is-scrolled:not(.has-drawer)::befo
   }
   .drawer-link.is-active {color:var(--peach)}
   .mobile-drawer-nav .program-nav a {color:var(--mint); font-size:19px}
-  .mobile-drawer-footer {--delay:175ms; display:flex; gap:12px; align-items:center; padding-top:28px; margin-top:auto}
+  .mobile-drawer-footer {display:flex; gap:12px; align-items:center; padding-top:28px; margin-top:auto}
   .mobile-drawer-footer .member-chip {margin-left:0}
   body .site-header.has-drawer {
-    color:var(--bg); background:var(--ink); box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+    color:var(--bg); background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   .site-header.has-drawer .brand-part {content:url("/assets/images/logo-light.svg")}
   .site-header.has-drawer .nav-toggle {background:#ffffff26; border-color:#ffffff80}

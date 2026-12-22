@@ -1,3 +1,14 @@
+# Menu di động và chữ HolaRise · Phương án A
+
+Chủ dự án chọn nền lan tròn từ nút mở và thu về cùng vị trí. Rise và Classic dùng chung chuyển động CSS cho cả hai ngôn ngữ. Hai nét xoay thành dấu đóng. Khi cuộn, phần chữ thu dần về biểu tượng. Khi mở menu hoặc về đầu trang, chữ hiện trở lại. Người dùng có thể bấm đảo chiều giữa chừng. Chế độ giảm chuyển động hiện ngay trạng thái cuối.
+
+- Giữ thao tác ngắn theo [Fluent](https://fluent2.microsoft.design/motion) và [Carbon](https://carbondesignsystem.com/elements/motion/overview/). Tham khảo cách xác định tâm hiệu ứng của [Material UI](https://github.com/mui/material-ui/blob/master/packages/mui-material/src/ButtonBase/TouchRipple.js). Hai thanh điều hướng có sẵn vị trí nút nên dùng CSS, không thêm thư viện hoặc tác vụ chạy theo từng khung hình.
+- Giữ dòng thời gian có sẵn trong HTML trên Rise. Nếu truy vấn quyền xem album quá 3,2 giây, trang giữ các mục công khai. Không thay đổi quyền xem ảnh.
+- Trang Giới thiệu dùng cùng cách xưng hô khi nói về tổ chức, khôi phục hai nhãn Sứ mệnh và Tầm nhìn từ mẫu gốc và sắp nhịp xuất hiện riêng cho từng nhóm nội dung. Chân trang di động hiển thị nhãn tài khoản và chừa chỗ cho nút Hỏi Hola.
+- Cả hai bản dựng qua kiểm tra nghiêm ngặt. Đã chạy 220 kiểm thử Node. Chromium và WebKit đã kiểm tra menu, liên kết tài khoản và nhãn trên cả Rise và Classic bằng `test_nav_stability.cjs` và `test_about_feedback.cjs`. Rise còn qua `test_journey_timeline.cjs`, `test_page_motion.cjs` và `test_touch.cjs`. Chưa thử thiết bị thật hoặc WebView Zalo. Không đổi D1, URL hoặc quy trình quản trị.
+
+---
+
 # Email quản trị qua Resend · Phương án B
 
 Chủ dự án chọn báo ngay tin nhắn và đơn mới, nhắc việc còn chờ bằng một thư lúc 8 giờ sáng theo giờ Việt Nam. Nếu không còn việc thì không gửi. Đọc tin chưa tính là trả lời. Phản hồi của người đón hoặc quản trị viên kết thúc lượt chờ. Một câu hỏi mới sau đó được báo lại.

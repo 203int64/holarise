@@ -290,6 +290,10 @@
   });
   if (navToggle && mobileDrawer) {
     var setDrawerState = function (open) {
+      if (open) {
+        mobileDrawer.dataset.reveal = "";
+        mobileDrawer.querySelector(".mobile-drawer-inner").scrollTop = 0;
+      }
       navToggle.setAttribute("aria-expanded", String(open));
       navToggle.setAttribute("aria-label", open ? t("Đóng trình đơn", "Close menu") : t("Mở trình đơn", "Open menu"));
       header.classList.toggle("has-drawer", open);
@@ -297,7 +301,9 @@
       mobileDrawer.setAttribute("aria-hidden", String(!open));
       mobileDrawer.inert = !open;
       var sbWidth = open ? Math.max(0, window.innerWidth - document.documentElement.clientWidth) : 0;
-      document.body.style.overflow = open ? "hidden" : "";
+      // Lock the viewport. A scroll container on body would move the sticky
+      // subpage header (and its close button) out of view after scrolling.
+      document.documentElement.style.overflow = open ? "hidden" : "";
       document.body.style.paddingRight = sbWidth ? sbWidth + "px" : "";
       header.style.paddingRight = sbWidth ? sbWidth + "px" : "";
       if (window.HolaSmoothScroll) window.HolaSmoothScroll.setLocked(open);
@@ -324,6 +330,7 @@
     });
     var mobileViewport = window.matchMedia("(max-width: 980px)");
     function resetMenus() {
+      delete mobileDrawer.dataset.reveal;
       window.__holaRiseCloseDrawer();
       closePrograms();
     }
@@ -339,7 +346,7 @@
           menu.querySelector("summary").focus();
         } else if (mobileDrawer.classList.contains("is-open")) {
           setDrawerState(false);
-          navToggle.focus();
+          navToggle.focus({ preventScroll: true });
         }
       }
       if (e.key !== "Tab" || !mobileDrawer.classList.contains("is-open")) return;

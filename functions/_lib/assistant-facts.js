@@ -13,11 +13,11 @@ export default {
       },
       {
         "title": "Gia đình & Biết ơn",
-        "description": "Chúng mình trân trọng cha mẹ, thầy cô và những người âm thầm giúp đỡ mình mỗi ngày."
+        "description": "Chúng tôi trân trọng công ơn cha mẹ, thầy cô và sự giúp đỡ thầm lặng của những người xung quanh."
       },
       {
         "title": "Nói thật & Làm thật",
-        "description": "Đã nhận việc thì làm đến cùng. Làm được đến đâu, chúng mình kể đúng đến đó."
+        "description": "Đã nhận việc thì làm đến cùng. Làm được đến đâu, chúng tôi kể đúng đến đó."
       },
       {
         "title": "Rõ ràng & Minh bạch",

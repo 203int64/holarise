@@ -3,6 +3,77 @@ const assert = require('node:assert/strict')
 const { chromium, webkit, launch } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const base = 'http://127.0.0.1:' + Number(process.env.REVIEW_PORT || 8970)
 
+async function checkReveal(page, path, label) {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto(base + path)
+  const toggle = page.locator('#hamb,[data-nav-toggle]')
+  const panel = page.locator('#rise-nav,.mobile-drawer')
+  await page.evaluate(() => scrollTo({top:300,behavior:'instant'}))
+  const logoAt = percent => page.waitForFunction(n =>
+    parseFloat(getComputedStyle(document.querySelector('.brand-glyph-canvas')).maskPosition) === n, percent)
+  await logoAt(78)
+  const origin = await toggle.boundingBox()
+  const scroll = await page.evaluate(() => scrollY)
+  // Reverse a partially drawn circle, then reopen before the previous exit ends.
+  const reveal = await panel.evaluate(node => {
+    const btn = document.querySelector('#hamb,[data-nav-toggle]')
+    const circle = () => node.getAnimations().find(a => a.transitionProperty === 'clip-path')
+    btn.click()
+    const anim = circle()
+    if (!anim) throw new Error('Expected a circular reveal')
+    anim.pause()
+    anim.currentTime = anim.effect.getTiming().duration * .25
+    const mid = getComputedStyle(node).clipPath
+    btn.click()
+    const closed = getComputedStyle(node).clipPath
+    const inert = node.inert
+    btn.click()
+    return {mid,closed,inert}
+  })
+  const radius = css => parseFloat(css.split('(')[1])
+  assert.ok(radius(reveal.mid)>0 && radius(reveal.mid)<142, label+' '+reveal.mid)
+  assert.ok(Math.abs(radius(reveal.mid)-radius(reveal.closed))<1, label+' reversed in place')
+  assert.equal(reveal.inert, true, label)
+  await logoAt(0)
+  await page.waitForFunction(() =>
+    getComputedStyle(document.querySelector('#rise-nav,.mobile-drawer')).clipPath.startsWith('circle(142%'))
+  assert.deepEqual(await toggle.boundingBox(), origin, label)
+  assert.equal(await page.locator('main').evaluate(el=>el.inert),true,label)
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+  assert.equal(await toggle.evaluate(el=>el===document.activeElement),true,label)
+  assert.equal(await page.evaluate(() => scrollY),scroll,label+' kept reading position')
+  await logoAt(78)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await toggle.click()
+  assert.equal(await panel.evaluate(el=>getComputedStyle(el).transitionDuration),'0s',label)
+  assert.equal(await panel.isVisible(),true,label)
+  await page.setViewportSize({width:1024,height:740})
+  await page.waitForFunction(()=>!document.querySelector('main').inert &&
+    !document.body.style.overflow && !document.documentElement.style.overflow)
+  assert.equal(await page.locator('header nav').evaluate(el=>el.inert),false,label)
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false',label)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.setViewportSize({width:844,height:390})
+  await page.evaluate(()=>document.documentElement.dataset.motion='lite')
+  await toggle.click()
+  const timing = await panel.evaluate(el=>[
+    parseFloat(getComputedStyle(el).transitionDuration),
+    parseFloat(getComputedStyle(el.querySelector('button,a')).transitionDuration)
+  ])
+  assert.deepEqual(timing,[.2,0],label+' lightweight reveal')
+  const summary = panel.locator('summary').first()
+  await summary.click()
+  await panel.locator('a').last().focus()
+  await summary.focus()
+  await page.waitForFunction(()=>{
+    const box=document.activeElement.getBoundingClientRect()
+    return box.top>=75 && box.bottom<=innerHeight
+  })
+  await toggle.click()
+  await panel.waitFor({state:'hidden'})
+}
+
 async function check(engine) {
   const browser = await (launch ? launch(engine) : engine.launch())
   try {
@@ -33,7 +104,8 @@ async function check(engine) {
             scrollTo({top, behavior:'instant'})
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
             const style = getComputedStyle(header)
-            if (style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none') {
+            const journeyBar = header.matches('body[data-page=journey] header.sc:not(.on-dark)')
+            if ((!journeyBar && style.backgroundColor !== 'rgba(0, 0, 0, 0)') || style.backgroundImage !== 'none') {
               throw new Error('Opaque navigation at scroll position ' + top + ': ' + style.background)
             }
             result.push(items.map(el => {
@@ -60,7 +132,7 @@ async function check(engine) {
             await page.waitForFunction(top => {
               const canvas = document.querySelector('header .brand-glyph-canvas')
               const brand = canvas.closest('.brand,.brand-link')
-              return getComputedStyle(canvas,'::after').opacity === (top ? '0' : '1') &&
+              return parseFloat(getComputedStyle(canvas).maskPosition) === (top ? 78 : 0) &&
                 getComputedStyle(brand,'::before').opacity === (top ? '1' : '0')
             }, top)
           }
@@ -73,10 +145,13 @@ async function check(engine) {
           await page.keyboard.press('Escape')
           if (await toggle.getAttribute('aria-expanded') === 'true') await page.keyboard.press('Escape')
           assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label)
+          await drawer.waitFor({state:'hidden'})
         }
       }
       console.log(engine.name(), path, 'stable')
     }
+    for (const path of ['/gioi-thieu/', '/en/about/']) await checkReveal(page,path,engine.name()+' '+path)
+    console.log(engine.name(),'VI + EN menu reversals, focus, wordmark, reduced motion and resize OK')
     assert.deepEqual(errors, [])
   } finally { await browser.close() }
 }

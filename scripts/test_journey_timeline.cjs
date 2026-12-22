@@ -102,6 +102,28 @@ async function check(engine, width) {
       assert.equal(await track.locator('.moment-copy').first().evaluate(node => getComputedStyle(node).opacity), '1')
       await fallback.close()
     }
+    // A stalled session must not hold up the public links or add private rows.
+    const stalled = await freshPage()
+    let release
+    const hold = new Promise(resolve => { release = resolve })
+    await stalled.route('**/api/community?view=session&albums=1*', async route => {
+      await hold
+      await route.abort()
+    }, {times:1})
+    try {
+      const pending = stalled.waitForRequest('**/api/community?view=session&albums=1*')
+      await stalled.goto(base + '/hanh-trinh/', {waitUntil:'domcontentloaded'})
+      await pending
+      const first = stalled.locator('.jr-events .ev-entry').first()
+      assert(await first.isVisible())
+      const href = await first.getAttribute('href')
+      await stalled.waitForSelector('body[data-ready=true] .jr-events .ev-entry')
+      assert.equal(await first.getAttribute('href'),href)
+      assert.equal(await stalled.locator('.jr-more').count(),0)
+    } finally {
+      release()
+      await stalled.close()
+    }
     assert.deepEqual(errors, [])
     console.log(engine.name(), width, 'VI + EN timeline, reversal, reduced motion and module fallback OK')
   } finally {

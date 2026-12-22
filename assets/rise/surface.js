@@ -58,11 +58,15 @@ addEventListener('scroll',()=>{
 },{passive:true})
 onScroll()
 
+const mobile=matchMedia('(max-width:980px)')
+nav.inert=mobile.matches
 function menu(on){
+ if(on){
+  nav.dataset.reveal=''
+  nav.scrollTop=0
+ }else drop.open=false
+ nav.inert=mobile.matches&&!on
  h.classList.toggle('open',on)
- if(on)nav.scrollTop=0
- else drop.open=false
- hamb.textContent=on?'×':'='
  hamb.setAttribute('aria-expanded',String(on))
  hamb.setAttribute('aria-label',document.documentElement.lang==='en'?(on?'Close menu':'Open menu'):(on?'Đóng menu':'Mở menu'))
  document.body.style.overflow=on?'hidden':''
@@ -77,9 +81,12 @@ up.addEventListener('click',e=>{
  menu(false)
  window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
 })
-matchMedia('(min-width:981px)').addEventListener('change',()=>menu(false))
+mobile.addEventListener('change',()=>{
+ delete nav.dataset.reveal
+ menu(false)
+})
 document.addEventListener('click',e=>{let link=e.target.closest('a[href]');if(e.defaultPrevented)return;if(link&&link.hash&&link.getAttribute('href').startsWith('#')){e.preventDefault();menu(false);q(link.hash)?.scrollIntoView()}if(!drop.contains(e.target))drop.open=false;if(!credit.contains(e.target))credit.open=false;if(e.target.closest('nav a,nav button,.brand'))menu(false)})
-document.addEventListener('keydown',e=>{if(e.key==='Tab'&&h.classList.contains('open')){if(e.target===hamb&&!e.shiftKey){e.preventDefault();q('.brand').focus()}else if(e.target===q('.brand')&&e.shiftKey){e.preventDefault();hamb.focus()}}if(e.key==='Escape'){if(drop.open)drop.open=false;else if(h.matches('.open')){menu(false);hamb.focus()}credit.open=false}})
+document.addEventListener('keydown',e=>{if(e.key==='Tab'&&h.classList.contains('open')){if(e.target===hamb&&!e.shiftKey){e.preventDefault();q('.brand').focus()}else if(e.target===q('.brand')&&e.shiftKey){e.preventDefault();hamb.focus()}}if(e.key==='Escape'){if(drop.open)drop.open=false;else if(h.matches('.open')){menu(false);hamb.focus({preventScroll:true})}credit.open=false}})
 credit.onpointerenter=e=>{if(e.pointerType==='mouse')credit.open=true};credit.onpointerleave=e=>{if(e.pointerType==='mouse')credit.open=false}
 function show(title,copy,photo){q('dialog h3').textContent=title;q('dialog p').textContent=copy;let img=q('dialog img');img.hidden=!photo;img.style.display=photo?'block':'none';if(photo)img.src=photo;dlg.showModal()}
 q('dialog button').onclick=()=>dlg.close()

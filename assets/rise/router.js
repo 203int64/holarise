@@ -191,7 +191,7 @@ function restorePublicSections(page,main,en,diary){
    const grid=add(sec,'div','','about-mv-grid')
    for(const row of mvRows){
     const item=add(grid,'article','','about-mv-card')
-    const heading=row.querySelector('h3')
+    const heading=row.querySelector('h3, .value-num')
     if(heading)add(item,'h3',heading.textContent)
     const p=row.querySelector('p')
     if(p)add(item,'p',p.textContent)
@@ -201,7 +201,6 @@ function restorePublicSections(page,main,en,diary){
   if(valRows.length){
    const sec=add(main,'section','','about-ed about-values-sec')
    const lead=add(sec,'div','','about-values-lead')
-   add(lead,'small',t('Cách chúng mình đồng hành','How we show up'))
    add(lead,'h2',t('Hệ giá trị','Our values'))
    add(lead,'p',t('Bốn điều được giữ xuyên suốt từ buổi gặp đầu tiên đến mọi hoạt động hôm nay.','Four habits we keep from the very first gathering to every event today.'))
    const photo=add(lead,'figure','','about-values-photo')
@@ -507,7 +506,12 @@ function restorePageMotion(main,en){
  }
  const onView=(selector,fn)=>all(selector).forEach((e,i)=>effects.set(e,()=>fn(e,i)))
  onView('#arrival .copy h2,#programs h2,#gallery h2,.duet :is(h1,h2),.inner h1:not(.jr-mast h1),.inner .band h2,.inner .hello h2,.inner .empty h2,.inner .subhead,.about-story-copy h2,.about-pillars-head h2,.about-ed-head h2,.about-values-lead h2,.about-principles-head h2,.about-closing h2',words)
- onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .feedbackState,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag,.about-hero-actions,.about-story-copy p,.about-story-links,.about-pillar-row,.about-mv-card,.about-value-row,.about-principle-item,.about-sdg-card,.about-closing-copy p,.about-closing-actions',(e,i)=>rise(e,stagger(i%4),lite?10:20,lite?280:560))
+ onView('.spread4 .copy p,.duet-copy p,.inner .intro>p,.inner .intro>small,.inner .facts,.inner .stamp,.inner .meeting,.inner .act,.inner .after4 .copy p,.inner .filters,.inner .cal .empty,.inner .tools,.inner .feedbackState,.inner .legal,.inner .opslink,.inner .worklist>div,.inner .rows>a,.inner .next-event,.inner .personal aside,.inner .split dl,.inner .tabs,.inner .pill,.inner .ticket,.inner .flag',(e,i)=>rise(e,stagger(i%4),lite?10:20,lite?280:560))
+ // Sequence adjacent cards within their own section, independent of earlier content.
+ onView('.about-hero-actions,.about-story-copy p,.about-story-links,.about-pillar-row,.about-mv-card,.about-value-row,.about-principle-item,.about-sdg-card,.about-closing-copy p,.about-closing-actions',e=>{
+  const index=Array.prototype.indexOf.call(e.parentElement.children,e)
+  rise(e,lite?0:Math.min(index,3)*30,lite?6:12,lite?240:380)
+ })
  onView('.about-story-media,.about-values-photo',(e,i)=>develop(e,i))
 
  onView('.inner .feedbackState.success svg path,.inner .flag svg path',p=>draw(p,450,80))
